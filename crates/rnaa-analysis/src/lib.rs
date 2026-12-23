@@ -13,6 +13,8 @@ pub mod module_pca;
 #[cfg(feature = "kernels")]
 pub mod modules;
 #[cfg(feature = "kernels")]
+mod portable;
+#[cfg(feature = "kernels")]
 pub mod residual;
 pub mod selection;
 pub mod tximport;

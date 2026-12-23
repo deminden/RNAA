@@ -5,10 +5,16 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+description = "RNA-seq analysis of public or local cohorts in one Rust binary: download, trim, quantify, test for differential expression and build co-expression modules"
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories = ["science", "command-line-utilities"]
+readme = "../../README.md"
 autotests = false
 
 [dependencies]
-rnaa-analysis = { path = "../rnaa-analysis" }
+rnaa-analysis = { workspace = true, features = ["kernels"] }
 rnaa-runtime.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
@@ -24,10 +30,10 @@ tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
-rnaa-storage = { path = "../rnaa-storage" }
-rnaa-ingest = { path = "../rnaa-ingest" }
-rnaa-stages = { path = "../rnaa-stages" }
-rnaa-formats = { path = "../rnaa-formats" }
+rnaa-storage.workspace = true
+rnaa-ingest.workspace = true
+rnaa-stages.workspace = true
+rnaa-formats.workspace = true
 
 [dev-dependencies]
 rnaa-runtime = { workspace = true, features = ["test-support"] }
@@ -35,7 +41,7 @@ rusqlite.workspace = true
 hdf5-pure.workspace = true
 kallistors.workspace = true
 rnaa-bench = { path = "../../bench" }
-rnaa-formats = { path = "../rnaa-formats", features = ["test-support"] }
+rnaa-formats = { workspace = true, features = ["test-support"] }
 flate2.workspace = true
 
 [lints]

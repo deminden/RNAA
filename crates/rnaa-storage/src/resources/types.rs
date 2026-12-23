@@ -162,6 +162,18 @@ pub struct ReservationSnapshot {
     pub requested: ResourceRequest,
     pub created_at: String,
     pub owner_file_identity: OwnerFileIdentity,
+    /// The host boot that admitted this claim, empty where it is unknown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub boot_session: String,
+}
+
+impl ReservationSnapshot {
+    /// No process outlives the boot it started in, so neither does its claim.
+    pub(super) fn predates(&self, boot_session: &str) -> bool {
+        !self.boot_session.is_empty()
+            && !boot_session.is_empty()
+            && self.boot_session != boot_session
+    }
 }
 
 pub use rnaa_runtime::file_identity::InodeIdentity as OwnerFileIdentity;

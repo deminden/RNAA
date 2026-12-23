@@ -78,7 +78,7 @@ fastq_max_decoded_mb = 0 # total decoded bytes across all mates/lanes per run; 0
 workers = 0 # optional cap on parallel quant runs; 0 = derived from worker_budget
 preprocess = false
 fastq_retention = "both" # both | original | trimmed | none
-preprocess_threads = 16 # capped at 16 per run
+preprocess_threads = 3 # per run, at most 16; more runs in parallel are usually faster
 preprocess_strict = true
 preprocess_max_input_mb = 1024 # total decoded preprocessing group, MiB; 0 = no additional cap
 # Reversible count-backed input trash: none | fastq | sra | all.

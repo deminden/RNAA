@@ -308,6 +308,7 @@ fn pseudoalign(
                 let stream = |mate| {
                     CheckedFastq::new(sources, mate, bounds, &budget, fence)
                         .elide_metadata(elide_metadata)
+                        .parallel_gzip(crate::fastq::parallel_gzip(threads))
                         .with_shape_admission(
                             crate::fastq::mapper_batch_records(sources.paired()),
                             admit_shape,

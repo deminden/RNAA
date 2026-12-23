@@ -5,7 +5,7 @@ use rnaa_runtime::error::Condition;
 
 pub(crate) fn decompose_design(design: DMatrix<f64>, vectors: bool) -> (SVD<f64, Dyn, Dyn>, usize) {
     let dimension = design.nrows().max(design.ncols()) as f64;
-    let svd = SVD::new_with_hypot(design, vectors, vectors, libm::hypot);
+    let svd = crate::portable::svd::sorted_svd_with_hypot(design, vectors, vectors, libm::hypot);
     let tolerance = svd.singular_values.iter().copied().fold(0.0_f64, f64::max)
         * dimension
         * f64::EPSILON

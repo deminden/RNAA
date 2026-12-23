@@ -30,6 +30,21 @@ const RUN: &[&str] = &[
 #[test]
 fn preprocessing_waits_without_scanning_and_reuses_the_released_capacity() {
     let (root, paths, db) = temporary_project(|root| quant_support::setup_runs(root, 1, false));
+    // Long descriptions make trimming need more memory than input capture.
+    // Repeating the read thousands of times would make it look like an adapter.
+    let raw = paths.raw_run_dir("RUN1").join("reads.fastq");
+    let reads = fs::read_to_string(&raw).unwrap().repeat(200);
+    let padding = "x".repeat(4 * 1024 * 1024 / (reads.lines().count() / 4));
+    let padded: String = reads
+        .lines()
+        .enumerate()
+        .map(|(line, text)| match line % 4 {
+            0 => format!("{text} {padding}\n"),
+            _ => format!("{text}\n"),
+        })
+        .collect();
+    fs::write(&raw, padded).unwrap();
+    quant_support::record_raw(&db, "RUN1", &raw);
     let pool_path = root.path().join("pool");
     let config = configure_resources(&paths, &db, test_resources(&pool_path, 1, 512, 15));
     let pool = ResourcePool::open(&pool_path).unwrap();

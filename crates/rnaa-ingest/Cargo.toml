@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+description = "RNAA read ingestion, preprocessing, quantification and reference preparation. This is an internal component of RNAA (https://crates.io/crates/rnaa) and has no stable API."
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 autotests = false
 
 [dependencies]
@@ -14,12 +19,13 @@ fasterp.workspace = true
 flate2.workspace = true
 hex.workspace = true
 kallistors.workspace = true
+libdeflater.workspace = true
 md-5.workspace = true
 memchr.workspace = true
 regex.workspace = true
 reqwest.workspace = true
-rnaa-storage = { path = "../rnaa-storage" }
-rnaa-formats = { path = "../rnaa-formats" }
+rnaa-storage.workspace = true
+rnaa-formats.workspace = true
 rnaa-runtime.workspace = true
 serde.workspace = true
 serde_json.workspace = true

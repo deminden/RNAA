@@ -113,7 +113,6 @@ def main():
     manifests = [
         ("Cargo.toml", "Cargo.lock"),
         *((f"{member}/Cargo.toml", "Cargo.lock") for member in workspace["members"]),
-        ("vendor/fasterp/Cargo.toml", "vendor/fasterp/Cargo.lock"),
     ]
     lockfiles = {}
     for lock in sorted({lock for _, lock in manifests}):
@@ -170,7 +169,7 @@ def main():
 
     report = {
         "checked_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "scope": "Direct registry requirements and reviewed Git pins, including vendored optional/dev dependencies; compatible transitive updates use cargo update.",
+        "scope": "Direct registry requirements and reviewed Git pins, including optional/dev dependencies; compatible transitive updates use cargo update.",
         "lockfile_sha256": lock_hashes,
         "registry_releases": releases,
         "dependencies": specifications,

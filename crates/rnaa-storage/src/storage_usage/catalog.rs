@@ -150,7 +150,9 @@ impl Catalog {
                 Some("metadata" | "logs" | ".rnaa-locks") => "project_metadata",
                 Some(name)
                     if second.is_none()
-                        && (name.starts_with("state.sqlite") || name == "rnaa.toml") =>
+                        && (name.starts_with("state.sqlite")
+                            || name.starts_with(crate::manifest::digest_store::FILE_NAME)
+                            || name == "rnaa.toml") =>
                 {
                     "project_metadata"
                 }

@@ -227,7 +227,7 @@ pub(super) fn collect_payload<'a>(
             charge_json(&mut encoded, &file, limits, fence)?;
             files.push(file);
         } else if matches!(mode, InventoryMode::Seal { .. }) {
-            File::open(entry.path())?.sync_all()?;
+            crate::filesystem::sync_ordered(&File::open(entry.path())?)?;
             fence.poll()?;
         }
     }
@@ -327,7 +327,7 @@ fn inspect_payload_file(
     fence: &Fence<'_>,
 ) -> Result<ManifestArtifact> {
     if let InventoryMode::Seal { directory, .. } = mode {
-        directory.protect_file(root, path, fence)?.sync_all()?;
+        crate::filesystem::sync_ordered(&directory.protect_file(root, path, fence)?)?;
         fence.poll()?;
     }
     let Some(expected) = expected else {

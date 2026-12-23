@@ -105,11 +105,8 @@ class CandidateVerificationTests(unittest.TestCase):
             root = Path(directory)
             contents = {
                 "Cargo.lock": b"lock", "LICENSE": b"license",
-                "vendor/fasterp/Cargo.toml": b"vendor",
-                "vendor/nalgebra/Cargo.toml": b"vendor",
-                "vendor/nalgebra/LICENSE": b"license",
-                "vendor/statrs/Cargo.toml": b"vendor",
-                "vendor/statrs/LICENSE.md": b"license",
+                "crates/rnaa-analysis/licenses/nalgebra-LICENSE-Apache-2.0": b"license",
+                "crates/rnaa-analysis/licenses/statrs-LICENSE-MIT.md": b"license",
                 "validation/checks/run.txt": b"built in /" + b"Users/example/project/",
             }
             for name, data in contents.items():
@@ -137,7 +134,6 @@ class CandidateVerificationTests(unittest.TestCase):
                 "bench/README.md": b"benchmark guide",
                 "bench/baselines/results.json": b"{}",
                 "bench/datasets/yeast.tsv": b"accessions",
-                "vendor/fasterp/RNAA_PATCHES.md": b"patches",
                 "examples/other.py": b"example", "validation/scientific/reference": b"reference",
                 "bin/rnaa": b"binary",
                 "RELEASE-MANIFEST.json": b"{}", "DEPENDENCIES.json": b"{}",
@@ -150,8 +146,7 @@ class CandidateVerificationTests(unittest.TestCase):
             expected = {name: hashlib.sha256(files[name]).hexdigest() for name in
                         ("README.md", "docs/other.md", "examples/other.py", "validation/scientific/reference",
                          "ROADMAP.md", "CONTRIBUTING.md", "bench/README.md",
-                         "bench/baselines/results.json", "bench/datasets/yeast.tsv",
-                         "vendor/fasterp/RNAA_PATCHES.md")}
+                         "bench/baselines/results.json", "bench/datasets/yeast.tsv")}
             dependencies = {"components": [{"license_files": ["licenses/lib/LICENSE"]}]}
             verifier.verify_binary_inventory(root, expected, dependencies)
             (root / "docs/other.md").write_bytes(b"modified")

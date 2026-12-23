@@ -1,4 +1,7 @@
-use super::{FastqLimits, FastqSummary};
+use super::{
+    FastqLimits, FastqSummary,
+    members::{self, MemberDecoder},
+};
 use crate::bounded_line::{read_line_admitted, visit_line};
 use anyhow::{Context, Result, anyhow};
 use flate2::read::MultiGzDecoder;
@@ -37,11 +40,18 @@ pub(crate) fn probe_decoded_lane_bytes(path: &Path, bytes: u64, fence: &Fence<'_
 
 type Gzip<R> = BufReader<Counted<GzipPayload<R>>>;
 
-pub(super) struct GzipPayload<R>(MultiGzDecoder<BufReader<R>>);
+pub(super) enum GzipPayload<R> {
+    Serial(Box<MultiGzDecoder<BufReader<R>>>),
+    Members(Box<MemberDecoder<R>>),
+}
 
 impl<R: Read> Read for GzipPayload<R> {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
-        self.0.read(bytes).map_err(|error| {
+        match self {
+            Self::Serial(input) => input.read(bytes),
+            Self::Members(input) => input.read(bytes),
+        }
+        .map_err(|error| {
             let kind = error.kind();
             if error.raw_os_error().is_none()
                 && matches!(
@@ -65,12 +75,19 @@ pub(super) enum Decoded<R> {
 }
 
 impl<R: Read> Decoded<R> {
-    pub(super) fn open(input: R) -> Result<Self> {
+    /// With `parallel`, gzip members that record their size decode on threads.
+    pub(super) fn open(input: R, parallel: bool) -> Result<Self> {
         let mut input = BufReader::new(input);
         metrics::inc(Counter::FastqDecodePasses);
-        if input.fill_buf()?.starts_with(&GZIP_MAGIC) {
+        let prefix = input.fill_buf()?;
+        if prefix.starts_with(&GZIP_MAGIC) {
+            let payload = if parallel && members::starts_sized(prefix) {
+                GzipPayload::Members(Box::new(MemberDecoder::new(input)?))
+            } else {
+                GzipPayload::Serial(Box::new(MultiGzDecoder::new(input)))
+            };
             Ok(Self::Gzip(Box::new(BufReader::new(Counted::new(
-                GzipPayload(MultiGzDecoder::new(input)),
+                payload,
                 Counter::GzipBytesDecompressed,
             )))))
         } else {
@@ -81,10 +98,10 @@ impl<R: Read> Decoded<R> {
     pub(super) fn into_inner(self) -> R {
         match self {
             Self::Plain(input) => input.into_inner(),
-            Self::Gzip(input) => {
-                let gzip = input.into_inner().into_inner();
-                gzip.0.into_inner().into_inner()
-            }
+            Self::Gzip(input) => match input.into_inner().into_inner() {
+                GzipPayload::Serial(input) => input.into_inner().into_inner(),
+                GzipPayload::Members(input) => input.into_inner(),
+            },
         }
     }
 }
@@ -436,6 +453,7 @@ fn observe(lines: [&[u8]; 4], wire: u64, maximum: usize, summary: &mut FastqSumm
             .context("FASTQ record is not UTF-8")
             .map_err(|error| tag(error, Condition::InvalidInput))?;
     }
+    summary.total_sequence_bytes += seq.len() as u64;
     summary.max_sequence_bytes = summary.max_sequence_bytes.max(seq.len());
     summary.min_sequence_bytes = if summary.min_sequence_bytes == 0 {
         seq.len()

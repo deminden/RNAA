@@ -25,14 +25,13 @@ impl ResourcePool {
         limits: PoolLimits,
         claims: Vec<ReservationClaim>,
     ) -> Result<BundleAdmission> {
-        self.reserve_bundle_with_probe(limits, claims, &platform::available_disk_bytes, None)
+        self.reserve_bundle_with_probe(limits, claims, &platform::available_disk_bytes)
     }
     pub(super) fn reserve_bundle_with_probe(
         &self,
         limits: PoolLimits,
         mut claims: Vec<ReservationClaim>,
         probe: &impl Fn(&Path) -> Result<u64>,
-        choose_memory: Option<&dyn Fn(u64) -> u64>,
     ) -> Result<BundleAdmission> {
         if claims.is_empty() {
             bail!("resource admission bundle must not be empty");
@@ -59,20 +58,6 @@ impl ResourcePool {
         let catalog = self.catalog()?;
         let pending = self.with_live_rows(&catalog, |transaction, live| {
             let usage = PoolSnapshot::from_rows(live)?;
-            if let Some(choose) = choose_memory {
-                let capacity = usage
-                    .effective_limits
-                    .map_or(limits, |live| limits.intersect(live))
-                    .memory_bytes;
-                let memory = choose(capacity.saturating_sub(usage.memory_bytes));
-                anyhow::ensure!(
-                    claims.len() == 1
-                        && (total.memory_bytes..=limits.memory_bytes).contains(&memory),
-                    "selected memory must fit the declared range of one reservation"
-                );
-                total.memory_bytes = memory;
-                claims[0].request.memory_bytes = memory;
-            }
             if let Some(wait) = denied(&usage, limits, &total, probe)? {
                 return Ok(Admission::Wait(wait));
             }
@@ -90,7 +75,6 @@ impl ResourcePool {
                 let file = options.open(&path)?;
                 file.try_lock()
                     .context("cannot hold a bundled resource owner lock")?;
-                file.sync_all()?;
                 let snapshot = Box::new(ReservationSnapshot {
                     reservation_id: id,
                     owner: claim.owner,
@@ -98,6 +82,7 @@ impl ResourcePool {
                     requested: claim.request,
                     created_at: crate::util::now_rfc3339(),
                     owner_file_identity: super::files::identity(&file.metadata()?)?,
+                    boot_session: super::platform::boot_session().to_owned(),
                 });
                 transaction.execute_cached(
                     "INSERT INTO reservations(reservation_id,descriptor_json) VALUES(?1,?2)",
@@ -105,7 +90,6 @@ impl ResourcePool {
                 )?;
                 pending.push(Pending { snapshot, file });
             }
-            File::open(self.root.join("owners"))?.sync_all()?;
             Ok(Admission::Granted(pending))
         })?;
         drop(catalog);

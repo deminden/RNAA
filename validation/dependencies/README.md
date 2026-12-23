@@ -1,10 +1,10 @@
 # Dependency qualification
 
-RNAA 0.5.0 uses rsdeseq2 0.8.0, Kallistors 0.6.4 and hdf5-pure 0.48.0.
-The [0.5.0 dependency audit](2026-12-02-0.5.0.json) checked 68 direct
-registry requirements and the pinned Git dependency. The
-[scientific verification](../scientific/README.md) documents the
-rsdeseq2 upgrade and its reference versions.
+RNAA 0.6.0 uses rsdeseq2 0.9.3, Kallistors 0.7.1, fasterp 0.4.0, mincorr 0.4.0,
+rsfgsea 0.4.0 and hdf5-pure 0.48.0, all from crates.io.
+The [0.6.0 dependency audit](2026-12-23-0.6.0.json) checked 38 direct
+registry requirements. The [scientific verification](../scientific/README.md)
+documents the reference versions.
 
 Use the lockfile to build the tested dependency graph. Run the audit from the
 repository root and retain its output with the candidate evidence.

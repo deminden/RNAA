@@ -64,6 +64,7 @@ fn run() -> Result<()> {
     );
     let result = dispatch(cli);
     rnaa_storage::close_idle_connections();
+    rnaa_storage::manifest::digest_store::detach();
     if let Some(metrics) = metrics
         && let Err(error) = metrics.finish(&result)
     {
@@ -107,6 +108,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Jobs(args) => return cmd_jobs(&db, args),
         _ => init_logging(&paths, command.name(), log_file)?,
     };
+    rnaa_storage::manifest::digest_store::attach(&paths.root);
 
     match command {
         Commands::Add(args) => cmd_add(&paths, &db, args),

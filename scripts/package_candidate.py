@@ -23,7 +23,7 @@ def bundled_source_path(name):
     """Select the guides and evidence distributed with the executable."""
     return name in (
         "LICENSE", "README.md", "CHANGELOG.md", "ROADMAP.md", "CONTRIBUTING.md",
-        "bench/README.md", "vendor/fasterp/RNAA_PATCHES.md",
+        "bench/README.md",
     ) or name.startswith(("docs/", "configs/", "examples/", "validation/",
                           "bench/baselines/", "bench/datasets/", "review/"))
 
@@ -101,6 +101,7 @@ VALIDATION_GUIDES = {
     "validation/dependencies/2026-11-27-stable.json",
     "validation/dependencies/README.md",
     "validation/dependencies/2026-12-02-0.5.0.json",
+    "validation/dependencies/2026-12-23-0.6.0.json",
     "validation/shared-storage-durability/README.md",
     "validation/shared-storage-durability/run.py",
     "validation/shared-storage-durability/collection_boundary.c",
@@ -129,9 +130,9 @@ def source_snapshot(omitted=None):
             if PRIVATE_PATH.search(data):
                 raise ValueError(f"Source contains a machine-specific path: {name}")
             snapshot[name] = (data, 0o755 if path.stat().st_mode & 0o111 else 0o644)
-    for required in ["Cargo.lock", "LICENSE", "vendor/fasterp/Cargo.toml",
-                     "vendor/nalgebra/Cargo.toml", "vendor/nalgebra/LICENSE",
-                     "vendor/statrs/Cargo.toml", "vendor/statrs/LICENSE.md"]:
+    for required in ["Cargo.lock", "LICENSE",
+                     "crates/rnaa-analysis/licenses/nalgebra-LICENSE-Apache-2.0",
+                     "crates/rnaa-analysis/licenses/statrs-LICENSE-MIT.md"]:
         if required not in snapshot:
             raise ValueError(f"Source snapshot is missing {required}")
     return snapshot

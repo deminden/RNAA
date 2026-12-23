@@ -120,7 +120,7 @@ fn quantification_admits_total_decoded_lanes_and_reuses_without_reapplying_work_
     );
     assert_eq!(
         manifest["parameters"]["resource_execution"]["estimate"]["model"],
-        "kallistors-streaming-mapping-em-v2"
+        "kallistors-streaming-mapping-em-v3"
     );
     assert!(
         manifest["parameters"]["fastq_execution"]["decoded_bytes"]
@@ -299,7 +299,7 @@ fn late_long_read_grows_the_mapping_reservation_in_one_pass() {
     assert_eq!(parameters["fastq_execution"]["max_sequence_bytes"], 1000);
     let execution = &parameters["resource_execution"];
     let estimate = &execution["estimate"];
-    assert_eq!(estimate["model"], "kallistors-streaming-mapping-em-v2");
+    assert_eq!(estimate["model"], "kallistors-streaming-mapping-em-v3");
     let claim = execution["reservations"]
         .as_array()
         .unwrap()
@@ -457,7 +457,7 @@ fn assert_single_end_admission(length: usize, gzip: bool) {
     let parameters = streamed_parameters(&paths, &db, QUANT, 4);
     assert_eq!(
         parameters["resource_execution"]["estimate"]["model"],
-        "kallistors-streaming-mapping-em-v2"
+        "kallistors-streaming-mapping-em-v3"
     );
     assert_eq!(parameters["fastq_execution"]["max_sequence_bytes"], length);
     assert_eq!(parameters["fastq_execution"]["fragments"], 1);
@@ -483,15 +483,14 @@ fn preprocessing_decoded_cap_is_aggregate_and_successful_outputs_survive_resourc
     let manifest: serde_json::Value =
         crate::support::tables::read_json(current.join("rnaa_preprocess_manifest.json"));
     let execution = &manifest["parameters"]["resource_execution"];
-    assert_eq!(execution["batch_window"]["active"], 0);
     assert_eq!(
         execution["resource_estimate"]["model"],
-        "fasterp-native-streaming-v1"
+        "fasterp-run-streaming-v1"
     );
     assert_eq!(execution["resource_estimate"]["staging_bytes"], 0);
-    assert!(execution["batch_window"]["peak"].as_u64().unwrap() <= 3);
-    assert_eq!(manifest["parameters"]["algorithm_version"], 4);
-    assert_eq!(manifest["parameters"]["engine_version"], "0.4.0+rnaa.1");
+    assert_eq!(execution["options"]["batch_bytes"], 2 * 1024 * 1024);
+    assert_eq!(manifest["parameters"]["algorithm_version"], 5);
+    assert_eq!(manifest["parameters"]["engine_version"], "0.4.0");
     let heads = db.generation_heads().unwrap();
     configure_project(&paths, &db, |config| {
         config.quant.preprocess_max_input_mb = 1

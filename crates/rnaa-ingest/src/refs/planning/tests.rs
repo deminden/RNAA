@@ -125,7 +125,7 @@ fn full_gzip_sources_unique_cardinality_and_native_shape_agree() -> Result<()> {
 fn decoded_planning_rejects_same_size_rewrites_before_using_the_result() -> Result<()> {
     let root = tempfile::tempdir()?;
     let gtf = root.path().join("genes.gtf.gz");
-    let row = "chr1\ttest\ttranscript\t1\t600\t.\t+\t.\tgene_id \"G1\"; transcript_id \"tx1\";\n";
+    let row = "chr1\ttest\ttranscript\t1\t600\t.\t+\t.\tgene_id \"G2\"; transcript_id \"tx1\";\n";
     std::fs::write(&gtf, gzip_fixture(row)?)?;
     let witness = ManifestArtifact::snapshot("REFERENCE_GTF", &gtf)?;
     let limits = Limits::try_from(&RefsConfig::default())?;
@@ -139,7 +139,7 @@ fn decoded_planning_rejects_same_size_rewrites_before_using_the_result() -> Resu
     };
     let plan = inspect(&root.path().join("original.gtf.gz"))?;
     assert_eq!(plan.rows, 1);
-    let changed = gzip_fixture(row.replace("G1", "G2"))?;
+    let changed = gzip_fixture(row.replace("G2", "G3"))?;
     assert_eq!(changed.len() as u64, witness.bytes);
     std::fs::write(&gtf, changed)?;
     let error = inspect(&root.path().join("substituted.gtf.gz")).unwrap_err();

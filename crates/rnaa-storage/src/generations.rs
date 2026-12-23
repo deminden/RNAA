@@ -509,11 +509,14 @@ impl Generation {
             },
             &checks,
         )?;
-        // On Unix, publish_file has already synced the generation directory.
+        // The payload, the seal and their directories were written in order.
+        // One full sync of the volume makes all of them durable before the
+        // catalog, which can be on another volume, records the seal.
         #[cfg(not(unix))]
         fs::File::open(root)?.sync_all()?;
-        sync_parent(root)?;
-        sync_parent(root.parent().context("generation store has no root")?)?;
+        let store = root.parent().context("generation store has no root")?;
+        crate::filesystem::sync_ordered(&fs::File::open(store)?)?;
+        sync_parent(store)?;
         checks.check_now()
     }
 

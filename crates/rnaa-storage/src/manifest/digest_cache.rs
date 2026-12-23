@@ -10,6 +10,10 @@
 //! even when their timestamp fields have nanosecond precision. A recent digest
 //! is remembered only when the filesystem and observation qualify, or after
 //! the timestamp has settled. Platforms without inode identity skip caching.
+//!
+//! Digests of large files also go to the project's digest store when a command
+//! has attached one, under the same identity check.
+use super::digest_store;
 pub(crate) use rnaa_runtime::file_identity::FileIdentity;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
@@ -154,9 +158,14 @@ pub(crate) fn lookup(path: &Path, algorithm: Algorithm, metadata: &Metadata) -> 
     }
     let identity = FileIdentity::of(metadata)?;
     let key = (path.canonicalize().ok()?, algorithm);
-    let entries = ENTRIES.lock().ok()?;
-    let (stored, digest) = entries.get(&key)?;
-    (*stored == identity).then(|| digest.clone())
+    if let Some((stored, digest)) = ENTRIES.lock().ok()?.get(&key)
+        && *stored == identity
+    {
+        return Some(digest.clone());
+    }
+    let digest = digest_store::lookup(&key.0, algorithm, identity)?;
+    ENTRIES.lock().ok()?.insert(key, (identity, digest.clone()));
+    Some(digest)
 }
 
 /// Remember a digest after the caller verified a reusable identity remained stable.
@@ -164,10 +173,19 @@ pub(crate) fn remember(path: &Path, algorithm: Algorithm, identity: FileIdentity
     if UNCACHED.get() {
         return;
     }
-    if let Ok(path) = path.canonicalize()
-        && let Ok(mut entries) = ENTRIES.lock()
-    {
-        entries.insert((path, algorithm), (identity, digest.to_owned()));
+    let Ok(path) = path.canonicalize() else {
+        return;
+    };
+    let entry = (identity, digest.to_owned());
+    let known = ENTRIES
+        .lock()
+        .is_ok_and(|entries| entries.get(&(path.clone(), algorithm)) == Some(&entry));
+    if known {
+        return;
+    }
+    digest_store::remember(&path, algorithm, identity, digest);
+    if let Ok(mut entries) = ENTRIES.lock() {
+        entries.insert((path, algorithm), entry);
     }
 }
 

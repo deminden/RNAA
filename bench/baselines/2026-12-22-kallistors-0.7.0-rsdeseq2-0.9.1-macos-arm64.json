@@ -1,0 +1,137 @@
+{
+  "recorded_at": "2026-12-22",
+  "scope": "Interleaved A/B of the 0.5.1 worktree with kallistors 0.6.4 + rsdeseq2 0.8.0 against kallistors 0.7.0 + rsdeseq2 0.9.1; bench/run.py, release profile, median of three, default resources.",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "results": [
+    {
+      "dataset": "matrix",
+      "scenario": "de",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 8.759,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 8.483
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 993099776,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 870842368
+      },
+      "speedup": 1.033
+    },
+    {
+      "dataset": "reads-cohort",
+      "scenario": "de",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 0.429,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 0.437
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 34881536,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 35045376
+      },
+      "speedup": 0.982
+    },
+    {
+      "dataset": "reads-cohort",
+      "scenario": "quant-only",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 2.722,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 2.235
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 443432960,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 522027008
+      },
+      "speedup": 1.218,
+      "quant_outputs_identical": true
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "scenario": "de",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 0.906,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 0.876
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 73613312,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 70795264
+      },
+      "speedup": 1.034
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "scenario": "quant-only",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 18.739,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 18.745
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 411828224,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 529006592
+      },
+      "speedup": 1.0,
+      "quant_outputs_identical": true
+    },
+    {
+      "dataset": "reads-large",
+      "scenario": "quant-only",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 1.28,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 1.044
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 234504192,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 288702464
+      },
+      "speedup": 1.226,
+      "quant_outputs_identical": true
+    },
+    {
+      "dataset": "yeast",
+      "scenario": "de",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 0.288,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 0.291
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 39845888,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 40026112
+      },
+      "speedup": 0.99
+    },
+    {
+      "dataset": "yeast",
+      "scenario": "quant-only",
+      "repetitions": 3,
+      "wall_seconds": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 3.387,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 1.661
+      },
+      "peak_rss_bytes": {
+        "kallistors_0.6.4_rsdeseq2_0.8.0": 384466944,
+        "kallistors_0.7.0_rsdeseq2_0.9.1": 574373888
+      },
+      "speedup": 2.039,
+      "quant_outputs_identical": true
+    }
+  ],
+  "de_exports_identical": {
+    "yeast_8": true,
+    "reads-cohort_16": true,
+    "matrix_200": true
+  },
+  "wide_de_narrow_tables_identical": true,
+  "wide_de_status_0.9.1": "fit_failed (unchanged: Cox-Reid determinant with 101 coefficients)"
+}

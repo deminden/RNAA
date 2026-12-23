@@ -32,6 +32,9 @@ const PUBLICATION_COLUMNS: [(&str, &str); 7] = [
     ),
 ];
 
+/// Tables whose rows are limited to the run in a per-run publication.
+const RUN_TABLES: [&str; 3] = ["artifacts", "eligibility_heads", "retained_inputs"];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublicationPayloadPlan {
     pub encoded_bytes: u64,
@@ -208,46 +211,45 @@ impl Database {
         self.check_job()?;
         let (cohort, encoded) = self.read(|connection| {
             let cohort = self.cohort_metadata_bytes(connection, scope)?;
-            if let Some(job) = &self.job { job.check(connection)?; }
-            let tables = PUBLICATION_COLUMNS.map(|(table, columns)| {
-                let filter = if run.is_some() && matches!(table, "artifacts" | "eligibility_heads" | "retained_inputs") {
-                    " WHERE run_accession=?1 OR run_accession IS NULL"
-                } else {
-                    ""
-                };
-                (table, columns, 128, filter)
-            });
-            let mut total = connection.catalog_rows_bytes(&tables, rusqlite::params_from_iter(run))?;
-            if let Some(job) = &self.job { job.check(connection)?; }
-            let records = connection.catalog_rows_bytes(
-                &[
-                    (
-                        "eligibility_heads h JOIN eligibility_decisions d ON d.decision_id=h.decision_id",
-                        "d.descriptor_json",
-                        128,
-                        " WHERE h.project_id=?1 AND (?2 IS NULL OR h.run_accession=?2)",
-                    ),
-                    (
-                        "generation_shared_views",
-                        "descriptor_json,view_identity_json",
-                        512,
-                        " WHERE project_id=?1",
-                    ),
-                ],
+            if let Some(job) = &self.job {
+                job.check(connection)?;
+            }
+            let own = connection.catalog_rows_bytes(
+                &PUBLICATION_COLUMNS
+                    .into_iter()
+                    .filter(|(table, _)| RUN_TABLES.contains(table))
+                    .map(|(table, columns)| {
+                        let filter = if run.is_some() {
+                            " WHERE run_accession=?1 OR run_accession IS NULL"
+                        } else {
+                            ""
+                        };
+                        (table, columns, 128, filter)
+                    })
+                    .collect::<Vec<_>>(),
+                rusqlite::params_from_iter(run),
+            )?;
+            let decisions = connection.catalog_rows_bytes(
+                &[(
+                    "eligibility_heads h JOIN eligibility_decisions d ON d.decision_id=h.decision_id",
+                    "d.descriptor_json",
+                    128,
+                    " WHERE h.project_id=?1 AND (?2 IS NULL OR h.run_accession=?2)",
+                )],
                 params![self.project_id(), run],
             )?;
-            total = total.checked_add(records).context("publication catalog estimate overflow")?;
-            for sql in [
-                "SELECT COALESCE(MAX(COALESCE(octet_length(inventory_json),0) + COALESCE(octet_length(artifacts_json),0)),0) + COALESCE(SUM(128 + length(generation_id)),0) FROM artifact_generations WHERE project_id=?1 AND state='COMMITTED'",
-                "SELECT COALESCE(MAX(octet_length(binding_json)),0) + COALESCE(SUM(128 + length(binding_id)),0) FROM generation_input_bindings WHERE project_id=?1",
-                "SELECT COALESCE(MAX(octet_length(request_json)),0) FROM scientific_requests WHERE project_id=?1",
-                "SELECT COALESCE(MAX(bytes),0) FROM artifacts WHERE project_id=?1 AND kind='PREPROCESS_REPORT'",
-                "SELECT COALESCE(MAX(f.bytes),0) FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.path GLOB '*.[jJ][sS][oO][nN]'",
-            ] {
-                if let Some(job) = &self.job { job.check(connection)?; }
-                let bytes: i64 = connection.prepare_cached(sql)?.query_row([self.project_id()], |row| row.get(0))?;
-                total = total.checked_add(bytes.try_into()?).context("publication catalog estimate overflow")?;
-            }
+            let scan = || self.project_publication_bytes(connection);
+            let project = if run.is_some() {
+                // Every run of a cohort asks this. Scanning all earlier runs
+                // each time would cost the square of the cohort size.
+                scans::reuse(self.path(), scans::used_bytes(connection)?, scan)?
+            } else {
+                scan()?
+            };
+            let total = own
+                .checked_add(decisions)
+                .and_then(|bytes| bytes.checked_add(project))
+                .context("publication catalog estimate overflow")?;
             Ok((cohort, total))
         })?;
         self.check_job()?;
@@ -257,6 +259,149 @@ impl Database {
                 .context("publication catalog allowance overflow")?,
             memory_factor,
         )
+    }
+
+    /// The part of a publication estimate that covers the whole project.
+    fn project_publication_bytes(&self, connection: &crate::db::Connection) -> Result<u64> {
+        if let Some(job) = &self.job {
+            job.check(connection)?;
+        }
+        let tables = PUBLICATION_COLUMNS
+            .into_iter()
+            .filter(|(table, _)| !RUN_TABLES.contains(table))
+            .map(|(table, columns)| (table, columns, 128, ""))
+            .collect::<Vec<_>>();
+        let mut total = connection.catalog_rows_bytes(&tables, [])?;
+        let views = connection.catalog_rows_bytes(
+            &[(
+                "generation_shared_views",
+                "descriptor_json,view_identity_json",
+                512,
+                " WHERE project_id=?1",
+            )],
+            [self.project_id()],
+        )?;
+        total = total
+            .checked_add(views)
+            .context("publication catalog estimate overflow")?;
+        for sql in [
+            "SELECT COALESCE(MAX(COALESCE(octet_length(inventory_json),0) + COALESCE(octet_length(artifacts_json),0)),0) + COALESCE(SUM(128 + length(generation_id)),0) FROM artifact_generations WHERE project_id=?1 AND state='COMMITTED'",
+            "SELECT COALESCE(MAX(octet_length(binding_json)),0) + COALESCE(SUM(128 + length(binding_id)),0) FROM generation_input_bindings WHERE project_id=?1",
+            "SELECT COALESCE(MAX(octet_length(request_json)),0) FROM scientific_requests WHERE project_id=?1",
+            "SELECT COALESCE(MAX(bytes),0) FROM artifacts WHERE project_id=?1 AND kind='PREPROCESS_REPORT'",
+            "SELECT COALESCE(MAX(f.bytes),0) FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.path GLOB '*.[jJ][sS][oO][nN]'",
+        ] {
+            if let Some(job) = &self.job {
+                job.check(connection)?;
+            }
+            let bytes: i64 = connection
+                .prepare_cached(sql)?
+                .query_row([self.project_id()], |row| row.get(0))?;
+            total = total
+                .checked_add(bytes.try_into()?)
+                .context("publication catalog estimate overflow")?;
+        }
+        Ok(total)
+    }
+}
+
+/// Project-wide catalog scans, reused while the catalog has grown little.
+mod scans {
+    use super::*;
+    use std::{
+        collections::HashMap,
+        path::PathBuf,
+        sync::{Mutex, PoisonError},
+    };
+
+    #[derive(Clone, Copy)]
+    struct Scan {
+        used: u64,
+        estimate: u64,
+    }
+
+    /// Catalog growth that one scan covers. A sixteenth keeps the number of
+    /// scans logarithmic, and the floor keeps small catalogs from rescanning.
+    fn covered_growth(used: u64) -> u64 {
+        used / 16 + 64 * 1024
+    }
+
+    static SCANS: Mutex<Option<HashMap<PathBuf, Scan>>> = Mutex::new(None);
+
+    /// Catalog bytes in use, read from the header without visiting any row.
+    pub(super) fn used_bytes(connection: &crate::db::Connection) -> Result<u64> {
+        let read = |pragma: &str| -> Result<u64> {
+            let value: i64 = connection
+                .prepare_cached(pragma)?
+                .query_row([], |row| row.get(0))?;
+            Ok(value.try_into()?)
+        };
+        let pages = read("PRAGMA page_count")?.saturating_sub(read("PRAGMA freelist_count")?);
+        pages
+            .checked_mul(read("PRAGMA page_size")?)
+            .context("catalog size overflow")
+    }
+
+    /// Scan once and charge at once for all the growth that the scan covers.
+    /// The estimate stays constant until the next scan, so a plan made before
+    /// waiting for memory still matches the one made after. A sixteenth of the
+    /// total covers rows that fit in partly filled pages, and four times the
+    /// page growth covers new pages with their per-row overhead.
+    pub(super) fn reuse(
+        path: &std::path::Path,
+        used: u64,
+        scan: impl FnOnce() -> Result<u64>,
+    ) -> Result<u64> {
+        let last = SCANS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .and_then(|scans| scans.get(path).copied());
+        if let Some(last) = last
+            && used
+                .checked_sub(last.used)
+                .is_some_and(|growth| growth <= covered_growth(last.used))
+        {
+            return Ok(last.estimate);
+        }
+        let total = scan()?;
+        let estimate = total
+            .checked_add(total / 16 + 4 * covered_growth(used))
+            .context("publication catalog estimate overflow")?;
+        SCANS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert_default()
+            .insert(path.to_owned(), Scan { used, estimate });
+        Ok(estimate)
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn a_growing_catalog_is_rescanned_logarithmically_and_never_underestimated() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("state.sqlite");
+        let connection = crate::db::Connection::open(&path)?;
+        connection.execute_batch("CREATE TABLE t(id INTEGER PRIMARY KEY, body TEXT NOT NULL)")?;
+        let exact = || connection.catalog_rows_bytes(&[("t", "body", 128, "")], []);
+        let mut scanned = 0;
+        for row in 0..4000_u32 {
+            connection.execute(
+                "INSERT INTO t(body) VALUES(?1)",
+                ["x".repeat(200 + (row as usize * 37) % 900)],
+            )?;
+            let estimate = reuse(&path, used_bytes(&connection)?, || {
+                scanned += 1;
+                exact()
+            })?;
+            if row % 50 == 0 {
+                assert!(estimate >= exact()?, "row {row}");
+                let again = reuse(&path, used_bytes(&connection)?, exact)?;
+                assert_eq!(again, estimate, "a repeated plan must not grow");
+            }
+        }
+        assert!(scanned < 60, "{scanned} scans");
+        Ok(())
     }
 }
 

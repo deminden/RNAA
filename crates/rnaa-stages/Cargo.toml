@@ -5,10 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+description = "RNAA analysis stages: transcript import, DESeq2, correlation and modules. This is an internal component of RNAA (https://crates.io/crates/rnaa) and has no stable API."
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 autotests = false
 
 [dependencies]
-rnaa-analysis = { path = "../rnaa-analysis" }
+rnaa-analysis = { workspace = true, features = ["kernels"] }
 rnaa-runtime.workspace = true
 anyhow.workspace = true
 csv.workspace = true
@@ -24,14 +29,14 @@ sha2.workspace = true
 tempfile.workspace = true
 tracing.workspace = true
 
-rnaa-storage = { path = "../rnaa-storage" }
-rnaa-formats = { path = "../rnaa-formats" }
+rnaa-storage.workspace = true
+rnaa-formats.workspace = true
 
 [dev-dependencies]
 rnaa-runtime = { workspace = true, features = ["test-support"] }
 kallistors.workspace = true
 proptest.workspace = true
-rnaa-formats = { path = "../rnaa-formats", features = ["test-support"] }
+rnaa-formats = { workspace = true, features = ["test-support"] }
 
 [[bench]]
 name = "kernels"

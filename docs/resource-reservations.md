@@ -64,7 +64,8 @@ uses `statvfs` available blocks, respecting filesystem availability to the calle
 ## Ownership and recovery
 
 `catalog.lock` serializes catalog initialization, WAL selection, admission, resize,
-release and recovery. SQLite commits with full synchronization. Each admitted row
+release and recovery. SQLite commits without waiting for the disk, since a
+reservation means nothing once the host stops. Each admitted row
 also has its own UUID-named, empty owner lock file, held exclusively by the guard.
 The descriptor binds that file's device and inode. Project/run input or scientific
 catalogs are not changed by resource admission.
@@ -82,7 +83,10 @@ pre-exec fork keeps capacity held until its last reference closes. Default
 close-on-exec behavior remains in place for descriptors not explicitly passed.
 
 Missing, replaced, aliased or symlinked ownership evidence is held as an error;
-absence does not establish an owner's death. Changed descriptors and unsupported
+absence does not establish an owner's death. The exception is a reservation admitted
+in an earlier boot of the host. Its owner cannot have survived the restart, so the row
+is retired even if a power loss separated it from its lock file. A lock that is still
+held keeps its reservation in every case. Changed descriptors and unsupported
 catalog schemas also fail explicitly. An ordinary owner that never exported its
 description can still retire its own unchanged record even if the pathname was
 removed/replaced; it does not unlink a substituted file. Exported owners retain
@@ -237,15 +241,13 @@ The engine claim includes a 64 KiB compressed output buffer per mate.
 Each file write drains through the disk admission check. Final flush
 errors prevent publication and preserve their typed resource condition.
 
-The estimate covers vector capacity, original and trimmed batch buffers,
-record offsets, result pieces, position arrays, merger state, report
-serialization, decoder and writer buffers, and stacks. A consumed oversized
-refill can return decoder scratch memory to the pool while trimming continues.
-If a late record needs more memory, the wider batch window can drain to one
-batch. Before waiting for growth, preprocessing returns the drained batch
-allowance and any scratch from refills already consumed by the engine. It
-keeps the live batches, retained sequence and quality buffers, and
-compressed-output disk promise reserved.
+The estimate covers the input blocks between threads, one batch in all its
+forms, per-cycle statistics and report curves, the reads held for adapter
+detection, decoder and writer buffers, and stacks. The claim grows before a
+record that exceeds it is passed on. While it waits for memory, preprocessing
+lends its idle CPU threads. If growth is refused, it releases the claim,
+reserves the observed shape and reads the input once more.
+[Trimming engine](fastq-preparation.md#trimming-engine)
 The reader enforces the admitted decoded bytes, record count, and record
 sizes. The report and
 manifest share a checked metadata byte cap. Current trimming defaults

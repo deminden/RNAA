@@ -159,6 +159,8 @@ pub fn normalize_url(url: &str) -> String {
 /// Write a replacement on a fresh inode and publish it only after success.
 /// Existing hardlinks continue to reference the previous immutable contents.
 /// Check cancellation before staging and immediately before atomic replacement.
+/// A power loss leaves the old or the new contents. Sealing a generation makes
+/// its files durable, so publishing each of them only orders its writes.
 pub fn publish_file<T>(
     path: &Path,
     writer: impl FnOnce(&mut tempfile::NamedTempFile) -> Result<T>,
@@ -172,13 +174,13 @@ pub fn publish_file<T>(
     let mut staged = tempfile::NamedTempFile::new_in(parent)
         .with_context(|| format!("failed to stage {}", path.display()))?;
     let output = writer(&mut staged)?;
-    staged.as_file().sync_all()?;
+    crate::filesystem::sync_ordered(staged.as_file())?;
     fence.check_now()?;
     staged
         .persist(path)
         .with_context(|| format!("failed to publish {}", path.display()))?;
     #[cfg(unix)]
-    File::open(parent)?.sync_all()?;
+    crate::filesystem::sync_ordered(&File::open(parent)?)?;
     Ok(output)
 }
 

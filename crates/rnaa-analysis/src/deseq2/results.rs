@@ -129,5 +129,5 @@ pub fn shrink(
         row.log2_fold_change = mean.is_finite().then_some(mean);
         row.lfc_se = sd.is_finite().then_some(sd);
     }
-    Ok(fit.warnings)
+    Ok(fit.warnings.iter().map(ToString::to_string).collect())
 }

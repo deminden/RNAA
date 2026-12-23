@@ -20,11 +20,11 @@ anyhow.workspace = true
 clap = { workspace = true, default-features = true, features = ["env"] }
 flate2.workspace = true
 kallistors.workspace = true
-rnaa-formats = { path = "../crates/rnaa-formats" }
-rnaa-storage = { path = "../crates/rnaa-storage" }
-rnaa-ingest = { path = "../crates/rnaa-ingest" }
+rnaa-formats.workspace = true
+rnaa-storage.workspace = true
+rnaa-ingest.workspace = true
 rnaa-runtime.workspace = true
-rnaa-stages = { path = "../crates/rnaa-stages" }
+rnaa-stages.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

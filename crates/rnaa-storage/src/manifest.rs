@@ -13,6 +13,7 @@ use sha2::Digest;
 pub use sha2::Sha256;
 mod archive_reference;
 pub(crate) mod digest_cache;
+pub mod digest_store;
 #[cfg(target_os = "macos")]
 mod hfs_write;
 #[cfg(any(target_os = "linux", target_os = "macos"))]

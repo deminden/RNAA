@@ -119,6 +119,10 @@ the numeric-design extreme outlier's log2 fold change by 0.00669. The
 regenerated synthetic and airway results had no adjusted p-value threshold
 crossings at 0.05 or 0.10 among comparable results.
 
+RNAA 0.6.0 uses rsdeseq2 0.9.3 with the same references and tolerances, and
+the reference tests pass on macOS ARM64. Moving from 0.9.1 to 0.9.3 left every
+exported table of four benchmark cohorts byte-identical.
+
 RNAA fits with the scheduler's CPU budget. VST is the supported transform.
 Additional offset formulas and near-singular designs require separate
 qualification. [Module policies](../../docs/module-enrichment.md)

@@ -160,45 +160,6 @@ fn a_second_reader_keeps_its_reservation_through_a_live_growth_handoff() -> Resu
 }
 
 #[test]
-fn negotiated_memory_uses_current_limits_and_replans_after_waiting() -> Result<()> {
-    let (root, pool) = temp_pool()?;
-    let held = std::sync::Mutex::new(Some(reserve(
-        &pool,
-        limits(1, 90),
-        "blocker",
-        request(0, 80),
-    )?));
-    let saw_wait = AtomicBool::new(false);
-    let probe = || {
-        if saw_wait.load(Ordering::Relaxed) {
-            drop(held.lock().unwrap().take());
-        }
-        Ok(())
-    };
-    let choose = |available| match available {
-        10 => {
-            saw_wait.store(true, Ordering::Relaxed);
-            40
-        }
-        100 => 75,
-        _ => panic!("unexpected available memory: {available}"),
-    };
-    let reservation = pool.reserve_one(
-        limits(1, 100),
-        owner(root.path(), "adaptive"),
-        request(1, 40),
-        Duration::from_secs(2),
-        &crate::Fence::unthrottled(&probe),
-        Some(&choose),
-    )?;
-    assert!(saw_wait.into_inner());
-    assert!(held.into_inner().unwrap().is_none());
-    assert_eq!(reservation.snapshot().requested, request(1, 75));
-    assert_eq!(pool.snapshot()?.memory_bytes, 75);
-    Ok(())
-}
-
-#[test]
 fn cpu_memory_and_disk_are_admitted_atomically_across_pool_handles() -> Result<()> {
     let (root, pool) = temp_pool()?;
     let second = ResourcePool::open(root.path())?;
@@ -592,6 +553,56 @@ fn catalog_failures_roll_back_and_unknown_or_missing_owner_proof_is_held() -> Re
             .execute("UPDATE pool_schema SET version=2", [])?;
     }
     assert!(ResourcePool::open(root.path()).is_err());
+    Ok(())
+}
+
+#[test]
+fn claims_from_an_earlier_boot_never_block_the_pool() -> Result<()> {
+    assert!(!platform::boot_session().is_empty());
+    // A power loss can keep a record without its lock file or with another
+    // file at that path. It can also keep both, or only the lock file.
+    for lost in ["missing", "replaced", "intact"] {
+        let (root, pool) = temp_pool()?;
+        let held = reserve(&pool, limits(2, 100), "before", request(2, 100))?;
+        let path = pool.owner_path(&held.snapshot().reservation_id)?;
+        let mut descriptor = held.snapshot().clone();
+        assert_eq!(descriptor.boot_session, platform::boot_session());
+        descriptor.boot_session = "earlier".into();
+        pool.catalog()?.connection.execute(
+            "UPDATE reservations SET descriptor_json=?1",
+            [serde_json::to_string(&descriptor)?],
+        )?;
+        // The restart closes the owner's lock without running its release.
+        let mut held = std::mem::ManuallyDrop::new(held);
+        drop(held.owner_file.take());
+        if lost != "intact" {
+            fs::remove_file(&path)?;
+        }
+        if lost == "replaced" {
+            fs::write(&path, "another file")?;
+        }
+        let next = reserve(&pool, limits(2, 100), "after", request(2, 100))?;
+        assert_eq!(pool.snapshot()?.reservations, [next.snapshot().clone()]);
+        assert_eq!(path.exists(), lost == "replaced", "{lost}");
+        drop((next, root));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_live_lock_outranks_a_different_boot_identity() -> Result<()> {
+    let (root, pool) = temp_pool()?;
+    let held = reserve(&pool, limits(1, 100), "live", request(1, 100))?;
+    let mut descriptor = held.snapshot().clone();
+    descriptor.boot_session = "another host".into();
+    pool.catalog()?.connection.execute(
+        "UPDATE reservations SET descriptor_json=?1",
+        [serde_json::to_string(&descriptor)?],
+    )?;
+    waiting(
+        pool.try_reserve(limits(1, 100), owner(root.path(), "other"), request(1, 100))?,
+        "CPU",
+    );
     Ok(())
 }
 

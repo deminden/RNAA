@@ -100,10 +100,11 @@ impl FastqInputs {
     pub(super) fn open<'a>(
         &'a self,
         index: usize,
+        parallel_gzip: bool,
         fence: &'a Fence<'a>,
     ) -> Result<(&'a Path, reader::Decoded<VerifiedArtifactReader<'a>>)> {
         let witness = &self.witnesses[index];
-        let reader = reader::Decoded::open(witness.reader_checked(fence)?)?;
+        let reader = reader::Decoded::open(witness.reader_checked(fence)?, parallel_gzip)?;
         Ok((Path::new(&witness.path), reader))
     }
 
@@ -193,7 +194,7 @@ pub(super) fn scan_with<'a>(
 ) -> Result<()> {
     let mut open = |index| {
         let (path, reader) = source(index)?;
-        Ok::<_, anyhow::Error>((path, reader::Decoded::open(reader)?))
+        Ok::<_, anyhow::Error>((path, reader::Decoded::open(reader, false)?))
     };
     let mut summary = FastqSummary {
         lanes: layout.lanes.len(),

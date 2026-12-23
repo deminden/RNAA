@@ -8,9 +8,9 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
-use fasterp::{NativeBatchWindow, NativeProcessOptions, version as fasterp_version};
 use rnaa_storage::Fence;
 use rnaa_storage::config::ProjectConfig;
+use rnaa_storage::engines::FASTERP;
 use rnaa_storage::fingerprint::{InputIdentity, StageRequest};
 use rnaa_storage::generations::Generation;
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
@@ -27,6 +27,10 @@ pub struct PreprocessOutput {
     pub tool_version: String,
     pub passed_reads: usize,
 }
+
+/// Version 5 runs fasterp's fastp-compatible engine, which finds and trims
+/// adapters in single-end reads.
+const ALGORITHM_VERSION: u32 = 5;
 
 pub type PreprocessRequest<'a> = StageRequest<PreprocessSettings<'a>>;
 
@@ -45,7 +49,7 @@ pub fn request_from_inputs<'a>(
 ) -> PreprocessRequest<'a> {
     StageRequest::new(
         "preprocess",
-        4,
+        ALGORITHM_VERSION,
         PreprocessSettings {
             layout: run.library_layout,
             strict: config.quant.preprocess_strict,
@@ -54,7 +58,7 @@ pub fn request_from_inputs<'a>(
         },
     )
     .with_engines(BTreeMap::from([
-        ("fasterp".into(), fasterp_version()),
+        ("fasterp".into(), FASTERP.into()),
         (
             "dependency_lock".into(),
             rnaa_storage::engines::DEPENDENCY_LOCK_SHA256.into(),
@@ -67,15 +71,15 @@ pub fn request_from_inputs<'a>(
 struct ProcessingParameters {
     algorithm_version: u32,
     layout: LibraryLayout,
-    engine_version: String,
+    engine_version: &'static str,
     dependency_lock: &'static str,
 }
 
 fn scientific_parameters(run: &RunRecord) -> ProcessingParameters {
     ProcessingParameters {
-        algorithm_version: 4,
+        algorithm_version: ALGORITHM_VERSION,
         layout: run.library_layout,
-        engine_version: fasterp_version(),
+        engine_version: FASTERP,
         dependency_lock: rnaa_storage::engines::DEPENDENCY_LOCK_SHA256,
     }
 }
@@ -195,7 +199,7 @@ fn finish_output(
     metadata_remaining: Option<&mut u64>,
     fence: &Fence<'_>,
 ) -> Result<PreprocessOutput> {
-    let tool_version = fasterp_version();
+    let tool_version = FASTERP.to_owned();
     manifest
         .tool_versions
         .insert("fasterp".into(), tool_version.clone());

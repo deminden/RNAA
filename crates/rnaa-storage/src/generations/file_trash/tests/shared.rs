@@ -67,7 +67,7 @@ fn retained_view_retries_the_same_intent_after_a_failed_association_commit() -> 
     assert!(
         matches!(error.downcast_ref::<rusqlite::Error>(),
             Some(rusqlite::Error::SqliteFailure(failure, _))
-                if failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER),
+                if failure.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER),
         "{error:#}"
     );
     let (path, digest): (String, String) = db.read(|conn| {

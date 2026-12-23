@@ -1,15 +1,20 @@
 # Preparing an RNAA release
 
-RNAA 0.5.0 publishes source and platform archives through GitHub Actions.
+RNAA 0.6.0 publishes source and platform archives through GitHub Actions.
 Publication requires successful CI for the exact commit on `main` and Denis
 Demin's approval to push the version tag.
 [Release archive](https://github.com/deminden/RNAA/releases)
 
 ## Upgrade from an earlier release
 
-0.5.0 opens project catalogs with the RNAP format at version 2 and shared
+0.5.0 and later open project catalogs with the RNAP format at version 2 and shared
 stores at schema 6. Start a fresh project and, if using shared storage, a
-fresh shared store. Use the producing release to export any results you
+fresh shared store when upgrading from 0.4.x or earlier. A 0.5.0 project opens
+in 0.6.0. Run `rnaa quant` or `rnaa run` there first, with the original FASTQ
+files available. Analysis commands stop with an error until the runs are
+quantified again with the new engines.
+
+For older projects, use the producing release to export any results you
 need to keep. Recreate the project configuration and enter the same inputs
 and model settings to regenerate current results. Keep the older catalog,
 payloads and executable together until you have verified the new outputs.
@@ -42,14 +47,12 @@ mandatory root checks before every commit and every push.
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
-cargo test --manifest-path vendor/fasterp/Cargo.toml --lib --test compatibility_v140 --locked
-cargo check --manifest-path vendor/fasterp/Cargo.toml --lib --target wasm32-unknown-unknown --no-default-features --features wasm --locked
 python3 -B -m unittest discover -s scripts/tests
 mkdir -p target/release-evidence
 python3 scripts/check_dependencies.py --write-report target/release-evidence/dependency-audit.json
-python3 scripts/package_candidate.py --label 0.5.0
-python3 scripts/verify_candidate.py target/release-candidates/0.5.0 --report target/release-evidence/candidate-install.json
-python3 scripts/release_notes.py 0.5.0 target/release-evidence/release-notes.md
+python3 scripts/package_candidate.py --label 0.6.0
+python3 scripts/verify_candidate.py target/release-candidates/0.6.0 --report target/release-evidence/candidate-install.json
+python3 scripts/release_notes.py 0.6.0 target/release-evidence/release-notes.md
 ```
 
 Use `--allow-dirty` for local review builds from a working tree you have
@@ -78,3 +81,24 @@ checks the tag's version, its ancestry on `main` and the candidate checksums.
 It assembles the platform archives and `SHA256SUMS`, renders notes from the
 matching `CHANGELOG.md` entry and uploads the release. See
 [Linux qualification](linux-support.md) for platform requirements.
+
+## crates.io
+
+The seven workspace crates are published together at the workspace version;
+`bench` is not published. Internal crates are pinned to each other exactly in
+`[workspace.dependencies]`, and the scientific engines (fasterp, kallistors, mincorr,
+rsdeseq2, rsfgsea) are pinned exactly as well. When an engine changes, update
+its pin and `[package.metadata.rnaa.engines]` in `crates/rnaa-storage/Cargo.toml`
+together; the storage build script refuses a lockfile that disagrees.
+
+All dependencies come from crates.io. After the release checks, run:
+
+```sh
+cargo package --workspace --exclude rnaa-bench
+cargo publish --workspace --exclude rnaa-bench --dry-run
+cargo publish --workspace --exclude rnaa-bench
+```
+
+A build of the published
+crates that finds no lockfile records an unlocked dependency digest, so its
+cached scientific results are never mixed with those of locked builds.

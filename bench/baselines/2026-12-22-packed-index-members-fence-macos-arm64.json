@@ -1,0 +1,220 @@
+{
+  "recorded_at": "2026-12-22",
+  "scope": "Interleaved A/B of the worktree with kallistors 0.7.0 and rsdeseq2 0.9.1, before and after the packed index loader, sharded fence counter, catalog queue and gzip member changes. Release profile, median of three, default resources, Apple M5 with 10 logical CPUs. big40k is rnaa-bench reads --genes 40000 --samples 8 --fragments 500000. +pre runs enable preprocessing.",
+  "results": [
+    {
+      "dataset": "yeast",
+      "wall_seconds": {
+        "before": 1.6,
+        "after": 1.53
+      },
+      "peak_rss_mib": {
+        "before": 548,
+        "after": 438
+      },
+      "phase_seconds": {
+        "before": {
+          "quant.em": 0.0,
+          "quant.pseudoalign": 4.31
+        },
+        "after": {
+          "quant.em": 0.0,
+          "quant.pseudoalign": 3.91
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 8
+    },
+    {
+      "dataset": "reads-cohort",
+      "wall_seconds": {
+        "before": 2.32,
+        "after": 2.23
+      },
+      "peak_rss_mib": {
+        "before": 498,
+        "after": 451
+      },
+      "phase_seconds": {
+        "before": {
+          "quant.em": 0.08,
+          "quant.pseudoalign": 4.98
+        },
+        "after": {
+          "quant.em": 0.05,
+          "quant.pseudoalign": 4.88
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 16
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "wall_seconds": {
+        "before": 16.82,
+        "after": 16.33
+      },
+      "peak_rss_mib": {
+        "before": 502,
+        "after": 418
+      },
+      "phase_seconds": {
+        "before": {
+          "quant.em": 0.4,
+          "quant.pseudoalign": 16.96
+        },
+        "after": {
+          "quant.em": 0.37,
+          "quant.pseudoalign": 11.03
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 200
+    },
+    {
+      "dataset": "big40k",
+      "wall_seconds": {
+        "before": 2.93,
+        "after": 2.22
+      },
+      "peak_rss_mib": {
+        "before": 2495,
+        "after": 1013
+      },
+      "phase_seconds": {
+        "before": {
+          "quant.em": 0.53,
+          "quant.pseudoalign": 6.32
+        },
+        "after": {
+          "quant.em": 0.51,
+          "quant.pseudoalign": 4.68
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 8
+    },
+    {
+      "dataset": "reads-large+pre",
+      "wall_seconds": {
+        "before": 19.7,
+        "after": 4.15
+      },
+      "peak_rss_mib": {
+        "before": 312,
+        "after": 306
+      },
+      "phase_seconds": {
+        "before": {
+          "preprocess.fasterp": 18.31,
+          "quant.em": 0.0,
+          "quant.pseudoalign": 1.67
+        },
+        "after": {
+          "preprocess.fasterp": 2.9,
+          "quant.em": 0.0,
+          "quant.pseudoalign": 1.45
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 2
+    },
+    {
+      "dataset": "yeast+pre",
+      "wall_seconds": {
+        "before": 11.5,
+        "after": 3.88
+      },
+      "peak_rss_mib": {
+        "before": 546,
+        "after": 442
+      },
+      "phase_seconds": {
+        "before": {
+          "preprocess.fasterp": 9.11,
+          "quant.em": 0.0,
+          "quant.pseudoalign": 3.69
+        },
+        "after": {
+          "preprocess.fasterp": 1.62,
+          "quant.em": 0.0,
+          "quant.pseudoalign": 3.44
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 8
+    },
+    {
+      "dataset": "matrix",
+      "wall_seconds": {
+        "before": 8.22,
+        "after": 6.73
+      },
+      "peak_rss_mib": {
+        "before": 832,
+        "after": 833
+      },
+      "phase_seconds": {
+        "before": {
+          "de.cohort_qc": 0.03,
+          "de.fit": 3.36,
+          "de.import": 2.6
+        },
+        "after": {
+          "de.cohort_qc": 0.03,
+          "de.fit": 3.3,
+          "de.import": 1.17
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 4
+    },
+    {
+      "dataset": "yeast-de",
+      "wall_seconds": {
+        "before": 0.3,
+        "after": 0.29
+      },
+      "peak_rss_mib": {
+        "before": 38,
+        "after": 38
+      },
+      "phase_seconds": {
+        "before": {
+          "de.cohort_qc": 0.0,
+          "de.fit": 0.01,
+          "de.import": 0.01
+        },
+        "after": {
+          "de.cohort_qc": 0.0,
+          "de.fit": 0.01,
+          "de.import": 0.0
+        }
+      },
+      "outputs_identical": true,
+      "outputs_compared": 4
+    }
+  ],
+  "reservation_sync_probe": {
+    "dataset": "reads-cohort-200",
+    "wall_seconds_with_syncs": [
+      18.56,
+      18.43
+    ],
+    "wall_seconds_without_syncs": [
+      9.98,
+      10.73
+    ],
+    "note": "Throwaway build without the resource catalog and owner-directory syncs. Not adopted."
+  },
+  "trimmed_gzip_bytes": {
+    "reads-large": {
+      "before": 284735416,
+      "after": 261799153
+    },
+    "yeast": {
+      "before": 181026990,
+      "after": 204283995
+    }
+  }
+}

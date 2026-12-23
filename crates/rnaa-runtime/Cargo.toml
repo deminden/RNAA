@@ -5,7 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Execution counters and cooperative cancellation shared by every RNAA crate"
+description = "Execution counters and cooperative cancellation shared by the RNAA crates. This is an internal component of RNAA (https://crates.io/crates/rnaa) and has no stable API."
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [features]
 test-support = []

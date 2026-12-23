@@ -167,7 +167,8 @@ fn preflight_wait_can_release_the_same_groups_idle_index() -> Result<()> {
     let (reference, sequence) = reference(root.path())?;
     let group = group(&reference)?;
     let estimate = estimate(root.path(), &group, &sequence)?;
-    let context = context(root.path(), "owner", 256)?;
+    // The scan claim includes this process's RSS, which other tests raise.
+    let context = context(root.path(), "owner", 8192)?;
     let run = group.acquire(
         &estimate,
         estimate.run_request(root.path()),
@@ -279,7 +280,7 @@ fn admitted_paired_mapping_matches_the_present_engine_and_releases_run_memory() 
     let manifest: serde_json::Value = serde_json::from_slice(&fs::read(resident.manifest_path)?)?;
     assert_eq!(
         manifest["parameters"]["resource_execution"]["estimate"]["model"],
-        "kallistors-streaming-mapping-em-v2"
+        "kallistors-streaming-mapping-em-v3"
     );
     assert_eq!(group.stats().successful_loads, 1);
     assert_eq!(

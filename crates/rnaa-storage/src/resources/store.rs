@@ -1,13 +1,48 @@
-use super::{AdmissionWait, OwnerFileIdentity, PoolSnapshot, ReservationSnapshot, files};
+use super::{AdmissionWait, OwnerFileIdentity, PoolSnapshot, ReservationSnapshot, files, platform};
 use crate::db::{Connection, PooledConnection};
+use crate::error::{Condition, condition};
 use anyhow::{Context, Result, bail};
 use rusqlite::OptionalExtension;
 use std::{
     fs::{self, File},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Condvar, Mutex, PoisonError},
     time::Duration,
 };
+
+/// Threads of this process that share a catalog wait here and wake in turn.
+/// The file lock behind it still excludes other processes, but it can only be
+/// polled, and sleeping workers would leave the catalog idle between turns.
+static BUSY_CATALOGS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static CATALOG_FREED: Condvar = Condvar::new();
+const CATALOG_TIMEOUT: Duration = Duration::from_secs(15);
+
+struct CatalogTurn(PathBuf);
+
+impl CatalogTurn {
+    fn wait(root: &Path) -> Result<Self> {
+        let busy = BUSY_CATALOGS.lock().unwrap_or_else(PoisonError::into_inner);
+        let (mut busy, waited) = CATALOG_FREED
+            .wait_timeout_while(busy, CATALOG_TIMEOUT, |busy| {
+                busy.iter().any(|held| held == root)
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        if waited.timed_out() {
+            bail!("resource catalog is busy; retry");
+        }
+        busy.push(root.to_owned());
+        Ok(Self(root.to_owned()))
+    }
+}
+
+impl Drop for CatalogTurn {
+    fn drop(&mut self) {
+        let mut busy = BUSY_CATALOGS.lock().unwrap_or_else(PoisonError::into_inner);
+        busy.retain(|held| *held != self.0);
+        drop(busy);
+        CATALOG_FREED.notify_all();
+    }
+}
 
 #[derive(Clone)]
 pub struct ResourcePool {
@@ -24,11 +59,14 @@ impl std::fmt::Debug for ResourcePool {
 }
 pub(super) struct Catalog {
     pub connection: PooledConnection,
+    // Fields drop in order: release the file lock before the next thread's turn.
     _guard: File,
+    _turn: CatalogTurn,
 }
 struct Reclaimed {
     path: PathBuf,
-    file: File,
+    // Absent for a claim from an earlier boot whose lock file was lost.
+    file: Option<File>,
     identity: OwnerFileIdentity,
 }
 impl ResourcePool {
@@ -74,6 +112,7 @@ impl ResourcePool {
     }
 
     fn lock_catalog(&self) -> Result<Catalog> {
+        let turn = CatalogTurn::wait(&self.root)?;
         let guard = files::exclusive(&self.root.join("catalog.lock"))?;
         let path = self.root.join("reservations.sqlite");
         if let Ok(metadata) = path.symlink_metadata()
@@ -85,6 +124,7 @@ impl ResourcePool {
         Ok(Catalog {
             connection,
             _guard: guard,
+            _turn: turn,
         })
     }
 
@@ -142,11 +182,24 @@ impl ResourcePool {
         for row in rows {
             let id = &row.reservation_id;
             let path = self.owner_path(id)?;
-            match files::try_owner(&path, row.owner_file_identity).with_context(|| {
-                format!(
-                    "cannot establish ownership of resource reservation {id}; its record is held"
-                )
-            })? {
+            let owner = match files::try_owner(&path, row.owner_file_identity) {
+                Ok(Some(file)) => Some(Some(file)),
+                Ok(None) => None,
+                // Claims are not flushed to disk, so a power loss can separate
+                // a record from its lock file. The restart ended its owner.
+                Err(error)
+                    if row.predates(platform::boot_session())
+                        && condition(&error) == Some(Condition::InputChanged) =>
+                {
+                    Some(None)
+                }
+                Err(error) => {
+                    return Err(error.context(format!(
+                        "cannot establish ownership of resource reservation {id}; its record is held"
+                    )));
+                }
+            };
+            match owner {
                 Some(file) => {
                     connection
                         .execute_cached("DELETE FROM reservations WHERE reservation_id=?1", [id])?;
@@ -165,6 +218,10 @@ impl ResourcePool {
     }
     fn clean_reclaimed(&self, reclaimed: Vec<Reclaimed>) {
         for row in reclaimed {
+            // Leave a file that is not the recorded one for explicit recovery.
+            if row.file.is_none() {
+                continue;
+            }
             drop(row.file);
             if let Err(error) = files::remove_owner(&row.path, row.identity) {
                 tracing::warn!(path=%row.path.display(),%error,"retired resource lock file remains for maintenance");
@@ -218,8 +275,11 @@ fn catalog_version(connection: &Connection) -> Result<Option<i64>> {
 fn open_catalog(path: &Path) -> Result<Connection> {
     let connection = Connection::open(path)?;
     connection.busy_timeout(Duration::from_secs(15))?;
+    // Reservations mean nothing after the host stops, so commits do not wait
+    // for the disk. NORMAL keeps the WAL catalog consistent through a power
+    // loss and can only lose its latest commits.
     connection.execute_batch(
-        "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;",
+        "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;",
     )?;
     let transaction = connection.begin(rusqlite::TransactionBehavior::Deferred)?;
     transaction.execute_batch("CREATE TABLE IF NOT EXISTS pool_schema(singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL);")?;

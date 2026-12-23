@@ -1,7 +1,9 @@
-//! Structural payload estimates and capped metadata writes for native defaults.
-use crate::fastq::{FastqInputs, FastqSummary};
+//! Memory and disk estimates of a streamed run, and capped metadata writes.
+use super::native::engine::{
+    BATCH_BYTES, BLOCK_BYTES, BLOCKS_PER_MATE, SAMPLE_BASES, SAMPLE_READS, Settings,
+};
+use crate::fastq::{FastqInputs, FastqSummary, MemberWriter, grow_bound};
 use anyhow::{Context, Result};
-use fasterp::NativeProcessOptions;
 use rnaa_storage::{
     Fence, ManifestArtifact,
     error::{Condition, condition},
@@ -10,9 +12,83 @@ use rnaa_storage::{
 use std::path::Path;
 const MIB: u64 = 1024 * 1024;
 const GZIP_EXPANSION_DENOMINATOR: u128 = 4;
-pub(super) const MIN_NORMALIZED_RECORD_BYTES: u64 = 8;
-pub(super) const BATCH_BYTES_PER_INPUT_BYTE: u64 = 8;
+const MIN_NORMALIZED_RECORD_BYTES: u64 = 8;
 pub(super) const COMPRESSED_OUTPUT_BUFFER_BYTES: usize = 64 * 1024;
+
+/// What the engine holds besides data that grows with its input: decoders,
+/// fixed tables, summary statistics and allocator slack.
+const ENGINE_BYTES: u64 = 40 * MIB;
+/// A batch is held as input text with record offsets, as trimmed columns per
+/// chunk and joined, and as text again. fasterp keeps spare buffers.
+const BATCH_COPIES: u64 = 10;
+/// Per-cycle counters of one statistics block, including vector growth.
+const CYCLE_BYTES: u64 = 2 * 128;
+/// Per-cycle curves while fasterp builds its report, before and after trimming.
+/// Measured at 1440 bytes with reads of a million bases.
+const REPORT_CYCLE_BYTES: u64 = 1600;
+/// The duplicate filter sets two bits of a 1 GiB table per fragment.
+const DUPLICATE_FILTER_BYTES: u64 = 1024 * MIB;
+const DUPLICATE_PAGES_BYTES: u64 = 2 * 16 * 1024;
+
+/// The input seen or admitted so far, as far as memory depends on it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Shape {
+    /// Normalized text of both mates.
+    pub volume: u64,
+    /// Text held for adapter detection in single-end reads.
+    pub sample: u64,
+    pub fragments: u64,
+    pub record: [u64; 2],
+    pub sequence: [u64; 2],
+}
+
+impl Shape {
+    fn zip(self, other: Self, combine: impl Fn(u64, u64) -> u64) -> Self {
+        let both = |a: [u64; 2], b: [u64; 2]| std::array::from_fn(|mate| combine(a[mate], b[mate]));
+        Self {
+            volume: combine(self.volume, other.volume),
+            sample: combine(self.sample, other.sample),
+            fragments: combine(self.fragments, other.fragments),
+            record: both(self.record, other.record),
+            sequence: both(self.sequence, other.sequence),
+        }
+    }
+
+    pub fn max(self, other: Self) -> Self {
+        self.zip(other, u64::max)
+    }
+
+    pub fn min(self, other: Self) -> Self {
+        self.zip(other, u64::min)
+    }
+
+    pub fn covers(self, other: Self) -> bool {
+        self.max(other) == self
+    }
+
+    /// Double each bound that `needed` exceeds.
+    pub fn grown(self, needed: Self, limit: Self) -> Self {
+        let grown = self.zip(needed, |current, needed| {
+            grow_bound(current, needed, u64::MAX)
+        });
+        grown.min(limit).max(needed)
+    }
+
+    /// Note a record that a decoding thread is about to hand over.
+    pub fn observe(&mut self, mate: usize, volume: u64, record: u64, seen: Option<&FastqSummary>) {
+        self.record[mate] = self.record[mate].max(record);
+        let Some(seen) = seen else { return };
+        self.volume = self.volume.max(volume);
+        self.fragments = self.fragments.max(seen.fragments);
+        self.sequence[mate] = self.sequence[mate].max(seen.max_sequence_bytes as u64);
+        if !seen.paired
+            && seen.fragments <= SAMPLE_READS
+            && seen.total_sequence_bytes <= SAMPLE_BASES
+        {
+            self.sample = self.volume;
+        }
+    }
+}
 
 #[derive(Debug, serde::Serialize)]
 pub(super) struct Estimate {
@@ -24,117 +100,62 @@ pub(super) struct Estimate {
     pub model: &'static str,
 }
 impl Estimate {
-    #[cfg(test)]
-    pub fn new(
-        s: &FastqSummary,
-        inputs: &FastqInputs,
-        options: NativeProcessOptions,
-    ) -> Result<Self> {
-        Self::for_stream(
-            s,
-            inputs,
-            options,
-            s.normalized_bytes()?,
-            [s.min_record_bytes; 2],
-            [0, 1].map(|mate| s.max_mate_record(mate)),
-            None,
-        )
-    }
-
-    pub(super) fn for_stream(
-        s: &FastqSummary,
-        inputs: &FastqInputs,
-        options: NativeProcessOptions,
-        normalized_limit: u64,
-        min_records: [u64; 2],
-        decoder_record_bytes: [u64; 2],
-        paused_mate: Option<usize>,
-    ) -> Result<Self> {
-        let mates = if s.paired { 2 } else { 1 };
-        let record_bytes = [0, 1].map(|mate| s.max_mate_record(mate).saturating_add(1));
-        let sequence_bytes = [s.max_mate_length(0), s.max_mate_length(1)];
-        let normalized = s.normalized_per_mate().map(u128::from);
-        let total = u128::from(normalized_limit).min(normalized[..mates].iter().sum());
-        // CRLF may remove four bytes per record. Use the smaller normalized
-        // denominator conservatively; no payload estimate uses compressed size.
-        let min_records = min_records
-            .map(|bytes| u128::from(bytes.saturating_sub(4).max(MIN_NORMALIZED_RECORD_BYTES)));
-        let min_fragment_bytes = min_records[..mates].iter().sum::<u128>();
-        let fragments = u128::from(s.fragments);
-        let batch_records_limit = options.max_batch_records as u128;
-        // A full batch consumes at least the byte target or one minimum-size
-        // fragment for every slot in the record limit.
-        let bytes_for_record_limit = min_fragment_bytes.saturating_mul(batch_records_limit);
-        let min_batch_bytes = (options.batch_bytes as u128).min(bytes_for_record_limit);
-        let batches = total.div_ceil(min_batch_bytes).max(1);
-        let window = if options.threads > 1 {
-            (options.max_in_flight_batches as u128).min(batches)
-        } else {
-            1
+    pub fn new(shape: Shape, inputs: &FastqInputs, settings: Settings) -> Result<Self> {
+        let mates = if inputs.paired() { 2 } else { 1 };
+        let Shape {
+            volume,
+            sample,
+            fragments,
+            record,
+            sequence,
+        } = shape;
+        let sum = |values: [u64; 2]| {
+            values[..mates]
+                .iter()
+                .copied()
+                .map(u128::from)
+                .sum::<u128>()
         };
-        // The producer starts the final record of a batch below the target
-        // byte count. Each mate can cross that target by one record, and a
-        // record-limited batch can be smaller still. Serial keeps one record.
-        // The first mate to reach the byte target closes a parallel batch.
-        // Both mates share its record-count bound, including the final pair.
-        let batch_records = if options.threads > 1 {
-            let largest_minimum = min_records[..mates].iter().copied().max().unwrap();
-            (options.batch_bytes as u128)
-                .div_ceil(largest_minimum)
-                .min(batch_records_limit)
-        } else {
-            1
-        }
-        .min(fragments);
-        let mut batch_bytes = 0_u128;
-        for (&record, &mate_bytes) in record_bytes[..mates].iter().zip(&normalized) {
-            let record = u128::from(record);
-            batch_bytes += (batch_records * record)
-                .min(options.batch_bytes as u128 + record)
-                .min(total.min(mate_bytes));
-        }
-        // Each in-flight batch owns a different interval of the decoded input.
-        // Only the producer's current batch can hold an unmatched first mate.
-        let live_bytes = (window * batch_bytes).min(total);
-        let partial_pair = s.paired && live_bytes % min_fragment_bytes >= min_records[0];
+        let (records, cycles) = (sum(record), sum(sequence));
         let mates = mates as u128;
-        let live_records = (mates * (live_bytes / min_fragment_bytes) + u128::from(partial_pair))
-            .min(mates * (window * batch_records).min(fragments));
-        let payload = if s.paired && options.threads > 1 {
-            // Both mates share one output buffer. Oversized records are
-            // written from the batch they already occupy.
-            let writer_bytes = u128::from(record_bytes[0].max(record_bytes[1]))
-                .min(fasterp::NATIVE_PAIRED_OUTPUT_BUFFER_BYTES as u128)
-                .max(1024);
-            // Include both old and new Vec allocations during growth, offsets,
-            // result pieces and per-batch statistics.
-            3 * (live_bytes + writer_bytes) + live_records * 320 + window * 8192
+        // A batch passes its target by at most one record of each mate.
+        let batch = (BATCH_BYTES as u128 + records + 2).min(u128::from(volume));
+        // Each chunk of a batch counts cycles up to its longest read. The
+        // chunks together hold no more cycles than the batch has bases.
+        let chunks = 4 * settings.threads as u128;
+        let counters = u128::from(CYCLE_BYTES) * ((chunks * cycles).min(batch / 2) + cycles);
+        let curves = u128::from(REPORT_CYCLE_BYTES) * cycles;
+        let blocks = BLOCKS_PER_MATE as u128 * (mates * BLOCK_BYTES as u128 + records + 2);
+        let duplicates = if settings.duplication {
+            (u128::from(fragments) * u128::from(DUPLICATE_PAGES_BYTES))
+                .min(u128::from(DUPLICATE_FILTER_BYTES))
         } else {
-            live_bytes * u128::from(BATCH_BYTES_PER_INPUT_BYTE) + live_records * 256
+            0
         };
-        // Native reports have fixed summary fields. Allow for output paths,
+        // Reports have fixed summary fields. Allow for output paths,
         // execution metadata and pretty encoding of the input witnesses.
         let metadata = u128::from(MIB) + u128::from(inputs.witness_json_bytes()) * 4;
-        // A consumed refill releases large descriptions. Sequence and quality
-        // buffers can retain their previous high-water capacities.
-        let decoder_record_bytes = std::array::from_fn(|mate| {
-            decoder_record_bytes[mate]
-                .max((sequence_bytes[mate] as u64).saturating_mul(2))
-                .saturating_add(1)
-        });
-        // A refill waiting for admission holds its current lines and fixed
-        // input buffers. It has no reallocation or normalized copy in flight.
-        let decoder_memory =
-            crate::fastq::normalizer_memory(s.paired, decoder_record_bytes, sequence_bytes)
-                - paused_mate.map_or(0, |mate| u128::from(decoder_record_bytes[mate]));
-        let memory = payload
-            + metadata * 4
-            + 64 * MIB as u128
-            + decoder_memory
-            + mates * (MIB as u128 + COMPRESSED_OUTPUT_BUFFER_BYTES as u128) // gzip encoder and compressed buffer
-            + (options.threads as u128 + 2) * 2 * MIB as u128;
+        let outputs = u128::from(MemberWriter::memory_bytes(settings.threads))
+            + BLOCK_BYTES as u128
+            + COMPRESSED_OUTPUT_BUFFER_BYTES as u128;
+        let memory = u128::from(ENGINE_BYTES)
+            + u128::from(BATCH_COPIES) * batch
+            + u128::from(sample) * 5 / 4
+            + counters
+            + curves
+            + blocks
+            + duplicates
+            + crate::fastq::normalizer_memory(
+                inputs.paired(),
+                record.map(|bytes| bytes + 1),
+                sequence.map(|bytes| bytes as usize),
+            )
+            + mates * outputs
+            + (settings.threads as u128 + 2) * 2 * u128::from(MIB)
+            + metadata * 4;
         // Reserve for incompressible input and the gzip framing of each mate.
         // Deflate can emit fixed codes and block headers for expanded data.
+        let total = u128::from(volume);
         let read_output = total + total.div_ceil(GZIP_EXPANSION_DENOMINATOR) + mates * 64 * 1024;
         Ok(Self {
             memory_bytes: u64::try_from(memory)
@@ -143,10 +164,31 @@ impl Estimate {
             read_output_bytes: u64::try_from(read_output)?,
             metadata_bytes: u64::try_from(metadata)
                 .context("preprocessing metadata estimate overflows")?,
-            native_threads: options.threads,
-            model: "fasterp-native-streaming-v1",
+            native_threads: settings.threads,
+            model: "fasterp-run-streaming-v1",
         })
     }
+
+    /// Bounds that no input of these sources can pass.
+    pub fn limit(sources: &FastqInputs) -> Shape {
+        let files = sources.inputs().len() as u64;
+        let mates = 1 + u64::from(sources.paired());
+        // Normalization can append one final newline to each lane.
+        let volume = sources.decoded_bytes_upper().saturating_add(files);
+        let record = sources
+            .mate_record_bytes_upper()
+            .map(|bytes| bytes.min(volume));
+        Shape {
+            volume,
+            sample: if sources.paired() { 0 } else { volume },
+            fragments: sources
+                .fragments_upper()
+                .min(volume / (MIN_NORMALIZED_RECORD_BYTES * mates)),
+            record,
+            sequence: record.map(|bytes| (bytes / 2).min(sources.limits.max_line_bytes as u64)),
+        }
+    }
+
     pub fn request(&self, output: &Path, pending_output: u64) -> Result<ResourceRequest> {
         Ok(ResourceRequest::on_disk(
             self.native_threads as u64,

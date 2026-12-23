@@ -407,6 +407,8 @@ impl QuantResources {
                 Self::decoder_record_bytes(inputs, bounds),
                 bounds.max_mate_sequence_bytes,
             )
+            + crate::fastq::parallel_gzip_memory(paired, threads, super::worker_stack_bytes())
+            + index.run_kmer_filter_bytes(threads)
             + index.orientation_memory_bytes()
             + packed
             + ec
@@ -431,7 +433,7 @@ impl QuantResources {
         let output =
             64 * MIB + u128::from(index.transcript_name_bytes) * 12 + targets * 4096 + inventory;
         Ok(Self {
-            model: "kallistors-streaming-mapping-em-v2",
+            model: "kallistors-streaming-mapping-em-v3",
             index_loading_bytes: u64::try_from(index_loading)
                 .context("quant cold index memory estimate overflows")?,
             index_loading_reservation_bytes: u64::try_from(loading_claim)

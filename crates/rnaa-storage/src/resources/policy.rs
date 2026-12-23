@@ -182,28 +182,6 @@ impl ExecutionResources {
             .map_err(|e| ResourceAdmissionError(e).into())
     }
 
-    /// Select a memory size from live headroom while admitting CPU and disk.
-    /// The callback runs under the pool lock and only computes a byte count.
-    /// Each attempt passes the available memory and preserves the request's minimum.
-    pub fn reserve_for_capacity(
-        &self,
-        phase: &str,
-        request: ResourceRequest,
-        fence: &Fence<'_>,
-        choose_memory: &dyn Fn(u64) -> u64,
-    ) -> Result<super::ResourceReservation> {
-        self.pool
-            .reserve_one(
-                self.limits,
-                self.phase_owner(phase),
-                request,
-                self.timeout,
-                fence,
-                Some(choose_memory),
-            )
-            .map_err(|error| ResourceAdmissionError(error).into())
-    }
-
     pub fn reserve_bundle(
         &self,
         phases: Vec<(&str, ResourceRequest)>,

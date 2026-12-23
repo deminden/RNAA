@@ -162,8 +162,9 @@ The standard Statrs API matched its original output on all 2,610 probe
 inputs on both ARM64 platforms after the refactor. The opt-in API matched
 all 2,610 across macOS ARM64, Ubuntu ARM64, and Linux x86-64 under QEMU.
 Statrs passed 786 upstream library tests with the feature enabled and
-built with default features disabled. RNAA now vendors release 0.19.1 with
-this patch while the upstream request is open. Correlation version 10
+built with default features disabled. RNAA 0.6.0 uses the published 0.19.1
+and carries this function itself in `rnaa-analysis` (`portable::beta`)
+while the upstream request is open; it reproduces the patch bit for bit. Correlation version 10
 prepares the beta normalization once per run and shares it across the
 all-pair calculation and both edge-writing passes.
 [Candidate patch](patches/statrs-0.19.1-portable-beta.patch)
@@ -181,8 +182,10 @@ the basis and residuals identical in a standalone probe. The substitution
 in the full x86-64 binary reproduced both ARM64 edge exports exactly.
 [Replay and SVD evidence](../../bench/baselines/2026-11-25-edge-x86-64-replay.json)
 
-RNAA vendors nalgebra 0.35.0 with a sorted dynamic `f64` SVD constructor
-that accepts this operation. Correlation version 11 selects `libm::hypot`
+RNAA 0.6.0 uses the published nalgebra 0.35.0 and carries a sorted dynamic
+`f64` SVD that accepts this operation in `rnaa-analysis` (`portable::svd`),
+adapted from nalgebra's own routine; with the platform `hypot` it equals
+nalgebra's `SVD::new` bit for bit. Correlation version 11 selects `libm::hypot`
 for residualization and design rank. Other nalgebra consumers use the
 original constructor. All six residualized exports match across the three
 tested platforms. [Patch](patches/nalgebra-0.35.0-portable-svd.patch)
@@ -190,30 +193,13 @@ tested platforms. [Patch](patches/nalgebra-0.35.0-portable-svd.patch)
 
 ## fasterp
 
-1. An output API equivalent to `preprocess_to(reads, write1: impl Write + Send,
-   write2: Option<impl Write + Send>, options) -> Result<Report>`. RNAA would
-   send trimmed records through a bounded stream to quantification and add a
-   compressed writer when retention calls for stored reads. The current path
-   API already selects gzip from the output extension. Fresh RNAA producer
-   generations use that option. See [ADR 0019](0019-gzip-trimmed-reads.md).
-2. The vendored fasterp exposes `process_readers_with_options` for
-   caller-owned `BufRead + Send` streams. RNAA validates and concatenates
-   lanes as fasterp consumes them. The existing native worker window, trimming
-   configuration and gzip output paths also serve the new API.
-   `process_readers_with_window` lets the producer drain earlier batches
-   while it retains its current batch and open input. RNAA retries growth
-   of the same reservation with one live batch. If growth is refused, RNAA
-   can restart in a compact window with an admitted prefix. An upstream reader API with
-   bounded batch backpressure would let RNAA drop this vendor patch.
-   The vendored native path accepts gzip sinks so RNAA can reserve disk
-   before each encoded write. The size of the decoded input still guides
-   memory admission.
-3. A batch input API such as `process_batches_with_options(batches: impl
-   Iterator<Item = Result<FastqBatch>> + Send, outputs, options) ->
-   Result<NativeProcessResult>` would let RNAA pass normalized records and
-   their offsets directly into the existing worker window. A batch can contain
-   one mate or a validated pair and carries its decoded byte count. RNAA would
-   check line and record limits, ordered mate IDs, and admission before handing
-   off each batch. The vendored parallel reader now applies record limits
-   in its batch parser. Direct batch input would also let it use the offsets
-   RNAA has already checked.
+RNAA uses the unmodified crates.io release through `fasterp::Run`.
+[Preprocessing engine](0067-use-the-fasterp-library-api.md)
+
+1. **Optional C zlib**. fasterp requires flate2's `zlib` backend on macOS and
+   `zlib-ng` on other native targets, even without its default features. A
+   default feature for these backends would let RNAA choose its own.
+2. **`native` without remote inputs**. The `native` feature adds the AWS and
+   HTTP clients to its gzip encoder and file support. A separate `remote`
+   feature would make that encoder available without them. RNAA does not
+   enable `native`.

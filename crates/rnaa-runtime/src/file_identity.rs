@@ -60,6 +60,14 @@ impl FileIdentity {
         Duration::new(seconds.max(0) as u64, nanos.clamp(0, 999_999_999) as u32)
     }
 
+    pub fn len(&self) -> u64 {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     pub fn has_subsecond_times(&self) -> bool {
         self.mtime.1 != 0 || self.ctime.1 != 0
     }

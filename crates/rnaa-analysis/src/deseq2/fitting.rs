@@ -71,13 +71,15 @@ pub fn fit_formula(
         RunOutput::Replacement(output) => {
             let (mut fit, results, plan) = output.into_merged_fit()?;
             let mut replacement = Replacement::default();
-            if plan.requires_refit() {
-                // Preserve original distances for the low-count heuristic.
-                fit.max_cooks = Some(plan.post_refit_max_cooks);
-                replacement = Replacement {
-                    refitted_genes: plan.refit_rows.len(),
-                    new_all_zero_rows: plan.new_all_zero_rows,
-                };
+            if plan.has_replaceable_samples() {
+                // Replacement can leave genes with only zero counts even when
+                // no other gene needs a refit.
+                if plan.requires_refit() {
+                    // Preserve original distances for the low-count heuristic.
+                    fit.max_cooks = Some(plan.post_refit_max_cooks);
+                    replacement.refitted_genes = plan.refit_rows.len();
+                }
+                replacement.new_all_zero_rows = plan.new_all_zero_rows;
             }
             (fit, results, replacement)
         }
@@ -119,4 +121,54 @@ fn replacement_options(contract: &DesignContract) -> Result<Option<CooksReplacem
     }
     Ok(default_cooks_cutoff(contract.samples.len(), contract.rank)?
         .map(CooksReplacementOptions::new))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::design::{DesignFit, PreparedDesign};
+    use rnaa_runtime::Fence;
+
+    #[test]
+    fn a_gene_zeroed_by_replacement_is_recorded_without_a_refit() -> Result<()> {
+        const SAMPLES: usize = 16;
+        const GENES: usize = 200;
+        let rows = (0..SAMPLES)
+            .map(|i| vec![if i < SAMPLES / 2 { "A" } else { "B" }.to_owned()])
+            .collect::<Vec<_>>();
+        let ids = (0..SAMPLES).map(|i| format!("S{i}")).collect::<Vec<_>>();
+        let contract = PreparedDesign::prepare(
+            &["condition".into()],
+            &rows,
+            &ids,
+            "~ condition",
+            &Default::default(),
+            DesignFit::DifferentialExpression(&[]),
+            &Fence::never(),
+        )?
+        .contract;
+        // Ordinary genes vary mildly, so none of them has an outlier. The
+        // last gene has one count, which replacement turns into zero.
+        let counts = |last: u32| {
+            let mut counts = (0..(GENES - 1) * SAMPLES)
+                .map(|cell| {
+                    let (gene, sample) = (cell / SAMPLES, cell % SAMPLES);
+                    let noise = (gene * 31 + sample * 17 + gene * sample * 7) % 23;
+                    (100 + 3 * gene + noise * (4 + gene % 5)) as u32
+                })
+                .collect::<Vec<_>>();
+            counts.extend([0; SAMPLES]);
+            counts[(GENES - 1) * SAMPLES + 3] = last;
+            CountMatrix::from_row_major_u32(GENES, SAMPLES, counts)
+        };
+        let builder =
+            DeseqBuilder::new().try_model_frame(contract.model_frame_checked(&Fence::never())?)?;
+        let fit = fit_formula(&builder, &counts(5000)?, &contract, None)?;
+        assert_eq!(fit.replacement.refitted_genes, 0);
+        assert_eq!(fit.replacement.new_all_zero_rows, [GENES - 1]);
+        assert!(fit.model.all_zero[GENES - 1]);
+        let fit = fit_formula(&builder, &counts(0)?, &contract, None)?;
+        assert!(fit.replacement.new_all_zero_rows.is_empty());
+        Ok(())
+    }
 }

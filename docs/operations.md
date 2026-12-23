@@ -6,10 +6,11 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.8.0, kallistors 0.6.4, mincorr 0.4.0,
-rsfgsea 0.4.0 and fasterp 0.4.0+rnaa.1. Download release binaries for macOS
-ARM64 or Linux x86-64/ARM64 from GitHub. Use the producing release to
-export earlier projects, then create a fresh 0.5.0 project.
+The current source uses rsdeseq2 0.9.3, kallistors 0.7.1, mincorr 0.4.0,
+rsfgsea 0.4.0 and fasterp 0.4.0. Download release binaries for macOS
+ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
+0.5.0 open in 0.6.0 and need `rnaa quant` first. Export older projects with their producing release, then
+create a fresh one.
 [Downloads](https://github.com/deminden/RNAA/releases) ·
 [Changelog](../CHANGELOG.md) · [Upgrade guide](releasing.md#upgrade-from-an-earlier-release) ·
 [Offline installation example](../examples/README.md)
@@ -53,7 +54,6 @@ on macOS and Linux ARM64.
 
 - shared blobs, unreachable project generations and count-backed FASTQ/SRA inputs support preview, trash, restore and expired purge
 - selected single-file `.sra` sources use an [owned extraction fallback](sra-extraction.md) with separately installed xsra; CLI real-data and broader platform/scale qualification remain open
-- vendored `fasterp` remains patched for workspace quality gates
 
 ## Requirements
 
@@ -225,7 +225,9 @@ When preprocessing is enabled, RNAA can prune FASTQ inputs after a successful qu
 Scheduling is budget-first:
 
 - `--worker-budget N` sets the total CPU budget RNAA may spend on preprocessing and quantification
-- `fasterp` is capped at 16 threads per run
+- `fasterp` defaults to three threads per run and is capped at 16. RNAA derives
+  the number of parallel preprocessing runs from the CPU budget. Set
+  `--preprocess-threads` or `quant.preprocess_threads` to change it
 - kallistors defaults to two threads per run. RNAA derives the parallel run
   count from the CPU budget and thread cap. Set `--threads` or `quant.threads`
   to tune it for a different workload.
@@ -667,8 +669,8 @@ its producer and a committed quantification consumer of the exact bytes. The ori
 seal remains unchanged. Verification accepts the authorized absence while requiring
 all remaining files to match; reports and manifests cannot be pruned this way.
 
-Earlier catalogs require their producing release. Create a fresh project to rerun
-the workflow on 0.5.0. Run normalization or DE before using the default correlation
+Catalogs from before 0.5.0 require their producing release. Create a fresh project
+to rerun the workflow on 0.6.0. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -711,12 +713,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-The workspace maintains a vendored `fasterp` integration for bounded workers and
-input decoding, current dependency APIs and the documented quality gates.
-
-Direct dependency versions were checked against stable crates.io releases on 2026-11-23,
-including the vendored preprocessing library's optional and development dependencies.
-See the [dependency audit](../validation/dependencies/2026-12-02-0.5.0.json).
+Direct dependency versions were checked against stable crates.io releases on 2026-12-23.
+See the [dependency audit](../validation/dependencies/2026-12-23-0.6.0.json).
 Run it again with Python 3.11+:
 
 ```sh
@@ -724,20 +722,21 @@ python3 scripts/check_dependencies.py
 ```
 
 The audit checks both version requirements and resolved lockfile versions. Update
-the root and vendor lockfiles with `cargo update` and
-`cargo update --manifest-path vendor/fasterp/Cargo.toml`, then run the full checks.
+the lockfile with `cargo update`, then run the full checks.
 Upstream requirements can retain older transitive versions: `crypto-common 0.1.7`,
 for example, requires `generic-array =0.14.7`. These are not forced across incompatible
-constraints. Dependabot is configured to propose weekly Cargo updates for both roots.
+constraints. Dependabot is configured to propose weekly Cargo updates.
 
-`mincorr` is pinned to the commit tagged `v0.4.0`. The workspace uses its
-MIT-licensed library with the standalone command-line feature disabled.
+`mincorr` comes from its crates.io 0.4.0 release, published from the commit
+tagged `v0.4.0`. The workspace uses its MIT-licensed library with the standalone
+command-line feature disabled.
 [mincorr 0.4.0 source](https://github.com/deminden/min-rust-corr/commit/766f8d414e197d307f5039c500997ce39bd29e98)
 Engine versions are generated from Cargo.lock at build time. Scientific cache
 requests include its digest, so dependency changes conservatively require fresh
 quantification and analysis rather than reusing outputs from an older build.
-See [vendor/fasterp/RNAA_PATCHES.md](../vendor/fasterp/RNAA_PATCHES.md) for local changes
-and vendor verification instructions.
+fasterp selects the system zlib on macOS and zlib-ng on Linux for every gzip
+decoder in the executable. Compressed bytes from RNAA's other gzip outputs can
+therefore differ between platforms. Their decoded contents do not.
 
 ## License
 
@@ -751,6 +750,11 @@ between processes and the locks must be honoured by every client, which NFS,
 SMB, sshfs and most cluster filesystems (Lustre, GPFS, BeeGFS, CephFS) do not
 guarantee. `rnaa init` warns and `rnaa doctor` reports a `filesystem` check
 when the project is on such a filesystem.
+
+`digests.sqlite` keeps checksums of large files between commands. It is a
+cache and can be deleted while no command is running. RNAA then reads the
+files again. Run `rnaa lineage --verify` to check stored bytes regardless of
+the cache.
 
 Supported layout on a cluster: keep the project directory (catalog, logs) and
 `resources.pool_root` on node-local disk, and run all commands for one project

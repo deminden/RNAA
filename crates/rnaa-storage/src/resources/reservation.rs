@@ -78,7 +78,6 @@ impl ResourceReservation {
         }
         drop(self.owner_file.take());
         super::files::remove_owner(&path, self.snapshot.owner_file_identity)?;
-        File::open(path.parent().unwrap())?.sync_all()?;
         Ok(())
     }
 }

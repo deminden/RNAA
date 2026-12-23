@@ -14,8 +14,8 @@ fn upgraded_engine_cannot_reuse_prior_preprocessing_identity() -> anyhow::Result
     let run = single_run("test");
     let config = ProjectConfig::default();
     let current = request_from_inputs(&run, &[], &config);
-    assert_eq!(current.engines["fasterp"], "0.4.0+rnaa.1");
-    for previous in ["0.2.1", "0.2.1+git.dcca6ad25e23"] {
+    assert_eq!(current.engines["fasterp"], "0.4.0");
+    for previous in ["0.2.1", "0.4.0+rnaa.2"] {
         let mut old = current.clone();
         old.engines.insert("fasterp".into(), previous.into());
         assert_ne!(
@@ -25,7 +25,7 @@ fn upgraded_engine_cannot_reuse_prior_preprocessing_identity() -> anyhow::Result
         );
     }
     let mut old_algorithm = current.clone();
-    old_algorithm.algorithm_version = 3;
+    old_algorithm.algorithm_version = 4;
     assert_ne!(current.digest()?, old_algorithm.digest()?);
 
     let mut manifest = StageManifest {
@@ -42,12 +42,12 @@ fn upgraded_engine_cannot_reuse_prior_preprocessing_identity() -> anyhow::Result
         .as_object_mut()
         .unwrap()
         .remove("unknown_policy");
-    for previous in ["0.2.1", "0.2.1+git.dcca6ad25e23"] {
+    for previous in ["0.2.1", "0.4.0+rnaa.2"] {
         manifest.parameters["engine_version"] = serde_json::json!(previous);
         assert!(!processing_identity_matches(&run, &manifest));
     }
     manifest.parameters = serde_json::to_value(scientific_parameters(&run))?;
-    manifest.parameters["algorithm_version"] = serde_json::json!(3);
+    manifest.parameters["algorithm_version"] = serde_json::json!(4);
     assert!(!processing_identity_matches(&run, &manifest));
     Ok(())
 }

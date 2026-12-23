@@ -2,7 +2,7 @@ use super::{
     Admission, AdmissionWait, BundleAdmission, PoolLimits, PoolSnapshot, ReservationClaim,
     ReservationOwner, ResourcePool, ResourceRequest, ResourceReservation, platform,
 };
-use crate::filesystem::{LockMode, wait_for_file_lock};
+use crate::filesystem::{LockMode, poll_delay, wait_for_file_lock};
 use crate::{Fence, error::Condition};
 use anyhow::{Context, Result, bail};
 use std::{
@@ -68,14 +68,14 @@ pub(super) fn denied(
 }
 
 pub(super) enum WaitPolicy<'a> {
-    Single(Option<&'a dyn Fn(u64) -> u64>),
+    Single,
     Bundle(&'a mut dyn FnMut(&AdmissionWait) -> Result<()>),
 }
 
 impl WaitPolicy<'_> {
     fn announce(&self, claims: &[ReservationClaim], wait: &AdmissionWait) {
         match self {
-            Self::Single(_) => announce_wait(&claims[0].owner, wait),
+            Self::Single => announce_wait(&claims[0].owner, wait),
             Self::Bundle(_) => tracing::info!(name: "resource_bundle_wait",
                 stages = ?claims.iter().map(|claim| claim.owner.stage.as_str()).collect::<Vec<_>>(),
                 resource = wait.resource, requested = wait.requested, available = wait.available,
@@ -108,12 +108,7 @@ impl ResourcePool {
         probe: &impl Fn(&Path) -> Result<u64>,
     ) -> Result<Admission> {
         Ok(self
-            .reserve_bundle_with_probe(
-                limits,
-                vec![ReservationClaim { owner, request }],
-                probe,
-                None,
-            )?
+            .reserve_bundle_with_probe(limits, vec![ReservationClaim { owner, request }], probe)?
             .map(|mut guards| guards.pop().expect("one admitted claim")))
     }
 
@@ -127,25 +122,13 @@ impl ResourcePool {
         timeout: Duration,
         fence: &Fence<'_>,
     ) -> Result<ResourceReservation> {
-        self.reserve_one(limits, owner, request, timeout, fence, None)
-    }
-
-    pub(super) fn reserve_one(
-        &self,
-        limits: PoolLimits,
-        owner: ReservationOwner,
-        request: ResourceRequest,
-        timeout: Duration,
-        fence: &Fence<'_>,
-        choose_memory: Option<&dyn Fn(u64) -> u64>,
-    ) -> Result<ResourceReservation> {
         Ok(self
             .wait_for_capacity(
                 limits,
                 vec![ReservationClaim { owner, request }],
                 timeout,
                 fence,
-                WaitPolicy::Single(choose_memory),
+                WaitPolicy::Single,
             )?
             .pop()
             .expect("one admitted claim"))
@@ -161,17 +144,12 @@ impl ResourcePool {
     ) -> Result<Vec<ResourceReservation>> {
         let started = Instant::now();
         let mut announced = false;
-        let choose_memory = match &policy {
-            WaitPolicy::Single(choose) => *choose,
-            WaitPolicy::Bundle(_) => None,
-        };
         loop {
             fence.poll()?;
             let wait = match self.reserve_bundle_with_probe(
                 limits,
                 claims.clone(),
                 &platform::available_disk_bytes,
-                choose_memory,
             )? {
                 BundleAdmission::Granted(guards) => {
                     fence.check_now()?;
@@ -183,7 +161,7 @@ impl ResourcePool {
             if started.elapsed() >= timeout {
                 fence.check_now()?;
                 let subject = match policy {
-                    WaitPolicy::Single(_) => "resource admission",
+                    WaitPolicy::Single => "resource admission",
                     WaitPolicy::Bundle(_) => "resource bundle admission",
                 };
                 return Err(Condition::ResourceRefused.with_message(format_args!(
@@ -202,7 +180,7 @@ impl ResourcePool {
                 announced = true;
             }
             let remaining = timeout.saturating_sub(started.elapsed());
-            std::thread::sleep(Duration::from_millis(50).min(remaining));
+            std::thread::sleep(poll_delay(started, Duration::from_millis(50)).min(remaining));
         }
     }
 }
@@ -262,7 +240,7 @@ impl ResourceReservation {
             if denied.as_ref().is_some_and(|wait| wait.resource == "CPU") {
                 rnaa_runtime::test_wait::reached("waiting to reacquire reader CPU");
             }
-            std::thread::sleep(remaining.min(poll));
+            std::thread::sleep(remaining.min(poll_delay(start, poll)));
         }
     }
 

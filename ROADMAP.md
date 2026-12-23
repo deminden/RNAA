@@ -1,5 +1,14 @@
 # RNAA roadmap
 
+## RNAA 0.6.0
+
+- Take every dependency from crates.io and prepare the workspace crates for
+  publication. [Release guide](docs/releasing.md#cratesio)
+- Trim with the fasterp library, including adapters in single-end reads.
+  [Preprocessing engine](docs/adr/0067-use-the-fasterp-library-api.md)
+- Quantify cohorts of small runs at least four times faster on macOS.
+  [Digests and write order](docs/adr/0066-keep-file-digests-and-order-writes.md)
+
 ## RNAA 0.5.0
 
 - Keep the 200-library preprocessing and quantification workflow within

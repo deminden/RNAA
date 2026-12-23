@@ -6,10 +6,11 @@ use crate::fastq::{
 use rnaa_storage::resources::{
     ExecutionResources, ReservationSnapshot, ResourceAdmissionError, ResourceReservation,
 };
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::sync::Mutex;
 
 mod disk;
+pub(super) mod engine;
 mod streaming;
 
 #[derive(serde::Serialize)]
@@ -21,8 +22,7 @@ struct Parameters<'a> {
 
 #[derive(serde::Serialize)]
 struct Execution<'a> {
-    #[serde(flatten)]
-    engine: Value,
+    options: engine::Settings,
     resource_estimate: &'a resources::Estimate,
     resource_reservation: &'a ReservationSnapshot,
 }
@@ -50,30 +50,32 @@ pub fn run_preprocessing(
         .quant
         .preprocess_threads
         .min(usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX));
+    let settings =
+        engine::Settings::new(threads, config.quant.qc_gate.max_duplication_rate.is_some());
     let Processed {
-        result,
+        report,
         observed,
         estimate,
         processing,
     } = streaming::process(
         &sources,
         (&read1, read2),
-        NativeProcessOptions::for_threads(threads),
+        settings,
         admission,
         resident_bytes,
         fence,
     )
     .with_context(|| {
         format!(
-            "fasterp native preprocessing failed for {} (preprocess_max_input_mb={})",
+            "fasterp preprocessing failed for {} (preprocess_max_input_mb={})",
             run.run_accession, config.quant.preprocess_max_input_mb
         )
     })?;
     fence.check_now()?;
-    let mut report: Map<String, Value> = serde_json::from_str(&result.json_report)?;
-    let engine = report
-        .remove("execution")
-        .context("fasterp did not report execution metadata")?;
+    let passed_reads = report["passed_reads"]
+        .as_u64()
+        .and_then(|reads| usize::try_from(reads).ok())
+        .context("fasterp did not report its passing reads")?;
     let mut metadata_remaining = estimate.metadata_bytes;
     let report_witness = resources::write_metadata(
         ArtifactKind::PreprocessReport.as_str(),
@@ -82,7 +84,7 @@ pub fn run_preprocessing(
         &mut metadata_remaining,
         fence,
     )?;
-    if !outputs_ready(&read1, read2, &report_json, result.passed_reads == 0) {
+    if !outputs_ready(&read1, read2, &report_json, passed_reads == 0) {
         bail!(
             "fasterp outputs missing or inconsistent with passing reads for {}",
             run.run_accession
@@ -107,7 +109,7 @@ pub fn run_preprocessing(
         parameters: serde_json::to_value(Parameters {
             processing: scientific_parameters(run),
             resource_execution: Execution {
-                engine,
+                options: settings,
                 resource_estimate: &estimate,
                 resource_reservation: processing.snapshot(),
             },
@@ -127,7 +129,7 @@ pub fn run_preprocessing(
         manifest,
         report_witness,
         fastqs,
-        result.passed_reads,
+        passed_reads,
         Some(&mut metadata_remaining),
         fence,
     )
@@ -194,7 +196,7 @@ fn capture_inputs(
 }
 
 struct Processed {
-    result: fasterp::NativeProcessResult,
+    report: Value,
     observed: FastqSummary,
     estimate: resources::Estimate,
     processing: ResourceReservation,
@@ -250,11 +252,10 @@ impl<'a> StagedReads<'a> {
         &self,
         sources: &FastqInputs,
         bounds: StreamingBounds,
-        options: NativeProcessOptions,
+        settings: engine::Settings,
         budget: &DecodeBudget<'_>,
-        window: &std::sync::Arc<NativeBatchWindow>,
         fence: &Fence<'_>,
-    ) -> Result<Option<(fasterp::NativeProcessResult, FastqSummary)>> {
+    ) -> Result<Option<(Value, FastqSummary)>> {
         let open = |path: &Path| -> Result<disk::Sink<'_>> {
             Ok(disk::Sink {
                 file: fs::File::create_new(path)?,
@@ -273,16 +274,8 @@ impl<'a> StagedReads<'a> {
             .then(|| CheckedFastq::new(sources, 1, bounds, budget, fence));
         let processed = {
             let _phase = rnaa_runtime::metrics::phase("preprocess.fasterp");
-            let mate = second
-                .as_mut()
-                .map(|mate| mate as &mut (dyn BufRead + Send));
             let engine = disk::write_buffered(outputs, |outputs| {
-                fasterp::process_readers_to_gzip_with_window(
-                    (&mut first, mate),
-                    outputs,
-                    options,
-                    window,
-                )
+                engine::run((&mut first, second.as_mut()), outputs, settings)
             });
             // Disk refusal takes precedence over a speculative memory refusal.
             if engine.as_ref().is_err_and(|error| {

@@ -382,7 +382,9 @@ impl Default for QuantConfig {
             workers: 0,
             preprocess: false,
             fastq_retention: FastqRetention::Both,
-            preprocess_threads: 16,
+            // Trimming one run scales little beyond this, so more runs in
+            // parallel use the CPUs better.
+            preprocess_threads: 3,
             qc_gate: PreprocessQcGate::default(),
             preprocess_strict: true,
             preprocess_max_input_mb: 1024,

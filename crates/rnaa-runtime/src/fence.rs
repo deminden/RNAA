@@ -5,13 +5,38 @@ use crate::throttle::{DEFAULT_PROBE_INTERVAL, ProbeThrottle};
 use anyhow::Result;
 use std::any::Any;
 use std::cell::Cell;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const CLOCK_STRIDE: u64 = 256;
+const CALL_SHARDS: usize = 16;
+
+/// Count calls on separate cache lines. Parallel row loops check one shared
+/// fence per row, and a single counter would bounce between their cores.
+#[derive(Default)]
+struct Calls([CallShard; CALL_SHARDS]);
+
+#[derive(Default)]
+#[repr(align(128))]
+struct CallShard(AtomicU64);
+
+impl Calls {
+    /// Whether this call starts a new stride for the calling thread's shard.
+    #[inline]
+    fn starts_stride(&self) -> bool {
+        self.0[SHARD.with(|shard| *shard)]
+            .0
+            .fetch_add(1, Ordering::Relaxed)
+            .is_multiple_of(CLOCK_STRIDE)
+    }
+}
 
 thread_local! {
     static PERIODIC_PROBE: Cell<Option<bool>> = const { Cell::new(None) };
+    static SHARD: usize = {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        NEXT.fetch_add(1, Ordering::Relaxed) % CALL_SHARDS
+    };
 }
 
 /// Reuse one fence across the work owned by a job, including its workers.
@@ -104,12 +129,12 @@ impl Deadline<'_> {
 struct Active<'a> {
     probe: &'a (dyn Fn() -> Result<()> + Sync),
     throttle: ProbeThrottle,
-    calls: AtomicU64,
+    calls: Calls,
 }
 
 struct Managed<'a> {
     probe: &'a dyn FenceProbe,
-    calls: AtomicU64,
+    calls: Calls,
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -137,7 +162,7 @@ impl<'a> Fence<'a> {
             mode: Mode::Active(Active {
                 probe,
                 throttle,
-                calls: AtomicU64::new(0),
+                calls: Calls::default(),
             }),
         }
     }
@@ -149,7 +174,7 @@ impl<'a> Fence<'a> {
         Self {
             mode: Mode::Managed(Managed {
                 probe,
-                calls: AtomicU64::new(0),
+                calls: Calls::default(),
             }),
         }
     }
@@ -236,16 +261,8 @@ impl<'a> Fence<'a> {
     }
 
     #[inline]
-    fn check_recent(
-        &self,
-        calls: &AtomicU64,
-        current_success: impl FnOnce() -> bool,
-    ) -> Result<()> {
-        if calls
-            .fetch_add(1, Ordering::Relaxed)
-            .is_multiple_of(CLOCK_STRIDE)
-            || !current_success()
-        {
+    fn check_recent(&self, calls: &Calls, current_success: impl FnOnce() -> bool) -> Result<()> {
+        if calls.starts_stride() || !current_success() {
             self.poll()?;
         }
         Ok(())
@@ -299,7 +316,7 @@ fn with_periodic(periodic: bool, probe: impl FnOnce() -> Result<()>) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, AtomicUsize};
+    use std::sync::atomic::AtomicBool;
 
     #[test]
     fn nested_force_is_distinguished_from_periodic_polling() {

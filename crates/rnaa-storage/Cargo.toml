@@ -5,11 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "RNAA project catalog, artifact generations, shared storage and resource coordination"
+description = "RNAA project catalog, artifact generations, shared storage and resource coordination. This is an internal component of RNAA (https://crates.io/crates/rnaa) and has no stable API."
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 autotests = false
 
 [dependencies]
-rnaa-analysis = { path = "../rnaa-analysis", default-features = false }
+rnaa-analysis.workspace = true
 rnaa-runtime.workspace = true
 anyhow.workspace = true
 clap.workspace = true
@@ -37,6 +41,16 @@ toml.workspace = true
 
 [dev-dependencies]
 rnaa-runtime = { workspace = true, features = ["test-support"] }
+
+# Scientific engine versions recorded with every result. They must equal the
+# exact pins in the workspace manifest; build.rs checks them against Cargo.lock.
+[package.metadata.rnaa.engines]
+fasterp = "0.4.0"
+kallistors = "0.7.1"
+rsdeseq2 = "0.9.3"
+rsfgsea = "0.4.0"
+mincorr = "0.4.0"
+mincorr-revision = "766f8d414e197d307f5039c500997ce39bd29e98"
 
 [lints]
 workspace = true

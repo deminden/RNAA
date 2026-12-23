@@ -2,11 +2,14 @@
 #[cfg(test)]
 mod admission_tests;
 mod layout;
+mod member_writer;
+mod members;
 mod plan;
 mod reader;
 mod stream;
 mod verified_copy;
 use anyhow::{Context, Result, anyhow};
+pub(crate) use member_writer::MemberWriter;
 pub(crate) use plan::FastqInputs;
 pub(crate) use reader::probe_decoded_lane_bytes;
 use rnaa_storage::{
@@ -50,6 +53,25 @@ struct PackedBatch {
     bases: u64,
     growth_bytes: u64,
     large_append: bool,
+}
+
+/// Mapping threads from which size-tagged gzip members decode in parallel.
+/// Below this, one decoding thread per mate keeps ahead of the mapper.
+const PARALLEL_GZIP_THREADS: usize = 2;
+
+pub(crate) fn parallel_gzip(mapping_threads: usize) -> bool {
+    mapping_threads >= PARALLEL_GZIP_THREADS
+}
+
+/// Member buffers and thread stacks when gzip members decode in parallel.
+/// Charged for every input, since members are found while decoding.
+pub(crate) fn parallel_gzip_memory(paired: bool, mapping_threads: usize, stack_bytes: u64) -> u128 {
+    if parallel_gzip(mapping_threads) {
+        (1 + u128::from(paired))
+            * (u128::from(members::BUFFER_BYTES) + u128::from(members::THREADS * stack_bytes))
+    } else {
+        0
+    }
 }
 
 /// Scratch for retained line capacities, refill copies, and the decoder per mate.
@@ -208,6 +230,8 @@ pub struct FastqSummary {
     pub max_sequence_bytes: usize,
     pub min_sequence_bytes: usize,
     #[serde(skip)]
+    pub(crate) total_sequence_bytes: u64,
+    #[serde(skip)]
     pub(crate) min_mate_sequence_bytes: [usize; 2],
     #[serde(skip)]
     pub(crate) max_mate_sequence_bytes: [usize; 2],
@@ -269,6 +293,7 @@ impl FastqSummary {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn max_mate_record(&self, mate: usize) -> u64 {
         match self.max_mate_record_bytes[mate] {
             0 => self.max_record_bytes,
@@ -276,15 +301,12 @@ impl FastqSummary {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn max_mate_length(&self, mate: usize) -> usize {
         match self.max_mate_sequence_bytes[mate] {
             0 => self.max_sequence_bytes,
             length => length,
         }
-    }
-
-    pub(crate) fn normalized_per_mate(&self) -> [u64; 2] {
-        [self.r1_normalized_bytes, self.r2_normalized_bytes]
     }
 
     pub fn normalized_bytes(&self) -> Result<u64> {

@@ -56,6 +56,50 @@ pub(super) fn memory_capacity_bytes() -> Result<u64> {
     anyhow::bail!("automatic memory detection requires macOS/Linux; configure resources.memory_mb")
 }
 
+/// Identifies the running boot of this host. Empty where it cannot be read,
+/// which keeps every claim under the ordinary lock-file rules.
+pub(super) fn boot_session() -> &'static str {
+    static SESSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(read_boot_session);
+    &SESSION
+}
+
+#[cfg(target_os = "macos")]
+fn read_boot_session() -> String {
+    let mut buffer = [0_u8; 64];
+    let mut size = buffer.len();
+    // SAFETY: the name is NUL-terminated; output is writable storage of the
+    // given size. No new sysctl value is supplied.
+    let status = unsafe {
+        libc::sysctlbyname(
+            c"kern.bootsessionuuid".as_ptr(),
+            buffer.as_mut_ptr().cast(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if status != 0 {
+        return String::new();
+    }
+    std::ffi::CStr::from_bytes_until_nul(&buffer)
+        .ok()
+        .and_then(|session| session.to_str().ok())
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[cfg(target_os = "linux")]
+fn read_boot_session() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
+        .map(|session| session.trim().to_owned())
+        .unwrap_or_default()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn read_boot_session() -> String {
+    String::new()
+}
+
 #[cfg(unix)]
 pub(super) fn available_disk_bytes(path: &Path) -> Result<u64> {
     use std::{ffi::CString, mem::MaybeUninit, os::unix::ffi::OsStrExt};

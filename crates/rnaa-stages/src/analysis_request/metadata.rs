@@ -119,7 +119,7 @@ impl<P> AnalysisRequest<P> {
                 source.copy_into(staged.as_file_mut(), fence)?;
                 at(staged.path())
                     .require_current(fence, "metadata changed while retaining reuse evidence")?;
-                staged.as_file().sync_all()?;
+                rnaa_storage::filesystem::sync_ordered(staged.as_file())?;
                 fence.check_now()?;
                 if let Err(error) = staged.persist_noclobber(&path)
                     && error.error.kind() != std::io::ErrorKind::AlreadyExists
@@ -127,7 +127,7 @@ impl<P> AnalysisRequest<P> {
                     return Err(error.into());
                 }
                 #[cfg(unix)]
-                std::fs::File::open(&dir)?.sync_all()?;
+                rnaa_storage::filesystem::sync_ordered(&std::fs::File::open(&dir)?)?;
             }
             let witness = at(&path);
             witness.require_current(

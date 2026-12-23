@@ -95,6 +95,32 @@ impl QuantIndexPlan {
         }
     }
 
+    /// The engine's k-mer membership filter: 12 bits per graph k-mer in
+    /// 64-byte blocks over 1,024 partitions, for at most 2^29 k-mers.
+    /// Decoded graph bases bound the k-mers from above.
+    fn kmer_filter_bytes(&self) -> u128 {
+        const PARTITIONS: u128 = 1024;
+        let kmers = u128::from(self.decoded_graph_bases).min(1 << 29);
+        (kmers * 12).div_ceil(512 * PARTITIONS).max(1) * PARTITIONS * 64
+    }
+
+    /// Buckets that sort a quarter of the k-mers at a time while the filter
+    /// is built, with the engine's 25% headroom.
+    fn kmer_filter_build_bytes(&self) -> u128 {
+        u128::from(self.decoded_graph_bases).min(1 << 29) * 5 / 2
+    }
+
+    /// Filter memory of one mapping run. The packed loader attaches the filter
+    /// to the shared index for the standard k-mer and minimizer lengths. For
+    /// others each run builds its own. Serial mapping uses none.
+    pub(super) fn run_kmer_filter_bytes(&self, threads: usize) -> u128 {
+        if threads <= 1 || (self.k == 31 && self.g == 23) {
+            0
+        } else {
+            self.kmer_filter_bytes() + self.kmer_filter_build_bytes()
+        }
+    }
+
     pub(super) fn orientation_memory_bytes(&self) -> u128 {
         if self.positional {
             // Includes both retained, byte-limited FASTQ replay prefixes.
@@ -412,7 +438,7 @@ impl QuantIndexPlan {
         Ok(())
     }
     fn estimate(&mut self) -> Result<()> {
-        // Explicit per-structure allowances for the current ASCII counting
+        // Explicit per-structure allowances for the current packed counting
         // loader, including Vec growth and hash table slack. Not an RSS ceiling.
         let dna = u128::from(self.decoded_graph_bases);
         let nodes = u128::from(self.nodes);
@@ -427,7 +453,8 @@ impl QuantIndexPlan {
             0
         };
         let resident = 32 * 1024 * 1024_u128
-            + dna * 2
+            + dna
+            + self.kmer_filter_bytes()
             + nodes * 128
             + positions * 32
             + u128::from(self.minimizer_buckets) * 32
@@ -442,6 +469,7 @@ impl QuantIndexPlan {
         // Loading has the same fixed process allowance as mapping. The
         // remaining temporary terms belong to the loader's data structures.
         let temporary = super::PROCESS_MEMORY_BYTES
+            + self.kmer_filter_build_bytes()
             + u128::from(self.mphf_serialized_bytes) * 2
             + u128::from(self.max_bitmap_payload_bytes) * 2
             + (u128::from(self.graph_bitmap_values)

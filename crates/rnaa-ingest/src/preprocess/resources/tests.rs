@@ -8,409 +8,223 @@ fn run_fixture(layout: LibraryLayout) -> rnaa_storage::RunRecord {
 }
 
 #[test]
-fn estimates_grow_with_real_records_and_capped_metadata_never_writes() -> Result<()> {
+fn estimates_follow_records_and_capped_metadata_never_writes() -> Result<()> {
     let root = tempfile::tempdir()?;
-    let path = root.path().join("reads.fastq");
     let input = crate::fastq::fixture_file(
-        path,
+        root.path().join("reads.fastq"),
         ArtifactKind::FastqSingle,
-        format!("@read\n{}\n+\n{}\n", "ACGT".repeat(25), "I".repeat(100)),
+        fastq(&[("read".into(), 100)]),
     )?;
     let sources = FastqInputs::fixture(LibraryLayout::Single, &[input])?;
-    let summary = sources.inspect(&rnaa_storage::Fence::never())?;
-    let estimate = |threads| {
-        let mut options = NativeProcessOptions::for_threads(threads);
-        options.max_in_flight_batches = 1;
-        Estimate::new(&summary, &sources, options)
-    };
-    let small = estimate(1)?;
-    let parallel = estimate(4)?;
-    // One record fits one batch. Only the extra thread stacks differ.
-    assert_eq!(
-        parallel.memory_bytes - small.memory_bytes,
-        (4 - 1) * 2 * MIB
-    );
-    assert_eq!(small.staging_bytes, 0);
-    assert!(small.read_output_bytes > summary.normalized_bytes()?);
-    // Once one batch reserves the whole library, a larger window cannot
-    // multiply its decoded data or its two record descriptors.
-    let sparse = FastqSummary {
-        fragments: 2,
-        min_record_bytes: 8,
-        max_record_bytes: 64 * 1024,
-        r1_normalized_bytes: 64 * 1024 + 8,
+    let short = Shape {
+        volume: 1 << 30,
+        fragments: 1 << 22,
+        record: [256; 2],
+        sequence: [100; 2],
         ..Default::default()
     };
-    let mut options = NativeProcessOptions::for_threads(2);
-    options.batch_bytes = 32 * 1024;
-    let wide = Estimate::new(&sparse, &sources, options)?;
-    options.max_in_flight_batches = 1;
-    assert_eq!(
-        wide.memory_bytes,
-        Estimate::new(&sparse, &sources, options)?.memory_bytes
-    );
+    let memory = |shape, threads, duplication| -> Result<u64> {
+        let settings = Settings::new(threads, duplication);
+        Ok(Estimate::new(shape, &sources, settings)?.memory_bytes)
+    };
+    let base = memory(short, 4, false)?;
+    // One batch is live at a time, so more input costs nothing.
+    let larger = Shape {
+        volume: 1 << 40,
+        fragments: 1 << 32,
+        ..short
+    };
+    assert_eq!(memory(larger, 4, false)?, base);
+    assert!(base < 100 * MIB, "{base}");
+    // The duplicate filter has a fixed largest size.
+    assert_eq!(memory(larger, 4, true)?, base + 1024 * MIB);
+    assert!(memory(short, 16, false)? > base);
+    let sampled = Shape {
+        sample: 64 * MIB,
+        ..short
+    };
+    assert_eq!(memory(sampled, 4, false)?, base + 80 * MIB);
+    let long = Shape {
+        record: [2 * MIB; 2],
+        sequence: [MIB; 2],
+        ..short
+    };
+    // Statistics and report curves keep several values for each cycle.
+    assert!(memory(long, 4, false)? > base + 2 * 1024 * MIB);
+
+    let small = Estimate::new(short, &sources, Settings::new(1, false))?;
+    assert!(small.read_output_bytes > short.volume);
+    let disk = |pending| small.request(root.path(), pending)?.disk_bytes();
+    assert_eq!(disk(0)?, small.metadata_bytes);
+    assert_eq!(disk(4096)?, small.metadata_bytes + 4096);
+    assert!(small.request(root.path(), u64::MAX).is_err());
+
     let out = root.path().join("report.json");
     let fence = rnaa_storage::Fence::never();
     let kind = ArtifactKind::PreprocessReport.as_str();
-    let error = write_metadata(
-        kind,
-        &out,
-        &serde_json::json!({"long":"payload"}),
-        &mut 1,
-        &fence,
-    )
-    .unwrap_err();
+    let long = serde_json::json!({"long":"payload"});
+    let error = write_metadata(kind, &out, &long, &mut 1, &fence).unwrap_err();
     assert!(error.downcast_ref::<ResourceAdmissionError>().is_some());
     assert!(!out.exists());
     let mut remaining = 1024;
-    let witness = write_metadata(
-        kind,
-        &out,
-        &serde_json::json!({"ok":true}),
-        &mut remaining,
-        &fence,
-    )?;
+    let short = serde_json::json!({"ok":true});
+    let witness = write_metadata(kind, &out, &short, &mut remaining, &fence)?;
     assert_eq!(1024 - remaining, std::fs::metadata(&out)?.len());
     assert_eq!(witness, ManifestArtifact::snapshot(kind, &out)?);
-    assert_eq!(
-        small.request(root.path(), 0)?.disk_bytes()?,
-        small.metadata_bytes
-    );
-    assert_eq!(
-        small.request(root.path(), 4096)?.disk_bytes()?,
-        small.metadata_bytes + 4096
-    );
-    assert!(small.request(root.path(), u64::MAX).is_err());
     Ok(())
 }
 
 #[test]
-fn long_record_streams_at_the_wire_limit_without_a_final_newline() -> Result<()> {
-    // A 2044-base read with the fixture header takes exactly 4096 wire bytes.
-    assert_long_record(1500, 511, 512, 3)
-}
-
-#[test]
-fn late_long_record_grows_the_admitted_window_and_streams() -> Result<()> {
-    assert_long_record(1500, 550, 512, 3)
-}
-
-#[test]
-fn late_long_description_retries_with_one_compact_batch() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let path = root.path().join("reads.fastq.gz");
-    let body = format!("\n{}\n+\n{}\n", &"ACGT".repeat(88)[..350], "I".repeat(350));
-    let mut reads: String = (0..5000).map(|i| format!("@read{i:06}/1{body}")).collect();
-    reads.push_str(&format!("@last/1 {}{body}", "H".repeat(2_100_000)));
-    std::fs::write(&path, crate::fastq::gzip_fixture(&reads)?)?;
-    let outputs = admitted_preprocess(root.path(), path, 101)?;
-    assert_eq!(outputs.passed_reads, 5001);
-    let execution = read_execution(&outputs)?;
-    assert_eq!(execution["options"]["batch_bytes"], 64 * 1024);
-    assert_eq!(execution["batch_window"]["limit"], 1);
-    assert_eq!(decoded(&outputs.fastqs[0].path)?, reads);
-    Ok(())
-}
-
-#[test]
-fn long_headers_on_short_reads_fit_the_streaming_record_budget() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("reads.fastq");
-    let record = format!(
-        "@{}\n{}\n+\n{}\n",
-        "r".repeat(1000),
-        "ACGT".repeat(25),
-        "I".repeat(100)
-    );
-    std::fs::write(&source, record.repeat(1000))?;
-    let outputs = admitted_preprocess(root.path(), source, 160)?;
-    assert_eq!(outputs.passed_reads, 1000);
-    let execution = read_execution(&outputs)?;
-    assert!(
-        execution["resource_estimate"]["metadata_bytes"]
-            .as_u64()
-            .unwrap()
-            < 2 * MIB
-    );
-    assert_eq!(
-        execution["resource_estimate"]["memory_bytes"],
-        execution["resource_reservation"]["requested"]["memory_bytes"]
-    );
-    Ok(())
-}
-
-#[test]
-fn one_compact_batch_streams_when_the_usual_window_exceeds_memory() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let record = format!(
-        "@{}\n{}\n+\n{}\n",
-        "r".repeat(1000),
-        "ACGT".repeat(25),
-        "I".repeat(100)
-    );
-    let reads = record.repeat(1000);
-    let source = root.path().join("reads.fastq");
-    std::fs::write(&source, &reads)?;
-    let outputs = admitted_preprocess(root.path(), source, 79)?;
-    let execution = read_execution(&outputs)?;
-    assert_eq!(execution["options"]["batch_bytes"], 64 * 1024);
-    assert_eq!(execution["batch_window"]["limit"], 1);
-    assert_eq!(outputs.passed_reads, 1000);
-    assert_eq!(decoded(&outputs.fastqs[0].path)?, reads);
-
-    let roomy = tempfile::tempdir()?;
-    let source = roomy.path().join("reads.fastq");
-    std::fs::write(&source, &reads)?;
-    let roomy = admitted_preprocess(roomy.path(), source, 512)?;
-    assert_ne!(
-        execution["options"]["batch_bytes"],
-        read_execution(&roomy)?["options"]["batch_bytes"]
-    );
-    assert_eq!(
-        std::fs::read(&outputs.report.path)?,
-        std::fs::read(&roomy.report.path)?
-    );
-    Ok(())
-}
-
-#[test]
-fn tiny_gzip_grows_from_a_single_empty_batch_under_tight_memory() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("reads.fastq.gz");
-    let reads = format!("@read\n{}\n+\n{}\n", "ACGT".repeat(20), "I".repeat(80)).repeat(16);
-    let mut gzip =
-        flate2::write::GzEncoder::new(std::fs::File::create(&source)?, flate2::Compression::fast());
-    gzip.write_all(reads.as_bytes())?;
-    gzip.finish()?;
-    let outputs = admitted_preprocess(root.path(), source, 78)?;
-    let execution = read_execution(&outputs)?;
-    assert_eq!(execution["batch_window"]["final_limit"], 1);
-    assert_eq!(decoded(&outputs.fastqs[0].path)?, reads);
-    Ok(())
-}
-
-#[test]
-fn tight_preprocessing_grows_the_record_buffer_before_trimming() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("reads.fastq");
-    let body = format!("\n{}\n+\n{}\n", "ACGT".repeat(25), "I".repeat(100));
-    let mut reads = format!("@{}{body}", "r".repeat(1000)).repeat(1000);
-    reads.push_str(&format!("@{}{body}", "h".repeat(48 * 1024)));
-    std::fs::write(&source, &reads)?;
-    let outputs = admitted_preprocess(root.path(), source, 97)?;
-    let execution = read_execution(&outputs)?;
-    assert_eq!(
-        execution["resource_estimate"]["memory_bytes"],
-        execution["resource_reservation"]["requested"]["memory_bytes"]
-    );
-    assert_eq!(outputs.passed_reads, 1001);
-    assert_eq!(decoded(&outputs.fastqs[0].path)?, reads);
-    Ok(())
-}
-
-#[test]
-fn live_batch_bytes_allow_a_late_long_read_to_stream_in_a_tight_pool() -> Result<()> {
-    assert_long_record(1500, 2000, 87, 3)
-}
-
-#[test]
-fn late_long_read_drains_the_window_without_restarting() -> Result<()> {
-    assert_long_record(2500, 65_536, 87, 1)
-}
-
-#[test]
-fn speculative_capacity_can_be_reclaimed_for_late_long_mates() -> Result<()> {
-    let shapes: [(u64, &[[usize; 2]]); 2] = [
-        (84, &[[65_536, 100]]),
-        (86, &[[15_000, 100], [22_000, 100], [100, 65_000]]),
-    ];
-    let short = "ACGT".repeat(25);
-    for (memory_mb, lengths) in shapes {
-        let root = tempfile::tempdir()?;
-        let run = run_fixture(LibraryLayout::Paired);
-        let mut inputs = Vec::new();
-        let mut state = 48_u64;
-        for (mate, kind) in [(1, ArtifactKind::FastqR1), (2, ArtifactKind::FastqR2)] {
-            let path = root.path().join(format!("reads_{mate}.fastq.gz"));
-            let mut gzip = flate2::write::GzEncoder::new(
-                std::fs::File::create(&path)?,
-                flate2::Compression::fast(),
-            );
-            gzip.write_all(
-                format!("@short/{mate}\n{short}\n+\n{}\n", "I".repeat(100))
-                    .repeat(40)
-                    .as_bytes(),
-            )?;
-            for (index, pair) in lengths.iter().enumerate() {
-                let bases = pair[mate - 1];
-                // High-entropy tails keep the encoded-size bound speculative.
-                let sequence: String = if bases == short.len() {
-                    short.clone()
-                } else {
-                    (0..bases)
-                        .map(|_| {
-                            state ^= state << 13;
-                            state ^= state >> 7;
-                            state ^= state << 17;
-                            char::from(b"ACGT"[state as usize % 4])
-                        })
-                        .collect()
-                };
-                write!(
-                    gzip,
-                    "@end{index}/{mate}\n{sequence}\n+\n{}\n",
-                    "I".repeat(bases)
-                )?;
-            }
-            gzip.finish()?;
-            inputs.push(preprocess_input(kind, path)?);
-        }
-        let outputs = admitted_preprocess_inputs(root.path(), &run, &inputs, memory_mb)?;
-        read_execution(&outputs)?;
-        assert_eq!(outputs.passed_reads, 40 + lengths.len());
-    }
-    Ok(())
-}
-
-#[test]
-fn asymmetric_mate_buffers_fit_without_a_sizing_pass() -> Result<()> {
-    let body = |bases: usize| format!("\n{}\n+\n{}\n", "ACGT".repeat(bases / 4), "I".repeat(bases));
-    let short = body(100);
-    for (memory_mb, long_header, bases) in
-        [(156, true, 100), (228, false, 8000), (484, false, 131_072)]
-    {
-        let long = body(bases);
-        let root = tempfile::tempdir()?;
-        let run = run_fixture(LibraryLayout::Paired);
-        let mut inputs = Vec::new();
-        let mut expected = Vec::new();
-        for (mate, kind) in [(1, ArtifactKind::FastqR1), (2, ArtifactKind::FastqR2)] {
-            let mut reads = format!("@short/{mate}{short}").repeat(2500);
-            reads.push_str(&format!("@end/{mate}"));
-            if long_header && mate == 1 {
-                reads.push(' ');
-                reads.extend(std::iter::repeat_n('H', 3 * MIB as usize));
-            }
-            reads.push_str(if !long_header && mate == 2 {
-                &long
-            } else {
-                &short
-            });
-            let path = root.path().join(format!("reads_{mate}.fastq.gz"));
-            let mut gzip = flate2::write::GzEncoder::new(
-                std::fs::File::create(&path)?,
-                flate2::Compression::best(),
-            );
-            gzip.write_all(reads.as_bytes())?;
-            gzip.finish()?;
-            inputs.push(preprocess_input(kind, path)?);
-            expected.push(reads);
-        }
-        let outputs = admitted_preprocess_inputs(root.path(), &run, &inputs, memory_mb)?;
-        let execution = read_execution(&outputs)?;
-        assert!(
-            execution["resource_estimate"]["metadata_bytes"]
-                .as_u64()
-                .unwrap()
-                < 2 * MIB
-        );
-        assert_eq!(outputs.fastqs.len(), expected.len());
-        for (file, reads) in outputs.fastqs.iter().zip(expected) {
-            assert_eq!(decoded(&file.path)?, reads);
-        }
-    }
-    Ok(())
-}
-
-fn assert_long_record(
-    short_reads: usize,
-    repeats: usize,
-    memory_mb: u64,
-    final_batches: usize,
-) -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("reads.fastq");
-    let read = |name: &str, sets: usize| {
-        format!(
-            "@{name}\n{}\n+\n{}\n",
-            "ACGT".repeat(sets),
-            "I".repeat(sets * 4)
-        )
+fn shapes_grow_by_doubling_and_stop_sampling_paired_or_long_input() {
+    let limit = Shape {
+        volume: 1000,
+        record: [300; 2],
+        ..Default::default()
     };
-    let mut reads = read("short", 25).repeat(short_reads);
-    reads.push_str(&read("end", repeats));
-    reads.pop();
-    std::fs::write(&source, &reads)?;
-    let outputs = admitted_preprocess(root.path(), source, memory_mb)?;
-    assert_eq!(outputs.passed_reads as usize, short_reads + 1);
-    let execution = read_execution(&outputs)?;
-    assert_eq!(execution["batch_window"]["final_limit"], final_batches);
-    assert_eq!(decoded(&outputs.fastqs[0].path)?, format!("{reads}\n"));
-    let output_dir = Path::new(&outputs.manifest.path).parent().unwrap();
-    assert_eq!(std::fs::read_dir(output_dir)?.count(), 3);
-    Ok(())
+    let current = Shape {
+        volume: 100,
+        record: [100, 50],
+        ..Default::default()
+    };
+    let mut needed = current;
+    needed.observe(0, 0, 160, None);
+    assert!(!current.covers(needed) && needed.covers(current));
+    let grown = current.grown(needed, limit);
+    assert_eq!((grown.volume, grown.record), (100, [200, 50]));
+    needed.observe(1, 0, 290, None);
+    assert_eq!(current.grown(needed, limit).record, [200, 290]);
+
+    let mut seen = FastqSummary {
+        fragments: 10,
+        max_sequence_bytes: 70,
+        total_sequence_bytes: 700,
+        ..Default::default()
+    };
+    let mut shape = Shape::default();
+    shape.observe(0, 1500, 150, Some(&seen));
+    assert_eq!((shape.sample, shape.fragments), (1500, 10));
+    seen.total_sequence_bytes = SAMPLE_BASES + 1;
+    shape.observe(0, 9000, 150, Some(&seen));
+    assert_eq!((shape.volume, shape.sample), (9000, 1500));
+    seen.total_sequence_bytes = 0;
+    seen.paired = true;
+    shape.observe(1, 9500, 150, Some(&seen));
+    assert_eq!((shape.volume, shape.sample), (9500, 1500));
+}
+
+/// Records of an `ACGT` repeat, with a header and a length each.
+fn fastq(records: &[(String, usize)]) -> String {
+    records
+        .iter()
+        .map(|(header, bases)| {
+            let sequence = &"ACGT".repeat(bases.div_ceil(4))[..*bases];
+            format!("@{header}\n{sequence}\n+\n{}\n", "I".repeat(*bases))
+        })
+        .collect()
+}
+
+fn short_reads(count: usize) -> Vec<(String, usize)> {
+    (0..count)
+        .map(|index| (format!("r{index:06}"), 100))
+        .collect()
 }
 
 #[test]
-fn short_paired_batches_and_sparse_large_descriptions_stream_without_exact_sizing() -> Result<()> {
-    for (memory, pairs, bases, final_bases, long, sizes) in [
-        (80, 6000, [20; 2], [20; 2], 0..0, [0; 2]),
-        (101, 5, [100; 2], [100; 2], 1..2, [1_000_000; 2]),
-        (88, 32, [100; 2], [100; 2], 16..32, [775_000, 0]),
-        (92, 8, [100; 2], [100; 2], 4..8, [950_000, 0]),
-        (80, 5001, [600, 40], [2500, 40], 0..0, [0; 2]),
+fn unusual_records_stream_unchanged_in_small_pools() -> Result<()> {
+    let header = |bytes| "h".repeat(bytes);
+    let with = |mut reads: Vec<_>, record| {
+        reads.push(record);
+        reads
+    };
+    for (name, reads, memory_mb) in [
+        ("one tiny read", vec![("r".into(), 20)], 70),
+        ("short reads", short_reads(1500), 80),
+        ("long headers", vec![(header(1000), 100); 1000], 96),
+        // A 2044-base read with this header takes exactly 4096 wire bytes.
         (
-            94,
-            5001,
-            [350, 20],
-            [350, 20],
-            5000..5001,
-            [700_000, 600_000],
+            "wire limit",
+            with(short_reads(1500), ("end".into(), 2044)),
+            96,
+        ),
+        (
+            "late long read",
+            with(short_reads(1500), ("end".into(), 10_000)),
+            200,
+        ),
+        (
+            "late long header",
+            with(short_reads(5000), (header(2_100_000), 350)),
+            128,
+        ),
+        (
+            "first long header",
+            with(vec![(header(700_000), 100)], ("r".into(), 90)),
+            96,
         ),
     ] {
         let root = tempfile::tempdir()?;
-        let run = run_fixture(LibraryLayout::Paired);
-        let body = |bases: usize| {
-            format!(
-                "\n{}\n+\n{}\n",
-                &"ACGT".repeat(bases.div_ceil(4))[..bases],
-                "I".repeat(bases)
-            )
-        };
-        let mut mates = Vec::new();
-        for (mate, kind) in [(1, ArtifactKind::FastqR1), (2, ArtifactKind::FastqR2)] {
-            let path = root.path().join(format!("reads_{mate}.fastq.gz"));
-            let typical = body(bases[mate - 1]);
-            let last = body(final_bases[mate - 1]);
-            let size = sizes[mate - 1];
-            let description = if size == 0 {
-                String::new()
+        let mut reads = fastq(&reads);
+        for gzip in [true, false] {
+            let dir = root.path().join(gzip.to_string());
+            std::fs::create_dir(&dir)?;
+            let source = dir.join("reads.fastq");
+            if gzip {
+                std::fs::write(&source, crate::fastq::gzip_fixture(&reads)?)?;
             } else {
-                format!(" {}", "H".repeat(size))
-            };
-            let reads: String = (0..pairs)
-                .map(|record| {
-                    let header = if long.contains(&record) {
-                        &description
-                    } else {
-                        ""
-                    };
-                    let bases = if record + 1 == pairs { &last } else { &typical };
-                    format!("@id{record:06}/{mate}{header}{bases}")
-                })
-                .collect();
-            let file = std::fs::File::create(&path)?;
-            let mut gzip = flate2::write::GzEncoder::new(file, flate2::Compression::best());
-            gzip.write_all(reads.as_bytes())?;
-            gzip.finish()?;
-            mates.push((preprocess_input(kind, path)?, reads));
+                // The last newline is optional in the input.
+                std::fs::write(&source, reads.trim_end())?;
+            }
+            let outputs = admitted_preprocess(&dir, source, memory_mb)
+                .with_context(|| format!("{name}, gzip {gzip}"))?;
+            read_execution(&outputs)?;
+            assert_eq!(outputs.passed_reads, reads.lines().count() / 4, "{name}");
+            assert!(decoded(&outputs.fastqs[0].path)? == reads, "{name} changed");
+            let output_dir = Path::new(&outputs.manifest.path).parent().unwrap();
+            assert_eq!(std::fs::read_dir(output_dir)?.count(), 3);
         }
-        let (inputs, expected): (Vec<_>, Vec<_>) = mates.into_iter().unzip();
-        let output = admitted_preprocess_inputs(root.path(), &run, &inputs, memory)?;
-        read_execution(&output)?;
-        assert_eq!(output.fastqs.len(), expected.len());
-        for (file, reads) in output.fastqs.iter().zip(expected) {
-            assert_eq!(decoded(&file.path)?, reads);
+        reads.clear();
+    }
+    Ok(())
+}
+
+#[test]
+fn uneven_mates_stream_unchanged_in_small_pools() -> Result<()> {
+    type Special = (usize, usize);
+    // Per mate, the header and sequence length of the last pair.
+    let cases: [(u64, [Special; 2]); 4] = [
+        (100, [(6, 100), (6, 100)]),
+        (160, [(3 * MIB as usize, 100), (6, 100)]),
+        (130, [(6, 100), (6, 8000)]),
+        (190, [(6, 100), (6, 12_000)]),
+    ];
+    for (memory_mb, last) in cases {
+        let root = tempfile::tempdir()?;
+        let mut inputs = Vec::new();
+        let mut expected = Vec::new();
+        for (mate, kind) in [ArtifactKind::FastqR1, ArtifactKind::FastqR2]
+            .into_iter()
+            .enumerate()
+        {
+            let (header, bases) = last[mate];
+            let mut reads: Vec<_> = short_reads(2500)
+                .into_iter()
+                .map(|(name, bases)| (format!("{name}/{}", mate + 1), bases))
+                .collect();
+            reads.push((format!("end/{} {}", mate + 1, "H".repeat(header)), bases));
+            let reads = fastq(&reads);
+            let path = root.path().join(format!("reads_{mate}.fastq.gz"));
+            std::fs::write(&path, crate::fastq::gzip_fixture(&reads)?)?;
+            inputs.push(preprocess_input(kind, path)?);
+            expected.push(reads);
+        }
+        let run = run_fixture(LibraryLayout::Paired);
+        let outputs = admitted_preprocess_inputs(root.path(), &run, &inputs, memory_mb)
+            .with_context(|| format!("{last:?}"))?;
+        assert_eq!(outputs.passed_reads, 2 * 2501);
+        let estimate = &read_execution(&outputs)?["resource_estimate"];
+        assert!(estimate["metadata_bytes"].as_u64().unwrap() < 2 * MIB);
+        for (file, reads) in outputs.fastqs.iter().zip(expected) {
+            assert!(decoded(&file.path)? == reads, "{last:?} changed");
         }
     }
     Ok(())
@@ -420,7 +234,8 @@ fn short_paired_batches_and_sparse_large_descriptions_stream_without_exact_sizin
 fn gzip_expansion_grows_memory_and_reserves_encoded_output_without_preflight() -> Result<()> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("reads.fastq.gz");
-    let record = format!("@read\n{}\n+\n{}\n", "ACGT".repeat(25), "I".repeat(100));
+    // Too few reads for adapter detection, which would trim this repeat.
+    let record = fastq(&[("r".repeat(2300), 100)]);
     let reads = (20 * MIB / record.len() as u64) + 2;
     let mut gzip =
         flate2::write::GzEncoder::new(std::fs::File::create(&source)?, flate2::Compression::fast());
@@ -447,36 +262,9 @@ fn gzip_expansion_grows_memory_and_reserves_encoded_output_without_preflight() -
         .unwrap();
     assert!(read_bound > 20 * MIB + 128 * 1024);
     assert!(reserved > metadata_bound && reserved <= metadata_bound + MIB);
-    assert!(outputs.fastqs[0].bytes < reserved - metadata_bound);
-    Ok(())
-}
-
-#[test]
-fn late_short_record_increases_the_streaming_memory_reservation() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let record = format!("@read\n{}\n+\n{}\n", "ACGT".repeat(25), "I".repeat(100));
-    let normal = record.repeat(1501);
-    let short = format!(
-        "@{}\n{}{}@last\n{}\n+\n{}\n",
-        "r".repeat(164),
-        record.split_once('\n').unwrap().1,
-        record.repeat(1499),
-        "ACGT".repeat(5),
-        "I".repeat(20),
-    );
-    assert_eq!(normal.len(), short.len());
-    let reservation = |project: &str, contents: String| -> Result<u64> {
-        let path = root.path().join(project);
-        std::fs::create_dir(&path)?;
-        let source = path.join("reads.fastq");
-        std::fs::write(&source, contents)?;
-        let output = admitted_preprocess(&path, source, 512)?;
-        assert_eq!(output.passed_reads, 1501);
-        let execution = read_execution(&output)?;
-        let estimate = &execution["resource_estimate"];
-        Ok(estimate["memory_bytes"].as_u64().unwrap())
-    };
-    assert!(reservation("short", short)? > reservation("normal", normal)?);
+    // Encoded bytes pass through rolling disk windows, so their total can
+    // exceed the last window but stays far below the decoded bound.
+    assert!(outputs.fastqs[0].bytes < read_bound / 8);
     Ok(())
 }
 
@@ -491,9 +279,14 @@ fn read_execution(output: &PreprocessOutput) -> Result<serde_json::Value> {
         serde_json::from_reader(std::fs::File::open(&output.manifest.path)?)?;
     let execution = manifest.parameters["resource_execution"].take();
     assert_eq!(
-        execution["resource_estimate"]["model"], "fasterp-native-streaming-v1",
+        execution["resource_estimate"]["model"], "fasterp-run-streaming-v1",
         "{}",
         output.manifest.path
+    );
+    assert_eq!(execution["resource_estimate"]["staging_bytes"], 0);
+    assert_eq!(
+        execution["resource_estimate"]["memory_bytes"],
+        execution["resource_reservation"]["requested"]["memory_bytes"]
     );
     Ok(execution)
 }

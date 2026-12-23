@@ -39,12 +39,12 @@ pub fn p_value(r: f64, df: usize) -> f64 {
 
 /// Prepared degrees of freedom for evaluating multiple pair probabilities.
 #[derive(Clone, Copy)]
-pub struct EdgePValue(Option<statrs::function::beta::PortableBeta>);
+pub struct EdgePValue(Option<crate::portable::beta::PortableBeta>);
 
 impl EdgePValue {
     pub fn new(df: usize) -> Self {
         Self((df > 0).then(|| {
-            statrs::function::beta::PortableBeta::new(df as f64 / 2.0, 0.5)
+            crate::portable::beta::PortableBeta::new(df as f64 / 2.0, 0.5)
                 .expect("positive beta shapes")
         }))
     }
@@ -58,7 +58,7 @@ impl EdgePValue {
         if x == 0.0 {
             return 0.0;
         }
-        beta.evaluate(x).expect("unit interval")
+        beta.evaluate(x).expect("x lies in the unit interval")
     }
 }
 

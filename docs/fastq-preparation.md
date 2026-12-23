@@ -44,8 +44,8 @@ configured line and aggregate byte limits.
 Preprocessing streams verified lanes into fasterp, including mixed codecs,
 CRLF and a missing final newline. It grows its streaming allowance before
 passing larger records or more decoded bytes to the engine. If the
-streaming reservation cannot grow, preprocessing can reserve the observed
-prefix and retry with a single compact batch. Each attempt writes compressed
+streaming reservation cannot grow, preprocessing releases it, reserves the
+observed shape and reads the input once more. Each attempt writes compressed
 outputs into an unpublished directory. Completed inputs are authenticated
 before the outputs are moved into place.
 Quantification and preprocessing both normalize decoded input in memory.
@@ -55,37 +55,25 @@ Healthy cache reuse precedes heavy preparation, so lowering a resource limit doe
 not invalidate an existing scientific result. Execution bounds and counters
 are reported alongside the scientific inputs and settings.
 
-## Native work window
+## Trimming engine
 
-RNAA uses `fasterp::process_readers_to_gzip_with_window`. Parallel preprocessing
-uses 256 KiB batches in its standard window and 64 KiB batches in its compact
-window. At most `threads + 1` batches are in flight. An input
-batch obtains a credit before allocation and holds it through queueing, worker
-execution and ordered-result merging. An early slow batch therefore cannot allow
-the pending-results map to grow beyond the same window. Payloads drop before
-their credit is returned. One paired fragment is read together, so unequal mate
-lengths do not accumulate independent decoder carryover.
+RNAA uses `fasterp::Run`, which applies fastp 1.4.0's trimming and filtering.
+RNAA's options are quality trimming from the 3' end (`--cut_tail`, mean
+quality 20 in windows of 4) and polyG trimming, and otherwise fastp's defaults.
+Adapters in single-end reads are detected from the first 262,144 reads or 39.6
+million bases. This needs at least 10,000 reads. Paired adapters are found from
+the overlap of the mates. Duplication is evaluated only when the QC gate sets
+`max_duplication_rate`.
 
-Each batch buffer can exceed its target by one admitted complete record.
-The reader enforces decoded byte, record count and record size bounds. The
-checked lane reader can forward several complete records in one buffer.
-Options are validated before output creation. Scoped producer, worker and
-merger threads join on exit. Errors and panics cancel blocked credit
-acquisition. Execution reports expose options and peak and active credits.
-Successful completion has zero active credits.
+One thread per mate decodes and checks records and passes them to fasterp in
+blocks of whole records. fasterp processes one batch of 2 MiB at a time on its
+worker threads, and the calling thread hands trimmed records to the gzip
+writers. All queues are bounded, so memory does not grow with the library. It
+grows with the longest record, with the read length through per-cycle
+statistics (about 2 KiB per base), and for single-end input with the reads held
+for adapter detection, at most about 100 MiB for typical reads. An error on
+either side ends the other, and all threads join before preprocessing returns.
 
-The window bounds payload lifetime, not all engine allocations or process RSS.
-Filter state, output/compression buffers, index allocations and other producers
-need their own measured phase estimates. CLI preprocessing reserves capture
-and each engine attempt from the shared pool. See
-[resource reservation integration](resource-reservations.md).
-
-## Verification
-
-FASTQ unit tests cover exact wire and normalized counts, aggregate compressed lanes,
-line limits, source mutation and changes beyond the admitted shape, cancellation and
-corrupt gzip footers. Native tests compare serial and parallel
-single/paired output and QC, exercise CRLF/multiple gzip members, hold a reordered
-result's credit, and bound producer/writer failure shutdown in child processes.
-CLI tests reject aggregate groups, allow them after raising limits, and preserve
-healthy cached heads/attempts after limits are lowered again.
+The stored report keeps fasterp's summary, filtering counts, adapter counts and
+insert sizes. All counts are reads, so a pair counts twice. The per-cycle curves
+are left out because they grow with the read length.

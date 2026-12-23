@@ -1,0 +1,203 @@
+{
+  "recorded_at": "2026-12-23",
+  "scope": "RNAA quantification with preprocessing after moving to fasterp::Run, release profile, median of three, default resources, Apple M5 with 10 logical CPUs. The engine table compares the vendored engine with stock fasterp 0.4.0 Run in its read-ahead mode, outside RNAA, with gzip output kept in memory. Memory reservations are from bench/calibrate.py --preprocess-long.",
+  "engine_wall_seconds": [
+    {
+      "data": "2 million pairs (reads-large SYN0001)",
+      "threads": 1,
+      "vendored": 3.98,
+      "run": 0.85
+    },
+    {
+      "data": "2 million pairs (reads-large SYN0001)",
+      "threads": 4,
+      "vendored": 0.91,
+      "run": 0.52
+    },
+    {
+      "data": "2 million pairs (reads-large SYN0001)",
+      "threads": 10,
+      "vendored": 0.88,
+      "run": 0.5
+    },
+    {
+      "data": "yeast SRR12999704, single-end",
+      "threads": 1,
+      "vendored": 1.21,
+      "run": 0.6
+    },
+    {
+      "data": "yeast SRR12999704, single-end",
+      "threads": 4,
+      "vendored": 0.38,
+      "run": 0.34
+    },
+    {
+      "data": "yeast SRR12999704, single-end",
+      "threads": 10,
+      "vendored": 0.25,
+      "run": 0.25
+    }
+  ],
+  "quant_with_preprocessing": [
+    {
+      "dataset": "reads-cohort",
+      "preprocess_threads": 16,
+      "wall_seconds": 6.8,
+      "peak_rss_mib": 549
+    },
+    {
+      "dataset": "reads-cohort",
+      "preprocess_threads": 5,
+      "wall_seconds": 5.57,
+      "peak_rss_mib": 294
+    },
+    {
+      "dataset": "reads-cohort",
+      "preprocess_threads": 3,
+      "wall_seconds": 4.53,
+      "peak_rss_mib": 386
+    },
+    {
+      "dataset": "reads-cohort",
+      "preprocess_threads": 2,
+      "wall_seconds": 4.15,
+      "peak_rss_mib": 551
+    },
+    {
+      "dataset": "reads-large",
+      "preprocess_threads": 16,
+      "wall_seconds": 2.63,
+      "peak_rss_mib": 321
+    },
+    {
+      "dataset": "reads-large",
+      "preprocess_threads": 5,
+      "wall_seconds": 2.74,
+      "peak_rss_mib": 239
+    },
+    {
+      "dataset": "reads-large",
+      "preprocess_threads": 3,
+      "wall_seconds": 2.28,
+      "peak_rss_mib": 319
+    },
+    {
+      "dataset": "reads-large",
+      "preprocess_threads": 2,
+      "wall_seconds": 2.3,
+      "peak_rss_mib": 320
+    },
+    {
+      "dataset": "yeast",
+      "preprocess_threads": 16,
+      "wall_seconds": 2.67,
+      "peak_rss_mib": 519
+    },
+    {
+      "dataset": "yeast",
+      "preprocess_threads": 5,
+      "wall_seconds": 2.49,
+      "peak_rss_mib": 316
+    },
+    {
+      "dataset": "yeast",
+      "preprocess_threads": 3,
+      "wall_seconds": 2.03,
+      "peak_rss_mib": 572
+    },
+    {
+      "dataset": "yeast",
+      "preprocess_threads": 2,
+      "wall_seconds": 1.63,
+      "peak_rss_mib": 791
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "preprocess_threads": 16,
+      "wall_seconds": 14.76,
+      "peak_rss_mib": 552
+    }
+  ],
+  "long_read_memory_mib": [
+    {
+      "bases": 32768,
+      "threads": 1,
+      "reserved": 257.9,
+      "peak": 91.6
+    },
+    {
+      "bases": 32768,
+      "threads": 2,
+      "reserved": 323.9,
+      "peak": 104.2
+    },
+    {
+      "bases": 131072,
+      "threads": 1,
+      "reserved": 821.1,
+      "peak": 318.6
+    },
+    {
+      "bases": 131072,
+      "threads": 2,
+      "reserved": 951.1,
+      "peak": 370.7
+    },
+    {
+      "bases": 262144,
+      "threads": 2,
+      "reserved": 1561.1,
+      "peak": 608.5
+    }
+  ],
+  "default_threads_comparison": {
+    "scope": "Second session, median of three, before and after the default changed from 16 to 3 preprocessing threads.",
+    "results": [
+      {
+        "dataset": "reads-cohort",
+        "wall_seconds": {
+          "16": 6.15,
+          "3": 4.57
+        },
+        "peak_rss_mib": {
+          "16": 567,
+          "3": 376
+        }
+      },
+      {
+        "dataset": "yeast",
+        "wall_seconds": {
+          "16": 2.9,
+          "3": 2.24
+        },
+        "peak_rss_mib": {
+          "16": 513,
+          "3": 583
+        }
+      },
+      {
+        "dataset": "reads-large",
+        "wall_seconds": {
+          "16": 2.93,
+          "3": 2.49
+        },
+        "peak_rss_mib": {
+          "16": 308,
+          "3": 320
+        }
+      },
+      {
+        "dataset": "reads-cohort-200",
+        "wall_seconds": {
+          "16": 16.35,
+          "3": 10.05
+        },
+        "peak_rss_mib": {
+          "16": 560,
+          "3": 514
+        }
+      }
+    ]
+  }
+}

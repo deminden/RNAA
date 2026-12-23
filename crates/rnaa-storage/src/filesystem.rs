@@ -58,6 +58,12 @@ pub(crate) fn wait_for_file_lock(
     Ok(held.map(|()| file))
 }
 
+/// Time until the next look at a condition that cannot wake its waiters. Short
+/// waits end promptly, and long ones settle at `longest`.
+pub fn poll_delay(started: Instant, longest: Duration) -> Duration {
+    (started.elapsed() / 4).clamp(Duration::from_millis(1).min(longest), longest)
+}
+
 pub(crate) fn wait_for_lock<T>(
     mut attempt: impl FnMut() -> Result<Option<T>>,
     (timeout, interval): (Duration, Duration),
@@ -74,8 +80,27 @@ pub(crate) fn wait_for_lock<T>(
             return Ok(None);
         }
         on_wait()?;
-        std::thread::sleep(interval.min(timeout.saturating_sub(started.elapsed())));
+        std::thread::sleep(
+            poll_delay(started, interval).min(timeout.saturating_sub(started.elapsed())),
+        );
     }
+}
+
+/// Write a file or directory out before anything written after it, without
+/// waiting for the drive to empty its cache. After a power loss, later writes
+/// to the same volume can only exist together with this one. Use a full sync
+/// before deleting another copy or recording the file on another volume.
+pub fn sync_ordered(file: &File) -> io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        // SAFETY: the descriptor is open, and this command takes no argument.
+        if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_BARRIERFSYNC) } != -1 {
+            return Ok(());
+        }
+    }
+    // Elsewhere there is no cheaper ordered sync, and some filesystems lack it.
+    file.sync_all()
 }
 
 pub(crate) fn sync_parent(path: &Path) -> Result<()> {

@@ -31,15 +31,6 @@ impl Disk {
         }
     }
 
-    /// Return memory without changing the outstanding compressed-output promise.
-    pub fn release_memory(&mut self, bytes: u64) -> Result<bool> {
-        let mut request = self.guard.snapshot().requested.clone();
-        debug_assert!(bytes < request.memory_bytes);
-        request.memory_bytes = bytes;
-        request.disks[0].bytes = self.promise(self.remaining)?;
-        Ok(self.guard.try_resize_retaining_disk(request)?.is_none())
-    }
-
     fn promise(&self, payload: u64) -> Result<u64> {
         self.metadata_bytes
             .checked_add(payload)
@@ -60,8 +51,8 @@ impl Disk {
         }
         let request = estimate.request(&current.disks[0].path, self.remaining)?;
         let mut denied = if let Some((timeout, fence)) = wait {
-            // The reader has drained submitted batches. Keep one slot for the
-            // parallel writer to finish its gzip stream if the reader aborts.
+            // fasterp has at most the input already handed over to finish.
+            // Keep one slot for that, and lend the rest while input waits.
             let idle_cpu_threads = request.cpu_threads - u64::from(estimate.native_threads > 1);
             self.guard
                 .try_grow_memory(request, timeout, fence, idle_cpu_threads)?
@@ -251,22 +242,16 @@ fn gzip_output_waits_for_temporary_disk_pressure_and_keeps_its_typed_refusal() -
         })
     };
     let input = format!("@read\n{}\n+\n{}\n", "ACGT".repeat(25), "I".repeat(100));
-    let options = fasterp::NativeProcessOptions::for_threads(2);
+    let settings = super::engine::Settings::new(2, false);
     let run = |first_path, second_path, timeout| -> Result<_> {
         let mut first = input.as_bytes();
         let mut second = first;
-        let window = fasterp::NativeBatchWindow::new(options.max_in_flight_batches);
         let outputs = (
             open(first_path, timeout)?,
             Some(open(second_path, timeout)?),
         );
         let result = write_buffered(outputs, |outputs| {
-            fasterp::process_readers_to_gzip_with_window(
-                (&mut first, Some(&mut second)),
-                outputs,
-                options,
-                &window,
-            )
+            super::engine::run((&mut first, Some(&mut second)), outputs, settings)
         })?;
         assert!(first.is_empty() && second.is_empty());
         Ok(result)
@@ -284,8 +269,8 @@ fn gzip_output_waits_for_temporary_disk_pressure_and_keeps_its_typed_refusal() -
     let resumed = run("resumed.1", "resumed.2", Duration::from_secs(2))?;
     assert!(held.lock().unwrap().is_none());
     let control = run("control.1", "control.2", Duration::ZERO)?;
-    assert_eq!(resumed.passed_reads, control.passed_reads);
-    assert!(resumed.passed_reads > 0);
+    assert_eq!(resumed, control);
+    assert_eq!(resumed["passed_reads"], 2);
     for (resumed, control) in [("resumed.1", "control.1"), ("resumed.2", "control.2")] {
         assert_eq!(
             std::fs::read(root.path().join(resumed))?,

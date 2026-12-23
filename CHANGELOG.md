@@ -1,6 +1,81 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+### Upgrade
+
+- 0.6.0 opens projects made with 0.5.0. Run `rnaa quant` (or `rnaa run`)
+  first: normalization, differential expression and correlation stop with an
+  error until the runs are quantified again with the new engines. This needs
+  the original FASTQ files.
+- **Adapters are now trimmed from single-end reads.** Earlier releases trimmed
+  them only from paired reads. Trimmed reads and counts can change for any
+  project that uses preprocessing.
+- Differential expression also records genes that outlier replacement leaves
+  with only zero counts when no other gene is refitted. They now report
+  0/0/0/1 statistics, as DESeq2 does.
+- `quant.preprocess_threads` defaults to 3 instead of 16. Existing `rnaa.toml`
+  files keep their value; set 3 there to get the faster schedule.
+
+### Preprocessing
+
+- Trimming uses fasterp 0.4.0 from crates.io through its library API and
+  follows fastp 1.4.0. Trimming alone is 1.7 to 4.7x faster on paired reads
+  and up to 2x on single-end reads, and paired trimming peaks at about half
+  the memory. [Preprocessing engine](docs/adr/0067-use-the-fasterp-library-api.md)
+- With the new thread default, several runs are trimmed at once.
+  Quantification with preprocessing is 1.2 to 1.6x faster on four benchmark
+  cohorts than with 16 threads per run.
+- QC counts reads for paired runs too, and the `max_duplication_rate` gate now
+  works. The old engine always reported zero.
+- Trimmed reads are written as independent 256 KiB gzip members, compressed in
+  parallel with libdeflate. Quantification decodes such members in parallel.
+
+### Quantification and differential expression
+
+- kallistors 0.7.1 and rsdeseq2 0.9.3. The move from kallistors 0.6.4 made
+  quantification 1.2x faster on the synthetic paired-end cohorts and 2.0x
+  faster on the public yeast cohort, on an Apple M5 with 10 cores. Peak memory
+  rises by 20 to 50%.
+- Quantification loads the packed kallistors index, which keeps one k-mer
+  filter for all runs instead of building one per run. With 40,000 synthetic
+  genes it is 1.3x faster and peak memory falls from 2.4 to 1.0 GiB. The
+  memory estimate now includes the filter.
+- Parallel row loops no longer contend on one cancellation counter. The
+  200-sample DE benchmark imports TSV abundances 2.2x faster.
+
+### Storage and scheduling
+
+- Digests of large inputs are kept between commands in `digests.sqlite`.
+  Analysis commands no longer read the raw cohort again when it is unchanged.
+  `rnaa lineage --verify` still reads every byte.
+  [Digests and write order](docs/adr/0066-keep-file-digests-and-order-writes.md)
+- Resource reservations are no longer flushed to the drive, and generations
+  use ordered writes with one full sync per seal. Reservations left from
+  before a restart are discarded.
+- Threads that share a resource catalog queue for it, and lock and memory
+  waits poll from 1 ms with back-off instead of every 25 to 50 ms.
+- Publishing a run no longer scans the whole project catalog to estimate its
+  own metadata memory.
+- Together the storage changes make quantification of cohorts of small runs
+  4.3x (200 runs) to 4.7x (2,000 runs) faster on macOS, and repeated DE
+  commands 5 to 8x faster. Outputs are byte-identical. Peak memory with 2,000
+  runs rises from 149 to 347 MiB.
+
+### Dependencies and packaging
+
+- All dependencies now come from crates.io, and the vendored copies of fasterp,
+  nalgebra and statrs are removed. The portable beta function and the
+  `libm::hypot` SVD used for edge p-values, residualization and design rank
+  live in `rnaa-analysis`, with the licence notices of the crates they are
+  adapted from. Recorded probability bit patterns are unchanged.
+- mincorr 0.4.0 comes from crates.io instead of a Git pin, from the same commit
+  (`766f8d4`).
+- The seven workspace crates are prepared for crates.io. Scientific engines are
+  pinned exactly, recorded in `rnaa-storage`'s manifest and checked against
+  `Cargo.lock`, so builds without the workspace lockfile still report them.
+- walkdir 3 reads directories relative to an open parent, so a directory
+  replaced by a symlink during a scan is not followed.
 
 ## 0.5.0
 

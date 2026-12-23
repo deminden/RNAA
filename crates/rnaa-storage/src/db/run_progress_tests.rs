@@ -69,7 +69,7 @@ fn run_progress_rejects_states_outside_the_ingest_workflow() -> Result<()> {
         ] {
             let error = conn.execute(sql, [state]).unwrap_err();
             assert!(matches!(error, rusqlite::Error::SqliteFailure(failure, _)
-                if failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_CHECK));
+                if failure.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_CHECK));
         }
     }
     assert_eq!(

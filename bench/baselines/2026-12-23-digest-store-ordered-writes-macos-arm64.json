@@ -1,0 +1,318 @@
+{
+  "recorded_at": "2026-12-23",
+  "scope": "Interleaved A/B of the worktree before and after unsynced reservations, ordered generation writes, the persistent digest store, back-off polling and reused publication scans. Release profile, median of the stated repetitions, default resources, Apple M5 with 10 logical CPUs, APFS. +pre enables preprocessing. tiny2000 is a synthetic cohort of 2,000 very small runs.",
+  "results": [
+    {
+      "dataset": "reads-cohort-200",
+      "command": "quant",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 17.95,
+        "after": 4.22
+      },
+      "peak_rss_mib": {
+        "before": 416,
+        "after": 446
+      }
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "command": "quant again",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 0.42,
+        "after": 0.17
+      },
+      "peak_rss_mib": {
+        "before": 26,
+        "after": 26
+      }
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "command": "deseq2",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 0.85,
+        "after": 0.46
+      },
+      "peak_rss_mib": {
+        "before": 67,
+        "after": 67
+      }
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "command": "deseq2 again",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 2.27,
+        "after": 0.44
+      },
+      "peak_rss_mib": {
+        "before": 31,
+        "after": 31
+      }
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "command": "corr topk",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 0.9,
+        "after": 0.41
+      },
+      "peak_rss_mib": {
+        "before": 51,
+        "after": 51
+      }
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "command": "corr dense",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 0.79,
+        "after": 0.3
+      },
+      "peak_rss_mib": {
+        "before": 41,
+        "after": 41
+      }
+    },
+    {
+      "dataset": "reads-cohort-200",
+      "command": "export",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 0.34,
+        "after": 0.31
+      },
+      "peak_rss_mib": {
+        "before": 24,
+        "after": 25
+      }
+    },
+    {
+      "dataset": "reads-cohort-200+pre",
+      "command": "quant",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 43.9,
+        "after": 16.61
+      },
+      "peak_rss_mib": {
+        "before": 486,
+        "after": 544
+      }
+    },
+    {
+      "dataset": "reads-cohort",
+      "command": "quant",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 2.33,
+        "after": 1.55
+      },
+      "peak_rss_mib": {
+        "before": 448,
+        "after": 465
+      }
+    },
+    {
+      "dataset": "yeast",
+      "command": "quant",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 1.38,
+        "after": 1.19
+      },
+      "peak_rss_mib": {
+        "before": 439,
+        "after": 439
+      }
+    },
+    {
+      "dataset": "matrix",
+      "command": "deseq2",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 6.7,
+        "after": 6.6
+      },
+      "peak_rss_mib": {
+        "before": 832,
+        "after": 831
+      }
+    },
+    {
+      "dataset": "matrix",
+      "command": "deseq2 again",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 2.65,
+        "after": 0.33
+      },
+      "peak_rss_mib": {
+        "before": 28,
+        "after": 28
+      }
+    },
+    {
+      "dataset": "matrix",
+      "command": "corr topk",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 1.42,
+        "after": 0.46
+      },
+      "peak_rss_mib": {
+        "before": 53,
+        "after": 53
+      }
+    },
+    {
+      "dataset": "matrix",
+      "command": "corr dense",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 1.27,
+        "after": 0.33
+      },
+      "peak_rss_mib": {
+        "before": 41,
+        "after": 41
+      }
+    },
+    {
+      "dataset": "matrix",
+      "command": "export",
+      "repetitions": 3,
+      "wall_seconds": {
+        "before": 2.93,
+        "after": 2.83
+      },
+      "peak_rss_mib": {
+        "before": 21,
+        "after": 22
+      }
+    },
+    {
+      "dataset": "tiny2000",
+      "command": "quant",
+      "repetitions": 1,
+      "wall_seconds": {
+        "before": 144.28,
+        "after": 30.82
+      },
+      "peak_rss_mib": {
+        "before": 149,
+        "after": 347
+      }
+    },
+    {
+      "dataset": "tiny2000",
+      "command": "quant again",
+      "repetitions": 1,
+      "wall_seconds": {
+        "before": 1.86,
+        "after": 1.83
+      },
+      "peak_rss_mib": {
+        "before": 43,
+        "after": 43
+      }
+    },
+    {
+      "dataset": "tiny2000",
+      "command": "deseq2",
+      "repetitions": 1,
+      "wall_seconds": {
+        "before": 3.7,
+        "after": 3.44
+      },
+      "peak_rss_mib": {
+        "before": 137,
+        "after": 136
+      }
+    },
+    {
+      "dataset": "tiny2000",
+      "command": "deseq2 again",
+      "repetitions": 1,
+      "wall_seconds": {
+        "before": 18.96,
+        "after": 3.28
+      },
+      "peak_rss_mib": {
+        "before": 81,
+        "after": 82
+      }
+    },
+    {
+      "dataset": "tiny2000",
+      "command": "corr topk",
+      "repetitions": 1,
+      "wall_seconds": {
+        "before": 2.23,
+        "after": 1.96
+      },
+      "peak_rss_mib": {
+        "before": 72,
+        "after": 70
+      }
+    },
+    {
+      "dataset": "tiny2000",
+      "command": "corr dense",
+      "repetitions": 1,
+      "wall_seconds": {
+        "before": 2.32,
+        "after": 1.98
+      },
+      "peak_rss_mib": {
+        "before": 75,
+        "after": 71
+      }
+    },
+    {
+      "dataset": "tiny2000",
+      "command": "export",
+      "repetitions": 1,
+      "wall_seconds": {
+        "before": 0.32,
+        "after": 0.29
+      },
+      "peak_rss_mib": {
+        "before": 40,
+        "after": 41
+      }
+    }
+  ],
+  "outputs": {
+    "reads-cohort-200": {
+      "compared": 212,
+      "different": 0
+    },
+    "reads-cohort-200+pre": {
+      "compared": 200,
+      "different": 0
+    },
+    "reads-cohort": {
+      "compared": 16,
+      "different": 0
+    },
+    "yeast": {
+      "compared": 8,
+      "different": 0
+    },
+    "matrix": {
+      "compared": 12,
+      "different": 0
+    },
+    "tiny2000": {
+      "compared": 2012,
+      "different": 0
+    }
+  }
+}

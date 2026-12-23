@@ -39,7 +39,7 @@ mod tables;
 use output::read_annotation;
 use tables::{write_results, write_size_factors};
 /// Fitting policy changes invalidate normalization/DE requests as well as results.
-pub const DE_ALGORITHM_VERSION: u32 = 11;
+pub const DE_ALGORITHM_VERSION: u32 = 12;
 pub const DISPERSION_FIT_POLICY: &str = "parametric_with_deseq2_local_fallback_v1";
 
 /// One DE fit and the input witnesses that authorize it.

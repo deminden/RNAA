@@ -62,7 +62,10 @@ fn wait(
         ))
         .into());
     }
-    std::thread::sleep(Duration::from_millis(50));
+    std::thread::sleep(rnaa_storage::filesystem::poll_delay(
+        started,
+        Duration::from_millis(50),
+    ));
     Ok(())
 }
 fn announce(phase: &str, reason: &AdmissionWait, announced: &mut bool) {

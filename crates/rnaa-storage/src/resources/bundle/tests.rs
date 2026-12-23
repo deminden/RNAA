@@ -102,7 +102,7 @@ fn disk_promises_and_post_admission_cancellation_cover_entire_bundle() -> Result
         50,
     ));
     assert!(matches!(
-        pool.reserve_bundle_with_probe(limits(), vec![a, b], &|_| Ok(100), None)?,
+        pool.reserve_bundle_with_probe(limits(), vec![a, b], &|_| Ok(100))?,
         BundleAdmission::Wait(_)
     ));
     assert!(pool.snapshot()?.reservations.is_empty());

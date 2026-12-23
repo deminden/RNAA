@@ -480,6 +480,7 @@ pub(crate) struct CheckedFastq<'a> {
     consumed: usize,
     borrowed: usize,
     scratch_released: bool,
+    parallel_gzip: bool,
     failure: Option<anyhow::Error>,
 }
 struct MateProgress<'a> {
@@ -546,6 +547,7 @@ impl<'a> CheckedFastq<'a> {
             consumed: 0,
             borrowed: 0,
             scratch_released: false,
+            parallel_gzip: false,
             failure: None,
         }
     }
@@ -557,6 +559,12 @@ impl<'a> CheckedFastq<'a> {
     ) -> Self {
         self.progress.admit_shape = admit;
         self.progress.batch_records = batch_records;
+        self
+    }
+
+    /// Decode size-tagged gzip members on threads the caller has admitted.
+    pub(crate) fn parallel_gzip(mut self, enabled: bool) -> Self {
+        self.parallel_gzip = enabled;
         self
     }
 
@@ -637,7 +645,7 @@ impl<'a> CheckedFastq<'a> {
                 } else {
                     lane.second.context("FASTQ lane has no second mate")?
                 };
-                let (path, input) = self.sources.open(index, self.fence)?;
+                let (path, input) = self.sources.open(index, self.parallel_gzip, self.fence)?;
                 self.input = Some((path, input.take(self.lane_bytes)));
             }
             let (path, input) = self.input.as_mut().expect("open lane");
