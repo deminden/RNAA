@@ -1,0 +1,73 @@
+name: publish-crates
+
+# Publishes the crates of an existing GitHub release. Running it again continues
+# with the crates that are not on crates.io yet.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Released version tag
+        type: string
+        required: true
+
+concurrency:
+  group: publish-crates
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish the workspace crates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Check the released tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          python3 -c 'import os, tomllib; v = tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"]; assert os.environ["TAG"] in (v, "v" + v), "Tag must match workspace version"'
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Publish the workspace crates in dependency order
+        shell: bash
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          USER_AGENT: RNAA-release (https://github.com/deminden/RNAA)
+        run: |
+          if [[ -z "$CARGO_REGISTRY_TOKEN" ]]; then
+            echo "Add the CARGO_REGISTRY_TOKEN repository secret, then rerun this job."
+            exit 1
+          fi
+          version="${TAG#v}"
+          for crate in rnaa-runtime rnaa-analysis rnaa-formats rnaa-storage rnaa-ingest rnaa-stages rnaa; do
+            if curl -sf -o /dev/null -A "$USER_AGENT" "https://crates.io/api/v1/crates/$crate/$version"; then
+              echo "$crate $version is already published"
+              continue
+            fi
+            attempt=1
+            until cargo publish --locked -p "$crate" 2>&1 | tee publish.log; do
+              # crates.io limits how quickly one account creates new crates.
+              if ! grep -q "429" publish.log || (( attempt == 4 )); then exit 1; fi
+              attempt=$((attempt + 1))
+              echo "Rate limited; trying $crate again in 11 minutes"
+              sleep 660
+            done
+          done

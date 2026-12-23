@@ -100,8 +100,9 @@ cargo publish --workspace --exclude rnaa-bench --dry-run
 
 The tagged workflow publishes the crates after the GitHub release, in
 dependency order, with the `CARGO_REGISTRY_TOKEN` repository secret. It skips
-versions with a pre-release suffix. If the job stops, rerun it; crates that are
-already published are skipped. A published version cannot be replaced.
+versions with a pre-release suffix. If the job stops, rerun it or start the
+`publish-crates` workflow with the released tag; crates that are already
+published are skipped. A published version cannot be replaced.
 
 A build of the published
 crates that finds no lockfile records an unlocked dependency digest, so its
