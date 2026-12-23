@@ -98,7 +98,7 @@ impl StatusSnapshot {
             project: db.project()?,
             cohort: db.active_cohort()?,
             heads: db.generation_heads()?,
-            qc_failed: quality::count_blocked(&runs, config, &eligibility),
+            qc_failed: quality::count_excluded(&runs, config, &eligibility),
             runs,
             eligibility,
             errors: db.last_errors(10)?,

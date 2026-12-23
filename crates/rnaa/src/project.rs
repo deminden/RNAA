@@ -138,7 +138,10 @@ pub(crate) fn cmd_resolve(
             "force flag set; resolver will refresh ENA metadata and upsert existing runs"
         );
     }
-    let _resolved = resolver.resolve_project(db, paths, config)?;
+    eprintln!("Looking up accessions in the European Nucleotide Archive");
+    let resolved = resolver.resolve_project(db, paths, config)?;
+    println!("resolved_runs\t{}", resolved.runs.len());
+    println!("samplesheet\t{}", paths.samplesheet_path().display());
     Ok(())
 }
 

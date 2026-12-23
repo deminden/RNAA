@@ -1,5 +1,12 @@
 # RNAA roadmap
 
+## RNAA 0.6.2
+
+- Keep trimmed reads, references and counts across releases that leave their
+  engines alone. [Count identity](docs/adr/0068-keep-counts-across-releases.md)
+- Describe every command and option in `--help`, and say what to do next when a
+  command cannot run.
+
 ## RNAA 0.6.1
 
 - Fit wide designs. The 101-coefficient model passes with rsdeseq2 0.10.1.

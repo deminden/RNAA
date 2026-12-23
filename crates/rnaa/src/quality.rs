@@ -154,6 +154,26 @@ pub(crate) fn count_blocked(
         .count()
 }
 
+/// Runs that QC has excluded, leaving out runs still waiting for a decision.
+pub(crate) fn count_excluded(
+    runs: &[RunRecord],
+    config: &ProjectConfig,
+    decisions: &BTreeMap<String, eligibility::StoredEligibility>,
+) -> usize {
+    let waiting = |run: &&RunRecord| {
+        run.state == RunState::Verified
+            && decisions.get(&run.run_accession).is_none_or(|decision| {
+                decision.descriptor.state == eligibility::EligibilityState::PreprocessRequired
+            })
+    };
+    let decided = runs
+        .iter()
+        .filter(|run| !waiting(run))
+        .cloned()
+        .collect::<Vec<_>>();
+    count_blocked(&decided, config, decisions)
+}
+
 fn qc_candidates(runs: &[RunRecord]) -> impl Iterator<Item = &RunRecord> {
     runs.iter().filter(|run| {
         matches!(

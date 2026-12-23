@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.6.2
+
+### Upgrade
+
+- 0.6.2 opens projects made with 0.5.0 and later. Run `rnaa quant` (or
+  `rnaa run`) once more before any analysis command, with the original FASTQ
+  files available.
+- **After this, new releases keep your counts.** Earlier versions recomputed
+  references, trimmed reads and counts after every RNAA update. They are now
+  recomputed only when kallistors, fasterp or their dependencies change.
+  [Count identity](docs/adr/0068-keep-counts-across-releases.md)
+
+### Fixed
+
+- `normalize` and `deseq2` fail when there are no quantified runs. They used to
+  report success without computing anything.
+- `quant` and `corr` check for runs before preparing a reference. In a project
+  without runs they used to start downloading the human reference.
+- Runs that still wait for trimming are no longer reported as "excluded by QC
+  gate", and a finished project no longer names a limiting stage.
+- `resolve` gives up on a connection that never opens after 15 seconds per
+  attempt instead of 90. It reports what it looks up and how many runs it found.
+
+### Clearer output
+
+- `--help` describes every command and option.
+- `deseq2` and `corr` report what they wrote, and `deseq2` says when no contrast
+  was given. `download` says when a project has no runs.
+- Errors name the missing file, say how to create a project, and tell you to run
+  `rnaa quant` when counts are out of date. `export --require-current` names the
+  settings that differ from `rnaa.toml`.
+
 ## 0.6.1
 
 - rsdeseq2 0.10.1. Differential expression now works for wide designs, such as

@@ -7,6 +7,13 @@
 //! source-archive builds read the workspace `Cargo.lock`, which also fixes the
 //! digest used in scientific cache requests, and fail if the recorded engines
 //! disagree with it.
+//!
+//! Trimming, references and quantification record a narrower digest: their own
+//! engine with its dependencies. An RNAA release that leaves those alone keeps
+//! the counts of existing projects.
+#[path = "build_support/lock.rs"]
+mod lock;
+use lock::{dependency_digest, field, locked_packages};
 use sha2::{Digest, Sha256};
 use std::{
     env, fs,
@@ -20,6 +27,12 @@ const ENGINES: [(&str, &str); 5] = [
     ("rsdeseq2", "RNAA_RSDESEQ2_VERSION"),
     ("rsfgsea", "RNAA_RSFGSEA_VERSION"),
     ("mincorr", "RNAA_MINCORR_VERSION"),
+];
+
+/// Engines whose results are kept until they or their dependencies change.
+const INGEST_ENGINES: [(&str, &str); 2] = [
+    ("fasterp", "RNAA_FASTERP_DEPENDENCIES_SHA256"),
+    ("kallistors", "RNAA_KALLISTORS_DEPENDENCIES_SHA256"),
 ];
 
 fn main() {
@@ -46,10 +59,12 @@ fn main() {
     };
 
     let mut mincorr_revision = recorded("mincorr-revision");
+    println!("cargo:rerun-if-changed=build_support/lock.rs");
+    let mut packages = Vec::new();
     match find_lockfile(&manifest_dir) {
         Some((path, bytes)) => {
             println!("cargo:rerun-if-changed={}", path.display());
-            let packages = locked_packages(&bytes);
+            packages = locked_packages(&bytes);
             for (engine, _) in ENGINES {
                 let version = recorded(engine);
                 let locked: Vec<_> = packages
@@ -99,11 +114,19 @@ fn main() {
     for (engine, variable) in ENGINES {
         println!("cargo:rustc-env={variable}={}", recorded(engine));
     }
+    for (engine, variable) in INGEST_ENGINES {
+        let version = recorded(engine);
+        // Unlocked builds name the engine version alone, so that they keep
+        // their counts across RNAA releases but never share them with locked
+        // builds.
+        let digest = dependency_digest(&packages, engine, &version).unwrap_or_else(|| {
+            hex::encode(Sha256::digest(format!(
+                "{engine} {version} without a lockfile"
+            )))
+        });
+        println!("cargo:rustc-env={variable}={digest}");
+    }
     println!("cargo:rustc-env=RNAA_MINCORR_REVISION={mincorr_revision}");
-}
-
-fn field<'a>(entry: &'a toml::Value, key: &str) -> Option<&'a str> {
-    entry.get(key)?.as_str()
 }
 
 /// The nearest `Cargo.lock` above this crate or the build output directory
@@ -129,12 +152,4 @@ fn find_lockfile(manifest_dir: &Path) -> Option<(PathBuf, Vec<u8>)> {
                 })
                 .then_some((path, bytes))
         })
-}
-
-fn locked_packages(bytes: &[u8]) -> Vec<toml::Value> {
-    std::str::from_utf8(bytes)
-        .ok()
-        .and_then(|text| toml::from_str::<toml::Value>(text).ok())
-        .and_then(|document| document.get("package")?.as_array().cloned())
-        .unwrap_or_default()
 }

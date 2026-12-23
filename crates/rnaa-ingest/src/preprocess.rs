@@ -61,7 +61,7 @@ pub fn request_from_inputs<'a>(
         ("fasterp".into(), FASTERP.into()),
         (
             "dependency_lock".into(),
-            rnaa_storage::engines::DEPENDENCY_LOCK_SHA256.into(),
+            rnaa_storage::engines::FASTERP_DEPENDENCIES_SHA256.into(),
         ),
     ]))
     .with_inputs(inputs.iter().map(InputIdentity::from).collect())
@@ -80,7 +80,7 @@ fn scientific_parameters(run: &RunRecord) -> ProcessingParameters {
         algorithm_version: ALGORITHM_VERSION,
         layout: run.library_layout,
         engine_version: FASTERP,
-        dependency_lock: rnaa_storage::engines::DEPENDENCY_LOCK_SHA256,
+        dependency_lock: rnaa_storage::engines::FASTERP_DEPENDENCIES_SHA256,
     }
 }
 

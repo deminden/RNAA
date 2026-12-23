@@ -103,6 +103,7 @@ VALIDATION_GUIDES = {
     "validation/dependencies/2026-12-02-0.5.0.json",
     "validation/dependencies/2026-12-23-0.6.0.json",
     "validation/dependencies/2026-12-23-0.6.1.json",
+    "validation/dependencies/2026-12-23-0.6.2.json",
     "validation/shared-storage-durability/README.md",
     "validation/shared-storage-durability/run.py",
     "validation/shared-storage-durability/collection_boundary.c",

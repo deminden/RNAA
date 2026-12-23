@@ -78,7 +78,9 @@ pub(crate) fn cmd_corr(
             explicit_matrix,
             explicit_modules,
         },
-    )
+    )?;
+    println!("corr\tcomplete");
+    Ok(())
 }
 
 /// State which effects are removed before correlation (owner decision 5: the
@@ -107,7 +109,7 @@ fn pin_paths(
     if explicit_matrix && let Some(matrix) = &config.corr.matrix {
         let selected = matrix
             .canonicalize()
-            .context("failed to locate correlation matrix")?;
+            .with_context(|| format!("failed to locate correlation matrix {}", matrix.display()))?;
         if selected.to_str().is_none() {
             bail!("correlation matrix path is not valid UTF-8");
         }
@@ -120,10 +122,12 @@ fn pin_paths(
     }
     let mut modules = config.corr.modules.clone();
     if let Some(params) = &mut modules {
-        params.gmt_path = params
-            .gmt_path
-            .canonicalize()
-            .context("failed to locate module pathway file")?;
+        params.gmt_path = params.gmt_path.canonicalize().with_context(|| {
+            format!(
+                "failed to locate module pathway file {}",
+                params.gmt_path.display()
+            )
+        })?;
     }
     if explicit_modules {
         config.corr.modules = modules.clone();
@@ -151,11 +155,12 @@ impl CorrCohort {
         modules: Option<CorrModuleConfig>,
     ) -> Result<(Self, Vec<rnaa_storage::RunRecord>)> {
         let settings = PendingSettings::begin_corr(db, &config)?;
-        let (reference, reference_guard) = pin_reference(paths, db, &config)?;
+        // Preparing a reference can download a genome, so check for runs first.
         let runs = super::inputs::quantified_runs(db)?;
         if runs.is_empty() {
-            bail!("no quantified runs found; quantify the cohort before correlation");
+            bail!("no quantified runs for corr; run `rnaa quant` first");
         }
+        let (reference, reference_guard) = pin_reference(paths, db, &config)?;
         let (eligibility, runs) = quality::Snapshot::admit(
             db,
             &config,

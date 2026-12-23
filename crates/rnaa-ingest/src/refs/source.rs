@@ -184,10 +184,11 @@ pub(super) fn resolve_reference_spec(
     if !config.refs.custom_cdna.is_empty() || !config.refs.custom_gtf.is_empty() {
         let cdna = PathBuf::from(&config.refs.custom_cdna);
         let gtf = PathBuf::from(&config.refs.custom_gtf);
-        if !cdna.exists() || !gtf.exists() {
-            return Err(
-                Condition::InvalidConfiguration.with_message("custom reference files do not exist")
-            );
+        if let Some(missing) = [&cdna, &gtf].into_iter().find(|path| !path.exists()) {
+            return Err(Condition::InvalidConfiguration.with_message(format_args!(
+                "custom reference file not found: {}",
+                missing.display()
+            )));
         }
         let snapshot = |kind: ArtifactKind, path: &Path| {
             ManifestArtifact::snapshot_prefix_checked(kind.as_str(), path, fence)

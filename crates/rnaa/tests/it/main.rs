@@ -40,6 +40,8 @@ mod fresh_input_views_integration;
 mod generation_cleanup_integration;
 #[path = "../guarded_subprocess_integration.rs"]
 mod guarded_subprocess_integration;
+#[path = "../guidance_integration.rs"]
+mod guidance_integration;
 #[path = "../hdf5_quant_integration.rs"]
 mod hdf5_quant_integration;
 #[path = "../historical_reuse_integration.rs"]

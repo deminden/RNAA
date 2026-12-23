@@ -76,13 +76,23 @@ pub(crate) fn cmd_deseq2(
         parse_cli_contrasts(&args.contrast)?
     };
     ContrastSpec::validate_all(&contrasts, &Fence::never())?;
-    DeCommand {
+    let tested = contrasts.len();
+    let lrt = config.deseq2.reduced_design.is_some();
+    let (outputs, _) = DeCommand {
         config,
         contrasts,
         stage: JobStage::Deseq2,
     }
-    .run(paths, db)
-    .map(drop)
+    .run(paths, db)?;
+    println!("deseq2_contrasts\t{tested}");
+    println!("deseq2_outputs\t{outputs}");
+    if tested == 0 && !lrt {
+        eprintln!(
+            "note: no contrast was given, so no differential expression table was written; \
+             use `rnaa deseq2 --contrast <factor> <level> <reference>`"
+        );
+    }
+    Ok(())
 }
 
 pub(crate) fn cmd_normalize(
@@ -136,14 +146,13 @@ struct Cohort {
 
 impl Cohort {
     /// Validate the command against the sample sheet, record source settings and
-    /// select the quantified, QC-eligible runs. `None` when no
-    /// run is quantified yet.
+    /// select the quantified, QC-eligible runs.
     fn select(
         paths: &ProjectPaths,
         db: &Database,
         command: DeCommand,
         fence: &Fence<'_>,
-    ) -> Result<Option<Self>> {
+    ) -> Result<Self> {
         let DeCommand {
             config,
             contrasts,
@@ -158,8 +167,9 @@ impl Cohort {
         }
         let settings = PendingSettings::begin_de(db, &config)?;
         if runs.is_empty() {
-            println!("{stage}\tno_quantified_runs");
-            return Ok(None);
+            return Err(Condition::InvalidInput.with_message(format!(
+                "no quantified runs for {stage}; run `rnaa quant` first"
+            )));
         }
         let (reference, reference_guard) = pin_reference(paths, db, &config)?;
         let (eligibility, runs) = quality::Snapshot::admit(
@@ -178,7 +188,7 @@ impl Cohort {
         )?;
         if runs.is_empty() {
             return Err(Condition::InvalidInput.with_message(format!(
-                "no valid quantified runs match current reference, scientific settings and QC policy for {stage}; inspect run errors"
+                "no valid quantified runs match current reference, scientific settings and QC policy for {stage}; run `rnaa quant` to update them, or see `rnaa status` for run errors"
             )));
         }
         if runs.len() < 2 {
@@ -195,7 +205,7 @@ impl Cohort {
             write_filtered_deseq2_samplesheet_checked(paths, &runs, &samplesheet, None, fence)?;
         let lrt = config.deseq2.reduced_design_for(stage).is_some();
         let data = super::shared_de::data_outputs(&contrasts, lrt && contrasts.is_empty())?;
-        Ok(Some(Self {
+        Ok(Self {
             currency: AnalysisCurrency {
                 config,
                 settings,
@@ -211,7 +221,7 @@ impl Cohort {
             work,
             samplesheet,
             metadata_source,
-        }))
+        })
     }
 
     fn request(
@@ -286,9 +296,7 @@ impl Stage for DeCommand {
             attempt,
             fence,
         } = *owned;
-        let Some(cohort) = Cohort::select(paths, db, self, fence)? else {
-            return Ok(Step::Complete((0, 0)));
-        };
+        let cohort = Cohort::select(paths, db, self, fence)?;
         let config = &cohort.currency.config;
         let ctx = ProjectCtx::new(paths, db, config);
         let overhead = request::overhead(paths, &cohort, fence)?;
@@ -443,7 +451,6 @@ impl Stage for DeCommand {
         )?;
         let request = frozen.load_and_remove(fence)?;
         let descriptor = directory.join(super::shared_de::DESCRIPTOR);
-        let output_count = outputs.len() as u64;
         let witnesses = publication.producer_witnesses(witnesses, fence)?;
         let recorded = publication.commit(
             &mut generation,
@@ -460,7 +467,8 @@ impl Stage for DeCommand {
             &cohort.currency,
             fence,
         )?;
-        Ok((output_count, recorded))
+        // Count the request descriptor too, as a reused result does.
+        Ok((recorded, recorded))
     }
 }
 

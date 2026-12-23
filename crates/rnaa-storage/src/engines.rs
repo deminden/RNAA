@@ -6,3 +6,60 @@ pub const RSFGSEA: &str = env!("RNAA_RSFGSEA_VERSION");
 pub const MINCORR: &str = env!("RNAA_MINCORR_VERSION");
 pub const MINCORR_REVISION: &str = env!("RNAA_MINCORR_REVISION");
 pub const DEPENDENCY_LOCK_SHA256: &str = env!("RNAA_DEPENDENCY_LOCK_SHA256");
+/// kallistors with its locked dependencies; identifies references and counts.
+pub const KALLISTORS_DEPENDENCIES_SHA256: &str = env!("RNAA_KALLISTORS_DEPENDENCIES_SHA256");
+/// fasterp with its locked dependencies; identifies trimmed reads.
+pub const FASTERP_DEPENDENCIES_SHA256: &str = env!("RNAA_FASTERP_DEPENDENCIES_SHA256");
+
+#[cfg(test)]
+#[path = "../build_support/lock.rs"]
+mod lock;
+
+#[cfg(test)]
+mod tests {
+    use super::lock::{dependency_digest, locked_packages};
+
+    const LOCK: &str = r#"
+[[package]]
+name = "engine"
+version = "1.0.0"
+source = "registry"
+checksum = "aa"
+dependencies = ["math 2.0.0"]
+
+[[package]]
+name = "math"
+version = "1.0.0"
+source = "registry"
+checksum = "bb"
+
+[[package]]
+name = "math"
+version = "2.0.0"
+source = "registry"
+checksum = "cc"
+dependencies = ["engine"]
+
+[[package]]
+name = "rnaa"
+version = "0.6.1"
+dependencies = ["engine", "math 1.0.0"]
+"#;
+
+    fn digest(lock: &str) -> Option<String> {
+        dependency_digest(&locked_packages(lock.as_bytes()), "engine", "1.0.0")
+    }
+
+    #[test]
+    fn only_an_engine_and_its_dependencies_change_its_digest() {
+        let original = digest(LOCK).unwrap();
+        // A new RNAA release and an unrelated dependency update.
+        assert_eq!(digest(&LOCK.replace("0.6.1", "0.6.2")).unwrap(), original);
+        assert_eq!(digest(&LOCK.replace("\"bb\"", "\"dd\"")).unwrap(), original);
+        // The engine itself and a dependency it uses.
+        assert_ne!(digest(&LOCK.replace("\"aa\"", "\"dd\"")).unwrap(), original);
+        assert_ne!(digest(&LOCK.replace("\"cc\"", "\"dd\"")).unwrap(), original);
+        assert_ne!(digest(&LOCK.replace("2.0.0", "2.0.1")).unwrap(), original);
+        assert_eq!(digest(&LOCK.replace("1.0.0", "1.0.1")), None);
+    }
+}

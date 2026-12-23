@@ -17,9 +17,11 @@ use std::path::PathBuf;
     about = "RNAA - Rust Nucleotide Alignment and Analytics"
 )]
 pub(crate) struct Cli {
+    /// Project directory (default: the current directory).
     #[arg(long, global = true)]
     pub(crate) root: Option<PathBuf>,
 
+    /// Write the log here instead of `logs/<command>.log` in the project.
     #[arg(long, global = true)]
     pub(crate) log_file: Option<PathBuf>,
 
@@ -65,32 +67,51 @@ impl Commands {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum Commands {
+    /// Create a project in the --root directory.
     Init(InitArgs),
+    /// Add accessions, sample filters and metadata tables to the project.
     Add(AddArgs),
+    /// Look up the added accessions and write the sample sheet.
     Resolve(ResolveArgs),
+    /// Refresh or show the sample metadata.
     Metadata(MetadataArgs),
+    /// Show the inputs and settings behind each result as JSON.
     Lineage(LineageArgs),
+    /// Prepare the reference transcriptome and its index.
     Refs(RefsArgs),
+    /// Download the reads of the resolved runs.
     Download(DownloadArgs),
+    /// Quantify transcripts, trimming the reads first if requested.
     Quant(QuantArgs),
+    /// Write gene counts, size factors and VST values without testing.
     Normalize(NormalizeArgs),
+    /// Test differential expression with DESeq2's method.
     Deseq2(Deseq2Args),
+    /// Compute gene co-expression, optionally with modules and pathways.
     Corr(CorrArgs),
+    /// Apply changed QC limits to runs that are already trimmed.
     Qc(QcArgs),
+    /// Run every step: resolve, download, quantify, normalise and correlate.
     Run(RunArgs),
+    /// Show the progress and state of the project.
     Status {
         /// Emit a machine-readable project status report.
         #[arg(long)]
         json: bool,
     },
+    /// Measure, clean up and restore project and shared storage.
     Storage(StorageArgs),
+    /// List or cancel jobs.
     Jobs(JobsArgs),
+    /// Check the project, configuration, resources and tools.
     Doctor {
         /// Emit a machine-readable diagnostic report.
         #[arg(long)]
         json: bool,
     },
+    /// Write result tables as TSV, CSV or AnnData.
     Export(ExportArgs),
+    /// Export the results as one bundle, optionally by a metadata column.
     Survey(SurveyArgs),
     /// Write a Markdown summary of an export (default: the newest one).
     Report(ReportArgs),
@@ -108,6 +129,7 @@ pub(crate) struct StorageArgs {
 pub(crate) enum StorageCommand {
     /// Preview byte-preserving shared views for sealed input, reference and numerical history.
     MigrateViews {
+        /// Make the change; without this only a preview is shown.
         #[arg(long)]
         apply: bool,
         /// Limit migration to these committed generations; repeat as needed.
@@ -116,8 +138,10 @@ pub(crate) enum StorageCommand {
     },
     /// Measure project bytes and distinguish incomplete generations and trash.
     Usage {
+        /// Also measure the shared store.
         #[arg(long)]
         include_shared: bool,
+        /// List the individual entries.
         #[arg(long)]
         details: bool,
     },
@@ -136,11 +160,15 @@ pub(crate) enum StorageCommand {
     /// Preview collection; --apply moves unowned blobs to reversible trash.
     Gc(GcArgs),
     /// Restore a blob by SHA-256 or sha256:<digest> identity.
-    Restore { blob: String },
+    Restore {
+        /// SHA-256 of the blob.
+        blob: String,
+    },
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct GcArgs {
+    /// Make the change; without this only a preview is shown.
     #[arg(long)]
     pub(crate) apply: bool,
     /// Also delete trash whose original retention deadline has passed.
@@ -153,61 +181,82 @@ pub(crate) struct GcArgs {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum FileStorageCommand {
+    /// List trashed FASTQ and SRA files as JSON.
     Status,
     /// Preview input cleanup. Explicit --apply moves complete run groups to trash.
     Clean {
+        /// Which inputs to clean.
         #[arg(long, value_enum)]
         mode: Option<CleanupMode>,
+        /// Only this run accession.
         #[arg(long)]
         run: Option<String>,
+        /// Make the change; without this only a preview is shown.
         #[arg(long)]
         apply: bool,
+        /// Days to keep the trashed files.
         #[arg(long)]
         trash_days: Option<u64>,
     },
     /// Preview expiration of existing trash without selecting new input files.
     Gc {
+        /// Make the change; without this only a preview is shown.
         #[arg(long)]
         apply: bool,
+        /// Permanently delete trash past its deadline.
         #[arg(long)]
         purge_expired: bool,
+        /// Only this run accession.
         #[arg(long)]
         run: Option<String>,
     },
     /// Restore the complete run operation containing this file trash identity.
     Restore {
+        /// Trash identity shown by `storage files status`.
         trash_id: String,
     },
 }
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum GenerationStorageCommand {
+    /// List project generations and trash as JSON.
     Status,
     /// Reversible cleanup of tracked unpublished data from stopped jobs.
     Unpublished {
         #[command(subcommand)]
         command: UnpublishedStorageCommand,
     },
+    /// Preview collection; --apply moves unused generations to trash.
     Gc(GcArgs),
+    /// Restore a trashed generation.
     Restore {
+        /// Generation identity.
         generation: String,
     },
+    /// Protect a generation from collection.
     Keep {
+        /// Generation identity.
         generation: String,
+        /// Name for this protection.
         #[arg(long, default_value = "manual")]
         label: String,
     },
+    /// Remove that protection.
     Unkeep {
+        /// Generation identity.
         generation: String,
     },
 }
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum UnpublishedStorageCommand {
+    /// List unpublished generations as JSON.
     Status,
+    /// Preview collection; --apply moves unpublished data to trash.
     Gc(GcArgs),
     /// Restore diagnostic files; the generation remains unpublished.
     Restore {
+        /// Generation identity.
         generation: String,
     },
 }
@@ -220,52 +269,67 @@ pub(crate) struct JobsArgs {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum JobsCommand {
+    /// List recent job attempts.
     List {
+        /// Emit JSON.
         #[arg(long)]
         json: bool,
     },
+    /// Ask a running job to stop.
     Cancel {
+        /// Attempt identity shown by `jobs list`.
         attempt: String,
     },
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct InitArgs {
+    /// Start from this configuration file.
     #[arg(long)]
     pub(crate) config: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct AddArgs {
+    /// Run, study or sample accession; repeat as needed.
     #[arg(long = "id")]
     pub(crate) ids: Vec<String>,
 
+    /// Sample accession or name; repeat as needed.
     #[arg(long = "sample")]
     pub(crate) samples: Vec<String>,
 
+    /// Keep only these samples; repeat as needed.
     #[arg(long = "include-sample")]
     pub(crate) include_samples: Vec<String>,
 
+    /// Leave out these samples; repeat as needed.
     #[arg(long = "exclude-sample")]
     pub(crate) exclude_samples: Vec<String>,
 
+    /// Keep runs matching `field=value` or `field!=value`.
     #[arg(long = "where")]
     pub(crate) where_predicates: Vec<String>,
 
+    /// Leave out runs matching `field=value` or `field!=value`.
     #[arg(long = "exclude-where")]
     pub(crate) exclude_where_predicates: Vec<String>,
 
+    /// Table with sample metadata, such as condition and batch.
     #[arg(long = "metadata")]
     pub(crate) metadata: Vec<PathBuf>,
 
+    /// Which value wins when your table and the archive differ.
     #[arg(long, value_enum, default_value = "prefer_local")]
     pub(crate) merge_strategy: MetadataMergeStrategy,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct ResolveArgs {
+    /// Has no effect: every `resolve` looks up the accessions again.
     #[arg(long)]
     pub(crate) force: bool,
+    /// What to do when a source value and your edit both changed.
     #[arg(long, value_enum, default_value = "fail")]
     pub(crate) metadata_conflicts: ConflictPolicy,
 }
@@ -278,8 +342,10 @@ pub(crate) struct MetadataArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct LineageArgs {
+    /// Only this kind of result.
     #[arg(long, value_enum)]
     pub(crate) group: Option<OutputGroup>,
+    /// Only this subject, such as a run accession.
     #[arg(long)]
     pub(crate) subject: Option<String>,
     /// Include the selected generations' immutable upstream history.
@@ -297,6 +363,7 @@ pub(crate) struct LineageArgs {
 pub(crate) enum MetadataCommand {
     /// Refresh generated fields while preserving deliberate sample metadata edits.
     Refresh {
+        /// What to do when a source value and your edit both changed.
         #[arg(long, value_enum, default_value = "fail")]
         conflicts: ConflictPolicy,
     },
@@ -312,72 +379,96 @@ pub(crate) struct RefsArgs {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum RefsCommand {
+    /// Download or import a reference and build its index.
     Prepare(RefsPrepareArgs),
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct RefsPrepareArgs {
+    /// Preset organism: human or mouse.
     #[arg(long)]
     pub(crate) organism: Option<String>,
+    /// Reference release, or `latest`.
     #[arg(long)]
     pub(crate) ensembl: Option<String>,
+    /// Your own GTF annotation; use with --cdna.
     #[arg(long)]
     pub(crate) gtf: Option<PathBuf>,
+    /// Your own transcript FASTA; use with --gtf.
     #[arg(long)]
     pub(crate) cdna: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct DownloadArgs {
+    /// Runs downloaded at the same time.
     #[arg(long)]
     pub(crate) concurrency: Option<usize>,
+    /// Pause new downloads above this project size, such as 100GB.
     #[arg(long = "storage-limit")]
     pub(crate) storage_limit: Option<String>,
 
+    /// Keep running and wait for new work.
     #[arg(long)]
     pub(crate) forever: bool,
 
+    /// Preferred source when a run offers both.
     #[arg(long, value_enum)]
     pub(crate) prefer: Option<DownloadPreference>,
 }
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct QuantOverrides {
+    /// CPU threads for trimming and quantification together; 0 is automatic.
     #[arg(long)]
     pub(crate) worker_budget: Option<usize>,
     /// Exact-match cache allowance across mapping threads of each run, MiB.
     #[arg(long)]
     pub(crate) match_cache_mb: Option<usize>,
+    /// FASTQ files to keep after quantification.
     #[arg(long, value_enum)]
     pub(crate) fastq_retention: Option<FastqRetention>,
+    /// Trimming threads per run, at most 16.
     #[arg(long)]
     pub(crate) preprocess_threads: Option<usize>,
+    /// Inputs to move to trash after quantification.
     #[arg(long, value_enum)]
     pub(crate) cleanup: Option<CleanupMode>,
+    /// When to clean up.
     #[arg(long, value_enum)]
     pub(crate) cleanup_on: Option<CleanupWhen>,
+    /// Days to keep trashed inputs.
     #[arg(long)]
     pub(crate) trash_days: Option<u64>,
 }
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct QuantArgs {
+    /// Library strandedness.
     #[arg(long, value_enum)]
     pub(crate) strand: Option<rnaa_storage::config::QuantStrand>,
+    /// Mean fragment length for single-end reads.
     #[arg(long)]
     pub(crate) single_fragment_length: Option<f64>,
+    /// Fragment length standard deviation for single-end reads.
     #[arg(long)]
     pub(crate) single_fragment_sd: Option<f64>,
+    /// Mapping threads per run.
     #[arg(long)]
     pub(crate) threads: Option<usize>,
+    /// Runs quantified at the same time; derived from the CPU budget by default.
     #[arg(long)]
     pub(crate) workers: Option<usize>,
+    /// Trim adapters and check read quality first.
     #[arg(long, default_value_t = false, conflicts_with = "no_preprocess")]
     pub(crate) preprocess: bool,
+    /// Quantify the original reads.
     #[arg(long, default_value_t = false, conflicts_with = "preprocess")]
     pub(crate) no_preprocess: bool,
+    /// Fail a run when trimming fails.
     #[arg(long, default_value_t = false, conflicts_with = "preprocess_bypass")]
     pub(crate) preprocess_strict: bool,
+    /// Quantify the original reads of a run when trimming fails.
     #[arg(long, default_value_t = false, conflicts_with = "preprocess_strict")]
     pub(crate) preprocess_bypass: bool,
     #[arg(
@@ -395,7 +486,7 @@ pub(crate) struct Deseq2Args {
     #[arg(long)]
     pub(crate) independent_filter_alpha: Option<f64>,
     /// Non-negative log2 fold-change threshold for the Wald test.
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub(crate) lfc_threshold: Option<f64>,
     /// Alternative hypothesis used with the threshold (default greater-abs).
     #[arg(long, value_enum)]
@@ -406,20 +497,25 @@ pub(crate) struct Deseq2Args {
     /// Reduced formula for a likelihood-ratio test against the full design.
     #[arg(long)]
     pub(crate) reduced_design: Option<String>,
+    /// Design formula, such as `~ batch + condition`.
     #[arg(long)]
     pub(crate) design: Option<String>,
-    #[arg(long = "contrast", num_args = 3)]
+    /// Factor, level and reference level, such as
+    /// `condition treated control`; repeat as needed.
+    #[arg(long = "contrast", num_args = 3, value_names = ["FACTOR", "LEVEL", "REFERENCE"])]
     pub(crate) contrast: Vec<String>,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct NormalizeArgs {
+    /// Design formula, such as `~ batch + condition`.
     #[arg(long)]
     pub(crate) design: Option<String>,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct CorrArgs {
+    /// Expression matrix to use instead of the project's VST values.
     #[arg(long)]
     pub(crate) matrix: Option<String>,
     /// `residualize` (default) removes the nuisance model's effects from each
@@ -431,17 +527,23 @@ pub(crate) struct CorrArgs {
     /// mean differences cannot create correlation; use `~ batch` to keep it
     #[arg(long)]
     pub(crate) model: Option<String>,
+    /// Correlation method: pearson, spearman, kendall, bicor, hellcor,
+    /// gaussian-rank, dcor or xi.
     #[arg(long)]
     pub(crate) method: Option<ParsedSpec<CorrelationMethod>>,
     /// Select genes: all, topvar:N, mean_gt:X, genes:PATH, regex:PATTERN, or biotype:TYPE
     #[arg(long)]
     pub(crate) geneset: Option<ParsedSpec<GeneSet>>,
+    /// Output: dense, edges:topk=N or edges:threshold=R.
     #[arg(long = "out")]
     pub(crate) out_spec: Option<ParsedSpec<OutputMode>>,
+    /// Detect modules and test them against the gene sets in this GMT file.
     #[arg(long = "module-gmt")]
     pub(crate) module_gmt: Option<PathBuf>,
+    /// Genes reported per module; the module itself keeps all its genes.
     #[arg(long = "module-top", default_value_t = 500, requires = "module_gmt")]
     pub(crate) module_top: usize,
+    /// Smallest module to report.
     #[arg(
         long = "module-min-size",
         default_value_t = 25,
@@ -459,16 +561,20 @@ pub(crate) struct CorrArgs {
     /// graph at this resolution (opt-in; default: connected components).
     #[arg(long = "module-communities", requires = "module_gmt")]
     pub(crate) module_communities: Option<f64>,
+    /// Permutations for pathway enrichment.
     #[arg(
         long = "fgsea-permutations",
         default_value_t = 1000,
         requires = "module_gmt"
     )]
     pub(crate) fgsea_permutations: usize,
+    /// Random seed for pathway enrichment.
     #[arg(long = "fgsea-seed", default_value_t = 42, requires = "module_gmt")]
     pub(crate) fgsea_seed: u64,
+    /// Smallest gene set to test.
     #[arg(long = "fgsea-min-size", default_value_t = 10, requires = "module_gmt")]
     pub(crate) fgsea_min_size: usize,
+    /// Largest gene set to test.
     #[arg(long = "fgsea-max-size", requires = "module_gmt")]
     pub(crate) fgsea_max_size: Option<usize>,
 }
@@ -486,6 +592,7 @@ pub(crate) struct QcArgs {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum QcCommand {
+    /// Decide again which runs pass, using the limits in rnaa.toml.
     Reevaluate(QcReevaluateArgs),
 }
 
@@ -496,15 +603,18 @@ pub(crate) struct QcReevaluateArgs {}
 pub(crate) struct RunArgs {
     #[command(flatten)]
     pub(crate) overrides: QuantOverrides,
+    /// Use only reads that are already downloaded.
     #[arg(long, default_value_t = false)]
     pub(crate) no_download: bool,
+    /// Skip the correlation step.
     #[arg(long, default_value_t = false)]
     pub(crate) no_corr: bool,
+    /// Pause new downloads above this project size, such as 100GB.
     #[arg(long = "storage-limit")]
     pub(crate) storage_limit: Option<String>,
     /// Continue to analysis when at least this fraction of requested runs
     /// succeeded and passed QC (the rest are reported and excluded). 1.0
-    /// restores the old all-or-nothing behaviour.
+    /// requires every run to succeed.
     #[arg(long = "min-success-fraction", default_value_t = 0.9)]
     pub(crate) min_success_fraction: f64,
 }
@@ -568,6 +678,7 @@ pub(crate) struct ReportArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct SurveyArgs {
+    /// Metadata column to group samples by.
     #[arg(long)]
     pub(crate) stratify: Option<String>,
     #[command(flatten)]
@@ -602,4 +713,32 @@ pub(crate) fn parse_cli_contrasts(items: &[String]) -> Result<Vec<ContrastSpec>>
         ));
     }
     Ok(contrasts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cli;
+    use clap::CommandFactory;
+
+    fn undocumented(command: &clap::Command, path: &str, missing: &mut Vec<String>) {
+        for argument in command.get_arguments() {
+            if argument.get_help().is_none() {
+                missing.push(format!("{path} {}", argument.get_id()));
+            }
+        }
+        for child in command.get_subcommands() {
+            let path = format!("{path} {}", child.get_name());
+            if child.get_about().is_none() {
+                missing.push(path.clone());
+            }
+            undocumented(child, &path, missing);
+        }
+    }
+
+    #[test]
+    fn every_command_and_option_has_help() {
+        let mut missing = Vec::new();
+        undocumented(&Cli::command(), "rnaa", &mut missing);
+        assert!(missing.is_empty(), "no help text: {missing:#?}");
+    }
 }

@@ -505,10 +505,14 @@ impl ManifestArtifact {
         fence: &Fence<'_>,
     ) -> Result<Self> {
         let Some((checksum, bytes)) = stable_digest::<Sha256>(path, expected, None, fence)? else {
-            let error = anyhow::anyhow!(
-                "artifact changed or is not a regular file: {}",
-                path.display()
-            );
+            let error = if path.exists() {
+                anyhow::anyhow!(
+                    "artifact changed or is not a regular file: {}",
+                    path.display()
+                )
+            } else {
+                anyhow::anyhow!("file not found: {}", path.display())
+            };
             return Err(if expected.is_some() {
                 crate::error::tag(error, Condition::InputChanged)
             } else {

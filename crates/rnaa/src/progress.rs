@@ -31,7 +31,8 @@ pub(crate) fn print_run_progress(
     let runs = db.list_active_runs_for_progress()?;
     let stages = db.list_project_stage_states()?;
     let progress = load_progress_snapshot(db, &runs, &stages, config, 5_000)?;
-    let skipped_qc = quality::blocked_count(db, config, &runs)?;
+    let decisions = db.eligibilities_for(runs.iter().map(|run| run.run_accession.as_str()))?;
+    let skipped_qc = quality::count_excluded(&runs, config, &decisions);
     let [eta_download, eta_processing, eta_total] = progress.eta_display();
     let mut lines = vec![
         format!("Project\t{}", db.project_id()),
@@ -301,6 +302,8 @@ fn total_eta(
     processing_eta: Option<Duration>,
 ) -> (Option<Duration>, &'static str) {
     match (download_eta, processing_eta) {
+        (Some(d), Some(p)) if d.is_zero() && p.is_zero() => (Some(d), "none"),
+        (Some(d), None) if d.is_zero() => (Some(d), "processing"),
         (Some(d), Some(p)) if d >= p => (Some(d), "download"),
         (Some(_), Some(p)) => (Some(p), "processing"),
         (Some(d), None) => (Some(d), "download"),

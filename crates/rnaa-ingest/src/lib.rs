@@ -30,6 +30,8 @@ fn metadata_http_client() -> anyhow::Result<reqwest::blocking::Client> {
     use anyhow::Context;
 
     reqwest::blocking::Client::builder()
+        // Fail soon when a server or a local firewall never answers.
+        .connect_timeout(std::time::Duration::from_secs(15))
         .timeout(std::time::Duration::from_secs(90))
         .build()
         .context("failed to construct HTTP client")

@@ -105,6 +105,26 @@ impl Guard {
         config: &ObservedConfig<'_>,
         runs: Option<&[RunRecord]>,
     ) -> Result<()> {
+        let (file, stored) = (config.effective, &config.catalog);
+        let differing = [
+            ("quant", file.quant != stored.quant),
+            ("metadata", file.metadata != stored.metadata),
+            ("deseq2", file.deseq2 != stored.deseq2),
+            ("corr", file.corr != stored.corr),
+            ("refs", file.refs != stored.refs),
+        ]
+        .into_iter()
+        .filter(|(_, differs)| *differs)
+        .map(|(section, _)| format!("[{section}]"))
+        .collect::<Vec<_>>();
+        if !differing.is_empty() {
+            return Err(Condition::InputChanged.with_message(format!(
+                "{} in rnaa.toml differs from the settings last used, for example because an \
+                 option was given on the command line; set the same values in rnaa.toml, or \
+                 rerun the command without the option",
+                differing.join(", ")
+            )));
+        }
         config.verify_settings(
             |expected, current| {
                 expected.quant == current.quant

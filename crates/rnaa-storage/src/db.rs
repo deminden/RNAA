@@ -86,7 +86,10 @@ impl Database {
     pub fn open(root: &Path) -> Result<Self> {
         let db_path = root.join("state.sqlite");
         if !db_path.exists() {
-            bail!("RNAA project database not found at {}", db_path.display());
+            bail!(
+                "no RNAA project at {}; create one with `rnaa --root <directory> init`, or pass the right --root",
+                root.display()
+            );
         }
         let _maintenance_guard = crate::generations::pins::read_lock(&db_path)?;
         let observed = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;

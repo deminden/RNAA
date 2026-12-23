@@ -44,7 +44,12 @@ pub(crate) fn cmd_download(
     if !args.forever {
         refresh_samplesheet(paths, &db)?;
     }
-    println!("download\tcomplete");
+    if db.list_active_runs_for_progress()?.is_empty() {
+        println!("download\tno_runs");
+        eprintln!("note: {NO_RUNS}");
+    } else {
+        println!("download\tcomplete");
+    }
     Ok(())
 }
 
@@ -58,6 +63,9 @@ pub(crate) fn cmd_quant(
     let result = quant_command(paths, db, &config, &scheduler);
     finish_cleanup(db, &config, result)
 }
+
+const NO_RUNS: &str =
+    "the project has no runs; add accessions with `rnaa add --id ...`, then run `rnaa resolve`";
 
 fn configure_quant_scheduler(
     db: &Database,
@@ -88,6 +96,10 @@ fn quant_command(
     scheduler: &SchedulerBudget,
 ) -> Result<()> {
     recover_interrupted_work(db)?;
+    // Preparing a reference can download a genome, so check for runs first.
+    if db.list_active_runs_for_progress()?.is_empty() {
+        bail!(NO_RUNS);
+    }
     let (reference, preparation, _) = prepare_counts(paths, db, config, CountRecovery::Quant)?;
     let summary = drive_quant_phase(
         paths,
