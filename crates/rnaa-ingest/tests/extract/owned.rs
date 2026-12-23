@@ -575,6 +575,9 @@ fn invalid_biological_records_fail_before_publication() -> Result<()> {
 
 #[test]
 fn invalid_run_names_cannot_create_private_outputs() -> Result<()> {
+    if !isolated_extraction_case("owned::invalid_run_names_cannot_create_private_outputs")? {
+        return Ok(());
+    }
     let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
     for name in [
         "../outside",

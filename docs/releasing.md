@@ -1,6 +1,6 @@
 # Preparing an RNAA release
 
-RNAA 0.6.0 publishes source and platform archives through GitHub Actions.
+RNAA 0.6.1 publishes source and platform archives through GitHub Actions.
 Publication requires successful CI for the exact commit on `main` and Denis
 Demin's approval to push the version tag.
 [Release archive](https://github.com/deminden/RNAA/releases)
@@ -9,8 +9,8 @@ Demin's approval to push the version tag.
 
 0.5.0 and later open project catalogs with the RNAP format at version 2 and shared
 stores at schema 6. Start a fresh project and, if using shared storage, a
-fresh shared store when upgrading from 0.4.x or earlier. A 0.5.0 project opens
-in 0.6.0. Run `rnaa quant` or `rnaa run` there first, with the original FASTQ
+fresh shared store when upgrading from 0.4.x or earlier. A 0.5.0 or 0.6.0
+project opens in 0.6.1. Run `rnaa quant` or `rnaa run` there first, with the original FASTQ
 files available. Analysis commands stop with an error until the runs are
 quantified again with the new engines.
 
@@ -50,9 +50,9 @@ cargo test --workspace --all-features
 python3 -B -m unittest discover -s scripts/tests
 mkdir -p target/release-evidence
 python3 scripts/check_dependencies.py --write-report target/release-evidence/dependency-audit.json
-python3 scripts/package_candidate.py --label 0.6.0
-python3 scripts/verify_candidate.py target/release-candidates/0.6.0 --report target/release-evidence/candidate-install.json
-python3 scripts/release_notes.py 0.6.0 target/release-evidence/release-notes.md
+python3 scripts/package_candidate.py --label 0.6.1
+python3 scripts/verify_candidate.py target/release-candidates/0.6.1 --report target/release-evidence/candidate-install.json
+python3 scripts/release_notes.py 0.6.1 target/release-evidence/release-notes.md
 ```
 
 Use `--allow-dirty` for local review builds from a working tree you have

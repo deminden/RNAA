@@ -1,5 +1,10 @@
 # RNAA roadmap
 
+## RNAA 0.6.1
+
+- Fit wide designs. The 101-coefficient model passes with rsdeseq2 0.10.1.
+  [Wide-fit results](bench/baselines/2026-12-23-rsdeseq2-0.10.1-wide-de-macos-arm64.json)
+
 ## RNAA 0.6.0
 
 - Take every dependency from crates.io and prepare the workspace crates for
@@ -26,9 +31,6 @@
 
 ## Follow-up
 
-- Qualify wider DE models when the Cox–Reid numerical fix ships. The 16-batch
-  Wald replay passes with rsdeseq2 0.8.0. The 101-coefficient model reaches the
-  determinant range limit. [Wide-fit results](bench/baselines/2026-12-02-rsdeseq2-0.8.0-wide-de-macos-arm64.json)
 - Physical power-loss qualification is deferred. The ext4 replay exercised
   all 14 copy and collection handoffs. [Block replay](review/reports/WP6.md#replay-shared-storage-after-losing-unflushed-block-writes)
   · [Power-loss fixture](validation/shared-storage-durability/README.md)

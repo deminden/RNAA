@@ -141,9 +141,10 @@ cannot silently attach old native counts to the new requested context.
 
 Preflight failures leave existing result generations and valid run counts intact,
 record a failed attempt and mark the requested project stage failed. A valid
-design can still fail during estimation. In rsdeseq2 0.8.0, a wide full-rank
-design can exceed the numeric range of the Cox–Reid determinant. A fit error
-reports the gene, sample and coefficient counts. [Wide-design qualification](../review/reports/WP3.md#coxreid-determinant-range-in-wide-designs)
+design can still fail during estimation. A fit error reports the gene, sample
+and coefficient counts. Wide full-rank designs that exceeded the numeric range
+of the Cox–Reid determinant fit since rsdeseq2 0.10.1.
+[101-coefficient results](../bench/baselines/2026-12-23-rsdeseq2-0.10.1-wide-de-macos-arm64.json) · [Wide-design qualification](../review/reports/WP3.md#coxreid-determinant-range-in-wide-designs)
 
 Editable model values survive [controlled metadata refresh](metadata-refresh.md),
 with retained source witnesses and explicit conflict policies. Identity/selection

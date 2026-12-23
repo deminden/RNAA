@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.1
+
+- rsdeseq2 0.10.1. Differential expression now works for wide designs, such as
+  a paired study with 80 or more patients. These runs stopped with "invalid
+  dimensions for Cox-Reid weighted design determinant". RNAA's test case with
+  101 coefficients now passes. [Wide-design results](bench/baselines/2026-12-23-rsdeseq2-0.10.1-wide-de-macos-arm64.json)
+- In designs this wide, dispersions can differ from DESeq2 1.54.2, which
+  continues with an infinite value where rsdeseq2 computes the correct one.
+  [Upstream comparison](https://github.com/deminden/rsdeseq2/releases/tag/v0.10.1)
+- Differential expression is faster for cohorts with hundreds of samples.
+  [Upstream measurements](https://github.com/deminden/rsdeseq2/releases/tag/v0.10.0)
+- Results for other designs do not change. Every exported table of four
+  benchmark cohorts is byte-identical to 0.6.0.
+- Upgrading: 0.6.1 opens projects made with 0.5.0 and 0.6.0. As with every
+  engine update, run `rnaa quant` (or `rnaa run`) before any analysis command,
+  with the original FASTQ files available.
+
 ## 0.6.0
 
 ### Upgrade

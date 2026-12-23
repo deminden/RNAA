@@ -38,6 +38,8 @@ Status: open. RNAA does not implement statistics that belong in its engines.
    The version 0.7.0 candidate uses log-space accumulation when a pivot
    product leaves the normal range, including intermediate underflow that
    can affect a normal final product.
+   Release 0.10.1 computes the log determinant directly, and RNAA 0.6.1 fits
+   the 101-coefficient design with it.
    [Candidate and regression results](../../review/reports/WP3.md#coxreid-determinant-range-in-wide-designs)
 
 ## kallistors

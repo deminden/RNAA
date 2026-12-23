@@ -137,6 +137,15 @@ fn shutdown_worker(stage: JobStage) -> Result<()> {
     Ok(())
 }
 
+/// A sibling test's child process can briefly inherit the project lock.
+fn acquire_when_idle(db: &Database, stage: rnaa_storage::jobs::JobStage) -> Result<JobLease> {
+    rnaa_runtime::test_wait::until_some(
+        Duration::from_secs(5),
+        || "job lease remained busy".into(),
+        || JobLease::try_acquire(db, stage, Some("RUN1"), &[RunState::ExtractPending]).transpose(),
+    )
+}
+
 #[test]
 fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it() -> Result<()> {
     let root = tempfile::tempdir()?;
@@ -149,13 +158,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         RunState::ExtractPending,
     ))?;
     let mut state = QuantSchedulerState::default();
-    let mut first = JobLease::try_acquire(
-        &db,
-        rnaa_storage::jobs::JobStage::ExtractSource,
-        Some("RUN1"),
-        &[RunState::ExtractPending],
-    )?
-    .unwrap();
+    let mut first = acquire_when_idle(&db, rnaa_storage::jobs::JobStage::ExtractSource)?;
     sources::observe(&db, &mut state)?;
     assert!(state.observed_extract["RUN1"].contains(first.attempt_id()));
     let paths = ProjectPaths::new(root.path());
@@ -175,10 +178,13 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         manifest_path: root.path().join("absent.json"),
     };
     for _ in 0..2 {
-        assert_eq!(
-            sources::reconcile(&paths, &db, &config, &unavailable, &mut state)?,
-            Some(false)
-        );
+        // A sibling test's child process can briefly inherit the project lock.
+        let progress = rnaa_runtime::test_wait::until_some(
+            Duration::from_secs(5),
+            || "source reconciliation remained busy".into(),
+            || sources::reconcile(&paths, &db, &config, &unavailable, &mut state).transpose(),
+        )?;
+        assert!(!progress);
         assert!(state.reconcile_sources.contains("RUN1"));
     }
     assert!(db.cancel_job(first.attempt_id())?);
@@ -187,13 +193,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         Some("operator cancelled source selection"),
     )?;
     drop(first);
-    let mut next = JobLease::try_acquire(
-        &db,
-        rnaa_storage::jobs::JobStage::ExtractSource,
-        Some("RUN1"),
-        &[RunState::ExtractPending],
-    )?
-    .unwrap();
+    let mut next = acquire_when_idle(&db, rnaa_storage::jobs::JobStage::ExtractSource)?;
     let original = state.observed_extract["RUN1"].clone();
     sources::remember(
         &db,
@@ -216,13 +216,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     assert!(!current.cancel_requested);
     next.finish(JobOutcome::Succeeded, None)?;
     drop(next);
-    let mut physical = JobLease::try_acquire(
-        &db,
-        rnaa_storage::jobs::JobStage::Extract,
-        Some("RUN1"),
-        &[RunState::ExtractPending],
-    )?
-    .unwrap();
+    let mut physical = acquire_when_idle(&db, rnaa_storage::jobs::JobStage::Extract)?;
     sources::observe(&db, &mut state)?;
     assert!(!state.observed_extract.contains_key("RUN1"));
     assert!(quant_scheduler_is_idle(

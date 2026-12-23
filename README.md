@@ -15,7 +15,7 @@ are unchanged.
 
 ## Install
 
-This checkout builds RNAA 0.6.0, which also opens projects made with 0.5.0. For older
+This checkout builds RNAA 0.6.1, which also opens projects made with 0.5.0 and 0.6.0. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 

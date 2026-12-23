@@ -15,7 +15,7 @@ resolver = "2"
 authors = ["Denis Demin <denisdeminbio@gmail.com>"]
 edition = "2024"
 rust-version = "1.97.1"
-version = "0.6.0"
+version = "0.6.1"
 license = "MIT"
 repository = "https://github.com/deminden/RNAA"
 homepage = "https://github.com/deminden/RNAA"
@@ -34,12 +34,12 @@ unimplemented = "deny"
 
 [workspace.dependencies]
 # Workspace crates, published together at the workspace version.
-rnaa-analysis = { path = "crates/rnaa-analysis", version = "=0.6.0", default-features = false }
-rnaa-formats = { path = "crates/rnaa-formats", version = "=0.6.0" }
-rnaa-ingest = { path = "crates/rnaa-ingest", version = "=0.6.0" }
-rnaa-runtime = { path = "crates/rnaa-runtime", version = "=0.6.0" }
-rnaa-stages = { path = "crates/rnaa-stages", version = "=0.6.0" }
-rnaa-storage = { path = "crates/rnaa-storage", version = "=0.6.0" }
+rnaa-analysis = { path = "crates/rnaa-analysis", version = "=0.6.1", default-features = false }
+rnaa-formats = { path = "crates/rnaa-formats", version = "=0.6.1" }
+rnaa-ingest = { path = "crates/rnaa-ingest", version = "=0.6.1" }
+rnaa-runtime = { path = "crates/rnaa-runtime", version = "=0.6.1" }
+rnaa-stages = { path = "crates/rnaa-stages", version = "=0.6.1" }
+rnaa-storage = { path = "crates/rnaa-storage", version = "=0.6.1" }
 # The scientific engines fasterp, kallistors, mincorr, rsdeseq2 and rsfgsea are pinned
 # exactly: their versions are recorded with every result and must match
 # [package.metadata.rnaa.engines] in crates/rnaa-storage/Cargo.toml.
@@ -59,7 +59,7 @@ libm = "0.2.16"
 md-5 = "0.11.0"
 memchr = "2.8.4"
 mincorr = { version = "=0.4.0", default-features = false }
-rsdeseq2 = { version = "=0.9.3", default-features = false, features = ["shrinkage"] }
+rsdeseq2 = { version = "=0.10.1", default-features = false, features = ["shrinkage"] }
 rsfgsea = "=0.4.0"
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
 statrs = "0.19.1"
