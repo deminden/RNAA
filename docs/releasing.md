@@ -96,8 +96,12 @@ All dependencies come from crates.io. After the release checks, run:
 ```sh
 cargo package --workspace --exclude rnaa-bench
 cargo publish --workspace --exclude rnaa-bench --dry-run
-cargo publish --workspace --exclude rnaa-bench
 ```
+
+The tagged workflow publishes the crates after the GitHub release, in
+dependency order, with the `CARGO_REGISTRY_TOKEN` repository secret. It skips
+versions with a pre-release suffix. If the job stops, rerun it; crates that are
+already published are skipped. A published version cannot be replaced.
 
 A build of the published
 crates that finds no lockfile records an unlocked dependency digest, so its
