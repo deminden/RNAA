@@ -422,3 +422,54 @@ fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed
     assert_eq!(row[effect].parse::<f64>().unwrap(), 0.0);
     assert_eq!(row[pvalue].parse::<f64>().unwrap(), 1.0);
 }
+
+#[test]
+fn warnings_about_covariate_units_are_printed_recorded_and_repeated_on_reuse() {
+    let (temp, paths, db) = crate::support::native::temporary_project();
+    let root = temp.path();
+    write_age_samplesheet(&paths, TREATMENTS, AGES.map(|age| 100 + age), None);
+    edit_project_config(&paths, |config| {
+        config
+            .metadata
+            .columns
+            .insert("age".into(), ColumnSpec::new(ColumnType::Numeric));
+    });
+    let warned = |design: &str| {
+        let output = support::commands::command(
+            root,
+            &[
+                "deseq2",
+                "--design",
+                design,
+                "--contrast",
+                "condition",
+                "B",
+                "A",
+            ],
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(output.status.success(), "{stderr}");
+        stderr.contains("warning: the units of the numeric covariates")
+            && stderr.contains("Centre and scale age")
+    };
+    assert!(warned("~ age + condition"));
+    let head = project_head(&db, OutputGroup::De);
+    let de = head.paths(&paths).unwrap().de_project_dir(db.project_id());
+    assert_eq!(
+        json(&de.join("deseq2_manifest.json"))["parameters"]["fit_warnings"][0]["kind"],
+        "unscaled_covariates"
+    );
+    assert!(warned("~ age + condition"));
+    assert_eq!(
+        project_head(&db, OutputGroup::De),
+        head,
+        "the fit was not reused"
+    );
+    assert!(!warned("~ scale(age) + condition"));
+
+    // Units far from zero, such as years, can stop the fit instead.
+    write_age_samplesheet(&paths, TREATMENTS, AGES.map(|age| 1980 + age), None);
+    let output = support::commands::command(root, &["deseq2", "--design", "~ age + condition"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Centre and scale age"), "{stderr}");
+}

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.3
+
+- rsdeseq2 0.11.0. Differential expression results do not change: every exported
+  table of four benchmark cohorts is byte-identical to 0.6.2.
+- **`deseq2` and `run` warn when statistics can be wrong**: when the units of
+  numeric covariates, such as age or minutes of ischemia, spoil the design; when
+  genes did not converge; and when the dispersion search of genes stopped at its
+  lower bound. DESeq2 1.54.2 has the same problems without saying so. Writing
+  `scale(age)` instead of `age` in the design usually helps.
+  [Reading the warnings](docs/model-designs.md#warnings-about-a-fit)
+- The warnings are kept with the result, list the affected genes, and appear
+  again when the result is reused and in `rnaa report`. ashr warnings are
+  printed too instead of only logged.
+- A fit that fails because of covariate units, for example with years, now says
+  so and how to fix it.
+- Designs whose genes need a slower second fit are faster, because those genes
+  are fitted in parallel.
+  [Upstream measurements](https://github.com/deminden/rsdeseq2/releases/tag/v0.11.0)
+- Upgrading from 0.6.2 keeps trimmed reads, references and counts. Only
+  differential expression and correlation are computed again. Projects from
+  0.5.0 to 0.6.1 need `rnaa quant` first.
+
 ## 0.6.2
 
 ### Upgrade

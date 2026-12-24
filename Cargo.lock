@@ -2891,7 +2891,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-analysis"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -2945,7 +2945,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-bench"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -2964,7 +2964,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-formats"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "csv",
@@ -2978,7 +2978,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-ingest"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "csv",
@@ -3006,7 +3006,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-runtime"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "serde",
@@ -3016,7 +3016,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-stages"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "csv",
@@ -3041,7 +3041,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-storage"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3067,9 +3067,9 @@ dependencies = [
 
 [[package]]
 name = "rsdeseq2"
-version = "0.10.1"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07267a4ba78fdde4ffd81585961be476ce568ee3f772c73d405f9d4b475b1afb"
+checksum = "76911e102be0ab15787547375674864f67cb4210efef72be99f6364710c3fa3e"
 dependencies = [
  "csv-core",
  "libm",

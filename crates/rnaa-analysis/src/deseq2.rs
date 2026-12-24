@@ -4,6 +4,7 @@
 pub mod fitting;
 #[cfg(feature = "kernels")]
 pub mod results;
+pub mod warnings;
 
 use serde::{Deserialize, Serialize};
 

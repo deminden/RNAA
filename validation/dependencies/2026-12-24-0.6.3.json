@@ -1,0 +1,623 @@
+{
+  "checked_at_utc": "2026-12-24T00:14:46.377860+00:00",
+  "scope": "Direct registry requirements and reviewed Git pins, including optional/dev dependencies; compatible transitive updates use cargo update.",
+  "lockfile_sha256": {
+    "Cargo.lock": "8440e25d96880b3a9476e0d87cd2fdb16602f41525c8920aa510f2b566bbcc42"
+  },
+  "registry_releases": {
+    "anyhow": {
+      "stable": "1.0.105",
+      "rust_version": "1.68",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/anyhow"
+    },
+    "chrono": {
+      "stable": "0.4.46",
+      "rust_version": "1.62.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/chrono"
+    },
+    "clap": {
+      "stable": "4.6.10",
+      "rust_version": "1.85",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/clap"
+    },
+    "criterion": {
+      "stable": "0.8.2",
+      "rust_version": "1.86",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/api/v1/crates/criterion"
+    },
+    "csv": {
+      "stable": "1.4.0",
+      "rust_version": "1.73",
+      "license": "Unlicense/MIT",
+      "source": "https://crates.io/api/v1/crates/csv"
+    },
+    "csv-core": {
+      "stable": "0.1.13",
+      "rust_version": null,
+      "license": "Unlicense/MIT",
+      "source": "https://crates.io/api/v1/crates/csv-core"
+    },
+    "fasterp": {
+      "stable": "0.4.0",
+      "rust_version": null,
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/fasterp"
+    },
+    "flate2": {
+      "stable": "1.1.11",
+      "rust_version": "1.67.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/flate2"
+    },
+    "hdf5-pure": {
+      "stable": "0.48.0",
+      "rust_version": "1.89",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/hdf5-pure"
+    },
+    "hex": {
+      "stable": "0.4.3",
+      "rust_version": null,
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/hex"
+    },
+    "kallistors": {
+      "stable": "0.7.1",
+      "rust_version": "1.97",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/kallistors"
+    },
+    "libc": {
+      "stable": "0.2.192",
+      "rust_version": "1.65",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/libc"
+    },
+    "libdeflater": {
+      "stable": "1.27.1",
+      "rust_version": null,
+      "license": "Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/libdeflater"
+    },
+    "libm": {
+      "stable": "0.2.16",
+      "rust_version": "1.63",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/libm"
+    },
+    "md-5": {
+      "stable": "0.11.0",
+      "rust_version": "1.85",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/md-5"
+    },
+    "memchr": {
+      "stable": "2.8.4",
+      "rust_version": "1.61",
+      "license": "Unlicense OR MIT",
+      "source": "https://crates.io/api/v1/crates/memchr"
+    },
+    "mincorr": {
+      "stable": "0.4.0",
+      "rust_version": "1.85",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/mincorr"
+    },
+    "nalgebra": {
+      "stable": "0.35.0",
+      "rust_version": "1.89.0",
+      "license": "Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/nalgebra"
+    },
+    "ndarray": {
+      "stable": "0.17.2",
+      "rust_version": "1.64",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/ndarray"
+    },
+    "proptest": {
+      "stable": "1.12.0",
+      "rust_version": "1.88",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/proptest"
+    },
+    "rayon": {
+      "stable": "1.12.0",
+      "rust_version": "1.80",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/rayon"
+    },
+    "regex": {
+      "stable": "1.13.2",
+      "rust_version": "1.65",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/regex"
+    },
+    "reqwest": {
+      "stable": "0.13.5",
+      "rust_version": "1.85.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/reqwest"
+    },
+    "rsdeseq2": {
+      "stable": "0.11.0",
+      "rust_version": "1.96.0",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/rsdeseq2"
+    },
+    "rsfgsea": {
+      "stable": "0.4.0",
+      "rust_version": "1.97.1",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/rsfgsea"
+    },
+    "rusqlite": {
+      "stable": "0.44.0",
+      "rust_version": "1.89.0",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/rusqlite"
+    },
+    "serde": {
+      "stable": "1.0.230",
+      "rust_version": "1.71",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/serde"
+    },
+    "serde_json": {
+      "stable": "1.0.157",
+      "rust_version": "1.71",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/serde_json"
+    },
+    "sha2": {
+      "stable": "0.11.3",
+      "rust_version": "1.88",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/sha2"
+    },
+    "statrs": {
+      "stable": "0.19.1",
+      "rust_version": "1.89.0",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/statrs"
+    },
+    "tempfile": {
+      "stable": "3.27.0",
+      "rust_version": "1.63",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/tempfile"
+    },
+    "thiserror": {
+      "stable": "2.0.24",
+      "rust_version": "1.77",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/thiserror"
+    },
+    "toml": {
+      "stable": "1.2.3+spec-1.1.0",
+      "rust_version": "1.85",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/toml"
+    },
+    "tracing": {
+      "stable": "0.1.45",
+      "rust_version": "1.71.0",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/tracing"
+    },
+    "tracing-appender": {
+      "stable": "0.2.6",
+      "rust_version": "1.63.0",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/tracing-appender"
+    },
+    "tracing-subscriber": {
+      "stable": "0.3.24",
+      "rust_version": "1.71.0",
+      "license": "MIT",
+      "source": "https://crates.io/api/v1/crates/tracing-subscriber"
+    },
+    "uuid": {
+      "stable": "1.30.0",
+      "rust_version": "1.89.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/api/v1/crates/uuid"
+    },
+    "walkdir": {
+      "stable": "3.1.1",
+      "rust_version": "1.85",
+      "license": "Unlicense OR MIT",
+      "source": "https://crates.io/api/v1/crates/walkdir"
+    }
+  },
+  "dependencies": [
+    {
+      "name": "anyhow",
+      "manifest": "Cargo.toml",
+      "requirement": "1.0.105",
+      "locked": [
+        "1.0.105"
+      ],
+      "latest_stable": "1.0.105",
+      "current": true
+    },
+    {
+      "name": "chrono",
+      "manifest": "Cargo.toml",
+      "requirement": "0.4.46",
+      "locked": [
+        "0.4.46"
+      ],
+      "latest_stable": "0.4.46",
+      "current": true
+    },
+    {
+      "name": "clap",
+      "manifest": "Cargo.toml",
+      "requirement": "4.6.10",
+      "locked": [
+        "4.6.10"
+      ],
+      "latest_stable": "4.6.10",
+      "current": true
+    },
+    {
+      "name": "csv",
+      "manifest": "Cargo.toml",
+      "requirement": "1.4.0",
+      "locked": [
+        "1.4.0"
+      ],
+      "latest_stable": "1.4.0",
+      "current": true
+    },
+    {
+      "name": "csv-core",
+      "manifest": "Cargo.toml",
+      "requirement": "0.1.13",
+      "locked": [
+        "0.1.13"
+      ],
+      "latest_stable": "0.1.13",
+      "current": true
+    },
+    {
+      "name": "fasterp",
+      "manifest": "Cargo.toml",
+      "requirement": "=0.4.0",
+      "locked": [
+        "0.4.0"
+      ],
+      "latest_stable": "0.4.0",
+      "current": true
+    },
+    {
+      "name": "flate2",
+      "manifest": "Cargo.toml",
+      "requirement": "1.1.11",
+      "locked": [
+        "1.1.11"
+      ],
+      "latest_stable": "1.1.11",
+      "current": true
+    },
+    {
+      "name": "hex",
+      "manifest": "Cargo.toml",
+      "requirement": "0.4.3",
+      "locked": [
+        "0.4.3"
+      ],
+      "latest_stable": "0.4.3",
+      "current": true
+    },
+    {
+      "name": "kallistors",
+      "manifest": "Cargo.toml",
+      "requirement": "=0.7.1",
+      "locked": [
+        "0.7.1"
+      ],
+      "latest_stable": "0.7.1",
+      "current": true
+    },
+    {
+      "name": "libdeflater",
+      "manifest": "Cargo.toml",
+      "requirement": "1.27.1",
+      "locked": [
+        "1.27.1"
+      ],
+      "latest_stable": "1.27.1",
+      "current": true
+    },
+    {
+      "name": "hdf5-pure",
+      "manifest": "Cargo.toml",
+      "requirement": "0.48.0",
+      "locked": [
+        "0.48.0"
+      ],
+      "latest_stable": "0.48.0",
+      "current": true
+    },
+    {
+      "name": "libc",
+      "manifest": "Cargo.toml",
+      "requirement": "0.2.192",
+      "locked": [
+        "0.2.192"
+      ],
+      "latest_stable": "0.2.192",
+      "current": true
+    },
+    {
+      "name": "libm",
+      "manifest": "Cargo.toml",
+      "requirement": "0.2.16",
+      "locked": [
+        "0.2.16"
+      ],
+      "latest_stable": "0.2.16",
+      "current": true
+    },
+    {
+      "name": "md-5",
+      "manifest": "Cargo.toml",
+      "requirement": "0.11.0",
+      "locked": [
+        "0.11.0"
+      ],
+      "latest_stable": "0.11.0",
+      "current": true
+    },
+    {
+      "name": "memchr",
+      "manifest": "Cargo.toml",
+      "requirement": "2.8.4",
+      "locked": [
+        "2.8.4"
+      ],
+      "latest_stable": "2.8.4",
+      "current": true
+    },
+    {
+      "name": "mincorr",
+      "manifest": "Cargo.toml",
+      "requirement": "=0.4.0",
+      "locked": [
+        "0.4.0"
+      ],
+      "latest_stable": "0.4.0",
+      "current": true
+    },
+    {
+      "name": "rsdeseq2",
+      "manifest": "Cargo.toml",
+      "requirement": "=0.11.0",
+      "locked": [
+        "0.11.0"
+      ],
+      "latest_stable": "0.11.0",
+      "current": true
+    },
+    {
+      "name": "rsfgsea",
+      "manifest": "Cargo.toml",
+      "requirement": "=0.4.0",
+      "locked": [
+        "0.4.0"
+      ],
+      "latest_stable": "0.4.0",
+      "current": true
+    },
+    {
+      "name": "nalgebra",
+      "manifest": "Cargo.toml",
+      "requirement": "0.35.0",
+      "locked": [
+        "0.35.0"
+      ],
+      "latest_stable": "0.35.0",
+      "current": true
+    },
+    {
+      "name": "statrs",
+      "manifest": "Cargo.toml",
+      "requirement": "0.19.1",
+      "locked": [
+        "0.19.1"
+      ],
+      "latest_stable": "0.19.1",
+      "current": true
+    },
+    {
+      "name": "ndarray",
+      "manifest": "Cargo.toml",
+      "requirement": "0.17.2",
+      "locked": [
+        "0.17.2"
+      ],
+      "latest_stable": "0.17.2",
+      "current": true
+    },
+    {
+      "name": "proptest",
+      "manifest": "Cargo.toml",
+      "requirement": "1.12.0",
+      "locked": [
+        "1.12.0"
+      ],
+      "latest_stable": "1.12.0",
+      "current": true
+    },
+    {
+      "name": "regex",
+      "manifest": "Cargo.toml",
+      "requirement": "1.13.2",
+      "locked": [
+        "1.13.2"
+      ],
+      "latest_stable": "1.13.2",
+      "current": true
+    },
+    {
+      "name": "rayon",
+      "manifest": "Cargo.toml",
+      "requirement": "1.12.0",
+      "locked": [
+        "1.12.0"
+      ],
+      "latest_stable": "1.12.0",
+      "current": true
+    },
+    {
+      "name": "reqwest",
+      "manifest": "Cargo.toml",
+      "requirement": "0.13.5",
+      "locked": [
+        "0.13.5"
+      ],
+      "latest_stable": "0.13.5",
+      "current": true
+    },
+    {
+      "name": "rusqlite",
+      "manifest": "Cargo.toml",
+      "requirement": "0.44.0",
+      "locked": [
+        "0.44.0"
+      ],
+      "latest_stable": "0.44.0",
+      "current": true
+    },
+    {
+      "name": "serde",
+      "manifest": "Cargo.toml",
+      "requirement": "1.0.230",
+      "locked": [
+        "1.0.230"
+      ],
+      "latest_stable": "1.0.230",
+      "current": true
+    },
+    {
+      "name": "serde_json",
+      "manifest": "Cargo.toml",
+      "requirement": "1.0.157",
+      "locked": [
+        "1.0.157"
+      ],
+      "latest_stable": "1.0.157",
+      "current": true
+    },
+    {
+      "name": "sha2",
+      "manifest": "Cargo.toml",
+      "requirement": "0.11.3",
+      "locked": [
+        "0.11.3"
+      ],
+      "latest_stable": "0.11.3",
+      "current": true
+    },
+    {
+      "name": "tempfile",
+      "manifest": "Cargo.toml",
+      "requirement": "3.27.0",
+      "locked": [
+        "3.27.0"
+      ],
+      "latest_stable": "3.27.0",
+      "current": true
+    },
+    {
+      "name": "thiserror",
+      "manifest": "Cargo.toml",
+      "requirement": "2.0.24",
+      "locked": [
+        "2.0.24"
+      ],
+      "latest_stable": "2.0.24",
+      "current": true
+    },
+    {
+      "name": "toml",
+      "manifest": "Cargo.toml",
+      "requirement": "1.2.3",
+      "locked": [
+        "1.2.3+spec-1.1.0"
+      ],
+      "latest_stable": "1.2.3+spec-1.1.0",
+      "current": true
+    },
+    {
+      "name": "tracing",
+      "manifest": "Cargo.toml",
+      "requirement": "0.1.45",
+      "locked": [
+        "0.1.45"
+      ],
+      "latest_stable": "0.1.45",
+      "current": true
+    },
+    {
+      "name": "tracing-appender",
+      "manifest": "Cargo.toml",
+      "requirement": "0.2.6",
+      "locked": [
+        "0.2.6"
+      ],
+      "latest_stable": "0.2.6",
+      "current": true
+    },
+    {
+      "name": "tracing-subscriber",
+      "manifest": "Cargo.toml",
+      "requirement": "0.3.24",
+      "locked": [
+        "0.3.24"
+      ],
+      "latest_stable": "0.3.24",
+      "current": true
+    },
+    {
+      "name": "uuid",
+      "manifest": "Cargo.toml",
+      "requirement": "1.30.0",
+      "locked": [
+        "1.30.0"
+      ],
+      "latest_stable": "1.30.0",
+      "current": true
+    },
+    {
+      "name": "walkdir",
+      "manifest": "Cargo.toml",
+      "requirement": "3.1.1",
+      "locked": [
+        "2.5.1",
+        "3.1.1"
+      ],
+      "latest_stable": "3.1.1",
+      "current": true
+    },
+    {
+      "name": "criterion",
+      "manifest": "crates/rnaa-analysis/Cargo.toml",
+      "requirement": "0.8.2",
+      "locked": [
+        "0.5.1",
+        "0.8.2"
+      ],
+      "latest_stable": "0.8.2",
+      "current": true
+    }
+  ],
+  "git_dependencies": [],
+  "passed": true
+}

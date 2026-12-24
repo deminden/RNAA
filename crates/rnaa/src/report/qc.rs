@@ -1,6 +1,7 @@
 //! Cohort QC recorded by the producer of the selected DE result.
 use super::{SAMPLE_TABLE_LIMIT, decimal, tables::cell};
 use anyhow::{Context, Result};
+use rnaa_analysis::deseq2::warnings::FitWarning;
 use rnaa_stages::deseq2::cohort_qc::{CohortQc, SexMarkerSample, SimilarityReport};
 use serde::Deserialize;
 use std::{fmt::Write as _, fs, path::Path};
@@ -19,6 +20,8 @@ pub(super) struct Provenance {
     reduced_design: Option<String>,
     reference: Option<Reference>,
     dispersion_fit: Option<DispersionFit>,
+    #[serde(default)]
+    fit_warnings: Vec<FitWarning>,
     lfc_shrinkage: Option<String>,
     size_factors_kind: Option<String>,
     cohort_qc: CohortQc,
@@ -74,6 +77,18 @@ fn write_provenance(out: &mut String, parameters: &Provenance) -> Result<()> {
     }
     if let Some(version) = &parameters.de_engine_version {
         writeln!(out, "DE engine `{} {version}`.", parameters.de_engine)?;
+    }
+    for warning in &parameters.fit_warnings {
+        writeln!(out, "\n**Check these statistics:** {}.", warning.message)?;
+        if !warning.genes.is_empty() {
+            let shown = warning.genes.len().min(20);
+            let more = if warning.genes.len() > shown {
+                "; the DE manifest lists more"
+            } else {
+                ""
+            };
+            writeln!(out, "\nGenes: {}{more}.", warning.genes[..shown].join(", "))?;
+        }
     }
     if parameters.size_factors_kind.as_deref() == Some("centered_summary_with_length_offsets") {
         writeln!(

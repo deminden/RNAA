@@ -10,6 +10,7 @@ use crate::context::{ProjectCtx, StageCtx};
 use crate::ingest::inputs::recover_interrupted_work;
 use crate::quality;
 use anyhow::{Context, Result, bail};
+use rnaa_analysis::deseq2::warnings::FitWarning;
 use rnaa_stages::analysis_request::DeModel;
 use rnaa_stages::analysis_request::{
     AnalysisRequest, DeOptions, FrozenAnalysisRequest, PendingSettings, deseq_request_with_plan,
@@ -30,7 +31,7 @@ use rnaa_storage::{
     Database, Fence, ManifestArtifact,
     shared_store::{SharedResult, SharedResultClaim},
 };
-use std::fs;
+use std::{collections::BTreeMap, fs};
 mod request;
 
 pub(crate) fn cmd_deseq2(
@@ -91,6 +92,49 @@ pub(crate) fn cmd_deseq2(
             "note: no contrast was given, so no differential expression table was written; \
              use `rnaa deseq2 --contrast <factor> <level> <reference>`"
         );
+    }
+    print_fit_warnings(db)
+}
+
+#[derive(serde::Deserialize)]
+struct RecordedWarnings {
+    parameters: WarningParameters,
+}
+
+#[derive(serde::Deserialize)]
+struct WarningParameters {
+    #[serde(default)]
+    fit_warnings: Vec<FitWarning>,
+    #[serde(default)]
+    result_policies: BTreeMap<String, ShrinkageWarnings>,
+}
+
+#[derive(serde::Deserialize)]
+struct ShrinkageWarnings {
+    #[serde(default)]
+    shrinkage_warnings: Vec<String>,
+}
+
+/// Print the warnings recorded with the selected result, fitted now or reused.
+fn print_fit_warnings(db: &Database) -> Result<()> {
+    let Some(head) = db.generation_head(OutputGroup::De, db.project_id())? else {
+        return Ok(());
+    };
+    let path = head
+        .payload_path
+        .join("de")
+        .join(&head.subject)
+        .join(super::shared_de::MANIFEST);
+    let file = fs::File::open(&path).with_context(|| format!("open {}", path.display()))?;
+    let RecordedWarnings { parameters } = serde_json::from_reader(std::io::BufReader::new(file))
+        .with_context(|| format!("read DE warnings from {}", path.display()))?;
+    for warning in &parameters.fit_warnings {
+        eprintln!("warning: {}", warning.message);
+    }
+    for (contrast, policy) in &parameters.result_policies {
+        for warning in &policy.shrinkage_warnings {
+            eprintln!("warning: fold-change shrinkage for {contrast}: {warning}");
+        }
     }
     Ok(())
 }

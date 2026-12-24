@@ -152,6 +152,23 @@ corrections use registered overrides and resolution. Unused operational fields a
 excluded from scientific cache identity; independent scientific oracle fixtures
 remain open.
 
+## Warnings about a fit
+
+`rnaa deseq2` and `rnaa run` print a warning in three cases. DESeq2 1.54.2 gives
+the same statistics without a warning.
+
+| Warning | Meaning | What to do |
+| --- | --- | --- |
+| `unscaled_covariates` | A numeric covariate in raw units, such as age or minutes of ischemia, makes the design badly conditioned. | Scale it in the design, for example `~ scale(age) + condition`. The other coefficients keep their meaning. |
+| `not_converged` | The fit of some genes did not converge. | Scale numeric covariates, and treat these genes with care. |
+| `overshot_dispersions` | The dispersion search of some genes stopped at its lower bound, so their standard errors are too small. This happens with hundreds of samples. | Do not rely on the p-values of these genes alone. |
+
+The result keeps its warnings under `fit_warnings` in `deseq2_manifest.json`, with
+the first 1,000 affected genes. They are printed again when the result is reused,
+and `rnaa report` repeats them. A fit that fails outright because of covariate
+units gives the same advice in its error.
+[Background and measurements](https://github.com/deminden/rsdeseq2/blob/v0.11.0/docs/reports/covariate-scaling-0.11.0.md)
+
 ## Outliers with seven or more replicates
 
 RNAA follows DESeq2's default `minReplicatesForReplace = 7` for Wald and

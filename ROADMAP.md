@@ -1,5 +1,10 @@
 # RNAA roadmap
 
+## RNAA 0.6.3
+
+- Warn when statistics can be wrong and say what to do.
+  [Reading the warnings](docs/model-designs.md#warnings-about-a-fit)
+
 ## RNAA 0.6.2
 
 - Keep trimmed reads, references and counts across releases that leave their

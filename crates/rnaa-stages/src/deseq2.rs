@@ -520,6 +520,8 @@ struct DeseqParameters<'a> {
     de_engine_version: &'static str,
     import_algorithm_version: u32,
     dispersion_fit: &'a fitting::DispersionFit,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    fit_warnings: &'a [rnaa_analysis::deseq2::warnings::FitWarning],
     result_policy: &'static str,
     result_policies: &'a BTreeMap<&'a str, results::ResultPolicy>,
     cohort_qc: &'a cohort_qc::CohortQc,
@@ -637,6 +639,7 @@ fn producer_manifest(parts: ManifestParts<'_>) -> Result<StageManifest> {
             de_engine_version: crate::engines::RSDESEQ2,
             import_algorithm_version: IMPORT_ALGORITHM_VERSION,
             dispersion_fit: &fit.dispersion,
+            fit_warnings: &fit.warnings,
             result_policy: "deseq2_cooks_then_independent_filtering_v1",
             result_policies,
             cohort_qc,

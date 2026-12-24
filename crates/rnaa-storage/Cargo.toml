@@ -47,7 +47,7 @@ rnaa-runtime = { workspace = true, features = ["test-support"] }
 [package.metadata.rnaa.engines]
 fasterp = "0.4.0"
 kallistors = "0.7.1"
-rsdeseq2 = "0.10.1"
+rsdeseq2 = "0.11.0"
 rsfgsea = "0.4.0"
 mincorr = "0.4.0"
 mincorr-revision = "766f8d414e197d307f5039c500997ce39bd29e98"

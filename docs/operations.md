@@ -6,10 +6,11 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.10.1, kallistors 0.7.1, mincorr 0.4.0,
+The current source uses rsdeseq2 0.11.0, kallistors 0.7.1, mincorr 0.4.0,
 rsfgsea 0.4.0 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.1 open in 0.6.2 and need `rnaa quant` first. Export older projects with their producing release, then
+0.5.0 to 0.6.1 open in 0.6.3 and need `rnaa quant` first; those from 0.6.2 keep
+their counts. Export older projects with their producing release, then
 create a fresh one.
 [Downloads](https://github.com/deminden/RNAA/releases) ·
 [Changelog](../CHANGELOG.md) · [Upgrade guide](releasing.md#upgrade-from-an-earlier-release) ·
@@ -671,7 +672,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.6.2. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.6.3. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -714,8 +715,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-Direct dependency versions were checked against stable crates.io releases on 2026-12-23.
-See the [dependency audit](../validation/dependencies/2026-12-23-0.6.2.json).
+Direct dependency versions were checked against stable crates.io releases on 2026-12-24.
+See the [dependency audit](../validation/dependencies/2026-12-24-0.6.3.json).
 Run it again with Python 3.11+:
 
 ```sh

@@ -527,6 +527,7 @@ mod tests {
                 "design":"~ condition",
                 "de_engine":"rsdeseq2", "de_engine_version":"test",
                 "dispersion_fit":{"selected":"parametric"},
+                "fit_warnings":[{"kind":"not_converged","message":"1 of 5 genes did not converge","genes":["G3"]}],
                 "size_factors_kind":"centered_summary_with_length_offsets",
                 "reference":{"id":"fixture","release":"7"},
                 "cohort_qc":{
@@ -582,6 +583,8 @@ mod tests {
         )?;
         let text = render(&export, 0.1, 1)?;
         for expected in [
+            "**Check these statistics:** 1 of 5 genes did not converge.",
+            "Genes: G3.",
             "Project `p1`",
             "4 samples; metadata columns: condition, study_accession, plate.",
             "more than four-fold from the median: S4",

@@ -12,6 +12,7 @@ use rsdeseq2::{
 };
 use serde::Serialize;
 
+use super::warnings::{self, FitWarning};
 use crate::design::DesignContract;
 
 const MIN_REPLACEMENT_REPLICATES: usize = 7;
@@ -28,6 +29,7 @@ pub struct Fit {
     pub dispersion: DispersionFit,
     pub default_lrt: Option<DeseqResults>,
     pub replacement: Replacement,
+    pub warnings: Vec<FitWarning>,
 }
 
 #[derive(Default)]
@@ -65,7 +67,11 @@ pub fn fit_formula(
     } else {
         builder.run(&analysis)
     }
-    .map_err(fit_error)?;
+    .map_err(fit_error)
+    .map_err(|error| match warnings::unscaled_design(contract) {
+        Ok(Some(advice)) => error.context(advice),
+        _ => error,
+    })?;
     let (model, results, replacement) = match output {
         RunOutput::Results { fit, results } => (fit, results, Replacement::default()),
         RunOutput::Replacement(output) => {
@@ -90,6 +96,7 @@ pub fn fit_formula(
         .as_ref()
         .context("rsdeseq2 did not record a dispersion trend")?
         .fit_type_label();
+    let warnings = warnings::assess(&model, contract, counts.gene_names())?;
     Ok(Fit {
         model,
         dispersion: DispersionFit {
@@ -100,6 +107,7 @@ pub fn fit_formula(
         },
         default_lrt: reduced.map(|_| results),
         replacement,
+        warnings,
     })
 }
 
