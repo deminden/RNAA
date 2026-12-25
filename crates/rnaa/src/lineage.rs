@@ -71,6 +71,7 @@ fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
         } else {
             None
         };
+        let library = library_decision(db, &head)?;
         failed |= verified == Some(false);
         let binding_verified = input_binding.as_ref().and_then(|binding| {
             args.verify
@@ -81,6 +82,9 @@ fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
         if let Some(table) = unique_counts {
             entry["unique_counts"] = serde_json::to_value(table)?;
         }
+        if let Some(library) = library {
+            entry["library"] = library;
+        }
         entries.insert(head.generation_id.clone(), entry);
     }
     crate::print_json(&serde_json::json!({
@@ -90,4 +94,37 @@ fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
         bail!("one or more generation payloads failed verification; inspect the JSON report");
     }
     Ok(())
+}
+
+/// How a run with joined mates was recognised and used, from the manifests of
+/// its download, extraction and counts. Other runs record nothing.
+fn library_decision(
+    db: &Database,
+    head: &rnaa_storage::generations::GenerationHead,
+) -> Result<Option<serde_json::Value>> {
+    #[derive(serde::Deserialize, Default)]
+    struct Parameters {
+        library: Option<serde_json::Value>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Manifest {
+        library: Option<serde_json::Value>,
+        #[serde(default)]
+        parameters: Parameters,
+    }
+    if !matches!(
+        head.output_group,
+        OutputGroup::Download | OutputGroup::Extract | OutputGroup::Quant
+    ) {
+        return Ok(None);
+    }
+    let manifest = db
+        .generation_output_artifacts(head)?
+        .into_iter()
+        .find(|file| file.kind == ArtifactKind::Manifest.as_str());
+    // A damaged manifest is reported by the payload check.
+    Ok(manifest
+        .and_then(|file| std::fs::File::open(&file.path).ok())
+        .and_then(|file| serde_json::from_reader::<_, Manifest>(std::io::BufReader::new(file)).ok())
+        .and_then(|manifest| manifest.library.or(manifest.parameters.library)))
 }

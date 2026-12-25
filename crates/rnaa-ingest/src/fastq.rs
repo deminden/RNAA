@@ -11,7 +11,7 @@ mod verified_copy;
 use anyhow::{Context, Result, anyhow};
 pub(crate) use member_writer::MemberWriter;
 pub(crate) use plan::FastqInputs;
-pub(crate) use reader::probe_decoded_lane_bytes;
+pub(crate) use reader::{probe_decoded_lane_bytes, visit_records};
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact,
     config::QuantConfig,

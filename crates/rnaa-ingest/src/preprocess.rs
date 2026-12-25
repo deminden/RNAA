@@ -122,7 +122,7 @@ fn output_paths(
     run: &RunRecord,
     out_dir: &Path,
 ) -> Result<(ArtifactKind, PathBuf, Option<PathBuf>)> {
-    match run.library_layout {
+    match run.library_layout.of_reads() {
         LibraryLayout::Single => Ok((
             ArtifactKind::FastqTrimmedSingle,
             out_dir.join("trimmed.fastq.gz"),
@@ -133,7 +133,7 @@ fn output_paths(
             out_dir.join("trimmed.R1.fastq.gz"),
             Some(out_dir.join("trimmed.R2.fastq.gz")),
         )),
-        LibraryLayout::Unknown => bail!("preprocessing requires a known library layout"),
+        _ => bail!("preprocessing requires a known library layout"),
     }
 }
 

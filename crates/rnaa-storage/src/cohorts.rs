@@ -162,7 +162,7 @@ impl MemberMetadata {
             study: run.study_accession.clone(),
             experiment: run.experiment_accession.clone(),
             sample_accession: run.sample_accession.clone(),
-            layout: run.library_layout,
+            layout: run.library_layout.of_reads(),
             platform: run.instrument_platform.clone(),
             instrument: run.instrument_model.clone(),
             remote_files: run.remote_files.clone(),

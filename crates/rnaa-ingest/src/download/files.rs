@@ -167,6 +167,9 @@ pub(super) fn artifact_kind(remote: &RemoteFile) -> ArtifactKind {
         RemoteFileKind::FastqR1 => ArtifactKind::FastqR1,
         RemoteFileKind::FastqR2 => ArtifactKind::FastqR2,
         RemoteFileKind::Fastq => ArtifactKind::FastqSingle,
-        RemoteFileKind::Sra | RemoteFileKind::Submitted => ArtifactKind::Sra,
+        // Joined mates have to be separated first, like the reads in an archive.
+        RemoteFileKind::Sra | RemoteFileKind::Submitted | RemoteFileKind::FastqJoined => {
+            ArtifactKind::Sra
+        }
     }
 }

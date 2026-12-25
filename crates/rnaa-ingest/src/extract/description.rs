@@ -33,12 +33,17 @@ impl Description {
             .collect()
     }
 
+    pub fn has_one_read(&self) -> bool {
+        self.reads().len() == 1
+    }
+
     /// Compare the declared layout with the archive before decoding it.
     pub fn check_layout(&self, run: &RunRecord) -> Result<()> {
         let reads = self.reads();
         let (declared, expected, actual) = match run.library_layout {
             LibraryLayout::Paired => ("PAIRED", 2, "SINGLE"),
             LibraryLayout::Single => ("SINGLE", 1, "PAIRED"),
+            LibraryLayout::PairedJoined => ("PAIRED_JOINED", 1, "PAIRED"),
             LibraryLayout::Unknown => return Ok(()),
         };
         if reads.is_empty() || reads.len() == expected {

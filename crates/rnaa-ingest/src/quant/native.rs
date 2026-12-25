@@ -35,6 +35,8 @@ struct QuantParameters<'a> {
     library_orientation: Option<orientation::Evidence>,
     #[serde(skip_serializing_if = "Option::is_none")]
     unique_counts: Option<unique::Summary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    library: Option<JoinedLibrary>,
     threads: usize,
     match_cache: MatchCacheParameters,
     layout: &'static str,
@@ -48,6 +50,13 @@ struct QuantParameters<'a> {
     reference_manifest: String,
     // Retain preprocessing provenance when only the trimmed reads remain.
     input_lineage: Vec<ManifestArtifact>,
+}
+
+/// The mates of the run came joined in one stream and were paired by order.
+#[derive(serde::Serialize)]
+struct JoinedLibrary {
+    layout_used: &'static str,
+    pairing_check: pairing::PairingCheck,
 }
 
 #[derive(serde::Serialize)]
@@ -97,6 +106,7 @@ impl QuantIndexGroup {
             orientations,
             fastq_execution,
             library_orientation,
+            pairing_check,
         } = self.map_run(&plan, config, admission, out_dir, fence)?;
         if let Some(evidence) = &library_orientation {
             evidence.warn_if_conflicting(&run.run_accession, config.quant.strand);
@@ -167,6 +177,10 @@ impl QuantIndexGroup {
                 strand: config.quant.strand,
                 library_orientation,
                 unique_counts: unique,
+                library: pairing_check.map(|pairing_check| JoinedLibrary {
+                    layout_used: run.library_layout.as_str(),
+                    pairing_check,
+                }),
                 threads: config.quant.threads.max(1),
                 match_cache: MatchCacheParameters {
                     scope: "per_run_across_mapping_threads",
@@ -251,6 +265,8 @@ impl QuantIndexGroup {
             cache_allocation,
             inputs,
             index_plan,
+            joined: (run.library_layout == rnaa_storage::LibraryLayout::PairedJoined)
+                .then(|| run.run_accession.clone()),
         })
     }
 
@@ -718,6 +734,8 @@ struct RunPlan {
     cache_allocation: kallistors::pseudoalign::MatchCacheAllocation,
     inputs: FastqInputs,
     index_plan: QuantIndexPlan,
+    /// The run accession, if the pairing of its mates has to be checked.
+    joined: Option<String>,
 }
 
 struct MappedRun {
@@ -727,6 +745,7 @@ struct MappedRun {
     orientations: Option<OrientationCounts>,
     fastq_execution: FastqSummary,
     library_orientation: Option<orientation::Evidence>,
+    pairing_check: Option<pairing::PairingCheck>,
 }
 
 fn tool_versions() -> BTreeMap<String, String> {

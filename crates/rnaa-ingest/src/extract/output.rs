@@ -86,12 +86,21 @@ impl OutputFile {
             .with_context(|| format!("failed to write {}", self.path.display()))
     }
 
-    fn finish(mut self, fence: &Fence<'_>) -> Result<ManifestArtifact> {
+    /// Close the file under the role of a mate that is known only now.
+    fn finish(
+        mut self,
+        role: Option<(PathBuf, ArtifactKind)>,
+        fence: &Fence<'_>,
+    ) -> Result<ManifestArtifact> {
         use rnaa_runtime::file_identity::same_observation;
 
         fence.poll()?;
         let (file, digest) = self.close()?.finish();
         file.sync_all()?;
+        if let Some((path, kind)) = role {
+            fs::rename(&self.path, &path)?;
+            (self.path, self.kind) = (path, kind);
+        }
         let written = file.metadata()?;
         let named = self.path.symlink_metadata().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
@@ -125,6 +134,8 @@ impl Drop for OutputFile {
 
 pub(super) struct Output {
     files: Vec<OutputFile>,
+    /// Final path and kind of each mate, for files that start as blocks.
+    mates: Option<[(PathBuf, ArtifactKind); 2]>,
     pub claim: ResourceReservation,
     limits: OutputLimits,
     /// Bytes handed to the writers, and bytes the writers have written.
@@ -184,7 +195,24 @@ impl Output {
                 error
             });
         }
-        let roles = if run.library_layout == LibraryLayout::Paired {
+        let joined = run.library_layout == LibraryLayout::PairedJoined;
+        let mates = joined.then(|| {
+            [ArtifactKind::FastqR1, ArtifactKind::FastqR2].map(|kind| {
+                let suffix = if kind == ArtifactKind::FastqR1 {
+                    "_R1"
+                } else {
+                    "_R2"
+                };
+                let name = format!("{}{suffix}.fastq", run.run_accession);
+                (directory.join(name), kind)
+            })
+        });
+        let roles = if joined {
+            &[
+                (ArtifactKind::FastqR1, "_block1"),
+                (ArtifactKind::FastqR2, "_block2"),
+            ][..]
+        } else if run.library_layout == LibraryLayout::Paired {
             &[
                 (ArtifactKind::FastqR1, "_R1"),
                 (ArtifactKind::FastqR2, "_R2"),
@@ -202,6 +230,7 @@ impl Output {
             .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             files,
+            mates,
             claim,
             limits,
             sent: 0,
@@ -266,14 +295,22 @@ impl Output {
         self.files[role].send()
     }
 
-    /// Close the files and return their witnesses and total size.
-    pub fn finish(mut self, fence: &Fence<'_>) -> Result<FinishedOutput> {
+    /// Close the files and return their witnesses and total size. `block_mates`
+    /// gives the mate in each block of a joined run and is not used otherwise.
+    pub fn finish(mut self, block_mates: [usize; 2], fence: &Fence<'_>) -> Result<FinishedOutput> {
         for role in 0..self.files.len() {
             self.send(role)?;
         }
         let mut artifacts = Vec::with_capacity(self.files.len() + 1);
-        for file in std::mem::take(&mut self.files) {
-            artifacts.push(file.finish(fence)?);
+        for (block, file) in std::mem::take(&mut self.files).into_iter().enumerate() {
+            let role = self
+                .mates
+                .as_ref()
+                .map(|mates| mates[block_mates[block]].clone());
+            artifacts.push(file.finish(role, fence)?);
+        }
+        if self.mates.is_some() && block_mates[0] == 1 {
+            artifacts.reverse();
         }
         self.resize(0)?;
         Ok(FinishedOutput {

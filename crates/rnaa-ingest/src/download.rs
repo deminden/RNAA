@@ -45,6 +45,9 @@ pub use worker::{DownloadWorker, run_worker, spawn_worker};
 const DOWNLOAD_READY: &[RunState] = &[RunState::Resolved, RunState::DownloadFailed];
 
 fn complete_fastq_group(layout: rnaa_storage::LibraryLayout, files: &[&RemoteFile]) -> bool {
+    if layout == rnaa_storage::LibraryLayout::PairedJoined {
+        return matches!(files, [file] if file.kind == RemoteFileKind::FastqJoined);
+    }
     ArtifactKind::raw_fastq_layout(files.iter().map(|file| artifact_kind(file).as_str()))
         == Some(layout)
 }
@@ -54,17 +57,30 @@ pub fn fastq_recovery_available(run: &RunRecord, preference: DownloadPreference)
     complete_fastq_group(run.library_layout, &files)
 }
 
-/// Identify archive selection independently of whether its layout is supported.
-/// This lets callers report unsupported extraction instead of silently skipping it.
+/// Whether the reads come out of one downloaded file: an SRA archive, or a FASTQ
+/// file with joined mates. This holds for unsupported layouts too, so that callers
+/// report them instead of silently skipping the run.
 pub fn sra_selected(run: &RunRecord, preference: DownloadPreference) -> bool {
-    let files = select_remote_files(run, preference);
-    files.len() == 1 && files[0].kind == RemoteFileKind::Sra
+    matches!(
+        select_remote_files(run, preference).as_slice(),
+        [file] if matches!(file.kind, RemoteFileKind::Sra | RemoteFileKind::FastqJoined)
+    )
+}
+
+/// Whether the selected file is a FASTQ file with joined mates.
+pub(crate) fn joined_fastq_selected(run: &RunRecord, preference: DownloadPreference) -> bool {
+    matches!(
+        select_remote_files(run, preference).as_slice(),
+        [file] if file.kind == RemoteFileKind::FastqJoined
+    )
 }
 
 pub fn sra_recovery_available(run: &RunRecord, preference: DownloadPreference) -> bool {
     matches!(
         run.library_layout,
-        rnaa_storage::LibraryLayout::Single | rnaa_storage::LibraryLayout::Paired
+        rnaa_storage::LibraryLayout::Single
+            | rnaa_storage::LibraryLayout::Paired
+            | rnaa_storage::LibraryLayout::PairedJoined
     ) && sra_selected(run, preference)
 }
 
@@ -187,10 +203,12 @@ fn process_run_owned(
     attempt.verify_current(db, fence)?;
     if config.download.prefer == DownloadPreference::Fastq
         && sra_selected(&run, config.download.prefer)
+        && !joined_fastq_selected(&run, config.download.prefer)
     {
         warn!(
             run = %run.run_accession,
-            "no complete FASTQ group is listed for this run; downloading its SRA archive, which needs xsra"
+            "no complete FASTQ group is listed for this run; downloading its SRA archive, which needs xsra{}",
+            joined_hint(&run)
         );
     }
     db.append_event(
@@ -250,6 +268,21 @@ fn reconcile_completed(
         Ok(())
     })?;
     Ok(())
+}
+
+/// One FASTQ file for a run that is declared paired can hold joined mates.
+fn joined_hint(run: &RunRecord) -> &'static str {
+    let mut fastqs = run.remote_files.iter().filter(|file| file.kind.is_fastq());
+    if run.library_layout == rnaa_storage::LibraryLayout::Paired
+        && fastqs
+            .next()
+            .is_some_and(|file| file.kind == RemoteFileKind::Fastq)
+        && fastqs.next().is_none()
+    {
+        ". One FASTQ file is listed for this paired run. If it has all reads of one mate and then all of the other (joined mates), set library_layout to PAIRED_JOINED in a metadata table to use it"
+    } else {
+        ""
+    }
 }
 
 /// The remote files selected by this downloader for the run and preference.
@@ -342,7 +375,8 @@ impl<'a> Attempt<'a> {
         if remotes.iter().any(|file| file.kind.is_fastq()) && !complete_fastq_group(layout, remotes)
         {
             return Err(Condition::InvalidInput.with_message(format_args!(
-                "download selection is not a complete FASTQ group for {layout} layout"
+                "download selection is not a complete FASTQ group for {layout} layout{}",
+                joined_hint(self.run)
             )));
         }
         let raw = transfer.join("raw");

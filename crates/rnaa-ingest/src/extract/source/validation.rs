@@ -50,16 +50,16 @@ impl ExtractionSource {
         let db = &db.with_inspection_limits(self.limits)?;
         self.verify_catalog(db, run, config)?;
         let paths = ProjectPaths::new(db.path().parent().context("project has no root")?);
+        let tool_changed = match &self.tool {
+            Some(tool) => !tool_current(&XsraOptions::from_config(&config.extract)?, tool, fence)?,
+            None => false,
+        };
         if db
             .load_inspection_config(&paths.config_path, fence)?
             .extract
             .executable
             != self.executable
-            || !tool_current(
-                &XsraOptions::from_config(&config.extract)?,
-                &self.tool,
-                fence,
-            )?
+            || tool_changed
             || !db.verify_generation_head_checked(&self.download, fence)?
             || !db.verify_generation_head_checked(&self.extract, fence)?
         {

@@ -191,6 +191,8 @@ pub(super) fn remote_file_kind(
 ) -> RemoteFileKind {
     if submitted && basename.ends_with(".sra") {
         RemoteFileKind::Sra
+    } else if layout == LibraryLayout::PairedJoined && !submitted {
+        RemoteFileKind::FastqJoined
     } else if layout == LibraryLayout::Paired {
         // Accessions such as SRR15179029 contain "R1" as well.
         let labelled = |mate| {

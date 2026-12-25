@@ -1,5 +1,6 @@
 //! All biological records are required; no spot/segment sampling or orphan loss.
 use crate::fastq::valid_bases_and_quality;
+use crate::joined::{JoinedMates, MateBlocks};
 use anyhow::{Context, Result};
 use rnaa_storage::{
     LibraryLayout,
@@ -9,6 +10,7 @@ use std::fmt::Write as _;
 
 pub(super) struct Decoder {
     run: String,
+    layout: LibraryLayout,
     paired: bool,
     total: u64,
     records: u64,
@@ -17,6 +19,8 @@ pub(super) struct Decoder {
     next_line: usize,
     header: String,
     segments: [Option<u64>; 2],
+    /// Segments of archives with one read per spot.
+    blocks: MateBlocks,
 }
 impl Decoder {
     pub fn new(run: &str, layout: LibraryLayout, total: u64, max_line: usize) -> Result<Self> {
@@ -29,7 +33,7 @@ impl Decoder {
             );
         }
         let paired = match layout {
-            LibraryLayout::Single => false,
+            LibraryLayout::Single | LibraryLayout::PairedJoined => false,
             LibraryLayout::Paired => true,
             LibraryLayout::Unknown => {
                 return Err(Condition::InvalidInput
@@ -43,6 +47,7 @@ impl Decoder {
             })?;
         Ok(Self {
             run: run.into(),
+            layout,
             paired,
             total,
             records: 0,
@@ -51,6 +56,7 @@ impl Decoder {
             next_line: 0,
             header: String::new(),
             segments: [None, None],
+            blocks: MateBlocks::default(),
         })
     }
     pub fn feed(
@@ -96,26 +102,34 @@ impl Decoder {
         let (sid, rid) = read_ids(head).map_err(|error| tag(error, Condition::InvalidInput))?;
         let width = if self.paired { 2 } else { 1 };
         let expected = self.records / width + 1;
-        let role = (self.records % width) as usize;
+        let mut role = (self.records % width) as usize;
         if rid != expected || rid > self.total {
             return Err(Condition::InvalidInput.with_message(format_args!(
                 "spots do not have the declared {} biological read(s) each, or are out of order: expected spot {expected}, got {rid}", width
             )));
         }
-        if self.segments[role].is_some_and(|s| s != sid) {
-            return Err(Condition::InvalidInput
-                .with_message("biological segment identity changes between SRA spots"));
-        }
-        self.segments[role] = Some(sid);
-        if role == 1 && self.segments[0].is_some_and(|first| first >= sid) {
-            return Err(Condition::InvalidInput
-                .with_message("paired SRA biological segments are ambiguous or reordered"));
+        let mut number = rid;
+        if self.paired {
+            if self.segments[role].is_some_and(|s| s != sid) {
+                return Err(Condition::InvalidInput
+                    .with_message("biological segment identity changes between SRA spots"));
+            }
+            self.segments[role] = Some(sid);
+            if role == 1 && self.segments[0].is_some_and(|first| first >= sid) {
+                return Err(Condition::InvalidInput
+                    .with_message("paired SRA biological segments are ambiguous or reordered"));
+            }
+        } else {
+            let place = self.blocks.push(Some(sid)).map_err(changing_segment)?;
+            if self.layout == LibraryLayout::PairedJoined {
+                (role, number) = place;
+            }
         }
         self.header.clear();
         if self.paired {
-            writeln!(self.header, "@{}.{rid}/{}", self.run, role + 1)?;
+            writeln!(self.header, "@{}.{number}/{}", self.run, role + 1)?;
         } else {
-            writeln!(self.header, "@{}.{rid}", self.run)?;
+            writeln!(self.header, "@{}.{number}", self.run)?;
         }
         if self.header.len() > self.max_line {
             return Err(Condition::ResourceRefused
@@ -127,7 +141,8 @@ impl Decoder {
         self.records += 1;
         Ok(())
     }
-    pub fn finish(self) -> Result<u64> {
+    /// The number of reads, and the pattern of joined mates if they have it.
+    pub fn finish(self) -> Result<(u64, Option<JoinedMates>)> {
         let expected = self.total * if self.paired { 2 } else { 1 };
         if self.next_line != 0 || !self.record[0].is_empty() || self.records != expected {
             return Err(Condition::InvalidInput.with_message(format_args!(
@@ -135,8 +150,17 @@ impl Decoder {
                 self.records
             )));
         }
-        Ok(self.records)
+        let joined = if self.layout == LibraryLayout::PairedJoined || self.blocks.switched() {
+            Some(self.blocks.require()?)
+        } else {
+            None
+        };
+        Ok((self.records, joined))
     }
+}
+
+fn changing_segment(mismatch: crate::joined::Mismatch) -> anyhow::Error {
+    anyhow::Error::from(mismatch).context("biological segment identity changes between SRA spots")
 }
 
 fn read_ids(head: &[u8]) -> Result<(u64, u64)> {

@@ -3,6 +3,7 @@ mod index_group;
 mod index_plan;
 mod native;
 mod orientation;
+mod pairing;
 mod policy;
 mod reconcile;
 mod resources;
@@ -236,7 +237,7 @@ pub fn quant_request<'a>(
     inputs: impl IntoIterator<Item = &'a ManifestArtifact>,
 ) -> QuantRequest {
     let single = run.library_layout == rnaa_storage::LibraryLayout::Single;
-    let paired = run.library_layout == rnaa_storage::LibraryLayout::Paired;
+    let paired = run.library_layout.of_reads() == rnaa_storage::LibraryLayout::Paired;
     StageRequest::new(
         "quant",
         QUANT_ALGORITHM_VERSION,

@@ -1,6 +1,7 @@
 //! Stage downloaded payloads together and authenticate FASTQ during decoding.
 use super::{FastqLimits, layout, plan};
 use crate::http_transfer::PrivateTransferFile;
+use crate::joined::JoinedMates;
 use anyhow::{Context, Result, ensure};
 #[cfg(unix)]
 use rnaa_runtime::file_identity::InodeIdentity;
@@ -9,6 +10,7 @@ use rnaa_storage::{
     error::{Condition, tag},
 };
 use std::{
+    cell::Cell,
     collections::{BTreeMap, BTreeSet},
     fs::{self, OpenOptions},
     io::{ErrorKind, Read},
@@ -18,6 +20,7 @@ use std::{
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod private;
 
+/// `joined` receives the pattern of joined mates, if a single file has it.
 /// Return installed file records, or no records if a required protected descriptor is unavailable.
 pub(crate) fn stage_download_group(
     files: &[ManifestArtifact],
@@ -25,6 +28,7 @@ pub(crate) fn stage_download_group(
     target: &Path,
     private: Option<&mut BTreeMap<PathBuf, PrivateTransferFile>>,
     required_private: &BTreeSet<PathBuf>,
+    joined: &Cell<Option<JoinedMates>>,
     fence: &Fence<'_>,
 ) -> Result<Option<Vec<ManifestArtifact>>> {
     fence.poll()?;
@@ -41,13 +45,13 @@ pub(crate) fn stage_download_group(
         // Opaque archives are verified against the transfer digest during
         // publication. FASTQ already reads the installed files for validation.
         if let Some((lanes, limits)) = &lanes {
-            plan::scan_with(
+            joined.set(plan::scan_with(
                 lanes,
                 *limits,
                 fence,
                 |index| Ok((files[index].path(), witnesses[index].reader_checked(fence)?)),
                 drop,
-            )?;
+            )?);
         }
         Ok(())
     };
@@ -331,17 +335,31 @@ mod tests {
         assert_eq!(group.staged.read_dir()?.count(), 0);
         assert!(!target.exists());
         drop(group);
-        let installed =
-            stage_download_group(&files, None, &target, None, &BTreeSet::new(), &fence)?
-                .context("archive copy did not install its file")?;
+        let installed = stage_download_group(
+            &files,
+            None,
+            &target,
+            None,
+            &BTreeSet::new(),
+            &Cell::default(),
+            &fence,
+        )?
+        .context("archive copy did not install its file")?;
         assert_eq!(installed, [files[0].at_path(&target.join("input.sra"))]);
         assert_eq!(fs::read(target.join("input.sra"))?, fs::read(&source)?);
         let refused = root.path().join("refused");
         for bytes in [b"archive".as_slice(), b"archive bytes!"] {
             fs::write(&source, bytes)?;
-            let error =
-                stage_download_group(&files, None, &refused, None, &BTreeSet::new(), &fence)
-                    .unwrap_err();
+            let error = stage_download_group(
+                &files,
+                None,
+                &refused,
+                None,
+                &BTreeSet::new(),
+                &Cell::default(),
+                &fence,
+            )
+            .unwrap_err();
             assert_eq!(condition(&error), Some(Condition::InputChanged));
             assert!(!refused.exists());
         }
@@ -376,6 +394,7 @@ mod tests {
                 &target,
                 Some(&mut BTreeMap::new()),
                 &BTreeSet::new(),
+                &Cell::default(),
                 fence,
             )
         };
@@ -431,6 +450,7 @@ mod tests {
                 target,
                 None,
                 &BTreeSet::new(),
+                &Cell::default(),
                 fence,
             )
         };
@@ -532,6 +552,7 @@ mod tests {
             &target,
             None,
             &BTreeSet::new(),
+            &Cell::default(),
             &Fence::unthrottled(&replace_after_install),
         )
         .unwrap_err();

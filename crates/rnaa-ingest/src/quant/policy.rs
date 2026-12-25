@@ -31,7 +31,7 @@ fn matches(
         && (policy != InputPolicy::Quantify
             || expected.quant.unique_counts == current.quant.unique_counts)
         && (policy != InputPolicy::Quantify
-            || layout != LibraryLayout::Paired
+            || layout.of_reads() != LibraryLayout::Paired
             || same_sampling_threads(expected, current))
         && QcPolicy::from_config(expected) == QcPolicy::from_config(current)
 }

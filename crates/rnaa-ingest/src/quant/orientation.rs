@@ -127,7 +127,7 @@ fn sequences<'a>(
     })
 }
 
-fn complete_sequences(prefix: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub(super) fn complete_sequences(prefix: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut lines = prefix.split_inclusive(|byte| *byte == b'\n');
     std::iter::from_fn(move || {
         lines.next()?;

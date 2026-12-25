@@ -71,7 +71,10 @@ fn execute(
     options: &XsraOptions,
     demand: ReadDemand,
 ) -> Result<Option<GenerationHead>> {
-    options.validate()?;
+    let split = download::joined_fastq_selected(run, config.download.prefer);
+    if !split {
+        options.validate()?;
+    }
     validate_inputs(run, archive)?;
     let owned = lease.database();
     let stage = demand.stage();
@@ -101,6 +104,7 @@ fn execute(
         archive,
         options,
         resources: &resources,
+        split,
     };
     if (demand == ReadDemand::Evidence
         || owned.has_generation_history(OutputGroup::Extract, "extract", &run.run_accession)?)
@@ -111,7 +115,7 @@ fn execute(
     if demand == ReadDemand::Evidence {
         return Ok(None);
     }
-    if options.max_cpu_threads < 3 {
+    if !split && options.max_cpu_threads < 3 {
         return Err(Condition::ResourceRefused.with_message(
             "SRA decoding needs a worker budget of at least 3 (native tool, guardian and parent)",
         ));
@@ -125,7 +129,12 @@ fn execute(
         &fence,
     )?;
     let plan = work.plan()?;
-    let peak = options.memory_bytes()?.max(64 * 1024 * 1024);
+    let (cpu, memory) = if split {
+        (split::cpu_threads(options), split::memory_bytes(options)?)
+    } else {
+        (3, options.memory_bytes()?)
+    };
+    let peak = memory.max(64 * 1024 * 1024);
     if plan
         .metadata
         .memory_bytes
@@ -139,7 +148,8 @@ fn execute(
     }
     let freeze = plan
         .tool
-        .bytes
+        .as_ref()
+        .map_or(0, |tool| tool.bytes)
         .checked_add(META)
         .context("extractor freeze bytes overflow")?;
     let mut claims = resources.reserve_bundle(
@@ -150,7 +160,7 @@ fn execute(
             ),
             (
                 "execution",
-                request(3, peak, &paths.root, freeze.max(WINDOW + META)),
+                request(cpu, peak, &paths.root, freeze.max(WINDOW + META)),
             ),
         ],
         &fence,
@@ -169,11 +179,13 @@ struct Work<'a> {
     archive: &'a ManifestArtifact,
     options: &'a XsraOptions,
     resources: &'a ExecutionResources,
+    /// The archive is a FASTQ file with joined mates, which needs no tool.
+    split: bool,
 }
 
 struct Plan {
     metadata: GenerationMetadataPlan,
-    tool: ManifestArtifact,
+    tool: Option<ManifestArtifact>,
     request: StageRequest<ExtractSettings>,
     digest: String,
 }
@@ -185,8 +197,12 @@ impl Work<'_> {
             request(1, 64 * 1024 * 1024, &self.paths.root, META),
             self.fence,
         )?;
-        let tool = self.options.snapshot_tool(self.fence)?;
-        let request = scientific_request(self.run, self.archive, &tool, self.options);
+        let tool = if self.split {
+            None
+        } else {
+            Some(self.options.snapshot_tool(self.fence)?)
+        };
+        let request = scientific_request(self.run, self.archive, tool.as_ref(), self.options);
         let digest = request.digest()?;
         let metadata = self
             .db
@@ -237,7 +253,7 @@ impl Work<'_> {
             let reuse =
                 db.bind_generation_reuse(reuse, std::slice::from_ref(self.archive), self.fence)?;
             source.verify_current(&db, self)?;
-            verify_tool(self.fence, self.options, &plan.tool)?;
+            verify_tool(self.fence, self.options, plan.tool.as_ref())?;
             db.reattach_generation(reuse, self.fence, |db| {
                 source.verify_catalog(db, self.config, self.run)?;
                 if demand == ReadDemand::Physical {
@@ -280,6 +296,7 @@ impl Work<'_> {
         let outputs = {
             let [writer, maintenance] = lease.child_keepalives()?;
             XsraExtractor {
+                db: self.db,
                 archive: self.archive,
                 options: self.options,
                 fence: self.fence,
@@ -289,7 +306,7 @@ impl Work<'_> {
                 self.run,
                 &output_paths,
                 execution,
-                &tool,
+                tool.as_ref(),
                 &request,
                 &digest,
             )?
@@ -313,7 +330,7 @@ impl Work<'_> {
         )?;
         let verify_current = |db: &Database| {
             source.verify_current(db, self)?;
-            verify_tool(self.fence, self.options, &tool)
+            verify_tool(self.fence, self.options, tool.as_ref())
         };
         let prepared = crate::payload_publication::prepare(
             &db,
@@ -349,8 +366,14 @@ impl Work<'_> {
     }
 }
 
-fn verify_tool(fence: &Fence<'_>, options: &XsraOptions, tool: &ManifestArtifact) -> Result<()> {
-    if !tool_current(options, tool, fence)? {
+fn verify_tool(
+    fence: &Fence<'_>,
+    options: &XsraOptions,
+    tool: Option<&ManifestArtifact>,
+) -> Result<()> {
+    if let Some(tool) = tool
+        && !tool_current(options, tool, fence)?
+    {
         return Err(Condition::InputChanged
             .with_message("xsra executable changed before extraction publication"));
     }

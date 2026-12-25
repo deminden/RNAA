@@ -70,7 +70,7 @@ pub(super) fn extend(
                 && download::fastq_recovery_available(run, DownloadPreference::Fastq)
             || !matches!(
                 run.library_layout,
-                LibraryLayout::Single | LibraryLayout::Paired
+                LibraryLayout::Single | LibraryLayout::Paired | LibraryLayout::PairedJoined
             )
         {
             continue;

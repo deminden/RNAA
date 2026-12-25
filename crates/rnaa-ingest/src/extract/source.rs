@@ -73,7 +73,8 @@ pub struct ExtractionSource {
     download: GenerationHead,
     extract: GenerationHead,
     binding: Option<GenerationInputBinding>,
-    tool: ManifestArtifact,
+    /// Absent for a FASTQ file with joined mates, which RNAA splits itself.
+    tool: Option<ManifestArtifact>,
     executable: String,
     registered: Vec<ManifestArtifact>,
     inspection_memory: u64,
@@ -120,11 +121,16 @@ impl ExtractionSource {
             return Ok(None);
         }
         let options = XsraOptions::from_config(&config.extract)?;
-        let Ok(tool) = options.snapshot_tool(&fence) else {
-            fence.check_now()?;
-            return Ok(None);
+        let tool = if download::joined_fastq_selected(run, config.download.prefer) {
+            None
+        } else {
+            let Ok(tool) = options.snapshot_tool(&fence) else {
+                fence.check_now()?;
+                return Ok(None);
+            };
+            Some(tool)
         };
-        let request = scientific_request(run, archive, &tool, &options);
+        let request = scientific_request(run, archive, tool.as_ref(), &options);
         let digest = &selected.head().request_sha256;
         if request.digest()? != *digest || db.scientific_request(digest)?.is_none() {
             return Ok(None);
@@ -262,7 +268,7 @@ pub(super) fn sealed_read_count<'a>(
         .filter(|role| *role != ArtifactKind::Manifest.as_str());
     (roles.count() == count + 1
         && reads.clone().count() == count
-        && ArtifactKind::raw_fastq_layout(reads) == Some(layout))
+        && ArtifactKind::raw_fastq_layout(reads) == Some(layout.of_reads()))
     .then_some(count)
 }
 

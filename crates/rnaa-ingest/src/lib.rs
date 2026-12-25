@@ -4,6 +4,7 @@
 mod bounded_line;
 mod config_observation;
 mod http_transfer;
+mod joined;
 #[cfg(test)]
 #[path = "../tests/support/run_attempt.rs"]
 mod run_attempt;

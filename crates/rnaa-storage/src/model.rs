@@ -70,6 +70,9 @@ pub struct InputRecord {
 pub enum LibraryLayout {
     Single,
     Paired,
+    /// Two mates in one read stream, one after the other. Extraction splits
+    /// them, so the reads are those of a paired run from then on.
+    PairedJoined,
     #[default]
     Unknown,
 }
@@ -84,10 +87,19 @@ impl LibraryLayout {
         }
     }
 
+    /// The layout of the reads that later stages use.
+    pub fn of_reads(self) -> Self {
+        match self {
+            Self::PairedJoined => Self::Paired,
+            layout => layout,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Single => "SINGLE",
             Self::Paired => "PAIRED",
+            Self::PairedJoined => "PAIRED_JOINED",
             Self::Unknown => "UNKNOWN",
         }
     }
@@ -96,7 +108,7 @@ impl LibraryLayout {
     pub fn raw_fastq_roles(self) -> &'static [ArtifactKind] {
         match self {
             Self::Single => &ArtifactKind::RAW_FASTQS[..1],
-            Self::Paired => &ArtifactKind::RAW_FASTQS[1..],
+            Self::Paired | Self::PairedJoined => &ArtifactKind::RAW_FASTQS[1..],
             Self::Unknown => &[],
         }
     }
@@ -115,6 +127,7 @@ impl FromStr for LibraryLayout {
         match value.to_ascii_uppercase().as_str() {
             "SINGLE" => Ok(Self::Single),
             "PAIRED" => Ok(Self::Paired),
+            "PAIRED_JOINED" => Ok(Self::PairedJoined),
             "" | "UNKNOWN" => Ok(Self::Unknown),
             _ => bail!("unknown library layout: {value}"),
         }
@@ -126,13 +139,18 @@ pub enum RemoteFileKind {
     Fastq,
     FastqR1,
     FastqR2,
+    /// One file with both mates, one after the other. It is unpacked like an archive.
+    FastqJoined,
     Sra,
     Submitted,
 }
 
 impl RemoteFileKind {
     pub fn is_fastq(self) -> bool {
-        matches!(self, Self::Fastq | Self::FastqR1 | Self::FastqR2)
+        matches!(
+            self,
+            Self::Fastq | Self::FastqR1 | Self::FastqR2 | Self::FastqJoined
+        )
     }
 
     pub fn as_str(self) -> &'static str {
@@ -140,6 +158,7 @@ impl RemoteFileKind {
             Self::Fastq => "FASTQ",
             Self::FastqR1 => "FASTQ_R1",
             Self::FastqR2 => "FASTQ_R2",
+            Self::FastqJoined => "FASTQ_JOINED",
             Self::Sra => "SRA",
             Self::Submitted => "SUBMITTED",
         }
@@ -189,6 +208,9 @@ pub struct ReportRunQc {
 }
 
 impl RunRecord {
+    /// Metadata field with the layout that a metadata table replaced.
+    pub const DECLARED_LAYOUT: &str = "declared_library_layout";
+
     /// Create a run with no recorded metadata, sources or errors.
     pub fn new(
         project_id: impl Into<String>,

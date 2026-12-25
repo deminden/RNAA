@@ -49,7 +49,7 @@ impl StreamingBounds {
         }
     }
 
-    #[cfg(test)]
+    /// Accept any records, for reads that are not handed to the mapper in bulk.
     pub(crate) fn unlimited(paired: bool) -> Self {
         Self {
             min_mate_sequence_bytes: [1; 2],

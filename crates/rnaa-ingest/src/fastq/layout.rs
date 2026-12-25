@@ -19,6 +19,7 @@ pub(super) struct Layout {
     pub lanes: Vec<Lane>,
 }
 pub(super) fn inspect(layout: LibraryLayout, files: &[ManifestArtifact]) -> Result<Layout> {
+    let layout = layout.of_reads();
     let (mut singles, mut first, mut second) = (Vec::new(), Vec::new(), Vec::new());
     let mut paths = BTreeSet::new();
     let mut trimmed = None;

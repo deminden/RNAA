@@ -494,6 +494,24 @@ pub(super) fn map(
     let watch = Fence::for_probe(&watch);
     let guarded = Fence::join(fence, &watch);
     let fence = if watch_memory { &guarded } else { fence };
+    let pairing_check = plan
+        .joined
+        .as_deref()
+        .map(|run| {
+            let check = pairing::check(
+                run,
+                &index.index,
+                &plan.inputs,
+                PseudoalignOptions {
+                    match_cache_size: cache.policy(),
+                    ..Default::default()
+                },
+                config.quant.threads,
+                fence,
+            );
+            plan.inputs.recheck_on_failure(check, fence)
+        })
+        .transpose()?;
     let mapped = with_stream_admission(&admission, fence, |grow, release| {
         pseudoalign(
             &index.index,
@@ -521,6 +539,7 @@ pub(super) fn map(
         orientations,
         fastq_execution,
         library_orientation,
+        pairing_check,
     }))
 }
 
@@ -589,6 +608,7 @@ mod tests {
                     .allocation(threads)?,
                 inputs,
                 index_plan: QuantIndexPlan::inspect(&reference, false, &fence)?,
+                joined: None,
             };
             let resources = test_context(root.path(), "streaming", 512)?;
             Ok(Self {

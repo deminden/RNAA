@@ -142,6 +142,16 @@ impl Database {
         )
     }
 
+    /// One metadata field of a run, without loading the others.
+    pub fn run_metadata_value(&self, run_accession: &str, field: &str) -> Result<Option<String>> {
+        self.read_optional(
+            "SELECT field_value FROM run_metadata
+             WHERE project_id=?1 AND run_accession=?2 AND field_name=?3",
+            params![self.project_id(), run_accession, field],
+            |row| Ok(row.get(0)?),
+        )
+    }
+
     /// Observe the run and its effective ingest settings in one catalog snapshot.
     pub fn ingest_run_and_config(
         &self,

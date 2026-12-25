@@ -38,6 +38,35 @@ pub(crate) fn probe_decoded_lane_bytes(path: &Path, bytes: u64, fence: &Fence<'_
     })
 }
 
+/// Read a complete FASTQ file, checking its records and its recorded digest.
+/// Each visited line ends with a line feed.
+pub(crate) fn visit_records(
+    file: &rnaa_storage::ManifestArtifact,
+    limits: FastqLimits,
+    fence: &Fence<'_>,
+    mut visit: impl FnMut([&[u8]; 4]) -> Result<()>,
+) -> Result<FastqSummary> {
+    let mut input = Decoded::open(file.reader_checked(fence)?, false)?;
+    let mut summary = FastqSummary::default();
+    let mut record = Record::default();
+    loop {
+        fence.check()?;
+        if let Some(plain) = PlainRecord::get(input.fill_buf()?) {
+            plain.observe(limits, &mut summary)?;
+            visit(plain.lines)?;
+            let bytes = plain.bytes;
+            input.consume(bytes);
+        } else if record.read(&mut input, limits, &mut summary, fence, None, |_, _| Ok(()))? {
+            visit(record.lines.each_ref().map(Vec::as_slice))?;
+        } else {
+            break;
+        }
+        summary.fragments += 1;
+    }
+    input.into_inner().finish_witness()?;
+    Ok(summary)
+}
+
 type Gzip<R> = BufReader<Counted<GzipPayload<R>>>;
 
 pub(super) enum GzipPayload<R> {
@@ -148,6 +177,7 @@ impl Record {
         limits: FastqLimits,
         summary: &mut FastqSummary,
         fence: &Fence<'_>,
+        mut header: impl FnMut(&[u8]),
     ) -> Result<bool> {
         fence.check()?;
         let buffer = match input.fill_buf() {
@@ -157,9 +187,12 @@ impl Record {
         };
         let Some(record) = PlainRecord::get(buffer) else {
             let read = self.read(input, limits, summary, fence, None, |_, _| Ok(()))?;
-            if read && summary.paired {
-                let header = &mut self.lines[0];
-                header.truncate(read_id(header).len());
+            if read {
+                header(&self.lines[0]);
+                if summary.paired {
+                    let header = &mut self.lines[0];
+                    header.truncate(read_id(header).len());
+                }
             }
             return Ok(read);
         };
@@ -169,6 +202,7 @@ impl Record {
             return Err(super::decoded_limit_exceeded(limit));
         }
         record.observe(limits, summary)?;
+        header(record.lines[0]);
         if summary.paired {
             self.lines[0].clear();
             self.lines[0].extend_from_slice(read_id(record.lines[0]));

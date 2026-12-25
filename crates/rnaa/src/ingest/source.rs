@@ -137,7 +137,7 @@ impl Source {
                 .collect::<Result<_>>()?
         };
         let valid = ArtifactKind::raw_fastq_layout(inputs.iter().map(|file| file.kind.as_str()))
-            == Some(run.library_layout);
+            == Some(run.library_layout.of_reads());
         Ok(valid.then_some(Self::Registered(RegisteredSource {
             raw: inputs,
             download,

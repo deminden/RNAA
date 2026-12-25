@@ -5,7 +5,9 @@ mod description;
 mod output;
 mod owned;
 mod source;
+mod split;
 mod stream;
+use crate::joined::{JoinedMates, Library, warn_single};
 use anyhow::{Context, Result};
 use description::Description;
 use output::{Output, OutputLimits, WINDOW};
@@ -120,6 +122,7 @@ impl XsraOptions {
 
 /// Decode into the unpublished generation using the owning job's locks.
 struct XsraExtractor<'a> {
+    db: &'a rnaa_storage::Database,
     archive: &'a ManifestArtifact,
     options: &'a XsraOptions,
     fence: &'a Fence<'a>,
@@ -182,6 +185,8 @@ struct ExtractManifest<'a> {
     input_artifacts: [&'a ManifestArtifact; 1],
     output_artifacts: &'a [ManifestArtifact],
     execution_metrics: rnaa_runtime::metrics::Execution,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    library: Option<Library>,
     execution: ExtractExecution,
 }
 
@@ -192,7 +197,8 @@ struct ExtractExecution {
     output_bytes: u64,
     max_output_bytes: u64,
     child_memory_bytes: u64,
-    process: child::ProcessStats,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    process: Option<child::ProcessStats>,
 }
 
 #[derive(serde::Serialize)]
@@ -342,12 +348,11 @@ impl XsraExtractor<'_> {
         run: &RunRecord,
         paths: &ProjectPaths,
         mut claim: ResourceReservation,
-        tool: &ManifestArtifact,
+        tool: Option<&ManifestArtifact>,
         scientific_request: &StageRequest<ExtractSettings>,
         digest: &str,
     ) -> Result<Vec<ManifestArtifact>> {
         let measurement = rnaa_runtime::metrics::Measurement::start();
-        let memory = self.options.memory_bytes()?;
         let output_dir = paths.extract_run_dir(&run.run_accession);
         let output_root = output_dir
             .parent()
@@ -363,6 +368,58 @@ impl XsraExtractor<'_> {
             ),
         );
         fence.poll()?;
+        let write = |witnesses: Vec<ManifestArtifact>,
+                     joined: Option<JoinedMates>,
+                     execution: ExtractExecution,
+                     output_claim: ResourceReservation|
+         -> Result<Vec<ManifestArtifact>> {
+            let mut witnesses = witnesses;
+            let library = joined
+                .map(|joined| Library::new(self.db, run, joined))
+                .transpose()?;
+            if let Some(joined) = joined
+                && run.library_layout == LibraryLayout::Single
+            {
+                warn_single(&run.run_accession, joined);
+            }
+            let manifest = ExtractManifest {
+                schema_version: 1,
+                stage: "extract",
+                id: &run.run_accession,
+                request: scientific_request,
+                request_sha256: digest,
+                input_artifacts: [self.archive],
+                output_artifacts: &witnesses,
+                execution_metrics: measurement.execution(),
+                library,
+                execution,
+            };
+            let manifest_path = output_dir.join("rnaa_extract_manifest.json");
+            witnesses.push(ManifestArtifact::write_json_checked(
+                ArtifactKind::Manifest.as_str(),
+                &manifest_path,
+                &manifest,
+                Some(META),
+                &fence,
+            )?);
+            drop(output_claim);
+            Ok(witnesses)
+        };
+        let Some(tool) = tool else {
+            let split::Split { finished, joined } =
+                split::run(run, self.archive, self.options, &output_dir, claim, &fence)?;
+            let records = 2 * joined.reads_per_mate;
+            let execution = ExtractExecution {
+                records,
+                spots: records,
+                output_bytes: finished.bytes,
+                max_output_bytes: self.options.max_output_bytes,
+                child_memory_bytes: 0,
+                process: None,
+            };
+            return write(finished.artifacts, Some(joined), execution, finished.claim);
+        };
+        let memory = self.options.memory_bytes()?;
         let launcher = self
             .options
             .guardian
@@ -370,7 +427,14 @@ impl XsraExtractor<'_> {
             .map_or_else(child::GuardianLaunch::current, Ok)?;
         let native = NativeExecution {
             launcher,
-            fence,
+            fence: fence.with_deadline(
+                started,
+                timeout,
+                &(
+                    Condition::ResourceRefused,
+                    "SRA extraction exceeded its execution deadline",
+                ),
+            ),
             keepalives: self.keepalives,
             memory: self.options.child_memory_bytes,
             started,
@@ -403,7 +467,7 @@ impl XsraExtractor<'_> {
             None => format!("cannot start extracting {}", run.run_accession),
         })?;
         let output = Output::open(run, &output_dir, claim, limits, fence)?;
-        let (mut witnesses, execution, output_claim) =
+        let (witnesses, joined, execution, output_claim) =
             self.decode(&frozen, &native, description.total_spots, decoder, output)?;
         frozen.verify_archive(self.archive, fence)?;
 
@@ -413,27 +477,7 @@ impl XsraExtractor<'_> {
         // Private frozen inputs/tool/settings are never part of result artifacts.
         drop(frozen);
         fence.poll()?;
-        let manifest = ExtractManifest {
-            schema_version: 1,
-            stage: "extract",
-            id: &run.run_accession,
-            request: scientific_request,
-            request_sha256: digest,
-            input_artifacts: [self.archive],
-            output_artifacts: &witnesses,
-            execution_metrics: measurement.execution(),
-            execution,
-        };
-        let manifest_path = output_dir.join("rnaa_extract_manifest.json");
-        witnesses.push(ManifestArtifact::write_json_checked(
-            ArtifactKind::Manifest.as_str(),
-            &manifest_path,
-            &manifest,
-            Some(META),
-            fence,
-        )?);
-        drop(output_claim);
-        Ok(witnesses)
+        write(witnesses, joined, execution, output_claim)
     }
 
     fn freeze_inputs(
@@ -556,7 +600,16 @@ impl XsraExtractor<'_> {
             &proof,
         )?;
         let description = Description::parse(&data)?;
-        description.check_layout(run)?;
+        if let Err(conflict) = description.check_layout(run) {
+            if run.library_layout == LibraryLayout::Paired
+                && description.has_one_read()
+                && let Some(joined) =
+                    self.find_joined_mates(run, &description, frozen, native, &proof)?
+            {
+                return Err(joined.refusal(&run.run_accession));
+            }
+            return Err(conflict);
+        }
         let decoder = stream::Decoder::new(
             &run.run_accession,
             run.library_layout,
@@ -566,6 +619,41 @@ impl XsraExtractor<'_> {
         Ok((description, decoder))
     }
 
+    /// Read a paired run with one read per spot completely, without output, to
+    /// tell joined mates from other single reads.
+    fn find_joined_mates(
+        &self,
+        run: &RunRecord,
+        description: &Description,
+        frozen: &FrozenInputs,
+        native: &NativeExecution<'_>,
+        proof: &File,
+    ) -> Result<Option<JoinedMates>> {
+        tracing::info!(
+            run = %run.run_accession,
+            "paired run with one read per spot; checking whether its mates are joined"
+        );
+        let mut decoder = stream::Decoder::new(
+            &run.run_accession,
+            LibraryLayout::Single,
+            description.total_spots,
+            self.options.max_line_bytes,
+        )?;
+        let read = dump(frozen, native, proof, |chunk| {
+            decoder.feed(chunk, &mut |_, _| Ok(()))
+        });
+        match read.and_then(|_| decoder.finish()) {
+            Ok((_, joined)) => Ok(joined),
+            Err(error)
+                if rnaa_storage::error::condition(&error) == Some(Condition::InvalidInput) =>
+            {
+                native.fence.check_now()?;
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     fn decode(
         &self,
         frozen: &FrozenInputs,
@@ -573,53 +661,73 @@ impl XsraExtractor<'_> {
         total: u64,
         mut decoder: stream::Decoder,
         mut output: Output,
-    ) -> Result<(Vec<ManifestArtifact>, ExtractExecution, ResourceReservation)> {
+    ) -> Result<(
+        Vec<ManifestArtifact>,
+        Option<JoinedMates>,
+        ExtractExecution,
+        ResourceReservation,
+    )> {
         let proof = output.claim.child_keepalive()?;
-        let stats = native.checked(
-            frozen
-                .command()
-                .args([
-                    "dump",
-                    "--format",
-                    "q",
-                    "--compression",
-                    "u",
-                    "--threads",
-                    "1",
-                    "--skip-technical",
-                    "--min-read-len",
-                    "0",
-                    "--",
-                ])
-                .arg(&frozen.archive),
-            &proof,
-            |chunk| {
-                native.fence.poll()?;
-                decoder.feed(chunk, &mut |role, bytes| output.write(role, bytes))
-            },
-        )?;
-        let records = decoder.finish()?;
+        let stats = dump(frozen, native, &proof, |chunk| {
+            decoder.feed(chunk, &mut |role, bytes| output.write(role, bytes))
+        })?;
+        let (records, joined) = decoder.finish()?;
         let output::FinishedOutput {
             artifacts,
             bytes,
             claim,
-        } = output.finish(&native.fence)?;
+        } = output.finish(
+            joined.map_or([0, 1], JoinedMates::block_mates),
+            &native.fence,
+        )?;
         let execution = ExtractExecution {
             records,
             spots: total,
             output_bytes: bytes,
             max_output_bytes: self.options.max_output_bytes,
             child_memory_bytes: self.options.child_memory_bytes,
-            process: stats,
+            process: Some(stats),
         };
-        Ok((artifacts, execution, claim))
+        Ok((artifacts, joined, execution, claim))
     }
+}
+
+/// Decode every biological read of the archive in its stored order.
+fn dump(
+    frozen: &FrozenInputs,
+    native: &NativeExecution<'_>,
+    proof: &File,
+    mut consume: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<child::ProcessStats> {
+    native.checked(
+        frozen
+            .command()
+            .args([
+                "dump",
+                "--format",
+                "q",
+                "--compression",
+                "u",
+                "--threads",
+                "1",
+                "--skip-technical",
+                "--min-read-len",
+                "0",
+                "--",
+            ])
+            .arg(&frozen.archive),
+        proof,
+        |chunk| {
+            native.fence.poll()?;
+            consume(chunk)
+        },
+    )
 }
 
 fn scientific_request(
     run: &RunRecord,
     archive: &ManifestArtifact,
-    tool: &ManifestArtifact,
+    tool: Option<&ManifestArtifact>,
     options: &XsraOptions,
 ) -> StageRequest<ExtractSettings> {
     let mut input = InputIdentity::from(archive);
@@ -634,13 +742,16 @@ fn scientific_request(
             threads: 1,
             header_revision: 1,
             read_name_prefix: run.run_accession.clone(),
-            remote_references: options.allow_remote_references,
+            remote_references: tool.is_some() && options.allow_remote_references,
         },
     )
-    .with_engines(BTreeMap::from([
-        ("xsra".into(), "0.2.29".into()),
-        ("xsra_executable_sha256".into(), tool.checksum.clone()),
-    ]))
+    .with_engines(match tool {
+        Some(tool) => BTreeMap::from([
+            ("xsra".into(), "0.2.29".into()),
+            ("xsra_executable_sha256".into(), tool.checksum.clone()),
+        ]),
+        None => split::engines(),
+    })
     .with_inputs(vec![input])
 }
 
@@ -653,7 +764,7 @@ fn validate_inputs(run: &RunRecord, archive: &ManifestArtifact) -> Result<()> {
             .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
         || !matches!(
             run.library_layout,
-            LibraryLayout::Single | LibraryLayout::Paired
+            LibraryLayout::Single | LibraryLayout::Paired | LibraryLayout::PairedJoined
         )
         || !matches!(
             Path::new(&run.run_accession).components().next(),

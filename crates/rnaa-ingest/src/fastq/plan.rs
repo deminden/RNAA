@@ -1,4 +1,5 @@
 use super::{FastqLimits, FastqSummary, layout, reader};
+use crate::joined::{JoinedMates, MateBlocks, header_mate};
 use anyhow::{Context, Result};
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact,
@@ -191,7 +192,7 @@ pub(super) fn scan_with<'a>(
     fence: &Fence<'_>,
     mut source: impl FnMut(usize) -> Result<(&'a Path, VerifiedArtifactReader<'a>)>,
     mut record_witness: impl FnMut(ManifestArtifact),
-) -> Result<()> {
+) -> Result<Option<JoinedMates>> {
     let mut open = |index| {
         let (path, reader) = source(index)?;
         Ok::<_, anyhow::Error>((path, reader::Decoded::open(reader, false)?))
@@ -204,6 +205,8 @@ pub(super) fn scan_with<'a>(
     };
     let mut first_record = reader::Record::default();
     let mut second_record = reader::Record::default();
+    // A single file can hold both mates of a paired run, one after the other.
+    let mut mates = (layout.lanes.len() == 1 && !summary.paired).then(MateBlocks::default);
     for lane in &layout.lanes {
         fence.poll()?;
         let (path, mut a) = open(lane.first)?;
@@ -215,12 +218,18 @@ pub(super) fn scan_with<'a>(
         let mut nonempty = false;
         loop {
             let left = first_record
-                .inspect(&mut a, limits[0], &mut summary, fence)
+                .inspect(&mut a, limits[0], &mut summary, fence, |header| {
+                    if let Some(blocks) = &mut mates
+                        && blocks.push(header_mate(header)).is_err()
+                    {
+                        mates = None;
+                    }
+                })
                 .with_context(|| format!("invalid FASTQ {}", path.display()))?
                 .then_some(&first_record);
             let right = b
                 .as_mut()
-                .map(|reader| second_record.inspect(reader, limits[1], &mut summary, fence))
+                .map(|reader| second_record.inspect(reader, limits[1], &mut summary, fence, |_| ()))
                 .transpose()?
                 .unwrap_or(false)
                 .then_some(&second_record);
@@ -249,5 +258,6 @@ pub(super) fn scan_with<'a>(
             record_witness(reader.into_inner().finish_witness()?);
         }
     }
-    fence.poll()
+    fence.poll()?;
+    Ok(mates.and_then(|blocks| blocks.joined()))
 }

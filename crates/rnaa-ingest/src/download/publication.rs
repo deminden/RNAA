@@ -19,6 +19,8 @@ struct DownloadParameters<'a> {
     request_sha256: &'a str,
     method: &'static str,
     http_sources: Vec<&'a Checkpoint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    library: Option<crate::joined::Library>,
     resource_execution: DownloadExecution<'a>,
 }
 
@@ -39,6 +41,7 @@ struct StagedDownload {
     archives: Vec<(ManifestArtifact, crate::http_transfer::PrivateTransferFile)>,
     publication_plan: resources::PublicationPlan,
     publication: ResourceReservation,
+    joined: Option<crate::joined::JoinedMates>,
 }
 
 impl Attempt<'_> {
@@ -189,6 +192,7 @@ impl Attempt<'_> {
         let generation = Generation::begin(db, OutputGroup::Download)?;
         let output_paths = generation.paths(paths)?;
         let target = output_paths.raw_run_dir(&run.run_accession);
+        let joined = std::cell::Cell::new(None);
         let stage = |private: &mut BTreeMap<PathBuf, crate::http_transfer::PrivateTransferFile>,
                      clones: &BTreeSet<PathBuf>| {
             crate::fastq::stage_download_group(
@@ -197,6 +201,7 @@ impl Attempt<'_> {
                 &target,
                 Some(private),
                 clones,
+                &joined,
                 fence,
             )
         };
@@ -249,6 +254,7 @@ impl Attempt<'_> {
             archives,
             publication_plan,
             publication,
+            joined: joined.get(),
         })
     }
 
@@ -259,6 +265,13 @@ impl Attempt<'_> {
         fence: &Fence<'_>,
     ) -> Result<Vec<ManifestArtifact>> {
         let run = self.run;
+        let library = staged
+            .joined
+            .map(|joined| {
+                crate::joined::warn_single(&run.run_accession, joined);
+                crate::joined::Library::new(self.db, run, joined)
+            })
+            .transpose()?;
         let publication_plan = &staged.publication_plan;
         let source_versions = &staged.source_versions;
         let envelope =
@@ -269,6 +282,7 @@ impl Attempt<'_> {
                 request_sha256: &self.digest,
                 method: "reqwest",
                 http_sources: source_versions.iter().map(|receipt| &receipt.http).collect(),
+                library,
                 resource_execution: DownloadExecution {
                     publication_estimate: publication_plan,
                     publication_reservation: staged.publication.snapshot(),

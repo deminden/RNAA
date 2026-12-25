@@ -113,9 +113,10 @@ fn override_layout(run: &mut RunRecord, value: &str) -> Result<()> {
     let layout = match value.trim().to_ascii_uppercase().as_str() {
         "SINGLE" => LibraryLayout::Single,
         "PAIRED" => LibraryLayout::Paired,
+        "PAIRED_JOINED" => LibraryLayout::PairedJoined,
         _ => {
             return Err(Condition::InvalidInput.with_message(format_args!(
-                "{LAYOUT_COLUMN} for {} must be SINGLE or PAIRED, not {value}",
+                "{LAYOUT_COLUMN} for {} must be SINGLE, PAIRED or PAIRED_JOINED, not {value}",
                 run.run_accession
             )));
         }
@@ -127,6 +128,9 @@ fn override_layout(run: &mut RunRecord, value: &str) -> Result<()> {
             used = %layout,
             "library layout corrected by a metadata table"
         );
+        run.metadata
+            .entry(RunRecord::DECLARED_LAYOUT.into())
+            .or_insert_with(|| run.library_layout.to_string());
         run.library_layout = layout;
         for file in &mut run.remote_files {
             if file.kind.is_fastq() {
