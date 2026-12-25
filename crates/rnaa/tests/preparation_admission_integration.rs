@@ -120,7 +120,7 @@ fn quantification_admits_total_decoded_lanes_and_reuses_without_reapplying_work_
     );
     assert_eq!(
         manifest["parameters"]["resource_execution"]["estimate"]["model"],
-        "kallistors-streaming-mapping-em-v3"
+        "kallistors-streaming-mapping-em-v4"
     );
     assert!(
         manifest["parameters"]["fastq_execution"]["decoded_bytes"]
@@ -299,7 +299,7 @@ fn late_long_read_grows_the_mapping_reservation_in_one_pass() {
     assert_eq!(parameters["fastq_execution"]["max_sequence_bytes"], 1000);
     let execution = &parameters["resource_execution"];
     let estimate = &execution["estimate"];
-    assert_eq!(estimate["model"], "kallistors-streaming-mapping-em-v3");
+    assert_eq!(estimate["model"], "kallistors-streaming-mapping-em-v4");
     let claim = execution["reservations"]
         .as_array()
         .unwrap()
@@ -457,7 +457,7 @@ fn assert_single_end_admission(length: usize, gzip: bool) {
     let parameters = streamed_parameters(&paths, &db, QUANT, 4);
     assert_eq!(
         parameters["resource_execution"]["estimate"]["model"],
-        "kallistors-streaming-mapping-em-v3"
+        "kallistors-streaming-mapping-em-v4"
     );
     assert_eq!(parameters["fastq_execution"]["max_sequence_bytes"], length);
     assert_eq!(parameters["fastq_execution"]["fragments"], 1);

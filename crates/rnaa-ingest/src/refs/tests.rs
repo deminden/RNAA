@@ -377,13 +377,13 @@ fn changing_sources_and_cancelled_parents_cannot_publish_a_reference_replacement
 #[test]
 fn provider_pairing_checksums_and_release_paths_cannot_mix_versions() -> Result<()> {
     let listing = r#"<a href="gencode.v48.transcripts.fa.gz">old</a><a href="gencode.v49.transcripts.fa.gz">new</a><a href="gencode.v49.annotation.gtf.gz">annotation</a>"#;
-    let (fasta, gtf, release) = matching_release_files(listing, "gencode.v", None)?;
+    let (fasta, gtf, release) = matching_release_files(listing, "gencode.v", None, false)?;
     assert_eq!(release, "v49");
     assert_eq!(fasta, "gencode.v49.transcripts.fa.gz");
     assert_eq!(gtf, "gencode.v49.annotation.gtf.gz");
-    assert!(matching_release_files(listing, "gencode.v", Some("v48")).is_err());
+    assert!(matching_release_files(listing, "gencode.v", Some("v48"), false).is_err());
     let mixed = r#"href="gencode.vM38.transcripts.fa.gz" href="gencode.vM37.annotation.gtf.gz""#;
-    assert!(matching_release_files(mixed, "gencode.vM", None).is_err());
+    assert!(matching_release_files(mixed, "gencode.vM", None, false).is_err());
     let checksum = "a".repeat(32);
     let line = format!("{checksum}  {fasta}\n");
     assert_eq!(provider_md5(&line, &fasta)?, checksum);
@@ -481,3 +481,6 @@ fn reference_observation_fences_scientific_policy_but_allows_execution_changes()
     );
     Ok(())
 }
+
+#[path = "tests/preset.rs"]
+mod preset;

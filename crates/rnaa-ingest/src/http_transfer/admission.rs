@@ -1,5 +1,5 @@
 //! Future-write windows and lifetime claims for a bounded HTTP request.
-use super::{Transfer, output::TransferOutput};
+use super::{Transfer, blocks::Split, output::TransferOutput};
 use anyhow::{Context, Result};
 use rnaa_storage::generations::GenerationMetadataPlan;
 use rnaa_storage::resources::{
@@ -63,6 +63,8 @@ pub(super) struct TransferBudget<'a> {
     end: u64,
     total: Option<u64>,
     maximum_pending: u64,
+    /// Memory for blocks that arrive ahead of the writer.
+    block_memory: u64,
 }
 impl<'a> TransferBudget<'a> {
     pub fn reserve(
@@ -104,6 +106,7 @@ impl<'a> TransferBudget<'a> {
                 .context("HTTP window end overflows")?,
             total,
             maximum_pending: claim.disk_bytes()?,
+            block_memory: 0,
         })
     }
 
@@ -119,7 +122,11 @@ impl<'a> TransferBudget<'a> {
     }
     fn resize(&mut self, written: u64, total: Option<u64>) -> Result<bool> {
         let future = Self::future(written, total)?;
-        let claim = transfer_request(self.path, future, self.publication_copy)?;
+        let mut claim = transfer_request(self.path, future, self.publication_copy)?;
+        claim.memory_bytes = claim
+            .memory_bytes
+            .checked_add(self.block_memory)
+            .context("HTTP block memory overflows")?;
         let pending = claim.disk_bytes()?;
         if self
             .guard
@@ -135,6 +142,28 @@ impl<'a> TransferBudget<'a> {
             .context("HTTP window end overflows")?;
         self.total = total;
         Ok(true)
+    }
+    /// Reserve the block window for as many connections as currently fit.
+    pub fn admit_parts(&mut self, split: Split, mut parts: usize) -> Result<usize> {
+        while parts > 1 {
+            self.block_memory = split.memory_bytes(parts);
+            let mut claim = self.guard.snapshot().requested.clone();
+            claim.memory_bytes = claim
+                .memory_bytes
+                .checked_add(self.block_memory)
+                .context("HTTP block memory overflows")?;
+            if self
+                .guard
+                .try_resize(claim)
+                .map_err(ResourceAdmissionError::new)?
+                .is_none()
+            {
+                return Ok(parts);
+            }
+            parts /= 2;
+        }
+        self.block_memory = 0;
+        Ok(1)
     }
     pub fn begin(&mut self, start: u64, total: Option<u64>) -> Result<()> {
         if !self.resize(start, total)? {

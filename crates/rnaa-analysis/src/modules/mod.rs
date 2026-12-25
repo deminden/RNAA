@@ -12,7 +12,10 @@ use anyhow::{Context, Result, bail};
 use ranking::t_score;
 use rnaa_runtime::{Fence, error::Condition};
 pub use rsfgsea::prelude::{EnrichmentResult, Pathway};
-use rsfgsea::prelude::{RankedList, ScoreType, fgsea};
+use rsfgsea::{
+    FgseaOptions,
+    prelude::{RankedList, run_fgsea},
+};
 
 /// Score a module using its rows in the original matrix order.
 pub fn score<'a>(
@@ -82,17 +85,17 @@ pub fn rank_and_enrich(
         bail!("module score produced an undefined correlation for a nonconstant gene");
     }
     fence.poll()?;
-    let results = fgsea(
+    let results = run_fgsea(
         &RankedList::new(genes, scores),
         pathways,
-        Some(options.permutations),
-        0,
-        options.seed,
-        options.min_pathway_size,
-        options.max_pathway_size,
-        1e-50,
-        ScoreType::Std,
-        1.0,
+        &FgseaOptions {
+            n_perm: options.permutations,
+            multilevel: false,
+            seed: Some(options.seed),
+            min_size: options.min_pathway_size,
+            max_size: options.max_pathway_size,
+            ..FgseaOptions::default()
+        },
     );
     fence.poll()?;
     Ok(results)

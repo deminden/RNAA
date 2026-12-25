@@ -101,6 +101,8 @@ pub fn supervise_guarded(
         .collect::<std::io::Result<Vec<_>>>()?;
     let (mut parent, remote) = private_pair()?;
     let (output, data_remote) = private_pair()?;
+    enlarge_buffer(output.as_raw_fd(), libc::SO_RCVBUF);
+    enlarge_buffer(data_remote.as_raw_fd(), libc::SO_SNDBUF);
     let command = guardian_command(launcher, &remote, &data_remote, &private_keepalive)?;
     parent.set_write_timeout(Some(Duration::from_millis(100)))?;
     parent.set_read_timeout(Some(Duration::from_millis(100)))?;
@@ -123,6 +125,22 @@ pub fn supervise_guarded(
     let stats = read_reply(&mut parent, completion)?;
     fence.poll()?;
     Ok(stats)
+}
+
+/// Let the tool run ahead of its reader. The system may grant less, and the
+/// default only costs more switches between the two.
+fn enlarge_buffer(fd: std::os::fd::RawFd, direction: libc::c_int) {
+    let bytes: libc::c_int = 1024 * 1024;
+    // SAFETY: the descriptor is open and the value has the size it declares.
+    unsafe {
+        libc::setsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            direction,
+            (&raw const bytes).cast(),
+            std::mem::size_of_val(&bytes) as libc::socklen_t,
+        );
+    }
 }
 
 fn guardian_command(

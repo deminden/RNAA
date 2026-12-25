@@ -186,6 +186,10 @@ The ten revised synthetic builds also passed. Their reservations ranged from
 1.92× to 3.34× peak resident memory, and each index met its output size bound.
 [Reference calibration](../../bench/baselines/2026-11-23-reference-build-memory.json)
 
+From 0.7.0 large references use a second, lower estimate, checked with GENCODE
+v50. The ten synthetic builds reserved 1.83 to 3.27 times their peak.
+[Large references](../../docs/adr/0070-estimate-equivalence-classes-from-depth.md)
+
 ### Publish local and shared references under the measured memory allowance
 
 `bench/calibrate.py --refs-shared debug` builds synthetic references with

@@ -277,6 +277,33 @@ impl Database {
         })
     }
 
+    /// The kind of a run's recorded failure, when its event kept one.
+    pub fn run_failure_condition(
+        &self,
+        run: &str,
+        error: &str,
+    ) -> Result<Option<crate::error::Condition>> {
+        let context: Option<String> = self.read(|conn| {
+            use rusqlite::OptionalExtension as _;
+            Ok(conn
+                .query_row(
+                    "SELECT context_json FROM events
+                     WHERE run_accession = ?1 AND json_extract(context_json, '$.error') = ?2
+                     ORDER BY id DESC LIMIT 1",
+                    params![run, error],
+                    |row| row.get(0),
+                )
+                .optional()?)
+        })?;
+        #[derive(serde::Deserialize)]
+        struct Failure {
+            error_condition: Option<crate::error::Condition>,
+        }
+        Ok(context
+            .and_then(|context| serde_json::from_str::<Failure>(&context).ok())
+            .and_then(|failure| failure.error_condition))
+    }
+
     pub fn last_errors(&self, limit: usize) -> Result<Vec<(String, String, String)>> {
         self.read(|conn| {
             conn.query_collect(

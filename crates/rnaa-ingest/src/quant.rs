@@ -105,7 +105,7 @@ use rnaa_storage::util::now_rfc3339;
 use serde_json::json;
 
 const PROCESS_MEMORY_BYTES: u128 = 64 * 1024 * 1024;
-const QUANT_ALGORITHM_VERSION: u32 = 5;
+const QUANT_ALGORITHM_VERSION: u32 = 6;
 
 #[cfg(test)]
 fn build_fixture_index(path: &Path, inputs: &[std::path::PathBuf], k: usize) -> Result<()> {
@@ -139,6 +139,57 @@ pub struct QuantSettings {
     paired_sampling_threads: Option<usize>,
     preprocess: bool,
     payload_format: String,
+}
+
+/// One setting that counts were made with, and its value in `rnaa.toml`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SettingDifference {
+    pub key: &'static str,
+    pub counts: String,
+    pub config: String,
+}
+
+impl QuantSettings {
+    /// Settings of `[quant]` that differ from the ones these counts used.
+    pub fn differences(&self, config: &ProjectConfig) -> Vec<SettingDifference> {
+        let strand = |strand: rnaa_storage::config::QuantStrand| {
+            serde_json::to_string(&strand).unwrap_or_default()
+        };
+        let quant = &config.quant;
+        let mut found = Vec::new();
+        let mut compare = |key, counts: String, config: String| {
+            if counts != config {
+                found.push(SettingDifference {
+                    key,
+                    counts,
+                    config,
+                });
+            }
+        };
+        compare("strand", strand(self.strand), strand(quant.strand));
+        compare(
+            "preprocess",
+            self.preprocess.to_string(),
+            quant.preprocess.to_string(),
+        );
+        for (key, counts, config) in [
+            (
+                "single_fragment_length",
+                self.single_fragment_length,
+                quant.single_fragment_length,
+            ),
+            (
+                "single_fragment_sd",
+                self.single_fragment_sd,
+                quant.single_fragment_sd,
+            ),
+        ] {
+            if let Some(counts) = counts {
+                compare(key, counts.to_string(), config.to_string());
+            }
+        }
+        found
+    }
 }
 
 pub fn quant_request<'a>(

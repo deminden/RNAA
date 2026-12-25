@@ -3,7 +3,7 @@ use super::currency::{AnalysisCurrency, pin_reference};
 use super::shared_de::DataOutput;
 use crate::analysis::inputs::{
     CountQc, admission_process_overhead, quantified_runs, read_samplesheet_header,
-    validate_deseq2_quant_input, write_filtered_deseq2_samplesheet_checked,
+    require_count_settings, validate_deseq2_quant_input, write_filtered_deseq2_samplesheet_checked,
 };
 use crate::cli::{Deseq2Args, NormalizeArgs, parse_cli_contrasts};
 use crate::context::{ProjectCtx, StageCtx};
@@ -208,6 +208,9 @@ impl Cohort {
         let runs = quantified_runs(db)?;
         if !runs.is_empty() {
             validate_model(paths, &config, &contrasts)?;
+            // Validation below marks unusable counts as failed. Counts that only
+            // need another setting in `rnaa.toml` must not get that far.
+            require_count_settings(db, &config, &runs, stage)?;
         }
         let settings = PendingSettings::begin_de(db, &config)?;
         if runs.is_empty() {

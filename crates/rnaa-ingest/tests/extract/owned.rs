@@ -163,6 +163,7 @@ fn single_and_paired_publication_keep_archives_and_reads_in_separate_sealed_prod
         let crlf = std::str::from_utf8(body)?.replace('\n', "\r\n");
         let mut f = Fixture::new(crlf.as_bytes(), layout)?;
         f.config.resources.memory_mb = 768;
+        f.options.child_memory_bytes = 512 * 1024 * 1024;
         f.config.save(&f.paths.config_path)?;
         f.db.set_project_config(&f.config)?;
         let download =
@@ -624,5 +625,129 @@ fn retargeting_the_executable_during_decoding_cannot_publish_under_its_old_diges
     )?;
     assert!(result.is_err());
     f.assert_preserved(&head)?;
+    Ok(())
+}
+
+/// Let the fake decoder describe its segments like xsra does.
+fn describe_segments(f: &Fixture, segments: &[(&str, u32)]) -> Result<()> {
+    let stats = segments
+        .iter()
+        .map(|(kind, length)| format!("{{\"segment_type\":\"{kind}\",\"mean_length\":{length}}}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let script = fs::read_to_string(&f.options.executable)?;
+    let plain = "{\"total_spots\":2}";
+    assert!(script.contains(plain));
+    Ok(fs::write(
+        &f.options.executable,
+        script.replace(plain, &format!("{{\"total_spots\":2,\"stats\":[{stats}]}}")),
+    )?)
+}
+
+#[test]
+fn a_wrong_layout_and_a_small_limit_are_reported_before_decoding() -> Result<()> {
+    if !isolated_extraction_case(
+        "owned::a_wrong_layout_and_a_small_limit_are_reported_before_decoding",
+    )? {
+        return Ok(());
+    }
+    let f = Fixture::new(SINGLE, LibraryLayout::Paired)?;
+    describe_segments(&f, &[("Biological", 4), ("Technical", 0)])?;
+    let error = f.extract().unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::InvalidInput));
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("RUN1 is declared PAIRED, but its archive has 1 biological read"),
+        "{message}"
+    );
+    assert_eq!(
+        f.db.run_failure_condition("RUN1", &message)?,
+        Some(Condition::InvalidInput)
+    );
+
+    let mut f = Fixture::new(PAIRED, LibraryLayout::Paired)?;
+    describe_segments(&f, &[("Biological", 4), ("Biological", 4)])?;
+    f.options.max_output_bytes = 50;
+    let error = f.extract().unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::ResourceRefused));
+    assert!(format!("{error:#}").contains("extract.max_output_bytes = 50"));
+    // Zero leaves the size to the archive's description and the free space.
+    f.options.max_output_bytes = 0;
+    let head = f.extract()?;
+    assert!(f.db.verify_generation_head(&head)?);
+    Ok(())
+}
+
+#[test]
+fn an_archive_that_needs_references_says_so_and_a_setting_is_a_new_request() -> Result<()> {
+    if !isolated_extraction_case(
+        "owned::an_archive_that_needs_references_says_so_and_a_setting_is_a_new_request",
+    )? {
+        return Ok(());
+    }
+    let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
+    f.options.allow_remote_references = true;
+    f.options.child_memory_bytes = 512 * 1024 * 1024;
+    let fetched = f.extract()?;
+    assert_ne!(fetched.request_sha256, head.request_sha256);
+
+    let f = Fixture::new(SINGLE, LibraryLayout::Single)?;
+    let script = fs::read_to_string(&f.options.executable)?;
+    fs::write(
+        &f.options.executable,
+        script.replace(
+            "describe) printf",
+            "describe) echo 'Error: VDB error: directory not found while opening manager within virtual file system module' >&2; exit 1; printf",
+        ),
+    )?;
+    let error = f.extract().unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::InvalidInput));
+    assert!(
+        format!("{error:#}").contains("allow_remote_references = true"),
+        "{error:#}"
+    );
+    Ok(())
+}
+
+#[test]
+fn output_larger_than_its_blocks_is_complete_and_hashed_in_order() -> Result<()> {
+    if !isolated_extraction_case(
+        "owned::output_larger_than_its_blocks_is_complete_and_hashed_in_order",
+    )? {
+        return Ok(());
+    }
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    const SPOTS: usize = 12_000;
+    let (mut body, mut expected) = (String::new(), [String::new(), String::new()]);
+    for spot in 1..=SPOTS {
+        for mate in 0..2 {
+            let base = ["ACGT", "TTGC"][mate].repeat(40 + spot % 7);
+            let quality = ["I", "J"][mate].repeat(base.len());
+            write!(body, "@archive.{spot}.{mate}\n{base}\n+\n{quality}\n")?;
+            write!(
+                expected[mate],
+                "@RUN1.{spot}/{}\n{base}\n+\n{quality}\n",
+                mate + 1
+            )?;
+        }
+    }
+    let f = Fixture::new(body.as_bytes(), LibraryLayout::Paired)?;
+    let script = fs::read_to_string(&f.options.executable)?;
+    fs::write(
+        &f.options.executable,
+        script.replace("\"total_spots\":2", &format!("\"total_spots\":{SPOTS}")),
+    )?;
+    let mut f = f;
+    f.options.max_output_bytes = 0;
+    let head = f.extract()?;
+    let outputs = f.db.generation_output_artifacts(&head)?;
+    for (kind, expected) in ["FASTQ_R1", "FASTQ_R2"].into_iter().zip(&expected) {
+        assert!(expected.len() > 3 * 1024 * 1024);
+        let output = outputs.iter().find(|file| file.kind == kind).unwrap();
+        assert!(fs::read(&output.path)? == expected.as_bytes(), "{kind}");
+        assert_eq!(output.checksum, hex::encode(Sha256::digest(expected)));
+        assert_eq!(output.bytes, expected.len() as u64);
+    }
     Ok(())
 }

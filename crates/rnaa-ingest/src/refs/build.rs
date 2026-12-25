@@ -19,6 +19,9 @@ struct ReferenceParameters<'a> {
     transcript_source: &'a source::SourceSpec,
     gtf_source: &'a source::SourceSpec,
     checksum_catalog: &'a Option<Value>,
+    /// Absent for a custom reference, whose FASTA is used as it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    annotated_transcripts: &'a Option<transcripts::AnnotatedTranscripts>,
     mapping: annotation::MappingSummary,
     index_threads: usize,
     requested_index_threads: usize,
@@ -69,6 +72,7 @@ pub(super) struct ReferenceWork<'a> {
     measurement: rnaa_runtime::metrics::Measurement,
     admission: ExecutionResources,
     sources: [source::MaterializedSource; 2],
+    annotated: Option<transcripts::AnnotatedTranscripts>,
     source_copies: [ManifestArtifact; 2],
     generation: Generation,
     result: ReferenceBundle,
@@ -122,8 +126,14 @@ impl<'a> Stage for &'a Preparation<'a> {
                 fence,
             )
         };
-        let cdna = acquire(&spec.transcript_source, ArtifactKind::ReferenceCdna)?;
+        let mut cdna = acquire(&spec.transcript_source, ArtifactKind::ReferenceCdna)?;
         let gtf = acquire(&spec.gtf_source, ArtifactKind::ReferenceGtf)?;
+        let annotated = spec
+            .transcripts
+            .map(|_| {
+                transcripts::keep_annotated(&mut cdna, &gtf.input, &config.refs, &admission, fence)
+            })
+            .transpose()?;
         fence.poll()?;
         let setup = admission.reserve(
             "planning_setup",
@@ -165,6 +175,7 @@ impl<'a> Stage for &'a Preparation<'a> {
             admission,
             source_copies: copies.map(planning::SourceCopy::witness),
             sources: [cdna, gtf],
+            annotated,
             generation,
             result,
             workspace,
@@ -249,6 +260,7 @@ impl<'a> Stage for &'a Preparation<'a> {
                 transcript_source: &spec.transcript_source,
                 gtf_source: &spec.gtf_source,
                 checksum_catalog: &spec.checksum_catalog,
+                annotated_transcripts: &ready.annotated,
                 mapping,
                 index_threads: plan.threads,
                 requested_index_threads: config.refs.index_threads,

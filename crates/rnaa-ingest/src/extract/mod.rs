@@ -1,10 +1,14 @@
 //! Resource-admitted xsra adapter. Callers supply a private attempt root and a
 //! verified archive witness; generation publication/reuse belongs to orchestration.
 use rnaa_storage::subprocess as child;
+mod description;
+mod output;
 mod owned;
 mod source;
 mod stream;
 use anyhow::{Context, Result};
+use description::Description;
+use output::{Output, OutputLimits, WINDOW};
 pub use owned::{ReadDemand, extract_owned};
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord,
@@ -24,17 +28,26 @@ use std::{
 };
 
 const META: u64 = 4 * 1024 * 1024;
-const WINDOW: u64 = 16 * 1024 * 1024;
 const SUPPORTED: &str = "xsra 0.2.29";
 const OFFLINE: &str = "/repository/remote/disabled = \"true\"\n/repository/site/disabled = \"true\"\n/repository/user/disabled = \"true\"\n";
+/// Reference sequences of an aligned archive come from NCBI's public resolver.
+/// Bases are checked against the checksums that the archive stores for them.
+const REMOTE_REFERENCES: &str = "/repository/site/disabled = \"true\"\n/repository/user/disabled = \"true\"\n/repository/remote/main/SDL.2/resolver-cgi = \"https://locate.ncbi.nlm.nih.gov/sdl/2/retrieve\"\n";
+const MISSING_REFERENCE: &str = "while opening manager within virtual file system module";
+/// Child memory for archives that are rebuilt from reference sequences. A human
+/// run of 68 million pairs, SRR10215494, reached 2.1 GB.
+const REFERENCE_MEMORY: u64 = 4 * 1024 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub struct XsraOptions {
     pub executable: PathBuf,
     /// Defaults to this embedding program, which must dispatch guardian mode first.
     pub guardian: Option<child::GuardianLaunch>,
+    /// Zero derives the size from the archive and free disk space.
     pub max_output_bytes: u64,
     pub child_memory_bytes: u64,
+    /// Let the decoder fetch the reference sequences of aligned archives.
+    pub allow_remote_references: bool,
     pub max_line_bytes: usize,
     pub timeout: Duration,
     /// Local command budget. Cache hits need one CPU; decoding needs three.
@@ -46,7 +59,12 @@ impl XsraOptions {
         Ok(Self {
             executable: config.executable.clone().into(),
             max_output_bytes: config.max_output_bytes,
-            child_memory_bytes: config.child_memory_bytes,
+            child_memory_bytes: if config.allow_remote_references {
+                config.child_memory_bytes.max(REFERENCE_MEMORY)
+            } else {
+                config.child_memory_bytes
+            },
+            allow_remote_references: config.allow_remote_references,
             max_line_bytes: config.max_line_bytes.try_into()?,
             timeout: Duration::from_secs(config.timeout_seconds),
             guardian: None,
@@ -81,7 +99,6 @@ impl XsraOptions {
 
     fn memory_bytes(&self) -> Result<u64> {
         if self.max_cpu_threads == 0
-            || self.max_output_bytes == 0
             || self.child_memory_bytes == 0
             || self.max_line_bytes == 0
             || self.timeout.is_zero()
@@ -92,7 +109,7 @@ impl XsraOptions {
         }
         let parser = u64::try_from(self.max_line_bytes)?
             .checked_mul(16)
-            .and_then(|n| n.checked_add(16 * 1024 * 1024))
+            .and_then(|n| n.checked_add(16 * 1024 * 1024 + output::BUFFER_BYTES))
             .context("extractor parent memory overflows")?;
         self.child_memory_bytes
             .checked_add(child::GUARDIAN_MEMORY_BYTES)
@@ -155,149 +172,6 @@ fn freeze(source: &ManifestArtifact, path: &Path, fence: &Fence<'_>) -> Result<(
     Ok(file.sync_all()?)
 }
 
-struct OutputFile {
-    writer: HashingWriter<File>,
-    path: PathBuf,
-    kind: ArtifactKind,
-}
-
-impl OutputFile {
-    fn finish(self, fence: &Fence<'_>) -> Result<ManifestArtifact> {
-        use rnaa_runtime::file_identity::same_observation;
-
-        fence.poll()?;
-        let (file, digest) = self.writer.finish();
-        file.sync_all()?;
-        let written = file.metadata()?;
-        let named = self.path.symlink_metadata().map_err(|error| {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                tag(error.into(), Condition::InputChanged)
-            } else {
-                error.into()
-            }
-        })?;
-        if written.len() != digest.bytes || !same_observation(&written, &named) {
-            return Err(Condition::InputChanged.with_message(format_args!(
-                "extracted FASTQ changed before publication: {}",
-                self.path.display()
-            )));
-        }
-        Ok(ManifestArtifact::from_digest(
-            self.kind.as_str(),
-            &self.path,
-            digest,
-        ))
-    }
-}
-
-struct Output {
-    files: Vec<OutputFile>,
-    claim: ResourceReservation,
-    remaining: u64,
-    window: u64,
-    dirty: u64,
-}
-impl Output {
-    fn open(
-        run: &RunRecord,
-        directory: &Path,
-        claim: ResourceReservation,
-        max_output_bytes: u64,
-        fence: &Fence<'_>,
-    ) -> Result<Self> {
-        fence.poll()?;
-        fs::create_dir_all(
-            directory
-                .parent()
-                .context("extraction output has no parent")?,
-        )?;
-        if let Err(error) = fs::create_dir(directory) {
-            let exists = error.kind() == std::io::ErrorKind::AlreadyExists;
-            let error = anyhow::Error::new(error).context(format!(
-                "failed to create extraction directory {}",
-                directory.display()
-            ));
-            return Err(if exists {
-                tag(error, Condition::InputChanged)
-            } else {
-                error
-            });
-        }
-        let roles = if run.library_layout == LibraryLayout::Paired {
-            &[
-                (ArtifactKind::FastqR1, "_R1"),
-                (ArtifactKind::FastqR2, "_R2"),
-            ][..]
-        } else {
-            &[(ArtifactKind::FastqSingle, "")][..]
-        };
-        let files = roles
-            .iter()
-            .map(|&(kind, suffix)| {
-                let path = directory.join(format!("{}{suffix}.fastq", run.run_accession));
-                let file = OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&path)?;
-                Ok(OutputFile {
-                    writer: HashingWriter::new(file),
-                    path,
-                    kind,
-                })
-            })
-            .collect::<std::io::Result<Vec<_>>>()?;
-        Ok(Self {
-            files,
-            claim,
-            remaining: max_output_bytes,
-            window: WINDOW.min(max_output_bytes),
-            dirty: 0,
-        })
-    }
-
-    fn promise(&mut self, window: u64) -> Result<()> {
-        let mut proposal = self.claim.snapshot().requested.clone();
-        proposal.disks[0].bytes = window
-            .checked_add(META)
-            .context("extractor output promise overflows")?;
-        if let Some(wait) = self.claim.try_resize(proposal)? {
-            return Err(Condition::ResourceRefused.with_message(format_args!(
-                "xsra output cannot reserve its next write window: {} requested {}, available {}; safely free capacity and retry",
-                wait.resource,
-                wait.requested,
-                wait.available
-            )));
-        }
-        self.window = window;
-        self.dirty = 0;
-        Ok(())
-    }
-    fn write(&mut self, role: usize, bytes: &[u8]) -> Result<()> {
-        if bytes.len() as u64 > self.remaining {
-            return Err(Condition::ResourceRefused
-                .with_message("extracted FASTQ output exceeds max_output_bytes"));
-        }
-        for chunk in bytes.chunks(65536) {
-            if self.window < chunk.len() as u64 {
-                self.promise(WINDOW.min(self.remaining))?;
-            }
-            if self.window < chunk.len() as u64 {
-                return Err(Condition::ResourceRefused
-                    .with_message("extracted FASTQ output exceeds its write window"));
-            }
-            self.files[role].writer.write_all(chunk)?;
-            self.remaining -= chunk.len() as u64;
-            self.window -= chunk.len() as u64;
-            self.dirty += chunk.len() as u64;
-            // Files are unbuffered: promised bytes are reduced only after their
-            // writes are visible. At most 64 KiB remains conservatively charged.
-            if self.dirty >= 65536 || self.window == 0 {
-                self.promise(self.window)?;
-            }
-        }
-        Ok(())
-    }
-}
 #[derive(serde::Serialize)]
 struct ExtractManifest<'a> {
     schema_version: u32,
@@ -329,6 +203,9 @@ struct ExtractSettings {
     threads: u32,
     header_revision: u32,
     read_name_prefix: String,
+    /// Present only when reads may depend on fetched reference sequences.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    remote_references: bool,
 }
 
 /// Keep the admitted CPU and memory while updating the phase's disk promise.
@@ -355,20 +232,41 @@ fn resize_phase(
 
 struct FrozenInputs {
     _directory: tempfile::TempDir,
+    _names: tempfile::TempDir,
     executable: PathBuf,
     archive: PathBuf,
     settings: PathBuf,
+    /// The archive's identity between its verification and its decoding.
+    observed: fs::Metadata,
 }
 
 impl FrozenInputs {
+    /// The decoder read the archive in place. An unchanged identity proves
+    /// that it read the verified bytes.
+    fn verify_archive(&self, archive: &ManifestArtifact, fence: &Fence<'_>) -> Result<()> {
+        let unchanged = fs::metadata(&self.archive).is_ok_and(|current| {
+            rnaa_runtime::file_identity::same_observation(&self.observed, &current)
+        });
+        if !unchanged {
+            return Err(Condition::InputChanged.with_message(format_args!(
+                "archive changed during extraction: {}",
+                archive.path
+            )));
+        }
+        fence.poll()
+    }
+
     fn command(&self) -> child::GuardedCommand {
+        // VDB replaces its user settings file on the first call, so it gets one
+        // of its own. The settings that RNAA relies on stay in `VDB_CONFIG`.
+        let user_settings = self.settings.with_file_name("vdb-user-settings.mkfg");
         let mut command = child::GuardedCommand::new(&self.executable);
         command
             .env_remove("KLIB_CONFIG")
             .env_remove("VDBCONFIG")
             .env_remove("NCBI_VDB_CONFIG")
             .env("VDB_CONFIG", &self.settings)
-            .env("NCBI_SETTINGS", &self.settings)
+            .env("NCBI_SETTINGS", user_settings)
             .env("NCBI_HOME", self.settings.parent().unwrap());
         command
     }
@@ -402,9 +300,30 @@ impl NativeExecution<'_> {
         )
     }
 
+    /// Run the tool and explain the known failure of aligned archives.
+    fn checked(
+        &self,
+        command: &child::GuardedCommand,
+        proof: &File,
+        consume: impl FnMut(&[u8]) -> Result<()>,
+    ) -> Result<child::ProcessStats> {
+        self.run(command, proof, consume).map_err(|error| {
+            if format!("{error:#}").contains(MISSING_REFERENCE) {
+                tag(
+                    error.context(
+                        "this archive stores its reads as alignments and needs reference sequences from NCBI. Set allow_remote_references = true under [extract] in rnaa.toml to let xsra fetch them, or download FASTQ instead",
+                    ),
+                    Condition::InvalidInput,
+                )
+            } else {
+                error
+            }
+        })
+    }
+
     fn capture(&self, command: &child::GuardedCommand, proof: &File) -> Result<Vec<u8>> {
         let mut data = Vec::new();
-        self.run(command, proof, |chunk| {
+        self.checked(command, proof, |chunk| {
             if data.len() + chunk.len() > 65536 {
                 return Err(
                     Condition::ResourceRefused.with_message("xsra control output exceeds 64 KiB")
@@ -460,22 +379,33 @@ impl XsraExtractor<'_> {
         let fence = &native.fence;
 
         let frozen = self.freeze_inputs(output_root, tool, &mut claim, fence)?;
-        let (total, decoder) = self.probe(run, &frozen, output_root, &native, &mut claim)?;
-        let window = WINDOW.min(self.options.max_output_bytes);
+        let (description, decoder) = self.probe(run, &frozen, output_root, &native, &mut claim)?;
+        let limits = self.output_limits(run, &description)?;
         resize_phase(
             &mut claim,
-            request(3, memory, output_root, window + META),
+            request(
+                3,
+                memory,
+                output_root,
+                limits
+                    .initial()
+                    .checked_add(META)
+                    .context("extraction size overflows")?,
+            ),
             fence,
-        )?;
-        let output = Output::open(
-            run,
-            &output_dir,
-            claim,
-            self.options.max_output_bytes,
-            fence,
-        )?;
+        )
+        .with_context(|| match limits.expected {
+            Some(bytes) => format!(
+                "{} needs about {} GB for its extracted reads",
+                run.run_accession,
+                bytes.div_ceil(1_000_000_000)
+            ),
+            None => format!("cannot start extracting {}", run.run_accession),
+        })?;
+        let output = Output::open(run, &output_dir, claim, limits, fence)?;
         let (mut witnesses, execution, output_claim) =
-            self.decode(&frozen, &native, total, decoder, output)?;
+            self.decode(&frozen, &native, description.total_spots, decoder, output)?;
+        frozen.verify_archive(self.archive, fence)?;
 
         // The frozen inputs authenticate the bytes consumed by the decoder.
         // Publication rechecks the current archive and tool under its allowance.
@@ -518,11 +448,8 @@ impl XsraExtractor<'_> {
             return Err(Condition::InputChanged
                 .with_message("extractor identity changed after request admission"));
         }
-        let freeze_bytes = self
-            .archive
-            .bytes
-            .checked_add(bytes)
-            .and_then(|n| n.checked_add(META))
+        let freeze_bytes = bytes
+            .checked_add(META)
             .context("extractor freeze bytes overflow")?;
         resize_phase(
             claim,
@@ -534,24 +461,62 @@ impl XsraExtractor<'_> {
             .prefix(".xsra-")
             .tempdir_in(output_root)?;
         let executable = directory.path().join("xsra");
-        let archive = directory.path().join("archive.sra");
-        let settings = directory.path().join("offline.kfg");
+        // xsra names the reads after the file. Results cannot contain links, so
+        // the private name of the archive lives outside the project.
+        let names = tempfile::Builder::new().prefix("rnaa-xsra-").tempdir()?;
+        let archive = names.path().join("archive.sra");
+        let settings = directory.path().join("rnaa.kfg");
         // The copy verifies the exact bytes recorded by request planning.
         freeze(tool, &executable, fence)?;
+        // The archive can be tens of gigabytes. Verify it in place and read it
+        // through a private name; it is checked again after decoding.
+        let source = fs::canonicalize(&self.archive.path)?;
+        self.archive
+            .require_current(fence, "archive changed before extraction")?;
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&source, &archive)?;
+        #[cfg(not(unix))]
         freeze(self.archive, &archive, fence)?;
-        fs::write(&settings, OFFLINE)?;
+        let observed = fs::metadata(&archive)?;
+        fs::write(
+            &settings,
+            if self.options.allow_remote_references {
+                REMOTE_REFERENCES
+            } else {
+                OFFLINE
+            },
+        )?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&executable, fs::Permissions::from_mode(0o500))?;
-            fs::set_permissions(&archive, fs::Permissions::from_mode(0o400))?;
         }
         Ok(FrozenInputs {
             _directory: directory,
+            _names: names,
             executable,
             archive,
             settings,
+            observed,
         })
+    }
+
+    fn output_limits(&self, run: &RunRecord, description: &Description) -> Result<OutputLimits> {
+        let limits = OutputLimits {
+            maximum: (self.options.max_output_bytes > 0).then_some(self.options.max_output_bytes),
+            expected: description.fastq_bytes(run),
+        };
+        if let (Some(maximum), Some(expected)) = (limits.maximum, limits.expected)
+            // Allow for the margin of the estimate; the exact limit is enforced
+            // while writing.
+            && expected / 11 * 10 > maximum
+        {
+            return Err(Condition::ResourceRefused.with_message(format_args!(
+                "{} needs about {expected} bytes for its extracted reads, above extract.max_output_bytes = {maximum}; raise it, or set it to 0 for no fixed limit",
+                run.run_accession
+            )));
+        }
+        Ok(limits)
     }
 
     fn probe(
@@ -561,7 +526,7 @@ impl XsraExtractor<'_> {
         output_root: &Path,
         native: &NativeExecution<'_>,
         claim: &mut ResourceReservation,
-    ) -> Result<(u64, stream::Decoder)> {
+    ) -> Result<(Description, stream::Decoder)> {
         resize_phase(
             claim,
             request(
@@ -586,25 +551,19 @@ impl XsraExtractor<'_> {
         let data = native.capture(
             frozen
                 .command()
-                .args(["describe", "--limit", "1", "--"])
+                .args(["describe", "--limit", description::SAMPLE_SPOTS, "--"])
                 .arg(&frozen.archive),
             &proof,
         )?;
-        #[derive(serde::Deserialize)]
-        struct Description {
-            total_spots: u64,
-        }
-        let total = serde_json::from_slice::<Description>(&data)
-            .context("invalid xsra description")
-            .map_err(|error| tag(error, Condition::InvalidInput))?
-            .total_spots;
+        let description = Description::parse(&data)?;
+        description.check_layout(run)?;
         let decoder = stream::Decoder::new(
             &run.run_accession,
             run.library_layout,
-            total,
+            description.total_spots,
             self.options.max_line_bytes,
         )?;
-        Ok((total, decoder))
+        Ok((description, decoder))
     }
 
     fn decode(
@@ -616,7 +575,7 @@ impl XsraExtractor<'_> {
         mut output: Output,
     ) -> Result<(Vec<ManifestArtifact>, ExtractExecution, ResourceReservation)> {
         let proof = output.claim.child_keepalive()?;
-        let stats = native.run(
+        let stats = native.checked(
             frozen
                 .command()
                 .args([
@@ -640,20 +599,20 @@ impl XsraExtractor<'_> {
             },
         )?;
         let records = decoder.finish()?;
-        let mut witnesses = Vec::with_capacity(output.files.len() + 1);
-        for file in output.files.drain(..) {
-            witnesses.push(file.finish(&native.fence)?);
-        }
-        output.promise(0)?;
+        let output::FinishedOutput {
+            artifacts,
+            bytes,
+            claim,
+        } = output.finish(&native.fence)?;
         let execution = ExtractExecution {
             records,
             spots: total,
-            output_bytes: self.options.max_output_bytes - output.remaining,
+            output_bytes: bytes,
             max_output_bytes: self.options.max_output_bytes,
             child_memory_bytes: self.options.child_memory_bytes,
             process: stats,
         };
-        Ok((witnesses, execution, output.claim))
+        Ok((artifacts, execution, claim))
     }
 }
 
@@ -661,6 +620,7 @@ fn scientific_request(
     run: &RunRecord,
     archive: &ManifestArtifact,
     tool: &ManifestArtifact,
+    options: &XsraOptions,
 ) -> StageRequest<ExtractSettings> {
     let mut input = InputIdentity::from(archive);
     input.name = "archive.sra".into(); // Filename aliases do not change the decoded source.
@@ -674,6 +634,7 @@ fn scientific_request(
             threads: 1,
             header_revision: 1,
             read_name_prefix: run.run_accession.clone(),
+            remote_references: options.allow_remote_references,
         },
     )
     .with_engines(BTreeMap::from([

@@ -67,6 +67,7 @@ fn apply_overrides(quant: &mut QuantConfig, args: &QuantOverrides) -> Result<()>
 pub(super) fn download(mut config: ProjectConfig, args: &DownloadArgs) -> Result<ProjectConfig> {
     config.download.prefer = args.prefer.unwrap_or(config.download.prefer);
     config.download.concurrency = args.concurrency.unwrap_or(config.download.concurrency);
+    config.download.parts = args.parts.unwrap_or(config.download.parts);
     with_storage_limit(config, args.storage_limit.as_deref())
 }
 

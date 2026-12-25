@@ -71,3 +71,25 @@ fn stopped_child_stays_owned_until_cancelled() -> Result<()> {
     assert!(start.elapsed() < Duration::from_secs(3));
     Ok(())
 }
+
+#[test]
+fn a_fast_tool_is_not_limited_to_one_buffer_for_each_observation() -> Result<()> {
+    const BYTES: usize = 32 * 1024 * 1024;
+    let mut command = Command::new("head");
+    command.args(["-c", &BYTES.to_string(), "/dev/zero"]);
+    let started = Instant::now();
+    let mut received = 0;
+    let outcome = observe_tool(command, &Fence::never(), |chunk| {
+        received += chunk.len();
+        Ok(())
+    })?;
+    assert!(outcome.status.success());
+    assert_eq!(received, BYTES);
+    // Sleeping between small socket buffers took about 20 seconds.
+    assert!(
+        started.elapsed() < Duration::from_secs(8),
+        "{:?}",
+        started.elapsed()
+    );
+    Ok(())
+}

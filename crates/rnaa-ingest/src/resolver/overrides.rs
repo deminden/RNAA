@@ -92,13 +92,46 @@ pub(super) fn apply_overrides(
     for override_row in overrides {
         fence.check()?;
         if override_row.run_accession.as_deref() == Some(run.run_accession.as_str())
-            || override_row.sample_accession.as_deref() == run.sample_accession.as_deref()
+            || override_row.sample_accession.is_some()
+                && override_row.sample_accession == run.sample_accession
         {
-            merge_metadata(
-                &mut run.metadata,
-                &override_row.values,
-                override_row.merge_strategy,
-            );
+            let mut values = override_row.values.clone();
+            if let Some(layout) = values.remove(LAYOUT_COLUMN) {
+                override_layout(run, &layout)?;
+            }
+            merge_metadata(&mut run.metadata, &values, override_row.merge_strategy);
+        }
+    }
+    Ok(())
+}
+
+const LAYOUT_COLUMN: &str = "library_layout";
+
+/// A deliberate correction of an archive's declared layout. File roles follow
+/// from the layout, so they are assigned again.
+fn override_layout(run: &mut RunRecord, value: &str) -> Result<()> {
+    let layout = match value.trim().to_ascii_uppercase().as_str() {
+        "SINGLE" => LibraryLayout::Single,
+        "PAIRED" => LibraryLayout::Paired,
+        _ => {
+            return Err(Condition::InvalidInput.with_message(format_args!(
+                "{LAYOUT_COLUMN} for {} must be SINGLE or PAIRED, not {value}",
+                run.run_accession
+            )));
+        }
+    };
+    if layout != run.library_layout {
+        tracing::info!(
+            run = %run.run_accession,
+            declared = %run.library_layout,
+            used = %layout,
+            "library layout corrected by a metadata table"
+        );
+        run.library_layout = layout;
+        for file in &mut run.remote_files {
+            if file.kind.is_fastq() {
+                file.kind = super::rows::remote_file_kind(&file.basename, layout, false);
+            }
         }
     }
     Ok(())

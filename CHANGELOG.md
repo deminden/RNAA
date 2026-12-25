@@ -1,5 +1,85 @@
 # Changelog
 
+## 0.7.0
+
+This release removes the workarounds that a cohort of 872 public human samples
+needed on a cluster.
+
+### Upgrade
+
+- **References and counts are computed again**, because kallistors is new. Run
+  `rnaa quant` or `rnaa run` first, with the original FASTQ files available.
+- **Counts of projects with a GENCODE preset change**, because the presets have
+  fewer transcripts. Do not mix samples counted before and after this change;
+  finish a running cohort with its version. Counts with your own reference
+  (`refs.custom_cdna`) differ by less than 0.00000001 reads.
+- `rnaa.toml` stores every setting, so existing projects keep the old limits on
+  extraction and trimming. [Values to change](docs/releasing.md#upgrade-from-an-earlier-release)
+
+### Faster
+
+- **Quantification is about 2.6 times as fast on human samples.** Two libraries
+  with 59 million read pairs take 43 instead of 113 seconds on an Apple M5, with
+  less memory. [New engine](docs/adr/0073-use-the-reusing-quantification-engine.md)
+- Distance correlation is 2.2 times as fast, and differential expression of a
+  synthetic cohort 1.2 times, with identical results.
+- **SRA archives are extracted many times faster.** A run of 21 million pairs
+  went from 15 MB/s to 508 MB/s on an Apple M5, with identical reads. RNAA slept
+  while the decoder waited for it, and updated its disk reservation for every
+  64 KiB. [Extraction](docs/adr/0072-extract-in-blocks-and-read-archives-in-place.md)
+- **Large files download over 8 connections** (`download.parts`, `--parts`).
+  Resuming and checksums work as before, and servers without range support still
+  work. [Parallel downloads](docs/adr/0069-parallel-downloads-keep-one-writer.md)
+
+### Changed
+
+- **Presets contain only annotated transcripts.** GENCODE v50 also has 26,378
+  transcripts on patches and alternate haplotypes that compete with the primary
+  gene for its reads. `refs.include_alt = true` or `refs prepare --include-alt`
+  keeps them, now with their genes.
+  [Preset references](docs/adr/0071-preset-references-follow-their-annotation.md)
+- Quantification reserves the memory that a library of its depth needs. It no
+  longer refuses deep human runs, and stops if the process itself reaches
+  `resources.memory_mb`. Preparing the GENCODE v50 reference reserves 16 GB
+  instead of 54, so a computer with 32 GB can do it. [Measurements](docs/adr/0070-estimate-equivalence-classes-from-depth.md)
+- Extraction has no fixed 64 GiB limit. It derives the size from the archive and
+  checks the free disk space first.
+- Preparing a reference keeps less disk space free: 10 GB instead of 20 for
+  GENCODE v50, whose index takes 1.4 GB.
+- Trimming has no input limit by default. It was 1 GB of decoded reads.
+- The archive is no longer copied before extraction.
+- Linux executables run with glibc 2.28 and later instead of 2.38.
+
+### Fixed
+
+- `resolve` waits and asks again when ENA returns nothing for a run, then uses
+  NCBI's description of it. It names both sources when neither knows the run.
+- ENA downloads try HTTP when HTTPS fails, if ENA gave an MD5 to check.
+- A prepared preset is used without contacting its server again.
+- A run declared paired whose archive has one read per spot is reported as such
+  before decoding. A `library_layout` column in a metadata table corrects it.
+- Archives that need reference sequences from NCBI say so.
+  `extract.allow_remote_references = true` lets xsra fetch them.
+- `deseq2` and `normalize` name the settings that differ between the counts and
+  `rnaa.toml`. They used to mark such counts as failed, so that correcting the
+  file was not enough.
+- A metadata table with only a `run_accession` column no longer applies its rows
+  to every run without a sample accession.
+- A run no longer looks busy, and is no longer skipped, when another worker
+  starts a child process at the moment its previous stage ends.
+
+### Dependencies
+
+- kallistors 0.8.1, rsdeseq2 0.12.0, rsfgsea 0.5.0 and mincorr 0.5.0. All direct
+  dependencies are at their latest stable versions.
+  [Dependency audit](validation/dependencies/2026-12-25-0.7.0.json)
+
+### Clearer output
+
+- `quant` and `run` print one line for each failed run with the stage and the
+  cause, and whether repeating can help.
+- `download` says when a run has no FASTQ files and its archive is used.
+
 ## 0.6.3
 
 - rsdeseq2 0.11.0. Differential expression results do not change: every exported

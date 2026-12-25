@@ -28,6 +28,9 @@ pub(super) fn qualify(
     };
     config.download.prefer = DownloadPreference::Sra;
     config.resources = archive_fixture::resources(&paths.root, 30);
+    if options.allow_remote_references {
+        config.resources.memory_mb = 20 * 1024;
+    }
     if fresh {
         config.extract.executable = options.executable.display().to_string();
     }

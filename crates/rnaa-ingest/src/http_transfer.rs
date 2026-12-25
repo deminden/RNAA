@@ -1,11 +1,13 @@
 //! Bounded, validator-aware HTTP transfers. Resume metadata is a durable prefix
 //! checkpoint; bytes beyond it are never trusted after interruption.
 mod admission;
+mod blocks;
 mod output;
 mod version;
 pub(crate) use admission::TransferExecution;
 use admission::{ReadmitLength, TransferBudget};
 use anyhow::{Context, Result, bail};
+use blocks::{Body, Split};
 use md5::Md5;
 pub(crate) use output::PrivateTransferFile;
 use output::TransferOutput;
@@ -28,6 +30,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::Read,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 pub(crate) use version::validate_saved_version;
@@ -447,6 +450,7 @@ pub(crate) fn download(
     let mut attempt = 0_u32;
     let mut learned_total = None;
     let mut pending = None;
+    let mut route = Route::new(&target, config);
     loop {
         control.poll()?;
         if pending.is_none() {
@@ -486,7 +490,7 @@ pub(crate) fn download(
             state.output.as_mut(),
             &control,
         )?;
-        match request(&target, config, &control, &mut pending, &mut budget) {
+        match request(&target, config, &control, &mut pending, &mut budget, &route) {
             Ok(Some(completed)) => return Ok(completed),
             Ok(None) => continue, // A valid shorter range made progress.
             Err(error) => {
@@ -510,6 +514,7 @@ pub(crate) fn download(
                     .copied()
                     .unwrap_or(30);
                 attempt += 1;
+                route.after_failure(&target);
                 tracing::warn!(url, attempt, "HTTP transfer retry: {error:#}");
                 let until = Instant::now()
                     .checked_add(Duration::from_secs(seconds))
@@ -534,8 +539,61 @@ pub(crate) struct Target<'a> {
     expected_bytes: Option<u64>,
     private_output: bool,
     publication_directory: Option<&'a Path>,
+    split: Split,
     #[cfg(target_os = "macos")]
     archive: bool,
+}
+
+/// The address and connection count that the next attempt uses.
+struct Route {
+    parts: usize,
+    plain_http: bool,
+}
+
+/// ENA serves the same files over both protocols, and some networks reset or
+/// drop its HTTPS connections. Remember that for the following files.
+static ENA_NEEDS_HTTP: AtomicBool = AtomicBool::new(false);
+
+impl Route {
+    fn new(target: &Target<'_>, config: &DownloadConfig) -> Self {
+        Self {
+            parts: config.parts,
+            plain_http: Self::may_use_http(target) && ENA_NEEDS_HTTP.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Plain HTTP is acceptable only for bytes checked against an MD5 that was
+    /// obtained separately.
+    fn may_use_http(target: &Target<'_>) -> bool {
+        target.md5.is_some() && target.url.starts_with("https://ftp.sra.ebi.ac.uk/")
+    }
+
+    fn url(&self, target: &Target<'_>) -> String {
+        match target.url.strip_prefix("https://") {
+            Some(rest) if self.plain_http => format!("http://{rest}"),
+            _ => target.url.to_owned(),
+        }
+    }
+
+    fn after_failure(&mut self, target: &Target<'_>) {
+        // A server that limits connections gets fewer of them.
+        self.parts = (self.parts / 2).max(1);
+        if Self::may_use_http(target) {
+            self.plain_http = !self.plain_http;
+            if self.plain_http {
+                tracing::warn!(
+                    url = target.url,
+                    "HTTPS failed; trying HTTP. The MD5 from ENA is still checked"
+                );
+            }
+        }
+    }
+}
+
+/// Whether two addresses name the same file, apart from HTTP or HTTPS.
+fn same_location(left: &str, right: &str) -> bool {
+    let location = |url: &str| url.split_once("://").map(|(_, rest)| rest.to_owned());
+    left == right || location(left).is_some_and(|left| Some(left) == location(right))
 }
 
 impl<'a> Target<'a> {
@@ -552,6 +610,7 @@ impl<'a> Target<'a> {
             expected_bytes,
             private_output: false,
             publication_directory: None,
+            split: Split::DEFAULT,
             #[cfg(target_os = "macos")]
             archive: false,
         }
@@ -698,7 +757,7 @@ fn prove_completed_range(
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("bytes */"))
         .and_then(|value| value.parse().ok());
-    let unchanged = response.url().as_str() == saved.effective_url
+    let unchanged = same_location(response.url().as_str(), &saved.effective_url)
         && saved.strong_etag().is_some_and(|tag| Some(tag) == etag);
     if total != Some(offset)
         || target
@@ -747,7 +806,7 @@ fn response_body_bounds(
             || saved.etag.is_none()
                 && saved.last_modified.is_some()
                 && saved.last_modified.as_deref() != modified
-            || saved.effective_url != response.url().as_str())
+            || !same_location(&saved.effective_url, response.url().as_str()))
     {
         reset(part, control)?;
         bail!("HTTP entity changed during resume");
@@ -768,6 +827,7 @@ fn request(
     control: &Transfer<'_>,
     pending: &mut PendingPrefix,
     budget: &mut TransferBudget<'_>,
+    route: &Route,
 ) -> Result<Option<CompletedTransfer>> {
     let Target {
         url,
@@ -780,7 +840,13 @@ fn request(
         .take()
         .context("HTTP request has no prepared prefix")?;
     let offset = previous.as_ref().map_or(0, |saved| saved.committed_bytes);
-    let response = response(url, config, control, offset, previous.as_ref())?;
+    let response = response(
+        &route.url(target),
+        config,
+        control,
+        offset,
+        previous.as_ref(),
+    )?;
     if response
         .headers()
         .get(CONTENT_ENCODING)
@@ -850,20 +916,36 @@ fn request(
         committed_bytes: start,
         prefix_sha256: digest(&state.hash.sha256),
     };
-    write_body(
+    let remaining = saved.total_bytes.map_or(0, |total| total - start);
+    // Blocks from several responses must belong to one version of the file.
+    let parts = if remaining >= target.split.minimum && saved.validator().or(md5).is_some() {
+        budget.admit_parts(target.split, route.parts)?
+    } else {
+        1
+    };
+    let body = if parts > 1 {
+        Body::parallel(response, &saved, target.split, parts, config, control)?
+    } else {
+        Body::single(response)
+    };
+    let written = write_body(
         target,
-        (response, expected_body),
+        (body, expected_body),
         saved,
         state,
         budget,
         control,
         pending,
-    )
+    );
+    if route.plain_http && matches!(written, Ok(Some(_))) {
+        ENA_NEEDS_HTTP.store(true, Ordering::Relaxed);
+    }
+    written
 }
 
 fn write_body(
     target: &Target<'_>,
-    body: (Response, Option<u64>),
+    body: (Body, Option<u64>),
     mut saved: Checkpoint,
     state: TransferState,
     budget: &mut TransferBudget<'_>,
@@ -912,7 +994,7 @@ fn write_body(
     let mut last_checkpoint = Instant::now();
     loop {
         control.poll()?;
-        let count = match response.read(&mut buffer) {
+        let count = match response.read(&mut buffer, control) {
             Ok(count) => count,
             Err(error) => {
                 checkpoint(&mut output, &mut saved, &hash.sha256, written)?;

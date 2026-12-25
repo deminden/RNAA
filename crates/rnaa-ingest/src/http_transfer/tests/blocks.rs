@@ -1,0 +1,267 @@
+//! Transfers divided over several connections.
+use super::*;
+use crate::http_transfer::blocks::Split;
+use std::{collections::BTreeSet, sync::Mutex};
+
+const SPLIT: Split = Split {
+    block: 100_000,
+    minimum: 1,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Behaviour {
+    Ranges,
+    /// Always send the complete file.
+    NoRanges,
+    /// Close the connection halfway through the first answer for each block.
+    CutsOnce,
+    /// Return another entity tag for blocks.
+    Changes,
+    /// Leave other connections waiting until the current one is finished.
+    OneAtATime,
+}
+
+struct RangeServer {
+    url: String,
+    ranges: Arc<Mutex<Vec<(usize, usize)>>>,
+    stop: Arc<AtomicBool>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+
+impl Drop for RangeServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn range_server(body: Vec<u8>, behaviour: Behaviour) -> RangeServer {
+    let ranges = Arc::new(Mutex::new(Vec::new()));
+    let stop = Arc::new(AtomicBool::new(false));
+    let (seen, stopping) = (Arc::clone(&ranges), Arc::clone(&stop));
+    let cut = Arc::new(Mutex::new(BTreeSet::new()));
+    let body = Arc::new(body);
+    let (url, thread) = serve("/file", move |listener| {
+        listener.set_nonblocking(true).unwrap();
+        let mut clients = Vec::new();
+        while !stopping.load(Ordering::SeqCst) {
+            let Ok((mut stream, _)) = listener.accept() else {
+                thread::sleep(Duration::from_millis(1));
+                continue;
+            };
+            stream.set_nonblocking(false).unwrap();
+            let (body, seen, cut) = (Arc::clone(&body), Arc::clone(&seen), Arc::clone(&cut));
+            let mut client = move || {
+                let request = crate::test_http::read_request(&mut stream).to_ascii_lowercase();
+                let range = request
+                    .lines()
+                    .find_map(|line| line.strip_prefix("range: bytes="))
+                    .and_then(|range| range.trim().split_once('-'))
+                    .map(|(start, end)| {
+                        (
+                            start.parse::<usize>().unwrap(),
+                            end.parse().map_or(body.len(), |end: usize| end + 1),
+                        )
+                    });
+                let Some((start, end)) = range.filter(|_| behaviour != Behaviour::NoRanges) else {
+                    respond(
+                        &mut stream,
+                        "200 OK",
+                        &format!("Content-Length: {}\r\nETag: \"v1\"\r\n", body.len()),
+                    );
+                    let _ = stream.write_all(&body[..SPLIT.block as usize]);
+                    if behaviour != Behaviour::OneAtATime {
+                        thread::sleep(Duration::from_millis(100));
+                    }
+                    let _ = stream.write_all(&body[SPLIT.block as usize..]);
+                    return;
+                };
+                seen.lock().unwrap().push((start, end));
+                let mut headers = range_headers(start, end - start, body.len());
+                if behaviour == Behaviour::Changes {
+                    headers = headers.replace("v1", "v2");
+                }
+                respond(&mut stream, "206 Partial Content", &headers);
+                let mut end = end;
+                if behaviour == Behaviour::CutsOnce && cut.lock().unwrap().insert(end) {
+                    end = start + (end - start) / 2;
+                }
+                let _ = stream.write_all(&body[start..end]);
+            };
+            if behaviour == Behaviour::OneAtATime {
+                client();
+            } else {
+                clients.push(thread::spawn(client));
+            }
+        }
+        for client in clients {
+            client.join().unwrap();
+        }
+    })
+    .unwrap();
+    RangeServer {
+        url,
+        ranges,
+        stop,
+        thread: Some(thread),
+    }
+}
+
+fn body() -> Vec<u8> {
+    (0..1_234_567_u32)
+        .map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8)
+        .collect()
+}
+
+fn fetch(url: &str, part: &Path, parts: usize, fence: &Fence<'_>) -> Result<CompletedTransfer> {
+    let config = DownloadConfig { parts, ..config() };
+    let target = Target {
+        split: SPLIT,
+        ..Target::new(url, part, None, None)
+    };
+    download_with_test_pool(target, &config, fence)
+}
+
+#[test]
+fn several_connections_write_the_same_file_as_one() -> Result<()> {
+    let expected = body();
+    for behaviour in [Behaviour::Ranges, Behaviour::CutsOnce] {
+        let server = range_server(expected.clone(), behaviour);
+        let root = tempfile::tempdir()?;
+        let single = fetch(&server.url, &root.path().join("single"), 1, &Fence::never())?;
+        assert!(server.ranges.lock().unwrap().is_empty());
+        let part = root.path().join("several");
+        let several = fetch(&server.url, &part, 4, &Fence::never())?;
+        assert_eq!(fs::read(&part)?, expected);
+        assert_eq!(
+            several.receipt().prefix_sha256,
+            single.receipt().prefix_sha256
+        );
+        let ranges = server.ranges.lock().unwrap();
+        assert!(ranges.len() >= 10, "{ranges:?}");
+        assert!(ranges.iter().all(|(start, end)| end - start <= 100_000));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_server_without_ranges_is_read_over_its_first_connection() -> Result<()> {
+    let server = range_server(body(), Behaviour::NoRanges);
+    let root = tempfile::tempdir()?;
+    let part = root.path().join("part");
+    fetch(&server.url, &part, 4, &Fence::never())?;
+    assert_eq!(fs::read(&part)?, body());
+    Ok(())
+}
+
+#[test]
+fn a_server_that_serves_one_connection_at_a_time_does_not_stall() -> Result<()> {
+    // More than the socket buffers hold, so the server waits for its reader.
+    let expected = body().repeat(24);
+    let server = range_server(expected.clone(), Behaviour::OneAtATime);
+    let root = tempfile::tempdir()?;
+    let part = root.path().join("part");
+    let config = DownloadConfig {
+        parts: 4,
+        read_timeout_seconds: 60,
+        max_transfer_seconds: 20,
+        ..config()
+    };
+    let target = Target {
+        split: SPLIT,
+        ..Target::new(&server.url, &part, None, None)
+    };
+    download_with_test_pool(target, &config, &Fence::never())?;
+    assert_eq!(fs::read(&part)?, expected);
+    Ok(())
+}
+
+#[test]
+fn blocks_of_another_version_are_never_written() -> Result<()> {
+    let server = range_server(body(), Behaviour::Changes);
+    let root = tempfile::tempdir()?;
+    let part = root.path().join("part");
+    // Every block fails its version check, so the first response continues.
+    fetch(&server.url, &part, 4, &Fence::never())?;
+    assert_eq!(fs::read(&part)?, body());
+    Ok(())
+}
+
+#[test]
+fn an_interrupted_transfer_resumes_after_its_written_prefix() -> Result<()> {
+    let expected = body();
+    let server = range_server(expected.clone(), Behaviour::Ranges);
+    let root = tempfile::tempdir()?;
+    let part = root.path().join("part");
+    prefix(
+        &server.url,
+        &part,
+        &expected[..345_678],
+        expected.len() as u64,
+        Some("\"v1\""),
+    );
+    let config = DownloadConfig {
+        parts: 4,
+        ..config()
+    };
+    let target = Target {
+        split: SPLIT,
+        ..Target::new(&server.url, &part, None, Some(expected.len() as u64))
+    };
+    let resumed = download_with_test_pool(target, &config, &Fence::never())?;
+    assert_eq!(fs::read(&part)?, expected);
+    assert_eq!(
+        resumed.receipt().prefix_sha256,
+        hex::encode(Sha256::digest(&expected))
+    );
+    let ranges = server.ranges.lock().unwrap();
+    assert!(
+        ranges.iter().all(|(start, _)| *start >= 345_678),
+        "{ranges:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn cancellation_stops_every_connection() -> Result<()> {
+    let server = range_server(body(), Behaviour::Ranges);
+    let root = tempfile::tempdir()?;
+    let part = root.path().join("part");
+    let calls = AtomicUsize::new(0);
+    let probe = || {
+        if calls.fetch_add(1, Ordering::SeqCst) > 20 {
+            return Err(Condition::Cancelled.into());
+        }
+        Ok(())
+    };
+    let fence = Fence::with_interval(&probe, Duration::ZERO);
+    let error = fetch(&server.url, &part, 4, &fence).unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::Cancelled));
+    Ok(())
+}
+
+#[test]
+fn ena_files_with_an_md5_alternate_between_https_and_http() {
+    let config = config();
+    let ena = "https://ftp.sra.ebi.ac.uk/vol1/a.fastq.gz";
+    let part = Path::new("part");
+    let checked = Target::new(ena, part, Some("0"), None);
+    let mut route = Route::new(&checked, &config);
+    route.plain_http = false;
+    assert_eq!(route.url(&checked), ena);
+    route.after_failure(&checked);
+    assert_eq!(route.url(&checked), ena.replace("https", "http"));
+    assert_eq!(route.parts, config.parts / 2);
+    route.after_failure(&checked);
+    assert_eq!(route.url(&checked), ena);
+    for target in [
+        Target::new(ena, part, None, None),
+        Target::new("https://example.org/a.sra", part, Some("0"), None),
+    ] {
+        let mut route = Route::new(&target, &config);
+        route.after_failure(&target);
+        assert_eq!(route.url(&target), target.url);
+    }
+}

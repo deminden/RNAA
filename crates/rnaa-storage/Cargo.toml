@@ -46,11 +46,11 @@ rnaa-runtime = { workspace = true, features = ["test-support"] }
 # exact pins in the workspace manifest; build.rs checks them against Cargo.lock.
 [package.metadata.rnaa.engines]
 fasterp = "0.4.0"
-kallistors = "0.7.1"
-rsdeseq2 = "0.11.0"
-rsfgsea = "0.4.0"
-mincorr = "0.4.0"
-mincorr-revision = "766f8d414e197d307f5039c500997ce39bd29e98"
+kallistors = "0.8.1"
+rsdeseq2 = "0.12.0"
+rsfgsea = "0.5.0"
+mincorr = "0.5.0"
+mincorr-revision = "4f29b73d18ee83e4c39c61eec4317eb969f15f2c"
 
 [lints]
 workspace = true

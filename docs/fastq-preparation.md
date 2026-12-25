@@ -19,7 +19,7 @@ All size settings below are MiB in `[quant]`:
 | --- | --- | --- |
 | `fastq_max_line_mb` | 1 | Positive limit for each decoded line, including its terminator. |
 | `fastq_max_decoded_mb` | 0 | Total decoded wire bytes across all mates/lanes; 0 disables this cap. |
-| `preprocess_max_input_mb` | 1024 | Additional aggregate decoded cap for preprocessing; 0 disables this component. |
+| `preprocess_max_input_mb` | 0 | Additional aggregate decoded cap for preprocessing; 0 disables this component. |
 
 `--preprocess-max-mb` sets the last value. Its aggregate decoded meaning replaces
 the previous per-file encoded-size check. If both aggregate caps are configured,

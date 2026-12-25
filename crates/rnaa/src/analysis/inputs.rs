@@ -3,9 +3,11 @@ use crate::context::{ProjectCtx, StageCtx};
 use crate::ingest::quant::{CountInspection, count_validation_failure};
 use anyhow::Context;
 use anyhow::{Result, bail};
+use rnaa_ingest::quant::QuantSettings;
 use rnaa_stages::corr::MetadataInputPlan;
 use rnaa_stages::matrix_io::MatrixReadAdmission;
 use rnaa_storage::config::ProjectConfig;
+use rnaa_storage::generations::OutputGroup;
 use rnaa_storage::model::RunRecord;
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
@@ -78,6 +80,60 @@ pub(super) fn quantified_runs(db: &Database) -> Result<Vec<RunRecord>> {
     let mut runs = db.list_active_runs_for_progress()?;
     runs.retain(|run| run.state == RunState::QuantDone);
     Ok(runs)
+}
+
+/// Refuse to analyse when every run was counted with other settings than those
+/// in `rnaa.toml`, for example with options given only on the command line.
+pub(super) fn require_count_settings(
+    db: &Database,
+    config: &ProjectConfig,
+    runs: &[RunRecord],
+    stage: &str,
+) -> Result<()> {
+    let mut differences = std::collections::BTreeSet::new();
+    let mut differing = 0;
+    for run in runs {
+        let Some(head) = db.generation_head(OutputGroup::Quant, &run.run_accession)? else {
+            continue;
+        };
+        let Some(request) = db.scientific_request(&head.request_sha256)? else {
+            continue;
+        };
+        let Ok(settings) = serde_json::from_value::<QuantSettings>(request.parameters) else {
+            continue;
+        };
+        let found = settings.differences(config);
+        differing += usize::from(!found.is_empty());
+        differences.extend(found);
+    }
+    if differing == 0 {
+        return Ok(());
+    }
+    let list = differences
+        .iter()
+        .map(|setting| {
+            format!(
+                "{}: counts {}, rnaa.toml {}",
+                setting.key, setting.counts, setting.config
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    if differing < runs.len() {
+        eprintln!(
+            "warning: {stage} leaves out {differing} of {} runs, whose counts were made with other settings ({list}); run `rnaa quant` to update them",
+            runs.len()
+        );
+        return Ok(());
+    }
+    let settings = differences
+        .iter()
+        .map(|setting| format!("{} = {}", setting.key, setting.counts))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Err(Condition::InvalidConfiguration.with_message(format_args!(
+        "the counts were made with other settings than rnaa.toml has ({list}). To use these counts, set {settings} under [quant] in rnaa.toml and repeat {stage}. To replace them, run `rnaa quant`"
+    )))
 }
 
 pub(super) enum CountQc {

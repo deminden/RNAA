@@ -1,6 +1,7 @@
 mod overrides;
 mod retry;
 mod rows;
+mod runinfo;
 mod selectors;
 mod sra;
 
@@ -105,7 +106,14 @@ impl EnaResolver {
             paths,
             config,
             &fence,
-            |input| retry::resolve(input, || self.fetch_input(&input.input_id), &fence),
+            |input| {
+                retry::resolve(
+                    input,
+                    || self.fetch_input(&input.input_id),
+                    || runinfo::fetch(&self.client, &input.input_id),
+                    &fence,
+                )
+            },
             |run| {
                 let resources = rnaa_storage::resources::ExecutionResources::open(
                     &config.resources,

@@ -85,7 +85,13 @@ jobs:
       - name: Verify package and source installation
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && matrix.rust == 'stable'
         run: |
-          python3 scripts/package_candidate.py --label ci-${{ matrix.os }}-${{ matrix.rust }}
+          flags=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            # Release executables also run on older clusters.
+            python3 -m pip install --quiet ziglang==0.17.1 cargo-zigbuild==0.25.1
+            flags=(--glibc 2.28)
+          fi
+          python3 scripts/package_candidate.py --label ci-${{ matrix.os }}-${{ matrix.rust }} "${flags[@]}"
           python3 scripts/verify_candidate.py target/release-candidates/ci-${{ matrix.os }}-${{ matrix.rust }} --install-target-dir target
 
       - name: Transfer verified candidate to release job

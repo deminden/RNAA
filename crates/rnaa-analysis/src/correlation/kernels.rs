@@ -1,8 +1,17 @@
 //! Reusable row preparation and bounded calls into the pinned correlation engine.
 use super::CorrelationMethod;
 use anyhow::{Context, Result, bail};
-use mincorr::{ChatterjeeParams, Correlator, Method, prep::rank::average_ranks, stats::normal};
-use ndarray::{Array1, Array2, Axis, Slice};
+use mincorr::{
+    ChatterjeeParams, Correlator, Method, NanPolicy,
+    engine::{
+        fill_parallel,
+        pairwise::{PairEngine, PairSide},
+    },
+    methods::dcor::DistanceCorrelation,
+    prep::rank,
+    stats::normal,
+};
+use ndarray::{Array1, Array2, ArrayView2, Axis, Slice};
 use rayon::prelude::*;
 use rnaa_runtime::Fence;
 use std::ops::Range;
@@ -62,7 +71,15 @@ fn prepare_dot(row: &mut [f64], method: CorrelationMethod) {
     ) {
         // Rank original values: scaling first can merge adjacent floating values.
         let mut ranks = vec![0.0; row.len()];
-        average_ranks(row, &mut Vec::new(), &mut ranks);
+        let mut order = Vec::new();
+        rank::sort_order(row, &mut order);
+        rank::average_ranks(
+            rank::Sorted {
+                x: row,
+                order: &order,
+            },
+            &mut ranks,
+        );
         if method == CorrelationMethod::GaussianRank {
             let denominator = row.len() as f64 + 1.0;
             for rank in &mut ranks {
@@ -322,7 +339,7 @@ impl Prepared {
             _ => None,
         };
         let mut result = if let Some(method) = method {
-            self.native_tile(&rows, &cols, Correlator::new(method))?
+            self.native_tile(&rows, &cols, method)?
         } else {
             let left = self.values.slice_axis(Axis(0), Slice::from(rows.clone()));
             let right = self.values.slice_axis(Axis(0), Slice::from(cols.clone()));
@@ -349,14 +366,20 @@ impl Prepared {
         &self,
         rows: &Range<usize>,
         cols: &Range<usize>,
-        correlator: Correlator,
+        method: Method,
     ) -> Result<Array2<f64>> {
+        let distance = matches!(method, Method::DistanceCorrelation);
+        let correlator = Correlator::new(method);
         let evaluate = |rows: Range<usize>, cols: Range<usize>| {
             let left = self.values.slice_axis(Axis(0), Slice::from(rows.clone()));
-            let output = if rows == cols {
-                correlator.full(left)
-            } else {
-                correlator.cross(left, self.values.slice_axis(Axis(0), Slice::from(cols)))
+            let right =
+                (rows != cols).then(|| self.values.slice_axis(Axis(0), Slice::from(cols.clone())));
+            if distance {
+                return distance_tile(left, right);
+            }
+            let output = match right {
+                Some(right) => correlator.cross(left, right),
+                None => correlator.full(left),
             }?;
             Ok::<_, anyhow::Error>(output.corr)
         };
@@ -401,6 +424,38 @@ impl Prepared {
             }
         }
     }
+}
+
+/// Distance correlation pair by pair. With few samples the engine's own entry
+/// point uses a matrix product for tiles of 32 or more rows, so the last bits
+/// of a value would depend on the tile that contains it.
+fn distance_tile(
+    left: ArrayView2<'_, f64>,
+    right: Option<ArrayView2<'_, f64>>,
+) -> Result<Array2<f64>> {
+    let kernel = DistanceCorrelation;
+    let height = left.nrows();
+    let width = right.map_or(height, |right| right.nrows());
+    let shared = ();
+    let side = |rows| PairSide::build(&kernel, &shared, rows, NanPolicy::Error);
+    let square = right.is_none();
+    let engine = PairEngine::new(&kernel, &shared, side(left)?, right.map(side).transpose()?);
+    let mut tile = Array2::zeros((height, width));
+    fill_parallel(
+        &engine,
+        0..height,
+        tile.as_slice_mut().expect("contiguous tile"),
+        None,
+        square,
+    );
+    if square {
+        for row in 1..height {
+            for column in 0..row {
+                tile[[row, column]] = tile[[column, row]];
+            }
+        }
+    }
+    Ok(tile)
 }
 
 fn canonical(value: f64) -> f64 {

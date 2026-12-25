@@ -290,6 +290,7 @@ fn pseudoalign(
 ) -> Result<Option<(EcCounts, FastqSummary, Option<orientation::Evidence>)>> {
     let options = PseudoalignOptions {
         match_cache_size: match_cache,
+        reuse_repeated_reads: resources::reuses_repeated_reads(sources),
         ..Default::default()
     };
     let threads = config.quant.threads.max(1);
@@ -513,11 +514,9 @@ fn em(
         ..kallistors::quant::QuantOptions::default()
     };
     let _phase = rnaa_runtime::metrics::phase("quant.em");
-    let result = kallistors::quant::em_quantify_owned_with_fragment_histogram_threaded(
+    let result = kallistors::quant::em_quantify_grouped(
         ec_input,
         &index.transcript_lengths,
-        None,
-        bias.as_ref(),
         fragment_length_hist.as_deref(),
         quant_options,
         config.quant.threads.max(1),

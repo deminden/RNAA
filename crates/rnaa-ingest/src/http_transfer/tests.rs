@@ -775,3 +775,5 @@ fn stalled_bodies_and_continuously_slow_transfers_have_finite_limits() -> Result
     }
     Ok(())
 }
+
+mod blocks;

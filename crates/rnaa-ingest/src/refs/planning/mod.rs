@@ -74,7 +74,11 @@ impl<'a> Lines<'a> {
         Ok(lines)
     }
 
-    fn from_reader(source: impl Read + 'a, limits: Limits, fence: &'a Fence<'a>) -> Result<Self> {
+    pub fn from_reader(
+        source: impl Read + 'a,
+        limits: Limits,
+        fence: &'a Fence<'a>,
+    ) -> Result<Self> {
         fence.poll()?;
         Ok(Self {
             reader: open_decoded(source)?,
@@ -151,6 +155,7 @@ pub(super) struct Plan {
     pub memory_bytes: u64,
     pub copy_bytes: u64,
     pub index_bytes: u64,
+    pub index_reserved_bytes: u64,
     pub table_bytes: u64,
     pub metadata_bytes: u64,
     pub threads: usize,

@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 from contextlib import ExitStack
 import io
@@ -99,6 +100,17 @@ class CandidateVerificationTests(unittest.TestCase):
             (root / "unexpected").write_bytes(b"new")
             with self.assertRaisesRegex(ValueError, "Frozen source inventory changed"):
                 packager.verify_frozen_source(root, sources)
+
+    def test_linux_builds_can_target_an_older_glibc(self):
+        host = "x86_64-unknown-linux-gnu"
+        self.assertEqual(packager.build_command(host, None), (["cargo", "build"], host))
+        self.assertEqual(packager.build_command(host, "2.28"),
+                         (["cargo", "zigbuild"], f"{host}.2.28"))
+        with self.assertRaisesRegex(ValueError, "only to Linux"):
+            packager.build_command("aarch64-apple-darwin", "2.28")
+        for invalid in ["2", "2.28.1", "latest"]:
+            with self.assertRaises(argparse.ArgumentTypeError):
+                packager.glibc_version(invalid)
 
     def test_source_snapshot_omits_private_validation_logs_but_rejects_other_paths(self):
         with tempfile.TemporaryDirectory() as directory:

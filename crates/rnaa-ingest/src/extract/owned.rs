@@ -40,6 +40,21 @@ pub fn extract_owned(
     demand: ReadDemand,
 ) -> Result<Option<GenerationHead>> {
     let result = execute(&lease, paths, config, run, archive, options, demand);
+    if demand == ReadDemand::Physical
+        && let Err(error) = &result
+    {
+        // Keep the kind of failure for reports. A job that lost its ownership
+        // cannot write, and its successor reports instead.
+        let _ = lease.database().append_event(
+            "extract",
+            Some(&run.run_accession),
+            "extraction failed",
+            serde_json::json!({
+                "error": format!("{error:#}"),
+                "error_condition": rnaa_storage::error::condition(error),
+            }),
+        );
+    }
     let head = lease.finish_result(result, |_| JobOutcome::Succeeded)?;
     if demand == ReadDemand::Physical && head.is_none() {
         bail!("physical extraction returned no generation");
@@ -122,10 +137,10 @@ fn execute(
             "extraction metadata and execution cannot fit the declared shared memory capacity; increase resources.memory_mb or reduce extractor limits",
         ));
     }
-    let freeze = archive
+    let freeze = plan
+        .tool
         .bytes
-        .checked_add(plan.tool.bytes)
-        .and_then(|n| n.checked_add(META))
+        .checked_add(META)
         .context("extractor freeze bytes overflow")?;
     let mut claims = resources.reserve_bundle(
         vec![
@@ -135,12 +150,7 @@ fn execute(
             ),
             (
                 "execution",
-                request(
-                    3,
-                    peak,
-                    &paths.root,
-                    freeze.max(WINDOW.min(options.max_output_bytes) + META),
-                ),
+                request(3, peak, &paths.root, freeze.max(WINDOW + META)),
             ),
         ],
         &fence,
@@ -176,7 +186,7 @@ impl Work<'_> {
             self.fence,
         )?;
         let tool = self.options.snapshot_tool(self.fence)?;
-        let request = scientific_request(self.run, self.archive, &tool);
+        let request = scientific_request(self.run, self.archive, &tool, self.options);
         let digest = request.digest()?;
         let metadata = self
             .db

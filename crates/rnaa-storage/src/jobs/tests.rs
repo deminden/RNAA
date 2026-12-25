@@ -36,6 +36,24 @@ fn a_finalization_failure_preserves_the_stage_error() -> Result<()> {
 }
 
 #[test]
+fn a_lock_copy_in_a_child_being_started_does_not_make_the_run_look_busy() -> Result<()> {
+    let (_root, db) = setup()?;
+    let mut lease = try_fixture_lease(&db, JobStage::Extract, RunState::Verified)?.unwrap();
+    // A forked child shares the lock in the same way until it closes its copy.
+    let copy = lease.child_keepalives()?;
+    lease.finish(JobOutcome::Failed, None)?;
+    drop(lease);
+    let child = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        drop(copy);
+    });
+    let state = db.run_state("RUN1")?.unwrap();
+    assert!(try_fixture_lease(&db, JobStage::Extract, state)?.is_some());
+    child.join().unwrap();
+    Ok(())
+}
+
+#[test]
 fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_other_stages()
 -> Result<()> {
     let (_root, db) = setup()?;

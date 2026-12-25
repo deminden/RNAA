@@ -300,3 +300,47 @@ fn shade_name_detection_survives_buffer_boundaries_and_uses_union_bounds() -> Re
     assert_eq!(estimate.ec_members_upper, 2);
     Ok(())
 }
+
+#[test]
+fn deep_human_libraries_fit_ordinary_memory_and_keep_their_bound_visible() -> Result<()> {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    let root = tempfile::tempdir()?;
+    let record = format!("@read\n{}\n+\n{}\n", "ACGT".repeat(25), "I".repeat(100));
+    let (layout, files) = fixture_mates(root.path(), "fastq", &[&record; 2])?;
+    let inputs = FastqInputs::fixture(layout, &files)?;
+    // Shape of the GENCODE v50 index.
+    let index = QuantIndexPlan {
+        transcripts: 670_670,
+        max_ec_cardinality: 6783,
+        ec_blocks: 5_000_000,
+        non_single_subset_classes_upper: u64::MAX,
+        non_single_subset_members_upper: u64::MAX,
+        transcript_name_bytes: 670_670 * 100,
+        resident_estimate_bytes: 4 * GIB,
+        ..QuantIndexPlan::default()
+    };
+    let estimate = |fragments| {
+        QuantResources::streaming_estimate(
+            &index,
+            &inputs,
+            8,
+            512 * 1024 * 1024,
+            StreamingBounds::typical(true, fragments),
+        )
+    };
+    // Measured classes and their memory: 36 million pairs reached 803,285.
+    let measured = estimate(36_010_036)?;
+    assert!(measured.ec_classes_expected > 2 * 803_285);
+    let deep = estimate(150_000_000)?;
+    assert!(deep.resident_fits(32 * GIB), "{deep:?}");
+    assert!(deep.exceeds_in_worst_case(32 * GIB));
+    assert!(deep.run_memory_bytes > measured.run_memory_bytes);
+    // A small library keeps its strict bound, which needs no watching.
+    let small = estimate(100)?;
+    assert_eq!(small.ec_classes_expected, 100);
+    let error = deep.check_resident_memory(4 * GIB).unwrap_err().to_string();
+    for part in ["resources.memory_mb", "4096 MB", "equivalence classes"] {
+        assert!(error.contains(part), "{error}");
+    }
+    Ok(())
+}

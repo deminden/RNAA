@@ -1,7 +1,8 @@
 # Linux support
 
-RNAA targets Ubuntu 24.04 on x86-64 and ARM64. The release manifest
-records the platform and minimum glibc version for each archive.
+RNAA targets Linux on x86-64 and ARM64. The release executables need glibc 2.28 or
+newer, which RHEL 8 and 9, Debian 10, Ubuntu 20.04 and later releases have. Check
+yours with `ldd --version`. The release manifest records the exact requirement.
 
 ## Build and installation
 
@@ -22,11 +23,12 @@ Python 3.12 is used on Ubuntu 24.04. The executable itself does not require Pyth
 R or external bioinformatics tools. Building needs a C toolchain for native
 dependencies, including bundled SQLite and compression/cryptography libraries.
 The release report records the executable's actual dynamic dependencies; no
-static-linking or older-distribution compatibility claim is made.
+static-linking claim is made.
 On a memory- or disk-limited build host, setting `CARGO_BUILD_JOBS=1` and
 `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0` reduces the resources needed
-for development checks. Release Linux binaries are built on Ubuntu 24.04. Use a separately
-qualified source build on older distributions.
+for development checks. Release executables are built on Ubuntu 24.04 and linked for
+glibc 2.28 with zig (`package_candidate.py --glibc 2.28`). On still older systems,
+build from source.
 
 The automatic-resources example exercises Linux CPU/memory detection with a
 private reservation pool. Pool files and catalogs must reside on a local writable
@@ -38,8 +40,8 @@ does not describe the workload's assigned capacity.
 
 ```bash
 mkdir -p target/release-evidence
-python3 scripts/package_candidate.py --label 0.6.3
-python3 scripts/verify_candidate.py target/release-candidates/0.6.3 --report target/release-evidence/linux-install.json
+python3 scripts/package_candidate.py --label 0.7.0
+python3 scripts/verify_candidate.py target/release-candidates/0.7.0 --report target/release-evidence/linux-install.json
 ```
 
 The verifier checks archive checksums, exact file inventories, source/executable

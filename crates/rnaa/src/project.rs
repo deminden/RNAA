@@ -5,7 +5,7 @@ use crate::cli::{
     validate_where_predicate,
 };
 use anyhow::{Result, bail};
-use rnaa_ingest::refs::ensure_reference;
+use rnaa_ingest::refs::prepare_reference;
 use rnaa_ingest::resolver::EnaResolver;
 use rnaa_storage::Database;
 use rnaa_storage::config::ProjectConfig;
@@ -168,6 +168,7 @@ fn cmd_refs_prepare(
     if let Some(ensembl) = args.ensembl {
         config.refs.ensembl = ensembl;
     }
+    config.refs.include_alt |= args.include_alt;
     match (args.gtf, args.cdna) {
         (Some(gtf), Some(cdna)) => {
             config.refs.custom_gtf = gtf.display().to_string();
@@ -180,7 +181,7 @@ fn cmd_refs_prepare(
     config.validate()?;
     db.set_project_config(&config)?;
 
-    let reference = ensure_reference(paths, db, &config)?;
+    let reference = prepare_reference(paths, db, &config)?;
     println!("reference_id\t{}", reference.id);
     println!("cdna\t{}", reference.cdna_path.display());
     println!("gtf\t{}", reference.gtf_path.display());

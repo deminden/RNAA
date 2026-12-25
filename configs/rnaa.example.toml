@@ -24,7 +24,8 @@ fields = [
 merge_strategy = "prefer_local"
 
 [download]
-concurrency = 2
+concurrency = 2 # files at the same time
+parts = 8 # connections for each large file, 1 to 64
 retries = 6
 backoff_seconds = [1, 2, 4, 8, 16, 32]
 connect_timeout_seconds = 30
@@ -35,8 +36,9 @@ prefer = "fastq"
 [extract]
 # Optional executable, used only for SRA-only sources; never installed by RNAA.
 executable = "xsra" # qualified xsra 0.2.29; tool bytes enter scientific identity
-max_output_bytes = 68719476736 # 64 GiB execution cap; completed cache hits are unchanged
-child_memory_bytes = 536870912 # sampled native RSS allowance, separate from guardian/parent
+max_output_bytes = 0 # 0 = size from the archive, checked against free disk space
+allow_remote_references = false # true lets xsra fetch reference sequences for aligned archives
+child_memory_bytes = 1073741824 # sampled native RSS allowance, separate from guardian/parent
 max_line_bytes = 1048576
 timeout_seconds = 86400
 
@@ -45,6 +47,7 @@ organism = "human"
 ensembl = "latest"
 custom_gtf = ""
 custom_cdna = ""
+include_alt = false # true keeps transcripts on patches and alternate haplotypes in a preset
 index_k = 31
 index_threads = 0 # use the admitted CPU budget
 max_source_line_mb = 1 # decoded FASTA/GTF lines; increase for long unwrapped sequences
@@ -80,7 +83,7 @@ preprocess = false
 fastq_retention = "both" # both | original | trimmed | none
 preprocess_threads = 3 # per run, at most 16; more runs in parallel are usually faster
 preprocess_strict = true
-preprocess_max_input_mb = 1024 # total decoded preprocessing group, MiB; 0 = no additional cap
+preprocess_max_input_mb = 0 # total decoded preprocessing group, MiB; 0 = no additional cap
 # Reversible count-backed input trash: none | fastq | sra | all.
 # Enabled fastq/all trash takes precedence over permanent fastq_retention.
 cleanup = "none"

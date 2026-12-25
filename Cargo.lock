@@ -1617,20 +1617,21 @@ dependencies = [
 
 [[package]]
 name = "js-sys"
-version = "0.3.107"
+version = "0.3.108"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
+checksum = "33915f1f0a132c7128a9498205a2a52446ad796544e3e3b95dda059c48b7a849"
 dependencies = [
  "cfg-if",
  "futures-util",
+ "tokio",
  "wasm-bindgen",
 ]
 
 [[package]]
 name = "kallistors"
-version = "0.7.1"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "027f90eb320b6a110770e72fb1727c3e892dfd850723c54fda4ca7eff80b05db"
+checksum = "b183534bf329c7912189686edecb293ac2ee90f3b2d4b1f40aa9e03d24b17bcd"
 dependencies = [
  "anyhow",
  "boomphf",
@@ -1657,9 +1658,9 @@ dependencies = [
 
 [[package]]
 name = "lambert_w"
-version = "2.4.0"
+version = "2.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "522ab685d7f56e339785de16c6d313b27962b021b4e29f666397958be26413a5"
+checksum = "21545e794dbe3e845dd6b14551eee807e042e8c13f7a90af6e8b4aaf87031eb3"
 dependencies = [
  "num-complex",
  "num-traits",
@@ -1905,9 +1906,9 @@ dependencies = [
 
 [[package]]
 name = "mincorr"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec7c51aa8057b670b6dee638ac5256a050cbcc0b30aeb8ce067e151dbc09e31e"
+checksum = "cb2d4ed76bc5fe2bc2880bf26eb26fb683e51705ffc6c5f9f62f2a496e68fc42"
 dependencies = [
  "ndarray",
  "rand_chacha 0.10.1",
@@ -2046,9 +2047,9 @@ dependencies = [
 
 [[package]]
 name = "noodles-bam"
-version = "0.99.0"
+version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc8a7152ad9db858b2be790ce419643e7c8824125ba4d549960a88e1cd6144f1"
+checksum = "6b4aaabf73700acdd67484c094527891235fc3fd64dd37c66e1d2528b78d4c04"
 dependencies = [
  "bstr",
  "indexmap",
@@ -2061,13 +2062,13 @@ dependencies = [
 
 [[package]]
 name = "noodles-bgzf"
-version = "0.53.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "49afecf3d87ea6d470322baba6023f3304aaa63f399cf9cc19f27e68e6f6a4e0"
+checksum = "10805729505b2f6d378b045a47ef1bd4c2f52e343e263447a7b0e7901a60eba6"
 dependencies = [
  "bytes",
+ "crc32fast",
  "crossbeam-channel",
- "rayon",
  "zlib-rs",
 ]
 
@@ -2082,9 +2083,9 @@ dependencies = [
 
 [[package]]
 name = "noodles-csi"
-version = "0.63.0"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f6aed296e989f23824a9e1dbbc9248e522cfa650119502b35ad255ebc9820c2"
+checksum = "378e379c5de0c932fab7553a23e4bb8f639a32e0e803d6ef4df734d378bb938b"
 dependencies = [
  "bit-vec",
  "bstr",
@@ -2095,9 +2096,9 @@ dependencies = [
 
 [[package]]
 name = "noodles-sam"
-version = "0.94.0"
+version = "0.96.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "029184ec3aad923832cb2bd64a07046736cdcac41bd09a64d5b48bb3aa02e46a"
+checksum = "65244d074dc138b62f7bf3e89d27b9df21ba90a723c131d4b883384bf0835bfd"
 dependencies = [
  "bitflags",
  "bstr",
@@ -2722,18 +2723,15 @@ dependencies = [
 
 [[package]]
 name = "rcompat-collate"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdabf090ee1d09e1388ce03dc97f8af8092bfd11858ef50f1139e3e915385205"
-dependencies = [
- "unicode-normalization",
-]
+checksum = "b390bfa63656b3f7d5ac855d0cdea7cd6b28e54e3cc56ff6a6a4347729b343a4"
 
 [[package]]
 name = "rcompat-formula"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b31b7a86bd2342a968ec2da607c886f0510deb730837fecad4503581c594eb0"
+checksum = "98ac8a5967b954e44c7614176dd86445cea8060107557422db763b3a5e8a527b"
 dependencies = [
  "rcompat-collate",
  "rcompat-numeric",
@@ -2753,9 +2751,9 @@ checksum = "242a0ea0fc186cafd47b36676c3f6393a81683463174decd0163a9ceefa4d94b"
 
 [[package]]
 name = "rcompat-numeric"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aed57e351cd6fac8d61f7b96aa835fbf3e2dfec8e951554286c93a1d45e0574d"
+checksum = "570e036dc688849b58c69987a1b93972a3045e5a1e2f0a56cf7fdb59b27420b0"
 dependencies = [
  "libm",
  "thiserror",
@@ -2763,9 +2761,9 @@ dependencies = [
 
 [[package]]
 name = "rcompat-shrinkage"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43f0a26dfebd63c329f93ae120dffa553f11ef7616714ce4c52be8b8efe3e370"
+checksum = "eecc2ac4e4e471c1cdf65a54609b087de7c873b564edb0b3103099bc155d8c05"
 dependencies = [
  "libm",
  "rcompat-formula",
@@ -2891,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2922,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-analysis"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2945,7 +2943,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-bench"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2964,7 +2962,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-formats"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "csv",
@@ -2978,7 +2976,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-ingest"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "csv",
@@ -3006,7 +3004,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-runtime"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -3016,7 +3014,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-stages"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "csv",
@@ -3041,7 +3039,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-storage"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3067,9 +3065,9 @@ dependencies = [
 
 [[package]]
 name = "rsdeseq2"
-version = "0.11.0"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "76911e102be0ab15787547375674864f67cb4210efef72be99f6364710c3fa3e"
+checksum = "0ffe87a9fbf40cd578efc329393e930bfb12c0ce1493c5dbeebd531fbf85a90b"
 dependencies = [
  "csv-core",
  "libm",
@@ -3086,15 +3084,14 @@ dependencies = [
 
 [[package]]
 name = "rsfgsea"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1e09711e7a7e3f109efcb63cfe6e04f8e793bb791370f71920060fcfc25b17a"
+checksum = "c80941df3c2e45be810046b75411ac0b0e209cd476865a23ea1847930732b786"
 dependencies = [
  "ab_glyph",
  "anyhow",
  "astro-float",
  "clap",
- "csv",
  "flate2",
  "image",
  "imageproc",
@@ -3445,9 +3442,9 @@ dependencies = [
 
 [[package]]
 name = "special"
-version = "0.13.2"
+version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96a46c699f08ad3ad5523e1378974a0b5f764ba154e17939efb2ad3d9d991958"
+checksum = "432921d6969f9b886a7cb0214e60bd31067831a3df49e082e10dbedb9725eda6"
 dependencies = [
  "ellip",
  "lambert_w",
@@ -3941,15 +3938,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-name = "unicode-normalization"
-version = "0.1.25"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5fd4f6878c9cb28d874b009da9e8d183b5abc80117c40bbd187a1fde336be6e8"
-dependencies = [
- "tinyvec",
-]
-
-[[package]]
 name = "untrusted"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4079,9 +4067,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c"
+checksum = "18e5f814917065b8ddd19846d13f505774b4a5467eecb0bbe8d4b09212855868"
 dependencies = [
  "cfg-if",
  "rustversion",
@@ -4091,20 +4079,19 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-futures"
-version = "0.4.80"
+version = "0.4.81"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e14e0327cb5368ad60ccb22d04a9827a693c95a926d8d125e9fa39e0baec501"
+checksum = "251b574f4957d9436b8af2536b4a26570593b4d752187881b07d9e231d5e608c"
 dependencies = [
  "js-sys",
- "tokio",
  "wasm-bindgen",
 ]
 
 [[package]]
 name = "wasm-bindgen-macro"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9"
+checksum = "d872aa2e0562d356030319721e531a8ed7d9a5993665fdbec34164f39b91b1a8"
 dependencies = [
  "quote",
  "wasm-bindgen-macro-support",
@@ -4112,9 +4099,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro-support"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a"
+checksum = "7ee02243e690d838d8614750216a99a50c90d06273916bfe0fc863c708b95fe1"
 dependencies = [
  "bumpalo",
  "proc-macro2",
@@ -4125,18 +4112,18 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-shared"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
+checksum = "dade1fafdb9d96e4fe7a4797eab844745770c213fed7782d44f9315167bc87b4"
 dependencies = [
  "unicode-ident",
 ]
 
 [[package]]
 name = "web-sys"
-version = "0.3.107"
+version = "0.3.108"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88"
+checksum = "9c9d4be7b2cd23cc3846041f92aad9858065ac34a8c384770c82e5f6a5a2f937"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
@@ -4484,9 +4471,9 @@ dependencies = [
 
 [[package]]
 name = "zune-jpeg"
-version = "0.5.18"
+version = "0.5.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f25d84c55266551ac4027f7939e6ebec666cc1aeb9cd7e87c4b920bd3873481"
+checksum = "e39092388c778273591853da532df6a144145767ed5e4f7ab7c909e1bd59ca15"
 dependencies = [
  "zune-core",
 ]

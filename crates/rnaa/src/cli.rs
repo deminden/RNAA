@@ -397,6 +397,9 @@ pub(crate) struct RefsPrepareArgs {
     /// Your own transcript FASTA; use with --gtf.
     #[arg(long)]
     pub(crate) cdna: Option<PathBuf>,
+    /// Keep transcripts on patches and alternate haplotypes in a preset.
+    #[arg(long)]
+    pub(crate) include_alt: bool,
 }
 
 #[derive(Args, Debug)]
@@ -404,6 +407,9 @@ pub(crate) struct DownloadArgs {
     /// Runs downloaded at the same time.
     #[arg(long)]
     pub(crate) concurrency: Option<usize>,
+    /// Connections for each large file, 1 to 64 (default 8).
+    #[arg(long)]
+    pub(crate) parts: Option<usize>,
     /// Pause new downloads above this project size, such as 100GB.
     #[arg(long = "storage-limit")]
     pub(crate) storage_limit: Option<String>,

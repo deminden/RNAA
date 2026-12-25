@@ -185,6 +185,14 @@ fn process_run_owned(
     // stale work before HTTP as well as at the final publication fence.
     fence.poll()?;
     attempt.verify_current(db, fence)?;
+    if config.download.prefer == DownloadPreference::Fastq
+        && sra_selected(&run, config.download.prefer)
+    {
+        warn!(
+            run = %run.run_accession,
+            "no complete FASTQ group is listed for this run; downloading its SRA archive, which needs xsra"
+        );
+    }
     db.append_event(
         "download",
         Some(&run.run_accession),

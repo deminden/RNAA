@@ -45,6 +45,8 @@ pub struct ReferencePolicy {
     cdna: String,
     gtf: String,
     k: usize,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    include_alt: bool,
 }
 impl ReferencePolicy {
     pub fn from_config(config: &ProjectConfig) -> Self {
@@ -54,6 +56,7 @@ impl ReferencePolicy {
             cdna: config.refs.custom_cdna.clone(),
             gtf: config.refs.custom_gtf.clone(),
             k: config.refs.index_k,
+            include_alt: config.refs.include_alt,
         }
     }
     fn matches(&self, config: &ProjectConfig, scope: ReferenceScope) -> bool {
@@ -62,6 +65,7 @@ impl ReferencePolicy {
             && self.release == refs.ensembl
             && self.cdna == refs.custom_cdna
             && self.k == refs.index_k
+            && self.include_alt == refs.include_alt
             && (scope == ReferenceScope::Index || self.gtf == refs.custom_gtf)
     }
 }

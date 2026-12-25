@@ -13,6 +13,12 @@ use std::{
 };
 
 const CAPTURE: usize = 64 * 1024;
+/// Bytes read from the tool at once.
+#[cfg(unix)]
+const DATA: usize = 256 * 1024;
+/// Longest wait for data before looking at the child and the caller again.
+#[cfg(unix)]
+const OBSERVE_INTERVAL: Duration = Duration::from_millis(5);
 /// PID reservation requires exclusive child reaping. Embedders must also refrain
 /// from waitpid(-1) or changing SIGCHLD while a supervised child is alive.
 #[cfg(unix)]
@@ -103,6 +109,28 @@ fn nonblocking(fd: std::os::fd::RawFd) -> Result<()> {
     let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
     if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
         return Err(std::io::Error::last_os_error()).context("cannot supervise extractor pipe");
+    }
+    Ok(())
+}
+/// Return as soon as one of the open descriptors has data or reaches its end.
+#[cfg(unix)]
+fn wait_readable(open: &[std::os::fd::RawFd]) -> Result<()> {
+    let mut polled = [libc::pollfd {
+        fd: -1,
+        events: libc::POLLIN,
+        revents: 0,
+    }; 2];
+    for (slot, &fd) in polled.iter_mut().zip(open) {
+        slot.fd = fd;
+    }
+    let milliseconds = OBSERVE_INTERVAL.as_millis() as libc::c_int;
+    // SAFETY: the array outlives the call, and negative descriptors are ignored.
+    let result = unsafe { libc::poll(polled.as_mut_ptr(), polled.len() as _, milliseconds) };
+    if result < 0 {
+        let error = std::io::Error::last_os_error();
+        if error.kind() != ErrorKind::Interrupted {
+            return Err(error).context("cannot wait for extractor output");
+        }
     }
     Ok(())
 }
@@ -270,6 +298,7 @@ fn observe(
         .context("extractor stderr missing")?;
     nonblocking(output.as_raw_fd())?;
     nonblocking(err.as_raw_fd())?;
+    let mut data = vec![0_u8; DATA];
     let mut buffer = [0_u8; CAPTURE];
     let mut diagnostic = Vec::new();
     let (mut out_eof, mut err_eof) = (false, false);
@@ -295,10 +324,10 @@ fn observe(
         }
         let mut progressed = false;
         if !out_eof {
-            match output.read(&mut buffer) {
+            match output.read(&mut data) {
                 Ok(0) => out_eof = true,
                 Ok(n) => {
-                    consume(&buffer[..n])?;
+                    consume(&data[..n])?;
                     progressed = true;
                 }
                 Err(error) if error.kind() == ErrorKind::WouldBlock => {}
@@ -326,7 +355,17 @@ fn observe(
             return Ok(Completion { status, diagnostic });
         }
         if !progressed {
-            std::thread::sleep(Duration::from_millis(5));
+            if out_eof && err_eof {
+                std::thread::sleep(OBSERVE_INTERVAL);
+            } else {
+                // Sleeping here would limit the tool to one socket buffer of
+                // output for each interval.
+                let open = [
+                    (!out_eof).then(|| output.as_raw_fd()),
+                    (!err_eof).then(|| err.as_raw_fd()),
+                ];
+                wait_readable(&open.into_iter().flatten().collect::<Vec<_>>())?;
+            }
         }
     }
 }

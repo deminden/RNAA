@@ -196,6 +196,8 @@ impl Default for ResolverConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct DownloadConfig {
     pub concurrency: usize,
+    /// Connections for one large file.
+    pub parts: usize,
     pub retries: u32,
     pub backoff_seconds: Vec<u64>,
     pub prefer: DownloadPreference,
@@ -209,6 +211,7 @@ impl Default for DownloadConfig {
         const TIMEOUT_SECONDS: u64 = 30;
         Self {
             concurrency: 2,
+            parts: 8,
             retries: 6,
             backoff_seconds: vec![1, 2, 4, 8, 16, 32],
             prefer: DownloadPreference::Fastq,
@@ -221,6 +224,9 @@ impl Default for DownloadConfig {
 
 impl DownloadConfig {
     pub fn validate(&self) -> anyhow::Result<()> {
+        if !(1..=64).contains(&self.parts) {
+            anyhow::bail!("download.parts must be between 1 and 64");
+        }
         if self.concurrency == 0
             || self.connect_timeout_seconds == 0
             || self.read_timeout_seconds == 0
@@ -244,6 +250,8 @@ pub struct RefsConfig {
     pub ensembl: String,
     pub custom_gtf: String,
     pub custom_cdna: String,
+    /// Include patches and alternate haplotypes in a preset reference.
+    pub include_alt: bool,
     pub index_k: usize,
     /// Zero uses the reference build's admitted CPU budget.
     pub index_threads: usize,
@@ -320,6 +328,7 @@ impl Default for RefsConfig {
             ensembl: "latest".into(),
             custom_gtf: String::new(),
             custom_cdna: String::new(),
+            include_alt: false,
         }
     }
 }
@@ -387,7 +396,7 @@ impl Default for QuantConfig {
             preprocess_threads: 3,
             qc_gate: PreprocessQcGate::default(),
             preprocess_strict: true,
-            preprocess_max_input_mb: 1024,
+            preprocess_max_input_mb: 0,
             cleanup: CleanupMode::None,
             trash_days: 7,
             cleanup_on: CleanupWhen::Success,

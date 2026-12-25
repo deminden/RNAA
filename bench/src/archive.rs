@@ -31,6 +31,9 @@ pub(super) enum Probe {
         layout: Layout,
         #[arg(long)]
         seed_history: Option<NonZeroUsize>,
+        /// Fetch the reference sequences of an aligned archive.
+        #[arg(long)]
+        remote_references: bool,
     },
     /// Verify the selected extraction and report its read files.
     Observe { project: PathBuf },
@@ -52,7 +55,15 @@ impl Probe {
                 project,
                 layout,
                 seed_history,
-            } => extract(&xsra, &archive, &project, layout, seed_history),
+                remote_references,
+            } => extract(
+                &xsra,
+                &archive,
+                &project,
+                layout,
+                seed_history,
+                remote_references,
+            ),
             Self::Observe { project } => owned::observe_source(&ProjectPaths::new(&project)),
         }
     }
@@ -64,6 +75,7 @@ fn extract(
     project: &Path,
     layout: Layout,
     history: Option<NonZeroUsize>,
+    allow_remote_references: bool,
 ) -> Result<()> {
     fs::create_dir_all(project)?;
     let root = project.canonicalize()?;
@@ -102,8 +114,10 @@ fn extract(
     );
     let options = XsraOptions {
         executable: xsra.canonicalize()?,
-        max_output_bytes: 1024 * 1024 * 1024,
-        ..XsraOptions::from_config(&rnaa_storage::ExtractionConfig::default())?
+        ..XsraOptions::from_config(&rnaa_storage::ExtractionConfig {
+            allow_remote_references,
+            ..Default::default()
+        })?
     };
     owned::qualify(&paths, run, &archive, &options, history)
 }

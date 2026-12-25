@@ -99,7 +99,7 @@ impl Decoder {
         let role = (self.records % width) as usize;
         if rid != expected || rid > self.total {
             return Err(Condition::InvalidInput.with_message(format_args!(
-                "xsra output has missing, duplicate, reordered or extra biological spots; expected {expected}, got {rid}"
+                "spots do not have the declared {} biological read(s) each, or are out of order: expected spot {expected}, got {rid}", width
             )));
         }
         if self.segments[role].is_some_and(|s| s != sid) {

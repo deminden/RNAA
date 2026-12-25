@@ -1,0 +1,291 @@
+//! Extracted FASTQ files, written and hashed in blocks away from the parser.
+use super::*;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+        mpsc::{Receiver, SyncSender, TryRecvError, channel, sync_channel},
+    },
+    thread::JoinHandle,
+};
+
+/// Bytes handed to a file writer at once.
+const BLOCK: usize = 1024 * 1024;
+/// Full blocks that can wait for each writer.
+const QUEUE: usize = 2;
+/// Buffers of both mates: one filling, the queue, and one being written.
+pub(super) const BUFFER_BYTES: u64 = 2 * (QUEUE as u64 + 2) * BLOCK as u64;
+/// Future writes promised beyond the bytes already handed to the writers.
+pub(super) const WINDOW: u64 = 64 * 1024 * 1024;
+
+/// One file with a thread that hashes and writes its blocks in order.
+struct OutputFile {
+    path: PathBuf,
+    kind: ArtifactKind,
+    filling: Vec<u8>,
+    blocks: Option<SyncSender<Vec<u8>>>,
+    empty: Receiver<Vec<u8>>,
+    writer: Option<JoinHandle<std::io::Result<HashingWriter<File>>>>,
+}
+
+impl OutputFile {
+    fn create(path: PathBuf, kind: ArtifactKind, written: Arc<AtomicU64>) -> Result<Self> {
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        let (blocks, received) = sync_channel::<Vec<u8>>(QUEUE);
+        let (recycle, empty) = channel();
+        let writer = std::thread::Builder::new()
+            .name("rnaa-extract-write".into())
+            .spawn(move || {
+                let mut output = HashingWriter::new(file);
+                for mut block in received {
+                    output.write_all(&block)?;
+                    written.fetch_add(block.len() as u64, Ordering::Release);
+                    block.clear();
+                    let _ = recycle.send(block);
+                }
+                Ok(output)
+            })?;
+        Ok(Self {
+            path,
+            kind,
+            filling: Vec::with_capacity(BLOCK),
+            blocks: Some(blocks),
+            empty,
+            writer: Some(writer),
+        })
+    }
+
+    fn send(&mut self) -> Result<()> {
+        if self.filling.is_empty() {
+            return Ok(());
+        }
+        let next = match self.empty.try_recv() {
+            Ok(block) => block,
+            Err(TryRecvError::Empty | TryRecvError::Disconnected) => Vec::with_capacity(BLOCK),
+        };
+        let block = std::mem::replace(&mut self.filling, next);
+        let sender = self.blocks.as_ref().context("output file is closed")?;
+        if sender.send(block).is_err() {
+            // The writer stops only after a failed write, which it returns.
+            self.close()?;
+            anyhow::bail!("extraction writer stopped before its input ended");
+        }
+        Ok(())
+    }
+
+    fn close(&mut self) -> Result<HashingWriter<File>> {
+        self.blocks = None;
+        self.writer
+            .take()
+            .context("output file is already closed")?
+            .join()
+            .map_err(|_| anyhow::anyhow!("extraction writer panicked"))?
+            .with_context(|| format!("failed to write {}", self.path.display()))
+    }
+
+    fn finish(mut self, fence: &Fence<'_>) -> Result<ManifestArtifact> {
+        use rnaa_runtime::file_identity::same_observation;
+
+        fence.poll()?;
+        let (file, digest) = self.close()?.finish();
+        file.sync_all()?;
+        let written = file.metadata()?;
+        let named = self.path.symlink_metadata().map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                tag(error.into(), Condition::InputChanged)
+            } else {
+                error.into()
+            }
+        })?;
+        if written.len() != digest.bytes || !same_observation(&written, &named) {
+            return Err(Condition::InputChanged.with_message(format_args!(
+                "extracted FASTQ changed before publication: {}",
+                self.path.display()
+            )));
+        }
+        Ok(ManifestArtifact::from_digest(
+            self.kind.as_str(),
+            &self.path,
+            digest,
+        ))
+    }
+}
+
+impl Drop for OutputFile {
+    fn drop(&mut self) {
+        self.blocks = None;
+        if let Some(writer) = self.writer.take() {
+            let _ = writer.join();
+        }
+    }
+}
+
+pub(super) struct Output {
+    files: Vec<OutputFile>,
+    pub claim: ResourceReservation,
+    limits: OutputLimits,
+    /// Bytes handed to the writers, and bytes the writers have written.
+    sent: u64,
+    written: Arc<AtomicU64>,
+    accepted: u64,
+    /// The output position up to which disk space is promised.
+    promised: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct OutputLimits {
+    /// Configured maximum; `None` leaves the size to the disk reservation.
+    pub maximum: Option<u64>,
+    /// Size derived from the archive's description.
+    pub expected: Option<u64>,
+}
+
+impl OutputLimits {
+    /// Disk promise at an output position, given what is already written.
+    fn promise(self, sent: u64) -> u64 {
+        let window = sent.saturating_add(WINDOW);
+        self.expected
+            .unwrap_or(0)
+            .max(window)
+            .min(self.maximum.unwrap_or(u64::MAX))
+    }
+
+    pub fn initial(self) -> u64 {
+        self.promise(0)
+    }
+}
+
+impl Output {
+    pub fn open(
+        run: &RunRecord,
+        directory: &Path,
+        claim: ResourceReservation,
+        limits: OutputLimits,
+        fence: &Fence<'_>,
+    ) -> Result<Self> {
+        fence.poll()?;
+        fs::create_dir_all(
+            directory
+                .parent()
+                .context("extraction output has no parent")?,
+        )?;
+        if let Err(error) = fs::create_dir(directory) {
+            let exists = error.kind() == std::io::ErrorKind::AlreadyExists;
+            let error = anyhow::Error::new(error).context(format!(
+                "failed to create extraction directory {}",
+                directory.display()
+            ));
+            return Err(if exists {
+                tag(error, Condition::InputChanged)
+            } else {
+                error
+            });
+        }
+        let roles = if run.library_layout == LibraryLayout::Paired {
+            &[
+                (ArtifactKind::FastqR1, "_R1"),
+                (ArtifactKind::FastqR2, "_R2"),
+            ][..]
+        } else {
+            &[(ArtifactKind::FastqSingle, "")][..]
+        };
+        let written = Arc::new(AtomicU64::new(0));
+        let files = roles
+            .iter()
+            .map(|&(kind, suffix)| {
+                let path = directory.join(format!("{}{suffix}.fastq", run.run_accession));
+                OutputFile::create(path, kind, Arc::clone(&written))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Self {
+            files,
+            claim,
+            limits,
+            sent: 0,
+            written,
+            accepted: 0,
+            promised: limits.initial(),
+        })
+    }
+
+    fn resize(&mut self, future: u64) -> Result<()> {
+        let mut proposal = self.claim.snapshot().requested.clone();
+        proposal.disks[0].bytes = future
+            .checked_add(META)
+            .context("extractor output promise overflows")?;
+        if let Some(wait) = self.claim.try_resize(proposal)? {
+            return Err(Condition::ResourceRefused.with_message(format_args!(
+                "xsra output cannot reserve its next write window: {} requested {}, available {}; safely free capacity and retry",
+                wait.resource,
+                wait.requested,
+                wait.available
+            )));
+        }
+        Ok(())
+    }
+
+    pub fn write(&mut self, role: usize, bytes: &[u8]) -> Result<()> {
+        self.accepted += bytes.len() as u64;
+        if self
+            .limits
+            .maximum
+            .is_some_and(|maximum| self.accepted > maximum)
+        {
+            return Err(Condition::ResourceRefused.with_message(
+                "extracted FASTQ output exceeds extract.max_output_bytes; raise it, or set it to 0 for no fixed limit",
+            ));
+        }
+        let mut bytes = bytes;
+        while !bytes.is_empty() {
+            let file = &mut self.files[role];
+            let count = bytes.len().min(BLOCK - file.filling.len());
+            file.filling.extend_from_slice(&bytes[..count]);
+            bytes = &bytes[count..];
+            if file.filling.len() == BLOCK {
+                self.send(role)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn send(&mut self, role: usize) -> Result<()> {
+        let end = self.sent + self.files[role].filling.len() as u64;
+        // Refresh the promise before it is exceeded, and once per window so
+        // that written bytes are not also counted as future ones for long.
+        if end > self.promised || end / WINDOW > self.sent / WINDOW {
+            // Bytes count as future writes until their write has returned.
+            let written = self.written.load(Ordering::Acquire);
+            let promised = self.limits.promise(end).max(end);
+            self.resize(promised - written)?;
+            self.promised = promised;
+        }
+        self.sent = end;
+        self.files[role].send()
+    }
+
+    /// Close the files and return their witnesses and total size.
+    pub fn finish(mut self, fence: &Fence<'_>) -> Result<FinishedOutput> {
+        for role in 0..self.files.len() {
+            self.send(role)?;
+        }
+        let mut artifacts = Vec::with_capacity(self.files.len() + 1);
+        for file in std::mem::take(&mut self.files) {
+            artifacts.push(file.finish(fence)?);
+        }
+        self.resize(0)?;
+        Ok(FinishedOutput {
+            artifacts,
+            bytes: self.accepted,
+            claim: self.claim,
+        })
+    }
+}
+
+pub(super) struct FinishedOutput {
+    pub artifacts: Vec<ManifestArtifact>,
+    pub bytes: u64,
+    pub claim: ResourceReservation,
+}

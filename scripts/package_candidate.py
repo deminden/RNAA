@@ -105,6 +105,7 @@ VALIDATION_GUIDES = {
     "validation/dependencies/2026-12-23-0.6.1.json",
     "validation/dependencies/2026-12-23-0.6.2.json",
     "validation/dependencies/2026-12-24-0.6.3.json",
+    "validation/dependencies/2026-12-25-0.7.0.json",
     "validation/shared-storage-durability/README.md",
     "validation/shared-storage-durability/run.py",
     "validation/shared-storage-durability/collection_boundary.c",
@@ -208,7 +209,22 @@ def verify_frozen_source(root, sources):
             raise ValueError(f"Frozen source changed during candidate build: {name}")
 
 
-def build_from_snapshot(root, sources, host, target_dir):
+def glibc_version(text):
+    if not re.fullmatch(r"2\.[0-9]{1,2}", text):
+        raise argparse.ArgumentTypeError("glibc version must look like 2.28")
+    return text
+
+
+def build_command(host, glibc):
+    """Link against an older glibc with zig, so older systems can run the result."""
+    if glibc is None:
+        return ["cargo", "build"], host
+    if not host.endswith("-linux-gnu"):
+        raise ValueError("--glibc applies only to Linux GNU targets")
+    return ["cargo", "zigbuild"], f"{host}.{glibc}"
+
+
+def build_from_snapshot(root, sources, host, target_dir, glibc=None):
     env = os.environ.copy()
     flags = env.get("CARGO_ENCODED_RUSTFLAGS", "").split("\x1f") if env.get("CARGO_ENCODED_RUSTFLAGS") else []
     for source, replacement in [(str(Path.home()), "/rnaa-build-user"),
@@ -216,8 +232,9 @@ def build_from_snapshot(root, sources, host, target_dir):
                                 (str(root), "/rnaa-build-source")]:
         flags.append(f"--remap-path-prefix={source}={replacement}")
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
-    subprocess.run(["cargo", "build", "--release", "--all-features", "--locked", "-p", "rnaa",
-                    "--target", host, "--target-dir", str(target_dir)], cwd=root, check=True, env=env)
+    build, target = build_command(host, glibc)
+    subprocess.run([*build, "--release", "--all-features", "--locked", "-p", "rnaa",
+                    "--target", target, "--target-dir", str(target_dir)], cwd=root, check=True, env=env)
     verify_frozen_source(root, sources)
     return target_dir / host / "release" / ("rnaa.exe" if os.name == "nt" else "rnaa")
 
@@ -228,6 +245,8 @@ def main():
     parser.add_argument("--build-target-dir", type=Path, default=ROOT / "target/candidate-build",
                         help="Compiler cache for the build from frozen source")
     parser.add_argument("--allow-dirty", action="store_true")
+    parser.add_argument("--glibc", type=glibc_version,
+                        help="Oldest glibc the Linux executable must run with; needs cargo-zigbuild")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,79}", args.label):
         raise ValueError("Label must contain at most 80 letters, digits, dots or hyphens")
@@ -245,7 +264,8 @@ def main():
         materialize_source(frozen, sources)
         components, notices = inventory(host, frozen)
         binary = build_from_snapshot(frozen, sources, host,
-                                     args.build_target_dir.resolve() / f"snapshot-{source_key}")
+                                     args.build_target_dir.resolve() / f"snapshot-{source_key}",
+                                     args.glibc)
         version = command(str(binary), "--version").strip()
         if version != f"rnaa {expected}":
             raise ValueError(f"Executable version {version!r} does not match workspace {expected}")
@@ -253,6 +273,10 @@ def main():
         if PRIVATE_PATH.search(binary_data):
             raise ValueError("Built executable contains a machine-specific home or temporary path")
         runtime = runtime_requirements(binary)
+        if args.glibc:
+            needed = tuple(map(int, runtime["minimum_glibc"].split(".")))
+            if needed > tuple(map(int, args.glibc.split("."))):
+                raise ValueError(f'Executable needs glibc {runtime["minimum_glibc"]}, newer than {args.glibc}')
     source_hashes = {name: sha(value[0]) for name, value in sources.items()}
     report = {"schema_version": 1, "prepared_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "label": args.label, "executable_version": version, "target": host,
@@ -260,7 +284,7 @@ def main():
               "source_sha256": source_hashes, "binary_sha256": sha(binary_data),
               "source_snapshot_sha256": source_key,
               "omitted_historical_validation_files": omitted,
-              "binary_build": "cargo build --release --all-features --locked from frozen source",
+              "binary_build": f'{" ".join(build_command(host, args.glibc)[0])} --release --all-features --locked from frozen source',
               "lockfile_sha256": sha(sources["Cargo.lock"][0]),
               "rustc": command("rustc", "--version").strip(),
               "runtime_requirements": runtime,

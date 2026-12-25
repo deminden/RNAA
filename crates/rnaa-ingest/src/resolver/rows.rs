@@ -184,7 +184,11 @@ fn expand_remote_files(
         .collect()
 }
 
-fn remote_file_kind(basename: &str, layout: LibraryLayout, submitted: bool) -> RemoteFileKind {
+pub(super) fn remote_file_kind(
+    basename: &str,
+    layout: LibraryLayout,
+    submitted: bool,
+) -> RemoteFileKind {
     if submitted && basename.ends_with(".sra") {
         RemoteFileKind::Sra
     } else if layout == LibraryLayout::Paired {

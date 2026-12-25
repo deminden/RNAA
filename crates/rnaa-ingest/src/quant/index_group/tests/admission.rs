@@ -280,7 +280,7 @@ fn admitted_paired_mapping_matches_the_present_engine_and_releases_run_memory() 
     let manifest: serde_json::Value = serde_json::from_slice(&fs::read(resident.manifest_path)?)?;
     assert_eq!(
         manifest["parameters"]["resource_execution"]["estimate"]["model"],
-        "kallistors-streaming-mapping-em-v3"
+        "kallistors-streaming-mapping-em-v4"
     );
     assert_eq!(group.stats().successful_loads, 1);
     assert_eq!(

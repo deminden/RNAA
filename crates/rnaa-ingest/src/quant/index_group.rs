@@ -146,7 +146,7 @@ impl QuantIndexGroup {
         // The packed loaders build the read-mapping k-mer filter once and keep
         // it with the index. The other loaders leave each run to build its own.
         let (path, threads) = (self.index_path(), threads.max(1));
-        let index = if self.positional {
+        let mut index = if self.positional {
             kallistors::pseudoalign::build_bifrost_index_positional_packed_threaded(
                 path, threads, false,
             )
@@ -154,6 +154,7 @@ impl QuantIndexGroup {
             kallistors::pseudoalign::build_bifrost_index_quant_packed_threaded(path, threads)
         }
         .map_err(|error| anyhow::anyhow!("failed to load kallistors index: {error}"))?;
+        index.prepare_read_mapping(Default::default(), threads);
         // Loading a file does not establish that it is still the frozen input.
         self.verify(fence)?;
         Ok(index)

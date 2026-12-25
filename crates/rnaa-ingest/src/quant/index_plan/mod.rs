@@ -142,7 +142,9 @@ impl QuantIndexPlan {
         let requested = self.load_memory_bytes(threads)?;
         if requested > capacity {
             return Err(rnaa_storage::resources::ResourceAdmissionError::new(anyhow::anyhow!(
-                "quant index loading estimate ({requested} bytes) exceeds declared memory capacity ({capacity} bytes); reduce loader threads or increase resources.memory_mb"
+                "loading the reference index needs about {} MB, above the {} MB in resources.memory_mb",
+                requested.div_ceil(1024 * 1024),
+                capacity / (1024 * 1024)
             )).into());
         }
         Ok(())
@@ -444,9 +446,12 @@ impl QuantIndexPlan {
         let nodes = u128::from(self.nodes);
         let positions = u128::from(self.graph_bitmap_values) + u128::from(self.special_minimizers);
         let position_data = u128::from(self.orientation_bitmap_values) * 4;
+        // The packed loader keeps position sets in shared pages with small
+        // directory entries. For GENCODE v50 (48.7 million sets in 3.1 million
+        // blocks) they added 0.36 GB to the counting index. This allows 1.9 GB.
         let positional_metadata = if self.positional {
-            u128::from(self.orientation_bitmap_bytes) * 8
-                + u128::from(self.orientation_bitmap_count) * 256
+            u128::from(self.orientation_bitmap_bytes)
+                + u128::from(self.orientation_bitmap_count) * 16
                 + u128::from(self.ec_blocks) * 128
                 + u128::from(self.ec_values_upper) * 8
         } else {

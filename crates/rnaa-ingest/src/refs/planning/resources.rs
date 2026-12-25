@@ -92,13 +92,25 @@ impl Plan {
         // plus bounded worker scratch. Charge 18 bytes per position, with
         // separate allowances for the compacted graph and loaded transcripts.
         // Calibrated on synthetic and human references in review/reports/WP6.md.
-        let native = 64 * u128::from(MIB)
+        let text = u128::from(fasta.decoded_bytes);
+        let small = 64 * u128::from(MIB)
             + u * 32
             + p * 18
-            + u128::from(fasta.decoded_bytes) * 8
+            + text * 8
             + t * 1024
             + names * 8
             + (threads as u128) * (16 * u128::from(MIB) + p / 2);
+        // Several workers remove repeated k-mers before the common sort, so
+        // large references need far less than that. One worker keeps them all.
+        let collected = if threads == 1 { 8 } else { 3 };
+        let large = 3 * 1024 * u128::from(MIB)
+            + u * 16
+            + p * collected
+            + text * 2
+            + t * 1024
+            + names * 8
+            + (threads as u128) * 16 * u128::from(MIB);
+        let native = small.min(large);
         let annotation = 64 * u128::from(MIB)
             + rows * 512
             + strings * 8
@@ -106,7 +118,7 @@ impl Plan {
             + names * 8
             + gtf_plan.max_line as u128 * 16;
         Ok(Self {
-            model: "kallistors-reference-build-v2",
+            model: "kallistors-reference-build-v3",
             memory_bytes: u64::try_from(
                 native.max(annotation).max(u128::from(scan_memory)) + metadata * 4,
             )?,
@@ -121,6 +133,11 @@ impl Plan {
             index_bytes: u64::try_from(
                 64 * u128::from(MIB) + u * 48 + p * 4 + t * 256 + names * 8,
             )?,
+            // Disk to keep free for it. GENCODE v50 needs 6.6 bytes per unique
+            // k-mer and the least favourable measured reference 13.
+            index_reserved_bytes: u64::try_from(
+                64 * u128::from(MIB) + u * 20 + p + t * 256 + names * 8,
+            )?,
             table_bytes: u64::try_from(65536 + strings * 4 + rows * 128)?,
             metadata_bytes: u64::try_from(metadata)?,
             threads,
@@ -130,7 +147,7 @@ impl Plan {
     }
     pub fn request(&self, generations: &Path, catalog: &Path) -> Result<ResourceRequest> {
         let future = self
-            .index_bytes
+            .index_reserved_bytes
             .checked_add(self.table_bytes)
             .and_then(|n| n.checked_add(self.metadata_bytes))
             .context("reference disk promises overflow")?;

@@ -31,18 +31,53 @@ The optional `[extract]` settings default to:
 ```toml
 [extract]
 executable = "xsra"
-max_output_bytes = 68719476736
-child_memory_bytes = 536870912
+max_output_bytes = 0
+child_memory_bytes = 1073741824
+allow_remote_references = false
 max_line_bytes = 1048576
 timeout_seconds = 86400
 ```
 
 The executable can be an explicit path or a name resolved from absolute PATH
-entries. Settings must be positive and fit checked memory/deadline arithmetic.
+entries. Other limits must be positive and fit checked memory/deadline arithmetic.
+`max_output_bytes = 0` derives the output size from the archive. RNAA then requires
+that much free disk space before it starts decoding. Projects made before 0.7.0
+have a 64 GiB limit in their `rnaa.toml`, which stops runs above about 145 million
+read pairs. Set it to 0 there.
 Fresh decoding requires a local worker budget and shared capacity of at least
 three nominal CPUs; a verified cache selection can use one. `doctor --json`
 reports tool availability without executing it, installing it or opening a
 resource pool. A missing optional tool does not make a FASTQ-only project invalid.
+
+## Aligned archives
+
+Some archives store reads as alignments and leave the sequence to a reference at
+NCBI. Offline decoding stops with an error that names the setting. With
+`allow_remote_references = true`, xsra fetches the reference sequences while it
+decodes, and RNAA allows it at least 4 GiB of memory. SRR10215494 (68 million pairs)
+decoded completely with 2.1 GB, and its bases match ENA's count. This is part of the
+extraction's identity. RNAA does not record or verify the fetched references.
+Downloading FASTQ from ENA avoids the question.
+
+## Layout conflicts
+
+RNAA compares the declared layout with the archive before decoding. A run that is
+declared `PAIRED` but has one biological read per spot is refused, because the bases
+can be one read or two joined mates. To correct the layout, add a metadata table and
+resolve again:
+
+```text
+run_accession	library_layout
+SRR12513944	SINGLE
+```
+
+```bash
+rnaa add --metadata layouts.tsv
+rnaa resolve
+```
+
+The file roles follow the corrected layout, so a single FASTQ from ENA becomes
+usable for such a run too.
 
 ## Archive discovery
 
@@ -81,12 +116,13 @@ caller can supply a `GuardianLaunch`. The extraction job passes its writer
 lock and generation-store pin to the guardian and native tool. The inherited
 locks protect the run and its files after parent death.
 
-The executable and archive are copied through verified readers into temporary
-private files before execution. VDB settings disable remote/site/user repositories;
+The executable is copied through a verified reader into a temporary private file.
+The archive is verified and read in place through a private name, and must have the
+same file identity after decoding. VDB settings disable remote/site/user repositories;
 the command receives an existing local archive, not an accession. This is tool
 configuration, not an operating-system network isolation boundary. Frozen input and
 executable digests are recorded, and their original sources are checked again before
-success. Temporary archive/tool/settings copies are removed on normal completion.
+success. Temporary tool and settings copies are removed on normal completion.
 
 Extraction uses one xsra worker, uncompressed FASTQ on a supervised stdout pipe,
 `--skip-technical`, `--min-read-len 0`, and no sampling or spot limit. Every spot
@@ -181,17 +217,16 @@ normal CLI scheduling and is not evidence of whole-command SRA recovery.
 
 ## Execution and capacity
 
-Defaults are a 24-hour whole-adapter deadline, 1 MiB line limit, 64 GiB output cap
-and a 512 MiB child-memory allowance. Execution keeps one peak CPU and
+Defaults are a 24-hour whole-adapter deadline, 1 MiB line limit, no fixed output cap
+and a 1 GiB child-memory allowance. Execution keeps one peak CPU and
 memory claim across freezing, probing, and streaming, and resizes its disk
 promises. Probing and streaming use three nominal CPUs (extractor, guardian and
 parent), child memory plus a separate 32 MiB guardian allowance. Probing adds
 1 MiB for control parsing; streaming adds `16 × line_limit + 16 MiB` for parent
-parsing and a 16 MiB output
-window plus 4 MiB of metadata writes. The output cap is not reserved up front.
-Promised bytes shrink only after visible writes; growth must be admitted before
-writing the next window. A refused growth stops the child and leaves no success
-manifest. The frozen archive/executable copies have their own exact disk promise.
+parsing and 8 MiB for output blocks. Disk space for the expected output is reserved
+before decoding, and at least a 64 MiB window when the archive does not describe its
+reads. Promised bytes shrink only after visible writes. A refused growth stops the
+child and leaves no success manifest.
 
 Linux/macOS supervision uses a fresh guardian in a private session/process group.
 Native data has a separate bounded nonblocking socket; control requests are capped

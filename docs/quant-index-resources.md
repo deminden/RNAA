@@ -7,7 +7,7 @@ they can drive a loop. Index bytes and graph/node/MPHF section sizes are checked
 with overflow-safe arithmetic. No decoded graph, transcript-name table or expanded
 bitmap is allocated by this inspector.
 
-The plan covers the current kallistors 0.7.1 packed counting loader and its kallisto v13
+The plan covers the current kallistors 0.8.1 packed counting loader and its kallisto v13
 layout, with k/g up to 32. It records graph header words without adding version
 restrictions for words the counting loader ignores. It handles native and portable
 Roaring arrays, bitsets and runs, Bifrost inline/tiny/pointer tags, special minimizer
@@ -64,9 +64,10 @@ temporary files. Shared-blob copying and generation publication remain outside t
 guard and still need admission.
 
 Working estimates include mapping/EC/count/EM state, caches, packed batches and
-staging/output promises. They bound class diversity conservatively using EC subset
-envelopes and observed fragments; shade names permit target unions. Such estimates
-can reject jobs with much lower actual observed diversity. Numerical constants
+staging/output promises. Class diversity is the smaller of two figures: a bound from
+EC subset envelopes and observed fragments, and an expectation from depth. When the
+bound does not fit the declared memory, mapping stops if the process itself reaches
+that limit. [Measurements](adr/0070-estimate-equivalence-classes-from-depth.md) Numerical constants
 require supported-host RSS qualification; estimates are not operating-system
 memory ceilings. Library calls without an execution context retain only the local
 loading-peak check and do not join shared run admission.

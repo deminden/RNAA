@@ -109,6 +109,7 @@ fn reference_subjects_own_independent_transfer_caches_and_cleanup_cannot_remove_
             input: ManifestArtifact::snapshot("REFERENCE_CDNA", &path)?,
             http: None,
             transfer: Some(path),
+            derived: None,
             execution: None,
         });
     }

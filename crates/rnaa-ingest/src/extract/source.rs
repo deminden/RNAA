@@ -124,7 +124,7 @@ impl ExtractionSource {
             fence.check_now()?;
             return Ok(None);
         };
-        let request = scientific_request(run, archive, &tool);
+        let request = scientific_request(run, archive, &tool, &options);
         let digest = &selected.head().request_sha256;
         if request.digest()? != *digest || db.scientific_request(digest)?.is_none() {
             return Ok(None);

@@ -378,3 +378,59 @@ fn parses_and_applies_where_predicates() {
     assert_eq!(selected.len(), 1);
     assert_eq!(selected[0].run_accession, "SRR7750980");
 }
+
+#[test]
+fn a_metadata_table_can_correct_the_library_layout() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let table = root.path().join("layouts.tsv");
+    fs::write(
+        &table,
+        "run_accession\tlibrary_layout\tcondition\nRUN1\tsingle\tA\n",
+    )?;
+    let record = MetadataOverrideRecord {
+        id: 1,
+        project_id: "project-1".into(),
+        source_path: table.display().to_string(),
+        stored_path: table.display().to_string(),
+        merge_strategy: MetadataMergeStrategy::PreferLocal,
+        added_at: "now".into(),
+    };
+    let overrides = load_override_tables(&[record], &Fence::never())?;
+    // ENA lists one FASTQ for a run that it declares as paired.
+    let mut runs = EnaResolver::parse_report_rows(
+        r#"[{"run_accession":"RUN1","study_accession":"SRP1","library_layout":"PAIRED",
+             "fastq_ftp":"example.test/RUN1.fastq.gz"},
+            {"run_accession":"RUN2","study_accession":"SRP1","library_layout":"PAIRED",
+             "fastq_ftp":"example.test/RUN2_1.fastq.gz;example.test/RUN2_2.fastq.gz"}]"#,
+        "project-1",
+    )?;
+    use rnaa_storage::config::DownloadPreference;
+    assert!(!crate::download::fastq_recovery_available(
+        &runs[0],
+        DownloadPreference::Fastq
+    ));
+    for run in &mut runs {
+        apply_overrides(run, &overrides, &Fence::never())?;
+    }
+    assert_eq!(runs[0].library_layout, LibraryLayout::Single);
+    assert!(crate::download::fastq_recovery_available(
+        &runs[0],
+        DownloadPreference::Fastq
+    ));
+    assert_eq!(runs[0].metadata.get("condition").unwrap(), "A");
+    assert!(!runs[0].metadata.contains_key("library_layout"));
+    assert_eq!(runs[1].library_layout, LibraryLayout::Paired);
+
+    fs::write(&table, "run_accession\tlibrary_layout\nRUN1\tmixed\n")?;
+    let record = MetadataOverrideRecord {
+        id: 1,
+        project_id: "project-1".into(),
+        source_path: table.display().to_string(),
+        stored_path: table.display().to_string(),
+        merge_strategy: MetadataMergeStrategy::PreferLocal,
+        added_at: "now".into(),
+    };
+    let invalid = load_override_tables(&[record], &Fence::never())?;
+    assert!(apply_overrides(&mut runs[0], &invalid, &Fence::never()).is_err());
+    Ok(())
+}

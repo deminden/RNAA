@@ -1,5 +1,15 @@
 # RNAA roadmap
 
+## RNAA 0.7.0
+
+- Process large public cohorts on a cluster without workarounds: several
+  connections per file, faster archive extraction, realistic memory estimates
+  and no fixed size limits.
+- Quantify with the faster engine of kallistors 0.8.
+  [New engine](docs/adr/0073-use-the-reusing-quantification-engine.md)
+- Keep only annotated transcripts in the GENCODE presets.
+  [Preset references](docs/adr/0071-preset-references-follow-their-annotation.md)
+
 ## RNAA 0.6.3
 
 - Warn when statistics can be wrong and say what to do.
@@ -43,6 +53,10 @@
 
 ## Follow-up
 
+- Record and verify the reference sequences that aligned SRA archives need, so
+  they decode offline. `extract.allow_remote_references` only lets xsra fetch
+  them.
+- Report the reads of each gene that belong to it alone, split by orientation.
 - Physical power-loss qualification is deferred. The ext4 replay exercised
   all 14 copy and collection handoffs. [Block replay](review/reports/WP6.md#replay-shared-storage-after-losing-unflushed-block-writes)
   · [Power-loss fixture](validation/shared-storage-durability/README.md)

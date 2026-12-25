@@ -12,6 +12,10 @@ use rnaa_storage::{
 };
 use std::path::Path;
 const MIB: u128 = 1024 * 1024;
+/// Whole mebibytes, the unit of `resources.memory_mb`, rounded up.
+fn megabytes(bytes: u128) -> u128 {
+    bytes.div_ceil(MIB)
+}
 const RESTORED_CACHE_BYTES: u128 = 8 * MIB;
 pub(super) const MAX_PACKED_SEQUENCE_BYTES: u64 = u32::MAX as u64;
 
@@ -28,10 +32,38 @@ pub(super) struct QuantResources {
     pub fragments_upper: u64,
     pub ec_classes_upper: u64,
     pub ec_members_upper: u64,
+    /// Classes this depth is expected to reach at most, from measurements.
+    pub ec_classes_expected: u64,
+    /// Memory of the index and one run if every possible class occurred.
+    pub worst_case_bytes: u64,
+    /// The largest single part of the run's estimate.
+    pub largest_term: MemoryTerm,
     pub staging_bytes: u64,
     pub output_bytes: u64,
     pub threads: usize,
 }
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub(super) struct MemoryTerm {
+    pub name: &'static str,
+    pub bytes: u64,
+}
+
+/// Equivalence classes that a library of this size is expected to stay below.
+///
+/// New classes become rare with depth. Against all 670,670 GENCODE v50
+/// transcripts, four human libraries reached 0.10-0.19 million classes at
+/// 1 million pairs, 0.6-0.7 million at 16 million and 0.8 million at 36
+/// million. This is 2-3 times as many, and the margin grows with depth.
+fn expected_classes(fragments: u64) -> u64 {
+    fragments.min((400.0 * (fragments as f64).sqrt()) as u64)
+}
+
+/// Memory for that many classes. The same measurements used about 340 bytes
+/// for each class, with its 23 members on average, from counting through EM.
+fn expected_class_bytes(classes: u64, workers: u128, cardinality: u64) -> u128 {
+    u128::from(classes) * (512 + workers * 32 + 16 * u128::from(cardinality.min(32)))
+}
+
 fn subset_bound(targets: u64, card: u64, fragments: u64) -> u64 {
     let (mut choose, mut sum) = (1_u128, 0_u128);
     for k in 1..=targets.min(card) {
@@ -42,6 +74,15 @@ fn subset_bound(targets: u64, card: u64, fragments: u64) -> u64 {
         }
     }
     sum as u64
+}
+
+/// The engine's tables of reads and list pairs it has met, up to 224 MiB.
+const REPEATED_READS_BYTES: u128 = 224 * MIB;
+
+/// Whether a run is large enough for repeated reads to repay those tables.
+/// They save time only and do not change what is counted.
+pub(super) fn reuses_repeated_reads(inputs: &FastqInputs) -> bool {
+    inputs.encoded_bytes() >= 64 * 1024 * 1024
 }
 
 pub(super) fn paired_record_trace(paired: bool, threads: usize) -> bool {
@@ -333,10 +374,21 @@ impl QuantResources {
         let required = u128::from(self.index_resident_bytes) + u128::from(self.run_memory_bytes);
         if required > u128::from(capacity) {
             return Err(Condition::ResourceRefused.with_message(format_args!(
-                "quantification needs at least {required} admitted bytes for the index and reads, exceeding its {capacity}-byte memory capacity"
+                "quantification needs about {} MB, above the limit of {} MB (resources.memory_mb): {} MB for the index and {} MB for this run, of which {} MB for {}",
+                megabytes(required),
+                megabytes(capacity.into()),
+                megabytes(self.index_resident_bytes.into()),
+                megabytes(self.run_memory_bytes.into()),
+                megabytes(self.largest_term.bytes.into()),
+                self.largest_term.name,
             )));
         }
         Ok(())
+    }
+
+    /// Whether real memory must be watched because the bound does not fit.
+    pub(super) fn exceeds_in_worst_case(&self, capacity: u64) -> bool {
+        self.worst_case_bytes > capacity
     }
 
     pub(super) fn decoder_record_bytes(inputs: &FastqInputs, bounds: StreamingBounds) -> [u64; 2] {
@@ -386,7 +438,12 @@ impl QuantResources {
         // Each input contributes to at most one worker's key list. Pool keys and
         // merged ECs also coexist; EM keeps sparse edge/weight/transpose arrays.
         let worker_classes = (u128::from(classes) * workers).min(u128::from(bounds.max_fragments));
-        let ec = (worker_classes + u128::from(classes) * 3) * 256 + members * 160;
+        let every_class = (worker_classes + u128::from(classes) * 3) * 256 + members * 160;
+        // The bound multiplies possible classes by the largest one and reaches
+        // terabytes for deep human libraries, so reserve what depth implies.
+        // `streaming` checks real memory when the bound itself does not fit.
+        let ec_classes_expected = expected_classes(bounds.max_fragments).min(classes);
+        let ec = every_class.min(expected_class_bytes(ec_classes_expected, workers, card));
         // Small budgets restore the engine's default 8 MiB TLS table on scope
         // exit. Dedicated mapper-thread teardown is part of the guarded lifetime.
         let runtime_cache = u128::from(cache_bytes).max(workers * RESTORED_CACHE_BYTES);
@@ -400,21 +457,42 @@ impl QuantResources {
         let threads_bytes = (workers + u128::from(threads > 1) * (2 + u128::from(paired)))
             * u128::from(super::worker_stack_bytes())
             + workers * 6 * MIB;
-        let memory = runtime_cache
-            + threads_bytes
-            + crate::fastq::normalizer_memory(
+        let decoder =
+            crate::fastq::normalizer_memory(
                 paired,
                 Self::decoder_record_bytes(inputs, bounds),
                 bounds.max_mate_sequence_bytes,
-            )
-            + crate::fastq::parallel_gzip_memory(paired, threads, super::worker_stack_bytes())
-            + index.run_kmer_filter_bytes(threads)
-            + index.orientation_memory_bytes()
-            + packed
-            + ec
-            + targets * 1024
-            + scratch
-            + pairs;
+            ) + crate::fastq::parallel_gzip_memory(paired, threads, super::worker_stack_bytes());
+        let terms = [
+            ("match cache", runtime_cache + pairs),
+            (
+                "repeated reads",
+                if reuses_repeated_reads(inputs) {
+                    REPEATED_READS_BYTES
+                } else {
+                    0
+                },
+            ),
+            ("worker threads", threads_bytes + scratch),
+            ("FASTQ decoding", decoder),
+            ("reads being mapped", packed),
+            ("equivalence classes", ec),
+            (
+                "transcripts",
+                index.run_kmer_filter_bytes(threads)
+                    + index.orientation_memory_bytes()
+                    + targets * 1024,
+            ),
+        ];
+        let memory = terms.iter().map(|(_, bytes)| bytes).sum::<u128>();
+        let (name, bytes) = terms
+            .into_iter()
+            .max_by_key(|(_, bytes)| *bytes)
+            .expect("memory estimate has terms");
+        let largest_term = MemoryTerm {
+            name,
+            bytes: u64::try_from(bytes).context("quant run memory estimate overflows")?,
+        };
         // The canonical writer owns encoded numeric arrays, UTF-8 identifier
         // bytes and offsets alongside the engine result. Names need a separate
         // allowance: one long ID must not hide behind a per-target estimate.
@@ -433,7 +511,7 @@ impl QuantResources {
         let output =
             64 * MIB + u128::from(index.transcript_name_bytes) * 12 + targets * 4096 + inventory;
         Ok(Self {
-            model: "kallistors-streaming-mapping-em-v3",
+            model: "kallistors-streaming-mapping-em-v4",
             index_loading_bytes: u64::try_from(index_loading)
                 .context("quant cold index memory estimate overflows")?,
             index_loading_reservation_bytes: u64::try_from(loading_claim)
@@ -449,6 +527,10 @@ impl QuantResources {
             ec_classes_upper: classes,
             ec_members_upper: u64::try_from(members)
                 .context("quant EC member estimate overflows")?,
+            ec_classes_expected,
+            worst_case_bytes: u64::try_from(index_resident + memory - ec + every_class)
+                .unwrap_or(u64::MAX),
+            largest_term,
             staging_bytes: 0,
             output_bytes: u64::try_from(output).context("quant output estimate overflows")?,
             threads: threads.max(1),

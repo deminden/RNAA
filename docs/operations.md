@@ -6,11 +6,11 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.11.0, kallistors 0.7.1, mincorr 0.4.0,
-rsfgsea 0.4.0 and fasterp 0.4.0. Download release binaries for macOS
+The current source uses rsdeseq2 0.12.0, kallistors 0.8.1, mincorr 0.5.0,
+rsfgsea 0.5.0 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.1 open in 0.6.3 and need `rnaa quant` first; those from 0.6.2 keep
-their counts. Export older projects with their producing release, then
+0.5.0 to 0.6.3 open in 0.7.0 and need `rnaa quant` first, with the original
+FASTQ files available. Export older projects with their producing release, then
 create a fresh one.
 [Downloads](https://github.com/deminden/RNAA/releases) ·
 [Changelog](../CHANGELOG.md) · [Upgrade guide](releasing.md#upgrade-from-an-earlier-release) ·
@@ -23,7 +23,8 @@ create a fresh one.
 - sample include/exclude selectors and metadata include/exclude predicates
 - restart-safe download worker with verification and manifests
 - cached GENCODE preset references for human and mouse
-  default presets use matching `transcripts.fa.gz` plus `annotation.gtf.gz`
+  default presets use the transcripts of `transcripts.fa.gz` that the matching
+  `annotation.gtf.gz` contains; `refs.include_alt = true` adds patches and haplotypes
 - optional in-process `fasterp` preprocessing before quantification
 - FASTQ retention after successful quantification: `both`, `original`, `trimmed`, or `none`
 - threaded `fasterp` preprocessing with configurable per-run thread count
@@ -96,10 +97,10 @@ temporary staging; temporary disk space must accommodate their decoded contents.
 
 In `[quant]`, `fastq_max_line_mb` defaults to 1 MiB per decoded line and must be
 positive; `fastq_max_decoded_mb` defaults to 0 (no aggregate cap). Preprocessing's
-`preprocess_max_input_mb`, also available as `--preprocess-max-mb`, defaults to
-1024 MiB across **all decoded mates and lanes**, replacing the old per-file
-compressed-size check. Setting it to 0 disables that additional cap; the global
-decoded cap still applies. Exact preflight bounds normalized temporary writes.
+`preprocess_max_input_mb`, also available as `--preprocess-max-mb`, optionally
+limits **all decoded mates and lanes** of a run. The default 0 sets no such
+limit; the global decoded cap still applies. Projects made before 0.7.0 have
+1024 in their `rnaa.toml`, which is below most samples. Exact preflight bounds normalized temporary writes.
 These limits govern new work; healthy cached results remain reusable after a
 limit changes. See [FASTQ preparation](fastq-preparation.md) for details.
 
@@ -116,6 +117,11 @@ transform, pooling-scratch and publication capacity; remaining analysis and
 publication work is not fully admitted.
 These estimates do not establish a pipeline-wide memory or disk ceiling. See
 [resource reservations](resource-reservations.md).
+
+Files with 64 MB or more left to fetch use `download.parts` connections (8 by
+default, `--parts` on the command line). Raise it where single connections are
+slow and the network is not; each connection reserves 16 MiB of memory. See
+[parallel downloads](adr/0069-parallel-downloads-keep-one-writer.md).
 
 Download admission covers transfer buffers, remaining known-size writes or checked
 unknown-size write windows, FASTQ validation and the extra generation publication
@@ -672,7 +678,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.6.3. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.7.0. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -716,7 +722,7 @@ cargo test --workspace --all-features
 ```
 
 Direct dependency versions were checked against stable crates.io releases on 2026-12-24.
-See the [dependency audit](../validation/dependencies/2026-12-24-0.6.3.json).
+See the [dependency audit](../validation/dependencies/2026-12-25-0.7.0.json).
 Run it again with Python 3.11+:
 
 ```sh
@@ -732,7 +738,7 @@ constraints. Dependabot is configured to propose weekly Cargo updates.
 `mincorr` comes from its crates.io 0.4.0 release, published from the commit
 tagged `v0.4.0`. The workspace uses its MIT-licensed library with the standalone
 command-line feature disabled.
-[mincorr 0.4.0 source](https://github.com/deminden/min-rust-corr/commit/766f8d414e197d307f5039c500997ce39bd29e98)
+[mincorr 0.5.0 source](https://github.com/deminden/min-rust-corr/commit/4f29b73d18ee83e4c39c61eec4317eb969f15f2c)
 Engine versions are generated from Cargo.lock at build time. Scientific cache
 requests include its digest, so dependency changes conservatively require fresh
 quantification and analysis rather than reusing outputs from an older build.

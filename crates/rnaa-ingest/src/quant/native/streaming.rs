@@ -321,9 +321,15 @@ impl Admission<'_> {
         }
         let prefix = self.prefix_bounds(mate, seen, other);
         if self.estimate(prefix).is_none() {
-            return Err(Condition::ResourceRefused.with_message(
-                "observed FASTQ prefixes exceed the memory capacity for quantification",
-            ));
+            QuantResources::streaming_estimate(
+                &self.plan.index_plan,
+                &self.plan.inputs,
+                self.estimate.threads,
+                self.estimate.match_cache_bytes,
+                prefix,
+            )?
+            .check_resident_memory(self.capacity)
+            .with_context(|| format!("after {} fragments", prefix.max_fragments))?;
         }
         // Wait only after the peer has reached a refill boundary. Keep both
         // lanes open while another run's claim drains within the wait budget.
@@ -412,6 +418,47 @@ fn observe_mate(bounds: &mut StreamingBounds, mate: usize, seen: &FastqSummary) 
         seen.mate_packed_growth_bytes[mate].or_else(|| (seen.fragments == 0).then_some(0));
 }
 
+/// Stops mapping when the process itself reaches the declared memory. The
+/// estimate is what depth normally needs, not a bound, whenever this is used.
+struct MemoryWatch {
+    capacity: u64,
+    throttle: rnaa_runtime::ProbeThrottle,
+}
+
+impl MemoryWatch {
+    fn new(capacity: u64) -> Self {
+        Self {
+            capacity,
+            throttle: rnaa_runtime::ProbeThrottle::new(Duration::from_secs(1)),
+        }
+    }
+
+    fn check(&self, used: Option<u64>) -> Result<()> {
+        const MIB: u64 = 1024 * 1024;
+        match used {
+            Some(used) if used > self.capacity => {
+                Err(Condition::ResourceRefused.with_message(format_args!(
+                    "quantification reached its memory limit: this process uses {} MB of the {} MB in resources.memory_mb; raise the limit or run fewer samples at once (quant.workers)",
+                    used / MIB,
+                    self.capacity / MIB
+                )))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+impl rnaa_runtime::FenceProbe for MemoryWatch {
+    fn probe(&self, _force: bool) -> Result<()> {
+        self.throttle
+            .check(|| self.check(rnaa_storage::subprocess::current_process_rss()))
+    }
+
+    fn has_current_success(&self) -> bool {
+        self.throttle.has_current_success()
+    }
+}
+
 pub(super) fn map(
     mut index: RunLease,
     plan: &RunPlan,
@@ -430,6 +477,7 @@ pub(super) fn map(
         config.quant.strand == QuantStrand::Unstranded || plan.index_plan.positional;
     let release_scratch =
         prefix_admitted && !resources::paired_record_trace(plan.inputs.paired(), estimate.threads);
+    let watch_memory = estimate.exceeds_in_worst_case(resources.limits().memory_bytes);
     let admission = Mutex::new(Admission {
         plan,
         capacity: resources.limits().memory_bytes,
@@ -442,6 +490,10 @@ pub(super) fn map(
         reservation: &mut index.reservation,
         fence,
     });
+    let watch = MemoryWatch::new(resources.limits().memory_bytes);
+    let watch = Fence::for_probe(&watch);
+    let guarded = Fence::join(fence, &watch);
+    let fence = if watch_memory { &guarded } else { fence };
     let mapped = with_stream_admission(&admission, fence, |grow, release| {
         pseudoalign(
             &index.index,
@@ -481,6 +533,23 @@ mod tests {
     use rnaa_storage::resources::ResourceRequest;
 
     const MIB: u64 = 1024 * 1024;
+
+    #[test]
+    fn watched_mapping_stops_only_at_the_declared_memory() {
+        let watch = MemoryWatch::new(100 * MIB);
+        for used in [None, Some(0), Some(100 * MIB)] {
+            watch.check(used).unwrap();
+        }
+        let error = watch.check(Some(101 * MIB)).unwrap_err();
+        assert_eq!(
+            rnaa_storage::error::condition(&error),
+            Some(Condition::ResourceRefused)
+        );
+        assert!(
+            error.to_string().contains("101 MB of the 100 MB"),
+            "{error}"
+        );
+    }
 
     struct Fixture {
         root: tempfile::TempDir,

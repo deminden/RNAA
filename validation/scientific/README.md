@@ -129,6 +129,10 @@ tolerances, and the exported tables of the four cohorts match 0.6.0 exactly.
 RNAA 0.6.3 uses rsdeseq2 0.11.0. The reference tests pass at the same
 tolerances, and the exported tables of the four cohorts match 0.6.2 exactly.
 
+RNAA 0.7.0 uses rsdeseq2 0.12.0, rsfgsea 0.5.0 and mincorr 0.5.0. The reference
+tests pass at the same tolerances. The exported tables of the four cohorts and
+the correlations of 1,000 genes with four methods match exactly.
+
 RNAA fits with the scheduler's CPU budget. VST is the supported transform.
 Additional offset formulas and near-singular designs require separate
 qualification. [Module policies](../../docs/module-enrichment.md)

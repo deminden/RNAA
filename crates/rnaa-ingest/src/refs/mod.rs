@@ -5,6 +5,7 @@ mod lock;
 mod planning;
 mod reuse;
 mod source;
+mod transcripts;
 use crate::config_observation::ConfigObservation;
 use reuse::{current_reference, reuse_reference};
 #[cfg(test)]
@@ -50,7 +51,51 @@ fn observe_reference(
     Ok(observation)
 }
 
+/// The project's prepared reference, or a new one. A preset reference that is
+/// already prepared is used as it is, without asking its provider again.
 pub fn ensure_reference(
+    paths: &ProjectPaths,
+    parent: &Database,
+    config: &ProjectConfig,
+) -> Result<ReferenceBundle> {
+    config.refs.validate()?;
+    if let Some(bundle) = prepared_preset(paths, parent, config)? {
+        return Ok(bundle);
+    }
+    prepare_reference(paths, parent, config)
+}
+
+/// Verify the selected preset reference against its own recorded sources.
+fn prepared_preset(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: &ProjectConfig,
+) -> Result<Option<ReferenceBundle>> {
+    if !config.refs.custom_cdna.is_empty() {
+        return Ok(None);
+    }
+    let fence = db.job_fence();
+    fence.poll()?;
+    let Some(selected) = db.selected_reference()? else {
+        return Ok(None);
+    };
+    let observation = observe_reference(db, config, &fence)?;
+    let Some(spec) = reuse::recorded_preset(db, config, &selected, &fence)? else {
+        return Ok(None);
+    };
+    let expected = selected.selection_token()?;
+    let preparation = Preparation {
+        config,
+        spec: &spec,
+        expected: Some(&expected),
+        observation,
+        parent_fence: &fence,
+    };
+    current_reference(paths, db, &preparation, &selected, &fence)
+}
+
+/// Resolve the configured reference with its provider, and build it if needed.
+pub fn prepare_reference(
     paths: &ProjectPaths,
     parent: &Database,
     config: &ProjectConfig,
@@ -141,6 +186,8 @@ struct ReferenceSettings<'a> {
     organism: &'a str,
     release: &'a str,
     id_policy: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    transcripts: Option<&'static str>,
     annotation_schema: u32,
     index: IndexSettings,
 }
@@ -158,6 +205,7 @@ fn reference_request<'a, 'input>(
             organism: &spec.organism,
             release: &spec.release,
             id_policy: "numeric_version_preserve_par_y_v1",
+            transcripts: spec.transcripts,
             annotation_schema: 1,
             index: IndexSettings::from_config(config),
         },

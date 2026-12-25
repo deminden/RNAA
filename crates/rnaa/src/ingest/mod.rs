@@ -29,7 +29,7 @@ use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::generations::{GenerationMetadataPlan, OutputGroup};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
-use rnaa_storage::{Database, ReferenceBundle};
+use rnaa_storage::{Database, ReferenceBundle, RunRecord, error::Condition};
 
 pub(crate) fn cmd_download(
     paths: &ProjectPaths,
@@ -75,6 +75,36 @@ fn configure_quant_scheduler(
     config.quant.threads = scheduler.quant_threads;
     db.set_project_config(&config)?;
     Ok((config, scheduler))
+}
+
+/// One line for each failed run: where it failed, why, and whether repeating
+/// the command can help.
+fn report_failures(db: &Database, failed: &[&RunRecord]) -> Result<()> {
+    for run in failed {
+        let accession = &run.run_accession;
+        let job = db.latest_run_job(accession)?;
+        let cause = run
+            .last_error
+            .clone()
+            .or_else(|| job.as_ref()?.last_error.clone())
+            .unwrap_or_else(|| "no cause was recorded; see logs/".into());
+        let stage = match run.state {
+            RunState::DownloadFailed => "download",
+            RunState::ExtractFailed => "extract",
+            RunState::PreprocessFailed => "preprocess",
+            RunState::QuantFailed => "quant",
+            _ => job.as_ref().map_or("ingest", |job| job.stage.as_str()),
+        };
+        let advice = match db.run_failure_condition(accession, &cause)? {
+            Some(Condition::InvalidInput) => " [the same data will fail again]",
+            Some(Condition::InvalidConfiguration) => " [change the settings before repeating]",
+            Some(Condition::ResourceRefused) => " [needs more resources or higher limits]",
+            Some(Condition::Cancelled | Condition::InputChanged) | None => "",
+        };
+        let cause = cause.split_whitespace().collect::<Vec<_>>().join(" ");
+        eprintln!("failed: {accession} at {stage}: {cause}{advice}");
+    }
+    Ok(())
 }
 
 fn finish_cleanup(db: &Database, config: &ProjectConfig, result: Result<()>) -> Result<()> {
@@ -133,6 +163,13 @@ fn quant_command(
                     || summary.failed_sources.contains(&run.run_accession)
             })
             .count();
+        let failed = active_runs
+            .iter()
+            .filter(|run| {
+                is_ingest_failure(run.state) || summary.failed_sources.contains(&run.run_accession)
+            })
+            .collect::<Vec<_>>();
+        report_failures(db, &failed)?;
         if blocked > 0 || recovery_failed > 0 || extraction_failed > 0 {
             bail!(
                 "{blocked} requested run(s) are ineligible under current QC policy; {extraction_failed} extractions failed; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved"
@@ -159,7 +196,9 @@ fn quant_command(
                             | RunState::QuantFailed
                     )
         })
-        .count() as u64;
+        .collect::<Vec<_>>();
+    report_failures(db, &failed)?;
+    let failed = failed.len() as u64;
     println!("quant_workers\t{}", scheduler.quant_workers);
     println!("quant_completed\t{}", completed);
     println!("quant_failed\t{}", failed);
@@ -336,7 +375,9 @@ fn check_success(
         .filter(|run| {
             summary.failed_sources.contains(&run.run_accession) || is_ingest_failure(run.state)
         })
-        .count();
+        .collect::<Vec<_>>();
+    report_failures(db, &failed)?;
+    let failed = failed.len();
     let blocked = quality::blocked_count(db, config, &runs)?;
     if failed > 0 || blocked > 0 {
         let requested = runs.len().max(1);

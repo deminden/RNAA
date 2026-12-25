@@ -54,3 +54,36 @@ fn current_request_rejects_changed_native_quantification_settings() {
     tx.commit().unwrap();
     commands::fails_with_condition(root, export_counts, Condition::InputChanged);
 }
+
+#[test]
+fn counts_made_with_other_settings_survive_and_the_error_names_them() {
+    let (temp, paths, db) = temporary_project(native_count_fixture::setup);
+    let root = temp.path();
+    commands::success(root, &["quant", "--fastq-retention", "both"]);
+    let counts = generation_head(&db, rnaa_storage::generations::OutputGroup::Quant, "RUN1");
+    let normalize = &["normalize", "--design", "~ 1"];
+    let mut config = crate::support::project::edit_project_config(&paths, |_| {});
+    let original = config.quant.single_fragment_length;
+    config.quant.single_fragment_length = original + 20.0;
+    save_config(&paths, &db, &config);
+    let output = commands::command(root, normalize);
+    assert!(!output.status.success());
+    let message = String::from_utf8_lossy(&output.stderr);
+    for part in [
+        format!(
+            "single_fragment_length: counts {original}, rnaa.toml {}",
+            original + 20.0
+        ),
+        format!("set single_fragment_length = {original} under [quant]"),
+    ] {
+        assert!(message.contains(&part), "{message}");
+    }
+    // The refusal keeps the counts, so correcting the file is enough.
+    config.quant.single_fragment_length = original;
+    save_config(&paths, &db, &config);
+    commands::success(root, normalize);
+    assert_eq!(
+        generation_head(&db, rnaa_storage::generations::OutputGroup::Quant, "RUN1"),
+        counts
+    );
+}

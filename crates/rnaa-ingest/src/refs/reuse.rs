@@ -32,6 +32,68 @@ pub(super) fn current_reference(
     Ok(Some(bundle))
 }
 
+/// Rebuild the description of a preset reference from its sealed manifest.
+pub(super) fn recorded_preset(
+    db: &Database,
+    config: &ProjectConfig,
+    selected: &ReferenceSelection,
+    fence: &Fence<'_>,
+) -> Result<Option<ReferenceSpec>> {
+    #[derive(serde::Deserialize)]
+    struct Recorded {
+        request: Request,
+        transcript_source: source::SourceSpec,
+        gtf_source: source::SourceSpec,
+        checksum_catalog: Option<serde_json::Value>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Request {
+        parameters: Settings,
+    }
+    #[derive(serde::Deserialize)]
+    struct Settings {
+        provider: String,
+        organism: String,
+        release: String,
+    }
+    let transcripts = source::preset_transcripts(&config.refs);
+    if selected.policy != ReferencePolicy::from_config(config)
+        || !selected.reference_id.ends_with(&format!("_{transcripts}"))
+    {
+        return Ok(None);
+    }
+    let Some(outputs) = db.verified_generation_outputs(&selected.generation, fence)? else {
+        return Ok(None);
+    };
+    let Some(witness) = outputs
+        .iter()
+        .find(|file| file.kind == ArtifactKind::Manifest.as_str())
+    else {
+        return Ok(None);
+    };
+    let Some(manifest) = witness.read_json_checked::<StageManifest>(fence)? else {
+        return Ok(None);
+    };
+    let Ok(recorded) = serde_json::from_value::<Recorded>(manifest.parameters) else {
+        return Ok(None);
+    };
+    let Settings {
+        provider,
+        organism,
+        release,
+    } = recorded.request.parameters;
+    Ok(Some(ReferenceSpec {
+        reference_id: selected.reference_id.clone(),
+        provider,
+        organism,
+        release,
+        transcripts: Some(transcripts),
+        transcript_source: recorded.transcript_source,
+        gtf_source: recorded.gtf_source,
+        checksum_catalog: recorded.checksum_catalog,
+    }))
+}
+
 fn validate_bundle(
     paths: &ProjectPaths,
     preparation: &Preparation<'_>,
