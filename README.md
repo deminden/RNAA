@@ -19,7 +19,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.7.0, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.7.1, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 

@@ -1,6 +1,6 @@
 # Preparing an RNAA release
 
-RNAA 0.7.0 publishes source and platform archives through GitHub Actions.
+RNAA 0.7.1 publishes source and platform archives through GitHub Actions.
 Publication requires successful CI for the exact commit on `main` and Denis
 Demin's approval to push the version tag.
 [Release archive](https://github.com/deminden/RNAA/releases)
@@ -10,15 +10,18 @@ Demin's approval to push the version tag.
 0.5.0 and later open project catalogs with the RNAP format at version 2 and shared
 stores at schema 6. Start a fresh project and, if using shared storage, a
 fresh shared store when upgrading from 0.4.x or earlier. A project from
-0.5.0 to 0.6.3 opens in 0.7.0. Run `rnaa quant` or `rnaa run` there
+0.5.0 to 0.6.3 opens in 0.7.1. Run `rnaa quant` or `rnaa run` there
 first, with the original FASTQ files available. Analysis commands stop with an
 error until the runs are quantified again. From 0.6.2 on, a release that leaves
 kallistors, fasterp and their dependencies alone keeps existing counts.
 
+A project from 0.7.0 keeps its counts in 0.7.1. Module enrichment gives other
+p-values, see [module enrichment](module-enrichment.md#which-enrichment-to-read).
+
 0.7.0 uses a new kallistors, so every project builds its reference and counts
 again. With a custom reference counts differ by less than 0.00000001 reads. The
-GENCODE presets have fewer transcripts, so theirs change. Finish a cohort with one version before upgrading if its samples must stay
-comparable. `rnaa.toml` stores every setting, so projects made earlier keep their
+GENCODE presets have fewer transcripts, so theirs change. Finish a cohort with
+one version before upgrading if its samples must stay comparable. `rnaa.toml` stores every setting, so projects made earlier keep their
 old limits. To use the new defaults, set these values:
 
 ```toml
@@ -66,9 +69,9 @@ cargo test --workspace --all-features
 python3 -B -m unittest discover -s scripts/tests
 mkdir -p target/release-evidence
 python3 scripts/check_dependencies.py --write-report target/release-evidence/dependency-audit.json
-python3 scripts/package_candidate.py --label 0.7.0
-python3 scripts/verify_candidate.py target/release-candidates/0.7.0 --report target/release-evidence/candidate-install.json
-python3 scripts/release_notes.py 0.7.0 target/release-evidence/release-notes.md
+python3 scripts/package_candidate.py --label 0.7.1
+python3 scripts/verify_candidate.py target/release-candidates/0.7.1 --report target/release-evidence/candidate-install.json
+python3 scripts/release_notes.py 0.7.1 target/release-evidence/release-notes.md
 ```
 
 Use `--allow-dirty` for local review builds from a working tree you have

@@ -63,7 +63,7 @@ unrounded connectivity values.
 | `module_eigengenes.tsv` | Full-component PCA scores with biological sample columns |
 | `module_t_values.tsv` | Gene/module Spearman coefficients and finite t-derived ranking scores |
 | `module_ora.tsv` | Primary enrichment: hypergeometric over-representation of each pathway among module members, BH over all module-by-pathway tests |
-| `module_fgsea.tsv` | Secondary, descriptive: simple-permutation preranked enrichment, BH per module (`padj`) and over all modules (`padj_global`) |
+| `module_fgsea.tsv` | Secondary, descriptive: multilevel preranked enrichment, BH per module (`padj`) and over all modules (`padj_global`) |
 | `module_fgsea_manifest.json` | Policies, diagnostics, exclusions, resource estimates and hashes |
 
 Constant genes have undefined module correlations and are omitted from the ranking
@@ -90,6 +90,18 @@ its p-values are descriptive: use them to see which pathways follow the module
 score beyond membership, not as a test of membership. `padj_global` adjusts its
 p-values over all modules and pathways together.
 
+The p-values come from fgsea's multilevel method. It first draws
+`--fgsea-permutations` random gene sets for each pathway size, then resolves the
+small p-values further, down to 1e-50. `log2err` is the expected error of the
+base-2 logarithm of a p-value. A pathway whose p-value cannot be determined,
+because almost no random set deviates in its direction, has `NaN` and is not
+counted in the adjustment; more permutations help.
+
+`--fgsea-simple` stops after the permutations. Its p-values cannot fall below about
+`1 / permutations`, so many strong pathways share the same value. RNAA before
+0.7.1 always did this. The manifest names the method (`preranked_test`). Do not
+compare p-values of the two methods.
+
 GMT requires unique nonempty pathway names, a description field (possibly empty)
 and unique nonempty gene IDs matching the computational matrix exactly. Unknown
 and constant genes are removed from overlap; unmatched entries and filtered
@@ -109,8 +121,10 @@ Minimum module size must be at least two, report size positive and permutations
 at least 100. Pathway bounds must satisfy
 `1 <= min_size <= max_size < nonconstant_gene_count`; omitting the maximum uses
 universe size minus one. Values are validated as supplied rather than silently
-clamped. The simple-permutation mode is independently checked against R fgsea
-1.38.0 with fixed seeds and matching universes.
+clamped. Both methods are independently checked against R fgsea 1.38.0 with fixed
+seeds and matching universes. If a random set can consist of genes with zero
+scores only, fgsea's multilevel p-values are too large. RNAA is checked against
+the exact p-values there.
 
 The graph stores at most 20 neighbours per gene. Neighbours/connectivity use
 prepared Spearman rows and bounded tiles; PCA uses a samples-by-samples Gram

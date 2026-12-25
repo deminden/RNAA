@@ -135,18 +135,26 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
     let paths = ProjectPaths::new(root.path());
     paths.ensure_layout()?;
     let matrix = oracle.join("input.tsv");
+    let simple_enrichment = oracle.join("enrichment.tsv");
+    let multilevel = reference("module_enrichment")?.join("workflow.tsv");
     let mut original_scores = None;
-    for (block_rows, threads, top_genes) in [(1, 1, 1), (7, 2, 5), (64, 3, 500)] {
+    for (block_rows, threads, top_genes, simple) in [
+        (1, 1, 1, true),
+        (7, 2, 5, false),
+        (64, 3, 500, true),
+        (64, 1, 500, false),
+    ] {
         let params = CorrModuleConfig {
             gmt_path: oracle.join("pathways.gmt"),
             top_genes,
             min_module_size: 2,
             neighbors: 20,
-            permutations: 100,
+            permutations: if simple { 100 } else { 1000 },
             seed: 42,
             pathway_min_size: 10,
             pathway_max_size: None,
             community_resolution: None,
+            simple_permutations: simple,
         };
         let fence = &Fence::never();
         let input = ManifestArtifact::snapshot("ADJUSTED_MATRIX", &matrix)?;
@@ -190,7 +198,11 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
         )?;
         compare(
             &directory.join("module_fgsea.tsv"),
-            &oracle.join("enrichment.tsv"),
+            if simple {
+                &simple_enrichment
+            } else {
+                &multilevel
+            },
             &["module_id", "pathway"],
             &[
                 "es",
@@ -215,6 +227,14 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
         assert!(top.iter().all(|row| row["module_size"] == "15"));
         let manifest: serde_json::Value =
             serde_json::from_slice(&fs::read(directory.join("module_fgsea_manifest.json"))?)?;
+        assert_eq!(
+            manifest["parameters"]["preranked_test"],
+            if simple {
+                "fgsea_simple"
+            } else {
+                "fgsea_multilevel"
+            }
+        );
         assert_eq!(manifest["parameters"]["admission"]["eligible_genes"], 30);
         assert_eq!(manifest["parameters"]["admission"]["filtered_pathways"], 1);
         assert_eq!(
@@ -234,6 +254,69 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
                 .unwrap()
                 <= 31 * 20
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn multilevel_enrichment_matches_r_from_weak_to_extreme_pathways() -> Result<()> {
+    use rnaa_analysis::modules::{EnrichmentOptions, Pathway, enrich};
+    let oracle = reference("module_enrichment")?;
+    let (mut genes, mut scores) = (Vec::new(), Vec::new());
+    for line in fs::read_to_string(oracle.join("large_ranking.tsv"))?
+        .lines()
+        .skip(1)
+    {
+        let (gene, score) = line.split_once('\t').context("ranking row")?;
+        genes.push(gene.to_owned());
+        scores.push(score.parse::<f64>()?);
+    }
+    let pathways = fs::read_to_string(oracle.join("large_pathways.gmt"))?
+        .lines()
+        .map(|line| {
+            let mut fields = line.split('\t');
+            Pathway {
+                name: fields.next().unwrap().to_owned(),
+                description: fields.next().map(str::to_owned),
+                genes: fields.map(str::to_owned).collect(),
+            }
+        })
+        .collect::<Vec<_>>();
+    let options = EnrichmentOptions {
+        degrees_of_freedom: 6,
+        eligible_genes: genes.len(),
+        permutations: 1000,
+        multilevel: true,
+        seed: 42,
+        min_pathway_size: 10,
+        max_pathway_size: genes.len() - 1,
+    };
+    let expected = read_table(&oracle.join("large.tsv"))?;
+    let results = enrich(genes, scores, &pathways, &options);
+    assert_eq!(results.len(), expected.len());
+    for result in results {
+        let row = expected
+            .iter()
+            .find(|row| row["pathway"] == result.pathway_name)
+            .context("pathway missing from the reference")?;
+        for (name, value) in [
+            ("es", result.es),
+            ("nes", result.nes.context("NES")?),
+            ("padj", result.padj.context("adjusted p-value")?),
+            ("pathway_size", result.size as f64),
+            ("leading_edge_size", result.leading_edge.len() as f64),
+        ] {
+            assert_close(value, row[name].parse()?, 1e-9, 1e-9, name);
+        }
+        // An absolute tolerance would accept any value for these p-values.
+        let p = row["p_value"].parse::<f64>()?;
+        assert!(
+            (result.p_value / p - 1.0).abs() <= 1e-9,
+            "{}: {} != {p}",
+            result.pathway_name,
+            result.p_value
+        );
+        assert_eq!(result.log2err.is_none(), row["log2err"] == "NaN");
     }
     Ok(())
 }

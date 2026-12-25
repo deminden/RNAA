@@ -39,6 +39,8 @@ pub struct EnrichmentOptions {
     pub degrees_of_freedom: usize,
     pub eligible_genes: usize,
     pub permutations: usize,
+    /// Refine small p-values with fgsea's multilevel method.
+    pub multilevel: bool,
     pub seed: u64,
     pub min_pathway_size: usize,
     pub max_pathway_size: usize,
@@ -85,18 +87,31 @@ pub fn rank_and_enrich(
         bail!("module score produced an undefined correlation for a nonconstant gene");
     }
     fence.poll()?;
-    let results = run_fgsea(
+    let results = enrich(genes, scores, pathways, &options);
+    fence.poll()?;
+    Ok(results)
+}
+
+/// Run fgsea on a ranking. Every score must be finite.
+pub fn enrich(
+    genes: Vec<String>,
+    scores: Vec<f64>,
+    pathways: &[Pathway],
+    options: &EnrichmentOptions,
+) -> Vec<EnrichmentResult> {
+    run_fgsea(
         &RankedList::new(genes, scores),
         pathways,
         &FgseaOptions {
             n_perm: options.permutations,
-            multilevel: false,
+            multilevel: options.multilevel,
             seed: Some(options.seed),
             min_size: options.min_pathway_size,
             max_size: options.max_pathway_size,
             ..FgseaOptions::default()
         },
-    );
-    fence.poll()?;
-    Ok(results)
+    )
 }
+
+#[cfg(test)]
+mod tests;

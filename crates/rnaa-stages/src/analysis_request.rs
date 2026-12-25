@@ -279,6 +279,8 @@ struct ModuleOptions {
     pathway_minimum: usize,
     pathway_maximum: Option<usize>,
     communities: Option<f64>,
+    #[serde(default)]
+    simple_permutations: bool,
 }
 
 #[cfg(test)]
@@ -346,6 +348,7 @@ pub(super) fn finish_correlation_request(
                 pathway_minimum: p.pathway_min_size,
                 pathway_maximum: p.pathway_max_size,
                 communities: p.community_resolution.map(|resolution| resolution.0),
+                simple_permutations: p.simple_permutations,
             }),
             design_contract,
         },

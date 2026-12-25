@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "oracle": "independent R package execution",
+  "versions": {
+    "R": "4.6.2",
+    "fgsea": "1.38.0"
+  },
+  "generator": {
+    "path": "generate_module_enrichment.R",
+    "sha256": "af12437d67ffc5a256444bc1aa8cb8ed81e3d9b15fa199075f121ff66504073d",
+    "inputs": {
+      "validation/scientific/modules/workflow/rankings.tsv": {
+        "sha256": "1026b7c312a3de4e76a11c0276716a8bef79311a5ab4e56eae77c35460267f24"
+      },
+      "validation/scientific/modules/workflow/pathways.gmt": {
+        "sha256": "0e5fadb7ea6df730a96a7194fe0b102bbaee91f45b56f396cd50ffa748fdc0c6"
+      }
+    }
+  },
+  "sources": {
+    "R": {
+      "version": "4.6.2",
+      "url": "https://cran.r-project.org/bin/macosx/sonoma-arm64/base/R-4.6.2-arm64.pkg",
+      "sha256": "a678b4db1fcd71b1b1cc58edcfa4a8d36ee012a02659dde9eab9366e93571157"
+    },
+    "fgsea": {
+      "version": "1.38.0",
+      "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/fgsea_1.38.0.tar.gz",
+      "sha256": "223eede5c1c1c8f8a5979e51a40d7f373f0476aefc5c3525c323af5cf871798f"
+    }
+  },
+  "files": {
+    "large.tsv": {
+      "sha256": "300354e3c968388cd545e278bdfa2829ca36be0831ac5c3e77722ad23ab7d3df"
+    },
+    "large_pathways.gmt": {
+      "sha256": "8c7eb9d362266839a7fe44134e8a6077f3a3a803fd7f314ce0ff0dabdb1f6d4b"
+    },
+    "large_ranking.tsv": {
+      "sha256": "74e918b74ee8f53a897c32494c2bcf259016c41bdcf00cffa12be1d53cb36759"
+    },
+    "sessionInfo.txt": {
+      "sha256": "b3c694a7fe5670ab1c048ecab53e7429096084400a411639aa7b9b7204dd8034"
+    },
+    "versions.tsv": {
+      "sha256": "852bda7f6f8a5afae905bfe8f5b10839778c439e8521009a844fe18500e7b5e3"
+    },
+    "workflow.tsv": {
+      "sha256": "55ebf13ab06b611a5e050f75cf6c87391c676ed23741699c0eaddd2485919eaf"
+    }
+  },
+  "tolerances": {
+    "continuous": {
+      "absolute": 1e-09,
+      "relative": 1e-09
+    },
+    "wald_iterative": {
+      "absolute": 1e-07,
+      "relative": 1e-07
+    },
+    "rounded_counts": "exact",
+    "undefined": "matching missingness"
+  }
+}

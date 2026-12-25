@@ -36,6 +36,7 @@ fn corr_module_config(args: &CorrArgs) -> Option<CorrModuleConfig> {
         community_resolution: args
             .module_communities
             .map(rnaa_storage::config::Resolution),
+        simple_permutations: args.fgsea_simple,
     })
 }
 
@@ -350,6 +351,7 @@ impl Stage for CorrCommand {
                 "module_top": cohort.modules.as_ref().map(|module| module.top_genes),
                 "module_min_size": cohort.modules.as_ref().map(|module| module.min_module_size),
                 "fgsea_permutations": cohort.modules.as_ref().map(|module| module.permutations),
+                "fgsea_simple": cohort.modules.as_ref().map(|module| module.simple_permutations),
             }),
         )?;
         let computation = (|| {

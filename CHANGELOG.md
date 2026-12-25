@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.1
+
+### Upgrade
+
+- **P-values in `module_fgsea.tsv` change.** Run `rnaa corr` with the same options
+  to compute them again. `--fgsea-simple` keeps the previous method. Do not
+  compare p-values of the two methods.
+- Projects from 0.7.0 keep their counts. Differential expression, correlations,
+  modules and over-representation (`module_ora.tsv`) give the same results.
+
+### Changed
+
+- **`rnaa corr` tests the pathways of modules with fgsea's multilevel method.**
+  The previous permutation test could not report a p-value below about 0.001 with
+  the default of 1,000 permutations, however strong the enrichment was. Results
+  match R's fgsea 1.38.0 down to its limit of 1e-50.
+  [Which enrichment to read](docs/module-enrichment.md#which-enrichment-to-read)
+- The manifest records the method as `preranked_test`.
+
+### Dependencies
+
+- rsfgsea 0.5.1. Its multilevel method gives correct p-values when most genes have
+  no correlation with a module. Those of R's fgsea are too large there. RNAA
+  0.7.0 did not use this method.
+  [Upstream changes](https://github.com/deminden/rsfgsea/blob/main/CHANGELOG.md)
+
 ## 0.7.0
 
 This release removes the workarounds that a cohort of 872 public human samples

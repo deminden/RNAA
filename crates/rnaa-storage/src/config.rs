@@ -520,6 +520,10 @@ pub struct CorrModuleConfig {
     /// graph at this resolution instead of connected components.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub community_resolution: Option<Resolution>,
+    /// Test pathways with permutations only instead of fgsea's multilevel
+    /// method. The p-values then cannot fall below about 1 / permutations.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub simple_permutations: bool,
 }
 
 impl CorrModuleConfig {

@@ -8,4 +8,4 @@ pub use plan::{ModuleGseaPlan, preflight_module_gsea};
 mod workflow;
 pub use workflow::run_module_gsea;
 
-pub const MODULE_ALGORITHM_VERSION: u32 = 4;
+pub const MODULE_ALGORITHM_VERSION: u32 = 5;

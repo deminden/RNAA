@@ -19,6 +19,7 @@ The reference families are:
 | `yeast_reads` | Exact sequence assignments, R 4.6.2 / DESeq2 1.52.0 / tximport 1.40.0, C++ kallisto 0.52.0 | Offline CLI test using 3,200 reads from four public yeast libraries. Gene counts, normalized counts, Wald base means and result masks, and dense Spearman output. A separate gate checks all three gene count modes with frozen kallisto abundance tables as inputs. |
 | `correlation` | R 4.6.2 stats, WGCNA 1.74, HellCor 1.3 | All five methods; ties, outliers, zero MAD, constants, two/three samples, near-perfect pairs; dense values, directed top-2 and inclusive thresholds 0, 0.75 and 1 |
 | `modules` | R 4.6.2 stats, WGCNA 1.74, fgsea 1.38.0 | Standardized PCA with unequal scales, zero average, tied leading space and three samples; full graph membership/connectivity, report limits, score/rank values and seeded simple-permutation enrichment |
+| `module_enrichment` | R 4.6.2, fgsea 1.38.0 | Seeded multilevel enrichment of the module workflow, and of 2,000 ranked genes with pathways from p = 0.6 to the limit of 1e-50 |
 
 Every family has a `provenance.json` with file hashes, versions, generator identity
 and tolerances. `oracle_sources.json` records the source/runtime artifact URLs and
@@ -61,6 +62,7 @@ Rscript validation/scientific/generate_airway.R validation/scientific/airway
 Rscript validation/scientific/generate_gtex.R validation/scientific/gtex /path/to/gtex_v8_real_wald
 Rscript validation/scientific/generate_correlation.R validation/scientific/correlation
 Rscript validation/scientific/generate_modules.R validation/scientific/modules
+Rscript validation/scientific/generate_module_enrichment.R validation/scientific/module_enrichment
 Rscript validation/scientific/generate_missingness.R validation/scientific validation/scientific
 python3 validation/scientific/freeze_references.py tximport
 python3 validation/scientific/freeze_references.py de_workflows
@@ -68,6 +70,7 @@ python3 validation/scientific/freeze_references.py airway
 python3 validation/scientific/freeze_references.py gtex
 python3 validation/scientific/freeze_references.py correlation
 python3 validation/scientific/freeze_references.py modules
+python3 validation/scientific/freeze_references.py module_enrichment
 cargo test -p rnaa-stages --test it scientific_reference
 ```
 

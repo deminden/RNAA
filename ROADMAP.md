@@ -1,5 +1,11 @@
 # RNAA roadmap
 
+## RNAA 0.7.1
+
+- Test pathways of co-expression modules with fgsea's multilevel method, which
+  resolves small p-values.
+  [Module enrichment](docs/module-enrichment.md#which-enrichment-to-read)
+
 ## RNAA 0.7.0
 
 - Process large public cohorts on a cluster without workarounds: several

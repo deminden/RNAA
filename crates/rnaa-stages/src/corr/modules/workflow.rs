@@ -216,6 +216,7 @@ impl Execution<'_> {
                 degrees_of_freedom: self.degrees_of_freedom,
                 eligible_genes: self.admission.eligible_genes,
                 permutations: params.permutations,
+                multilevel: !params.simple_permutations,
                 seed: params.seed,
                 min_pathway_size: self.admission.pathway_min_size,
                 max_pathway_size: self.admission.pathway_max_size,
@@ -279,6 +280,11 @@ impl Execution<'_> {
                 connectivity_rank_policy: "round_to_1e_minus_10_then_input_gene_order_v1",
                 top_genes_per_module: params.top_genes,
                 min_module_size: params.min_module_size,
+                preranked_test: if params.simple_permutations {
+                    "fgsea_simple"
+                } else {
+                    "fgsea_multilevel"
+                },
                 permutations: params.permutations,
                 seed: params.seed,
                 threads: self.threads.max(1),
@@ -358,6 +364,7 @@ struct ModuleParameters<'a> {
     connectivity_rank_policy: &'static str,
     top_genes_per_module: usize,
     min_module_size: usize,
+    preranked_test: &'static str,
     permutations: usize,
     seed: u64,
     threads: usize,

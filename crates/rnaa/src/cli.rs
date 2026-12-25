@@ -567,13 +567,17 @@ pub(crate) struct CorrArgs {
     /// graph at this resolution (opt-in; default: connected components).
     #[arg(long = "module-communities", requires = "module_gmt")]
     pub(crate) module_communities: Option<f64>,
-    /// Permutations for pathway enrichment.
+    /// Random gene sets for the first stage of pathway enrichment.
     #[arg(
         long = "fgsea-permutations",
         default_value_t = 1000,
         requires = "module_gmt"
     )]
     pub(crate) fgsea_permutations: usize,
+    /// Use only these permutations, as in RNAA before 0.7.1. P-values cannot
+    /// fall below about 1 / permutations [default: multilevel method].
+    #[arg(long = "fgsea-simple", requires = "module_gmt")]
+    pub(crate) fgsea_simple: bool,
     /// Random seed for pathway enrichment.
     #[arg(long = "fgsea-seed", default_value_t = 42, requires = "module_gmt")]
     pub(crate) fgsea_seed: u64,

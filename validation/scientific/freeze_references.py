@@ -12,13 +12,14 @@ PINS = {"R": "4.6.2", "tximport": "1.40.0", "DESeq2": "1.52.0", "airway": "1.32.
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("family", choices=["tximport", "correlation", "de_workflows", "modules", "airway", "gtex", "yeast_reads"])
+    parser.add_argument("family", choices=["tximport", "correlation", "de_workflows", "modules", "module_enrichment", "airway", "gtex", "yeast_reads"])
     args = parser.parse_args()
     directory = ROOT / args.family
     with (directory / "versions.tsv").open() as stream:
         versions = {row["package"]: row["version"] for row in csv.DictReader(stream, delimiter="\t")}
     required = {"tximport": {"R", "tximport", "DESeq2"}, "correlation": {"R", "WGCNA", "HellCor"},
                 "de_workflows": {"R", "DESeq2"}, "modules": {"R", "WGCNA", "fgsea"},
+                "module_enrichment": {"R", "fgsea"},
                 "airway": {"R", "DESeq2", "airway", "ashr"}, "gtex": {"R", "DESeq2"},
                 "yeast_reads": {"R", "DESeq2", "tximport", "kallisto"}}[args.family]
     if set(versions) != required:
@@ -31,6 +32,7 @@ def main():
     sources = json.loads((ROOT / "oracle_sources.json").read_text())
     generator = ROOT / {"tximport": "generate_import.R", "correlation": "generate_correlation.R",
                         "de_workflows": "generate_de.R", "modules": "generate_modules.R",
+                        "module_enrichment": "generate_module_enrichment.R",
                         "airway": "generate_airway.R", "gtex": "generate_gtex.R",
                         "yeast_reads": "generate_yeast_reads.R"}[args.family]
     files = {}
@@ -51,6 +53,11 @@ def main():
         source = ROOT.parents[1] / "fixtures/native_workflow_counts.tsv"
         report["generator"]["inputs"] = {"fixtures/native_workflow_counts.tsv": {
             "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}}
+    if args.family == "module_enrichment":
+        report["generator"]["inputs"] = {
+            f"validation/scientific/modules/workflow/{name}": {
+                "sha256": hashlib.sha256((ROOT / "modules/workflow" / name).read_bytes()).hexdigest()}
+            for name in ("rankings.tsv", "pathways.gmt")}
     if args.family == "gtex":
         report["sources"]["GTEx v8"] = sources["GTEx v8"]
     if args.family == "yeast_reads":

@@ -204,6 +204,7 @@ impl Scale {
             pathway_min_size: 10,
             pathway_max_size: None,
             community_resolution: None,
+            simple_permutations: false,
         };
         let start = Instant::now();
         let input = ManifestArtifact::snapshot_checked("ADJUSTED_MATRIX", &matrix, fence)?;

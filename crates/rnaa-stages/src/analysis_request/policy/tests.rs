@@ -196,6 +196,7 @@ fn module_options_fence_correlation_publication_but_not_de() -> Result<()> {
             pathway_min_size: 10,
             pathway_max_size: None,
             community_resolution: None,
+            simple_permutations: false,
         });
     })?;
     let de = plan(&config);

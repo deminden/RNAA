@@ -99,10 +99,27 @@ fn report_limits_change_the_report_and_preserve_full_scores_and_resource_only_re
     let manifest: serde_json::Value =
         crate::support::tables::read_json(selected.join("module_fgsea_manifest.json"));
     assert_eq!(manifest["parameters"]["limits"]["block_rows"], 256);
-    assert_eq!(manifest["parameters"]["algorithm_version"], 4);
+    assert_eq!(manifest["parameters"]["algorithm_version"], 5);
+    assert_eq!(manifest["parameters"]["preranked_test"], "fgsea_multilevel");
     assert_eq!(
         manifest["parameters"]["method"], "spearman",
         "module construction has its own declared method"
+    );
+    // The other enrichment method is another result of the same modules.
+    let simple = [args.as_slice(), &["--fgsea-simple"]].concat();
+    success(root.path(), &simple);
+    let third = project_head(&db, OutputGroup::Corr);
+    assert_ne!(third.generation_id, second.generation_id);
+    let selected = third
+        .paths(&paths)
+        .unwrap()
+        .corr_project_dir(db.project_id());
+    let manifest: serde_json::Value =
+        crate::support::tables::read_json(selected.join("module_fgsea_manifest.json"));
+    assert_eq!(manifest["parameters"]["preranked_test"], "fgsea_simple");
+    assert_eq!(
+        file_checksum::<Sha256>(&selected.join("module_membership.tsv")).unwrap(),
+        members
     );
 }
 

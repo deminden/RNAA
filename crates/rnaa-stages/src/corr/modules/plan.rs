@@ -100,6 +100,7 @@ pub fn preflight_module_gsea(
         product(&[stats.pathways, 256])?,
         product(&[n, threads.max(1) as u128, 256])?,
         fgsea_parallel_bytes(n, stats, params, threads)?,
+        fgsea_multilevel_bytes(n, stats, params, threads)?,
         // Over-representation: gene index and hits (each GMT entry at most
         // once), and one preranked p-value per module and pathway.
         product(&[stats.tabs, 96])?,
@@ -163,7 +164,7 @@ fn fgsea_parallel_bytes(
     params: &CorrModuleConfig,
     threads: usize,
 ) -> Result<u128> {
-    // rsfgsea 0.4 uses serial, in-place counters below this threshold.
+    // rsfgsea uses serial, in-place counters below this threshold.
     // Per-pathway counters and per-worker scratch are charged above.
     if threads <= 1 || pathways.pathways < 128 {
         return Ok(0);
@@ -184,6 +185,30 @@ fn fgsea_parallel_bytes(
     // pathway for each work chunk. Cover either engine with one reservation.
     let tally_bytes = product(&[chunk.min(threads as u128 * 8), pathways.pathways, 48])?;
     Ok(score_block.max(tally_bytes))
+}
+
+/// Each worker refines the pathways of one size with two chains, one for each
+/// direction. A chain keeps 101 sets of that size and the scores of its levels.
+fn fgsea_multilevel_bytes(
+    genes: u128,
+    pathways: PathwayShape,
+    params: &CorrModuleConfig,
+    threads: usize,
+) -> Result<u128> {
+    const SETS: u128 = 101;
+    if params.simple_permutations {
+        return Ok(0);
+    }
+    let widest = pathways
+        .max_members
+        .min(genes - 1)
+        .min(params.pathway_max_size.map_or(genes, |size| size as u128));
+    let chain = sum(&[
+        product(&[genes, 32])?,
+        product(&[SETS, sum(&[product(&[widest, 32])?, 4096])?])?,
+        1024 * 1024,
+    ])?;
+    product(&[threads.max(1) as u128, 2, chain])
 }
 
 fn sum(values: &[u128]) -> Result<u128> {

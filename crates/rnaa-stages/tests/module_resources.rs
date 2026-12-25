@@ -55,6 +55,7 @@ impl Fixture {
                 pathway_min_size: 2,
                 pathway_max_size: None,
                 community_resolution: None,
+                simple_permutations: false,
             },
         })
     }

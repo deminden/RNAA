@@ -40,8 +40,8 @@ does not describe the workload's assigned capacity.
 
 ```bash
 mkdir -p target/release-evidence
-python3 scripts/package_candidate.py --label 0.7.0
-python3 scripts/verify_candidate.py target/release-candidates/0.7.0 --report target/release-evidence/linux-install.json
+python3 scripts/package_candidate.py --label 0.7.1
+python3 scripts/verify_candidate.py target/release-candidates/0.7.1 --report target/release-evidence/linux-install.json
 ```
 
 The verifier checks archive checksums, exact file inventories, source/executable
