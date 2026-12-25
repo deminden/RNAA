@@ -108,9 +108,12 @@ single reads, and requires that
 - the median fragment has at most 700 bases.
 
 Otherwise the run fails with these numbers, also when fewer than 100 pairs have two mapped
-mates. The check cannot see a shift that starts after the first million pairs. Compare
+mates. In SRR12513951, mates of 99.3% of these pairs fitted one transcript, 94.7% of the pairs
+and 95.6% of the single reads mapped, and the median fragment had 188 bases.
+
+The check cannot see a shift that starts after the first million pairs. Compare
 `n_pseudoaligned` of the complete run with the `paired_rate` of the check, which
-should be similar.
+should be similar. Both were 94.6% to 94.7% in SRR12513951.
 
 `PAIRED_JOINED` refuses blocks of different size, a second change of the mate and reads
 without a mate label. The manifests of extraction and counts record the declared layout, the

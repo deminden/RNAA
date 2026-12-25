@@ -280,7 +280,7 @@ impl FrozenInputs {
 
 struct NativeExecution<'a> {
     launcher: child::GuardianLaunch,
-    fence: Fence<'a>,
+    fence: &'a Fence<'a>,
     keepalives: [&'a File; 2],
     memory: u64,
     started: Instant,
@@ -301,7 +301,7 @@ impl NativeExecution<'_> {
             &[maintenance, writer, proof],
             self.memory,
             self.timeout.saturating_sub(self.started.elapsed()),
-            &self.fence,
+            self.fence,
             consume,
         )
     }
@@ -427,20 +427,13 @@ impl XsraExtractor<'_> {
             .map_or_else(child::GuardianLaunch::current, Ok)?;
         let native = NativeExecution {
             launcher,
-            fence: fence.with_deadline(
-                started,
-                timeout,
-                &(
-                    Condition::ResourceRefused,
-                    "SRA extraction exceeded its execution deadline",
-                ),
-            ),
+            fence: &fence,
             keepalives: self.keepalives,
             memory: self.options.child_memory_bytes,
             started,
             timeout,
         };
-        let fence = &native.fence;
+        let fence = native.fence;
 
         let frozen = self.freeze_inputs(output_root, tool, &mut claim, fence)?;
         let (description, decoder) = self.probe(run, &frozen, output_root, &native, &mut claim)?;
@@ -583,7 +576,7 @@ impl XsraExtractor<'_> {
                 output_root,
                 META,
             ),
-            &native.fence,
+            native.fence,
         )?;
         let proof = claim.child_keepalive()?;
         let version = native.capture(frozen.command().arg("--version"), &proof)?;
@@ -678,7 +671,7 @@ impl XsraExtractor<'_> {
             claim,
         } = output.finish(
             joined.map_or([0, 1], JoinedMates::block_mates),
-            &native.fence,
+            native.fence,
         )?;
         let execution = ExtractExecution {
             records,
