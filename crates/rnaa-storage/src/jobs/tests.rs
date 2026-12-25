@@ -48,8 +48,13 @@ fn a_lock_copy_in_a_child_being_started_does_not_make_the_run_look_busy() -> Res
         drop(copy);
     });
     let state = db.run_state("RUN1")?.unwrap();
-    assert!(try_fixture_lease(&db, JobStage::Extract, state)?.is_some());
+    let next = try_fixture_lease(&db, JobStage::Extract, state)?;
+    assert!(next.is_some());
     child.join().unwrap();
+    // A run that another job really owns is refused without waiting.
+    let started = std::time::Instant::now();
+    assert!(try_fixture_lease(&db, JobStage::Extract, state)?.is_none());
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
     Ok(())
 }
 
