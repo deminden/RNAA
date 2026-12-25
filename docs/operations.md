@@ -9,7 +9,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 The current source uses rsdeseq2 0.12.0, kallistors 0.9.0, mincorr 0.5.0,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.8.0 and need `rnaa quant` first, with the original
+0.5.0 to 0.6.3 open in 0.8.1 and need `rnaa quant` first, with the original
 FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
 with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
@@ -719,7 +719,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.8.0. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.8.1. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -763,7 +763,7 @@ cargo test --workspace --all-features
 ```
 
 Direct dependency versions were checked against stable crates.io releases on 2026-12-25.
-See the [dependency audit](../validation/dependencies/2026-12-25-0.8.0.json).
+See the [dependency audit](../validation/dependencies/2026-12-25-0.8.1.json).
 Run it again with Python 3.11+:
 
 ```sh

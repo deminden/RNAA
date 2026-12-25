@@ -1,5 +1,11 @@
 # RNAA roadmap
 
+## RNAA 0.8.1
+
+- Quantify runs whose two mates are stored one after the other in one stream,
+  with a check that they pair up.
+  [Joined mates](docs/sra-extraction.md#joined-mates)
+
 ## RNAA 0.8.0
 
 - Count the fragments that belong to a single gene, by library orientation, in

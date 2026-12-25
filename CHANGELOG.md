@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.1
+
+### Upgrade
+
+- Projects from 0.7.0 to 0.8.0 keep their counts, except those that 0.8.0 already
+  asked to repeat. Results of runs that work do not change.
+
+### Added
+
+- **Runs with joined mates can be quantified.** Some paired runs, such as SRR12513944
+  from a BGISEQ-500, hold all reads of one mate and then all reads of the other in one
+  stream. RNAA recognises this pattern, and names it in the error and in `rnaa status`.
+  Choose `library_layout` for such a run in a table for `rnaa add --metadata`:
+  - `PAIRED_JOINED` pairs the reads of the two blocks by their order. It works with the SRA
+    archive and with the single FASTQ file from ENA, which needs no `xsra`.
+  - `SINGLE` counts each mate as a fragment of its own. It now works with the archive too.
+
+  RNAA never pairs such reads by itself.
+  [Joined mates](docs/sra-extraction.md#joined-mates)
+- **A pairing check protects `PAIRED_JOINED`.** Before counting, RNAA maps the first
+  million pairs as pairs and as single reads. The run fails if the mates do not fit
+  together.
+- The manifests and `rnaa lineage` record the declared layout, the pattern, the layout used
+  and the numbers of the check. The sample sheet has a column `declared_library_layout` for
+  layouts that a metadata table replaced.
+
 ## 0.8.0
 
 ### Upgrade

@@ -63,12 +63,13 @@ Downloading FASTQ from ENA avoids the question.
 
 RNAA compares the declared layout with the archive before decoding. A run that is
 declared `PAIRED` but has one biological read per spot is refused, because the bases
-can be one read or two joined mates. To correct the layout, add a metadata table and
-resolve again:
+can be one read or two mates. RNAA reads such an archive once more to look for
+[joined mates](#joined-mates), which takes as long as extracting it. To correct the
+layout, add a metadata table and resolve again:
 
 ```text
 run_accession	library_layout
-SRR12513944	SINGLE
+SRR0000001	SINGLE
 ```
 
 ```bash
@@ -76,8 +77,48 @@ rnaa add --metadata layouts.tsv
 rnaa resolve
 ```
 
-The file roles follow the corrected layout, so a single FASTQ from ENA becomes
-usable for such a run too.
+The values are `SINGLE`, `PAIRED` and `PAIRED_JOINED`. The file roles follow the
+corrected layout, so a single FASTQ from ENA becomes usable for such a run too. The
+sample sheet keeps the original value in `declared_library_layout`.
+
+## Joined mates
+
+Some paired runs are one stream with all reads of one mate followed by all reads of the
+other. The six runs of GSE131616 that were declared paired, for example SRR12513944, are
+like this. ENA lists one FASTQ file for them, and the archive has one read per spot.
+RNAA recognises the pattern when each read says which mate it is, the mate changes
+exactly once and both blocks have the same number of reads. The label is the
+segment of the spot in an archive, and `/1` or `/2` in the read name of a FASTQ file.
+Either mate can come first.
+
+The read names do not record which reads form a pair, so RNAA refuses the run and asks for
+a decision:
+
+| `library_layout` | Use of the reads |
+| --- | --- |
+| `PAIRED_JOINED` | Read i of one block is paired with read i of the other. Trimming, strand detection and counting then work as for any paired run. |
+| `SINGLE` | Each mate counts as a fragment of its own, so **every fragment is counted twice**. Counts per orientation have no meaning, because the mates of a pair have opposite orientations: use neither `--strand forward` nor `reverse`, and ignore unique counts by orientation. |
+
+`PAIRED_JOINED` assumes that both blocks list the fragments in the same order. RNAA checks this
+on the first million pairs before it counts the run. It maps the reads as pairs and as
+single reads, and requires that
+
+- at least 80% of the pairs with two mapped mates fit a common transcript,
+- the mapping rate of the pairs is at least 90% of the rate of the single reads, and
+- the median fragment has at most 700 bases.
+
+Otherwise the run fails with these numbers, also when fewer than 100 pairs have two mapped
+mates. The check cannot see a shift that starts after the first million pairs. Compare
+`n_pseudoaligned` of the complete run with the `paired_rate` of the check, which
+should be similar.
+
+`PAIRED_JOINED` refuses blocks of different size, a second change of the mate and reads
+without a mate label. The manifests of extraction and counts record the declared layout, the
+pattern, the block order, the layout used and the check. `rnaa lineage` shows them as `library`.
+
+With `download.prefer = "fastq"`, the default, `PAIRED_JOINED` uses the FASTQ file and
+splits it without `xsra`. The separated reads are stored uncompressed, about 28 GB for
+SRR12513944.
 
 ## Archive discovery
 
