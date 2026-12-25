@@ -33,6 +33,12 @@
   `forward` counted 4.3 million of 4.4 million pairs; 0.25 million have that
   orientation. `unstranded`, the default, and `auto` were not affected.
 
+- **FASTQ files of paired runs `SRR1…`, `ERR1…` and `DRR1…` are used again.** Their
+  accessions contain "R1", so both files were taken for read 1. RNAA then downloaded the
+  SRA archive, or failed where `xsra` is not installed. Run `rnaa resolve` in
+  projects with such failed runs. Runs that were read from the archive hold the
+  same reads and keep their counts.
+
 ### Dependencies
 
 - kallistors 0.9.0, which counts both orientations in one pass. Its other results are

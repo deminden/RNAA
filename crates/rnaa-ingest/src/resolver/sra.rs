@@ -26,6 +26,33 @@ fn accession(value: &str) -> Result<()> {
     Ok(())
 }
 
+/// Keep the sources of runs that were already extracted from their archive, when the
+/// same FASTQ files are listed as before. A change in how those files are
+/// recognised must not outdate finished counts. `archived` returns the stored
+/// record of such a run.
+pub(super) fn keep_downloaded(
+    runs: &mut [RunRecord],
+    archived: impl Fn(&str) -> Result<Option<RunRecord>>,
+) -> Result<()> {
+    fn fastqs(run: &RunRecord) -> Vec<(&str, Option<&str>)> {
+        run.remote_files
+            .iter()
+            .filter(|file| file.kind.is_fastq())
+            .map(|file| (file.url.as_str(), file.md5.as_deref()))
+            .collect()
+    }
+    for run in runs {
+        if let Some(stored) = archived(&run.run_accession)?
+            && stored.library_layout == run.library_layout
+            && !fastqs(&stored).is_empty()
+            && fastqs(&stored) == fastqs(run)
+        {
+            run.remote_files = stored.remote_files;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn extend(
     runs: &mut [RunRecord],
     preference: DownloadPreference,

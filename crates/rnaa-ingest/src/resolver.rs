@@ -25,6 +25,7 @@ use rnaa_storage::Database;
 use rnaa_storage::Fence;
 use rnaa_storage::config::{MetadataMergeStrategy, ProjectConfig};
 use rnaa_storage::error::Condition;
+use rnaa_storage::generations::OutputGroup;
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
 use rnaa_storage::model::{
     InputRecord, InputType, LibraryLayout, MetadataOverrideRecord, RemoteFile, RemoteFileKind,
@@ -180,6 +181,22 @@ impl EnaResolver {
             resolve_input,
             fence,
         )?;
+        sra::keep_downloaded(&mut runs, |run| {
+            let preference = config.download.prefer;
+            let Some(head) = db.generation_head(OutputGroup::Download, run)? else {
+                return Ok(None);
+            };
+            if db.generation_head(OutputGroup::Extract, run)?.is_none() {
+                return Ok(None);
+            }
+            let Some(stored) = db.get_run_for_ingest(run)? else {
+                return Ok(None);
+            };
+            let current = head.request_sha256
+                == crate::download::source_request_digest(&stored, preference)?
+                && crate::download::sra_selected(&stored, preference);
+            Ok(current.then_some(stored))
+        })?;
         sra::extend(&mut runs, config.download.prefer, &resolve_archive, fence)?;
         let metadata_columns = metadata_columns(&runs);
 

@@ -192,9 +192,19 @@ pub(super) fn remote_file_kind(
     if submitted && basename.ends_with(".sra") {
         RemoteFileKind::Sra
     } else if layout == LibraryLayout::Paired {
-        if basename.contains("_1.") || basename.contains("R1") {
+        // Accessions such as SRR15179029 contain "R1" as well.
+        let labelled = |mate| {
+            basename
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|part| part.ends_with(mate))
+        };
+        if labelled("R1") {
             RemoteFileKind::FastqR1
-        } else if basename.contains("_2.") || basename.contains("R2") {
+        } else if labelled("R2") {
+            RemoteFileKind::FastqR2
+        } else if basename.contains("_1.") {
+            RemoteFileKind::FastqR1
+        } else if basename.contains("_2.") {
             RemoteFileKind::FastqR2
         } else if submitted {
             RemoteFileKind::Submitted

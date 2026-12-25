@@ -269,6 +269,58 @@ fn empty_ena_file_fields_preserve_each_reads_checksum_and_size() -> Result<()> {
 }
 
 #[test]
+fn mates_are_recognised_in_accessions_that_contain_a_mate_label() {
+    use RemoteFileKind::{Fastq, FastqR1, FastqR2};
+    for (name, expected) in [
+        ("SRR15179029_1.fastq.gz", FastqR1),
+        ("SRR15179029_2.fastq.gz", FastqR2),
+        ("SRR15179029.fastq.gz", Fastq),
+        ("ERR2179029_1.fastq.gz", FastqR1),
+        ("DRR1000001_2.fastq.gz", FastqR2),
+        ("SRR15179029_R2.fastq.gz", FastqR2),
+        ("sampleR1.fastq.gz", FastqR1),
+        ("sample_S1_L002_R1_001.fastq.gz", FastqR1),
+        ("sample_1.R2.fastq.gz", FastqR2),
+    ] {
+        let kind = rows::remote_file_kind(name, LibraryLayout::Paired, false);
+        assert_eq!(kind, expected, "{name}");
+    }
+}
+
+#[test]
+fn runs_read_from_their_archive_keep_it_until_other_files_are_listed() -> Result<()> {
+    let listed = |second: &str| {
+        EnaResolver::parse_report_rows(
+            &format!(
+                r#"[{{"run_accession": "SRR15179029", "study_accession": "SRP1",
+                "library_layout": "PAIRED",
+                "fastq_ftp": "example.test/SRR15179029_1.fastq.gz;example.test/{second}"}}]"#
+            ),
+            "project-1",
+        )
+    };
+    let current = listed("SRR15179029_2.fastq.gz")?;
+    let mut stored = current[0].clone();
+    stored.remote_files[1].kind = RemoteFileKind::FastqR1;
+    let mut archive = stored.remote_files[0].clone();
+    archive.kind = RemoteFileKind::Sra;
+    archive.url = "https://example.test/SRR15179029".into();
+    stored.remote_files.push(archive);
+
+    let mut kept = current.clone();
+    sra::keep_downloaded(&mut kept, |_| Ok(Some(stored.clone())))?;
+    assert_eq!(kept[0].remote_files, stored.remote_files);
+    let mut fresh = current.clone();
+    sra::keep_downloaded(&mut fresh, |_| Ok(None))?;
+    assert_eq!(fresh[0].remote_files, current[0].remote_files);
+    let mut changed = listed("other_2.fastq.gz")?;
+    let expected = changed[0].remote_files.clone();
+    sra::keep_downloaded(&mut changed, |_| Ok(Some(stored.clone())))?;
+    assert_eq!(changed[0].remote_files, expected);
+    Ok(())
+}
+
+#[test]
 fn merges_metadata_prefer_local() {
     let mut remote = BTreeMap::from([
         ("condition".to_string(), "remote".to_string()),
