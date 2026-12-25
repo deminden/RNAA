@@ -253,69 +253,6 @@ impl Source for HdfSource {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-    #[test]
-    fn native_chunk_geometry_and_counters_are_rejected_before_dependency_parsing() -> Result<()> {
-        let make = |geometry: [u8; 8], elements: u64| -> Result<HdfSource> {
-            let mut bytes = vec![0; 72];
-            bytes[..4].copy_from_slice(b"EAHD");
-            bytes[4..12].copy_from_slice(&geometry);
-            bytes[44..52].copy_from_slice(&elements.to_le_bytes());
-            let mut file = tempfile::tempfile()?;
-            file.write_all(&bytes)?;
-            HdfSource::new(file, None, ReadMode::Chunked)
-        };
-        let native = [0, 0, 8, 32, 4, 16, 4, 10];
-        assert_eq!(make(native, 1)?.read_metadata_at(0, 72)?.len(), 72);
-        assert!(matches!(
-            make(native, u64::MAX)?.read_metadata_at(0, 72),
-            Err(FormatError::Source(_))
-        ));
-        for index in 0..native.len() {
-            let mut geometry = native;
-            geometry[index] = geometry[index].wrapping_add(1);
-            assert!(matches!(
-                make(geometry, 1)?.read_metadata_at(0, 72),
-                Err(FormatError::Source(_))
-            ));
-        }
-        assert!(matches!(
-            make(native, 1)?.read_metadata_at(0, 64),
-            Err(FormatError::Source(_))
-        ));
-        let filtered = [0, 1, 15, 32, 4, 16, 4, 10];
-        assert_eq!(make(filtered, 4)?.read_metadata_at(0, 72)?.len(), 72);
-        assert!(make(filtered, 5)?.read_metadata_at(0, 72).is_err());
-        Ok(())
-    }
-    #[test]
-    fn allocation_windows_and_cumulative_metadata_budget_are_enforced() -> Result<()> {
-        let file = tempfile::tempfile()?;
-        file.set_len((MAX_RAW_READ * 2) as u64)?;
-        let source = HdfSource::new(file, None, ReadMode::Contiguous)?;
-        assert_eq!(source.read_exact_at(0, MAX_RAW_READ)?.len(), MAX_RAW_READ);
-        assert!(source.read_exact_at(0, MAX_RAW_READ + 1).is_err());
-        assert!(source.read_exact_at(u64::MAX, 2).is_err());
-        assert!(source.read_metadata_at(0, MAX_METADATA_READ + 1).is_err());
-        for _ in 0..METADATA_BUDGET / MAX_METADATA_READ as u64 {
-            assert_eq!(
-                source.read_metadata_at(0, MAX_METADATA_READ)?.len(),
-                MAX_METADATA_READ
-            );
-        }
-        assert!(source.read_metadata_at(0, 1).is_err());
-        assert_eq!(
-            source.read_exact_at(0, 1)?,
-            [0],
-            "raw row windows do not consume metadata budget"
-        );
-        Ok(())
-    }
-}
-
 impl HdfSource {
     fn new(file: File, observed: Option<&Metadata>, mode: ReadMode) -> Result<Self> {
         let current = file.metadata()?;
@@ -402,4 +339,67 @@ pub(crate) fn fixture_file(bytes: &[u8]) -> Result<File> {
     file.write_all(bytes)?;
     file.rewind()?;
     Ok(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    #[test]
+    fn native_chunk_geometry_and_counters_are_rejected_before_dependency_parsing() -> Result<()> {
+        let make = |geometry: [u8; 8], elements: u64| -> Result<HdfSource> {
+            let mut bytes = vec![0; 72];
+            bytes[..4].copy_from_slice(b"EAHD");
+            bytes[4..12].copy_from_slice(&geometry);
+            bytes[44..52].copy_from_slice(&elements.to_le_bytes());
+            let mut file = tempfile::tempfile()?;
+            file.write_all(&bytes)?;
+            HdfSource::new(file, None, ReadMode::Chunked)
+        };
+        let native = [0, 0, 8, 32, 4, 16, 4, 10];
+        assert_eq!(make(native, 1)?.read_metadata_at(0, 72)?.len(), 72);
+        assert!(matches!(
+            make(native, u64::MAX)?.read_metadata_at(0, 72),
+            Err(FormatError::Source(_))
+        ));
+        for index in 0..native.len() {
+            let mut geometry = native;
+            geometry[index] = geometry[index].wrapping_add(1);
+            assert!(matches!(
+                make(geometry, 1)?.read_metadata_at(0, 72),
+                Err(FormatError::Source(_))
+            ));
+        }
+        assert!(matches!(
+            make(native, 1)?.read_metadata_at(0, 64),
+            Err(FormatError::Source(_))
+        ));
+        let filtered = [0, 1, 15, 32, 4, 16, 4, 10];
+        assert_eq!(make(filtered, 4)?.read_metadata_at(0, 72)?.len(), 72);
+        assert!(make(filtered, 5)?.read_metadata_at(0, 72).is_err());
+        Ok(())
+    }
+    #[test]
+    fn allocation_windows_and_cumulative_metadata_budget_are_enforced() -> Result<()> {
+        let file = tempfile::tempfile()?;
+        file.set_len((MAX_RAW_READ * 2) as u64)?;
+        let source = HdfSource::new(file, None, ReadMode::Contiguous)?;
+        assert_eq!(source.read_exact_at(0, MAX_RAW_READ)?.len(), MAX_RAW_READ);
+        assert!(source.read_exact_at(0, MAX_RAW_READ + 1).is_err());
+        assert!(source.read_exact_at(u64::MAX, 2).is_err());
+        assert!(source.read_metadata_at(0, MAX_METADATA_READ + 1).is_err());
+        for _ in 0..METADATA_BUDGET / MAX_METADATA_READ as u64 {
+            assert_eq!(
+                source.read_metadata_at(0, MAX_METADATA_READ)?.len(),
+                MAX_METADATA_READ
+            );
+        }
+        assert!(source.read_metadata_at(0, 1).is_err());
+        assert_eq!(
+            source.read_exact_at(0, 1)?,
+            [0],
+            "raw row windows do not consume metadata budget"
+        );
+        Ok(())
+    }
 }
