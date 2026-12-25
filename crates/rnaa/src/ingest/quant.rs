@@ -347,7 +347,7 @@ impl QuantWork<'_> {
         if index_group.index_input() != &self.reference_guard.index {
             anyhow::bail!("quant worker group differs from the selected reference index");
         }
-        let request = quant_request(run, &index_group.index_input().checksum, config, &inputs);
+        let request = quant_request(run, (&self.reference_guard).into(), config, &inputs);
         let key = rnaa_storage::shared_store::SharedResultKey::from_request(&request)?;
         db.set_job_request(key.digest())?;
         db.check_job()?;
@@ -544,14 +544,8 @@ fn reconcile_current_quant_artifacts(
         registered: &registered.all,
         retained: &retained,
     };
-    if !result.reconcile(
-        run,
-        &reference.index.checksum,
-        config,
-        evidence,
-        sampling,
-        fence,
-    )? || !reference.index.matches_file_checked(fence)?
+    if !result.reconcile(run, reference.into(), config, evidence, sampling, fence)?
+        || !reference.index.matches_file_checked(fence)?
     {
         return Ok(None);
     }
@@ -579,7 +573,8 @@ pub(super) use reconcile::{ReconcileRuns, reconcile_quant};
 
 struct PreparedQuant {
     artifacts: QuantArtifacts,
-    records: [ArtifactRecord; 3],
+    /// Abundance, run statistics and manifest, then unique counts if requested.
+    records: Vec<ArtifactRecord>,
     shared_blob: Option<BlobPublication>,
     view_method: Option<rnaa_storage::shared_store::ViewMethod>,
 }
@@ -594,7 +589,9 @@ fn prepare_quant_success(
     let ProducedQuant {
         artifacts, outputs, ..
     } = produced;
-    let [abundance, run_info, manifest] = outputs;
+    let mut outputs = outputs.into_iter();
+    let mut next = || outputs.next().context("incomplete quantification outputs");
+    let (abundance, run_info, manifest) = (next()?, next()?, next()?);
     let shared_blob = shared::store(db, config)?
         .map(|store| store.prepare(db, &abundance, fence))
         .transpose()?;
@@ -616,7 +613,10 @@ fn prepare_quant_success(
             abundance,
             record(ArtifactKind::QuantRunInfo, run_info),
             record(ArtifactKind::Manifest, manifest),
-        ],
+        ]
+        .into_iter()
+        .chain(outputs.map(|unique| record(ArtifactKind::QuantUniqueCounts, unique)))
+        .collect(),
         artifacts,
         shared_blob,
         view_method,
@@ -690,8 +690,12 @@ fn finalize_existing_quant(
         return Err(Condition::InputChanged
             .with_message("selected count outputs have invalid registrations"));
     };
-    let records = [abundance, run_info, manifest];
-    for record in records {
+    let unique = find_record(ArtifactKind::QuantUniqueCounts, &artifacts.unique_counts);
+    let records = [abundance, run_info, manifest]
+        .into_iter()
+        .chain(unique)
+        .collect::<Vec<_>>();
+    for &record in &records {
         publication::verify_output(&record.into(), fence)?;
     }
     let expected = selected.into_head_and_binding();
@@ -709,7 +713,7 @@ fn finalize_existing_quant(
             return Err(Condition::InputChanged
                 .with_message("selected count generation changed before reconciliation"));
         }
-        db.record_artifacts(records)?;
+        db.record_artifacts(records.iter().copied())?;
         complete_quant_success(db, &artifacts, abundance, preprocessed, message, None)?;
         if worker_fence.is_some() {
             db.complete_owned_job(JobOutcome::Succeeded, None)?;

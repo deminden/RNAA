@@ -229,7 +229,10 @@ catalog_enum! {
         Sra => "SRA",
         QuantAbundanceH5 => "ABUNDANCE_H5",
         QuantRunInfo => "RUN_INFO_JSON",
+        QuantUniqueCounts => "UNIQUE_COUNTS",
         Counts => "COUNTS",
+        UniqueForward => "UNIQUE_FORWARD",
+        UniqueReverse => "UNIQUE_REVERSE",
         NormalizedCounts => "NORM_COUNTS",
         SizeFactors => "SIZE_FACTORS",
         Vst => "VST",
@@ -401,11 +404,14 @@ pub struct QuantArtifacts {
     pub out_dir: PathBuf,
     pub abundance_h5: PathBuf,
     pub run_info_json: PathBuf,
+    /// Written only when unique fragments were requested.
+    pub unique_counts: PathBuf,
     pub manifest_path: PathBuf,
 }
 
 impl QuantArtifacts {
     pub const ABUNDANCE_H5: &str = "abundance.h5";
+    pub const UNIQUE_COUNTS: &str = "unique_counts.tsv";
     pub const MANIFEST: &str = "rnaa_quant_manifest.json";
     pub const EXTERNAL_ABUNDANCE: &str = "abundance.tsv";
     pub const EXTERNAL_DECLARATION: &str = "rnaa_quant_import.json";
@@ -418,6 +424,7 @@ impl QuantArtifacts {
             run_accession: run.into(),
             abundance_h5: out_dir.join(Self::ABUNDANCE_H5),
             run_info_json: out_dir.join("run_info.json"),
+            unique_counts: out_dir.join(Self::UNIQUE_COUNTS),
             manifest_path: out_dir.join(Self::MANIFEST),
             out_dir,
         }

@@ -24,7 +24,7 @@ impl Plan {
     fn capture(
         db: &Database,
         generation: &Generation,
-        outputs: &[ManifestArtifact; 3],
+        outputs: &[ManifestArtifact],
         config: &ProjectConfig,
         configuration_limits: GenerationInspectionLimits,
         fence: &Fence<'_>,
@@ -42,7 +42,9 @@ impl Plan {
         )?;
         let payload =
             generation.publication_payload_plan(PayloadWitnesses::Estimate(outputs), fence)?;
-        let [abundance, _, manifest] = outputs;
+        let [abundance, _, manifest, ..] = outputs else {
+            bail!("incomplete quantification outputs");
+        };
         let views = crate::storage::resolve_shared_root(config, root)
             .map(|path| {
                 Ok::<_, anyhow::Error>((path, ViewBudget::estimate([abundance], 0, fence)?))
@@ -103,7 +105,7 @@ pub(super) struct Admitted {
 /// What one quantification publishes: its artifacts, the input source they
 /// came from and the index group whose resources it shares.
 pub(super) struct Published<'a> {
-    pub outputs: &'a [ManifestArtifact; 3],
+    pub outputs: &'a [ManifestArtifact],
     pub source: &'a super::super::source::Source,
     pub index_group: &'a QuantIndexGroup,
 }
@@ -243,8 +245,7 @@ pub(super) fn verify_producer(
     reference: &ReferenceSelection,
     fence: &Fence<'_>,
 ) -> Result<Vec<ManifestArtifact>> {
-    let [abundance, stats, manifest] = &produced.outputs;
-    for file in [manifest, abundance, stats] {
+    for file in &produced.outputs {
         verify_output(file, fence)?;
     }
     generation.protect_payload_files([produced.artifacts.manifest_path.as_path()], fence)?;

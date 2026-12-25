@@ -57,7 +57,7 @@ fn fixture() -> Result<Fixture> {
     let dir = paths.de_project_dir(db.project_id());
     fs::create_dir_all(&dir)?;
     request.copy_input_checked("SAMPLESHEET", &dir.join("samples.tsv"), fence)?;
-    let outputs = super::super::shared_de::data_outputs(&[], false)?
+    let outputs = super::super::shared_de::data_outputs(&[], false, false)?
         .into_iter()
         .map(|(kind, name)| (kind, dir.join(name)))
         .collect::<Vec<_>>();

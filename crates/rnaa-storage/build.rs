@@ -114,8 +114,27 @@ fn main() {
     for (engine, variable) in ENGINES {
         println!("cargo:rustc-env={variable}={}", recorded(engine));
     }
+    // A kallistors release with the same results keeps the identity of the one
+    // that first had them, so that references and counts stay valid.
+    let results = recorded("kallistors-results");
+    let kallistors = recorded("kallistors");
+    for entry in &mut packages {
+        if field(entry, "name") == Some("kallistors")
+            && field(entry, "version") == Some(&kallistors)
+            && let Some(entry) = entry.as_table_mut()
+        {
+            let checksum = recorded("kallistors-results-checksum");
+            entry.insert("version".into(), results.clone().into());
+            entry.insert("checksum".into(), checksum.into());
+        }
+    }
+    println!("cargo:rustc-env=RNAA_KALLISTORS_RESULTS_VERSION={results}");
     for (engine, variable) in INGEST_ENGINES {
-        let version = recorded(engine);
+        let version = if engine == "kallistors" {
+            results.clone()
+        } else {
+            recorded(engine)
+        };
         // Unlocked builds name the engine version alone, so that they keep
         // their counts across RNAA releases but never share them with locked
         // builds.

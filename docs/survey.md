@@ -13,6 +13,7 @@ The command creates a new directory under `exports/` and prints its path. It
 contains the selected sealed DE and correlation tables as TSV, their source
 manifests, `metadata_summary.json`, and `survey-manifest.json` with generation
 identities, source/output checksums, dimensions and compatibility evidence.
+The gene tables of [unique fragments](export.md) are included when the DE result has them.
 Sample metadata and source manifests may contain sensitive values or local paths;
 inspect the bundle before sharing it.
 

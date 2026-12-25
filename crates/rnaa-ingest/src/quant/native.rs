@@ -5,7 +5,9 @@ use crate::fastq::{
     StreamingBounds,
 };
 use index_group::RunLease;
-use kallistors::pseudoalign::{EcCounts, PseudoalignOptions, Strand, StrandSpecific};
+use kallistors::pseudoalign::{
+    EcCounts, OrientationCounts, PseudoalignOptions, Strand, StrandSpecific,
+};
 use rnaa_runtime::metrics::{self, Counter};
 use rnaa_storage::{
     Fence,
@@ -31,6 +33,8 @@ struct QuantParameters<'a> {
     strand: QuantStrand,
     #[serde(skip_serializing_if = "Option::is_none")]
     library_orientation: Option<orientation::Evidence>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unique_counts: Option<unique::Summary>,
     threads: usize,
     match_cache: MatchCacheParameters,
     layout: &'static str,
@@ -90,6 +94,7 @@ impl QuantIndexGroup {
             index,
             estimate,
             counts,
+            orientations,
             fastq_execution,
             library_orientation,
         } = self.map_run(&plan, config, admission, out_dir, fence)?;
@@ -97,6 +102,19 @@ impl QuantIndexGroup {
             evidence.warn_if_conflicting(&run.run_accession, config.quant.strand);
         }
         let paired = fastq_execution.paired;
+        let genes = orientations
+            .as_ref()
+            .map(|_| {
+                let reference = destination
+                    .reference_binding
+                    .context("unique fragments need a prepared reference")?;
+                self.genes(&index, &reference.mapping, fence)
+            })
+            .transpose()?;
+        let unique = genes
+            .as_deref()
+            .zip(orientations)
+            .map(|(genes, orientations)| genes.count(&counts, &orientations));
         let (result, observed) = em(&index, counts, paired, config)?;
         fence.poll()?;
         fs::create_dir_all(out_dir)
@@ -107,6 +125,15 @@ impl QuantIndexGroup {
             // HFS+ cannot qualify a freshly written file for the digest cache.
             hash_on_write: rnaa_storage::filesystem::type_name(out_dir).as_deref() == Some("hfs"),
         };
+        let unique_table = unique
+            .as_ref()
+            .map(|unique| {
+                writer.write("UNIQUE_COUNTS.TSV", &artifacts.unique_counts, |output| {
+                    unique.write(output, fence)
+                })
+            })
+            .transpose()?;
+        let unique = unique.map(|unique| unique.summary);
         let abundance = write_abundance(&artifacts.abundance_h5, &index, &result, &writer)?;
         let stats = write_run_info(
             &artifacts.run_info_json,
@@ -118,6 +145,7 @@ impl QuantIndexGroup {
                 call: format!("rnaa quant {}", run.run_accession),
                 paired,
                 maximum: estimate.output_bytes,
+                unique: unique.clone(),
             },
             config,
             &writer,
@@ -138,6 +166,7 @@ impl QuantIndexGroup {
                 preprocess_requested: config.quant.preprocess,
                 strand: config.quant.strand,
                 library_orientation,
+                unique_counts: unique,
                 threads: config.quant.threads.max(1),
                 match_cache: MatchCacheParameters {
                     scope: "per_run_across_mapping_threads",
@@ -161,7 +190,7 @@ impl QuantIndexGroup {
             })?,
             tool_versions: tool_versions(),
             input_artifacts: destination.inputs,
-            output_artifacts: vec![abundance, stats],
+            output_artifacts: [abundance, stats].into_iter().chain(unique_table).collect(),
             notes: vec!["Quantification performed in-process by kallistors. RNAA quant HDF5 schema 1 stores exact counts, TPM and lengths; execution observations remain in run_info.json and this manifest. Transcript TSV/CSV is an export projection.".to_string()],
             ..envelope
         };
@@ -287,7 +316,7 @@ fn pseudoalign(
     match_cache: kallistors::pseudoalign::MatchCacheSize,
     (admit_shape, release): (Option<&ShapeAdmission<'_>>, Option<&ScratchRelease<'_>>),
     fence: &Fence<'_>,
-) -> Result<Option<(EcCounts, FastqSummary, Option<orientation::Evidence>)>> {
+) -> Result<Option<(Mapped, FastqSummary, Option<orientation::Evidence>)>> {
     let options = PseudoalignOptions {
         match_cache_size: match_cache,
         reuse_repeated_reads: resources::reuses_repeated_reads(sources),
@@ -321,20 +350,20 @@ fn pseudoalign(
                     index,
                     &mut first,
                     second.as_mut(),
-                    config.quant.strand,
+                    (config.quant.strand, config.quant.unique_counts),
                     options,
                     threads,
                     fence,
                 );
-                let Some(((ec_counts, orientation), summary)) =
+                let Some(((mapped, orientation), summary)) =
                     first.finish_engine(second, aligned)?
                 else {
                     return Ok(None);
                 };
-                if ec_counts.reads_processed != summary.fragments {
+                if mapped.0.reads_processed != summary.fragments {
                     anyhow::bail!("mapper did not count all admitted FASTQ fragments");
                 }
-                Ok(Some((ec_counts, summary, orientation)))
+                Ok(Some((mapped, summary, orientation)))
             })?
             .join()
             .map_err(|_| anyhow::anyhow!("quant mapping thread panicked"))?
@@ -342,23 +371,26 @@ fn pseudoalign(
     sources.recheck_on_failure(mapped, fence)
 }
 
+/// Class counts of a run, with those of both orientations if requested.
+type Mapped = (EcCounts, Option<OrientationCounts>);
+
 fn map_with_orientation<'a>(
     index: &kallistors::pseudoalign::BifrostIndex,
     first: &mut CheckedFastq<'a>,
     mut second: Option<&mut CheckedFastq<'a>>,
-    requested: QuantStrand,
+    (requested, unique): (QuantStrand, bool),
     mut options: PseudoalignOptions,
     threads: usize,
     fence: &Fence<'_>,
-) -> Result<(EcCounts, Option<orientation::Evidence>)> {
+) -> Result<(Mapped, Option<orientation::Evidence>)> {
     if requested == QuantStrand::Unstranded {
         return count_reads(
             index,
             kallistors::io::FastqReader::new(first),
             second.map(kallistors::io::FastqReader::new),
-            Strand::Unstranded,
             options,
             threads,
+            unique,
         )
         .map(|counts| (counts, None))
         .map_err(mapping_error);
@@ -381,19 +413,16 @@ fn map_with_orientation<'a>(
     } else {
         requested
     };
-    let strand = match requested {
-        QuantStrand::Auto => {
-            options.strand_specific = match applied {
-                QuantStrand::Forward => Some(StrandSpecific::FR),
-                QuantStrand::Reverse => Some(StrandSpecific::RF),
-                _ => None,
-            };
-            Strand::Unstranded
-        }
-        QuantStrand::Unstranded => Strand::Unstranded,
-        QuantStrand::Forward => Strand::Forward,
-        QuantStrand::Reverse => Strand::Reverse,
+    // `Strand::Forward` and `Strand::Reverse` of the engine select k-mers by
+    // their direction in the graph, not reads by library orientation.
+    options.strand_specific = match applied {
+        QuantStrand::Forward => Some(StrandSpecific::FR),
+        QuantStrand::Reverse => Some(StrandSpecific::RF),
+        _ => None,
     };
+    if options.strand_specific.is_some() && !evidence.position_annotations {
+        anyhow::bail!("the reference index has no strand annotations; prepare the reference again");
+    }
     evidence.applied = applied;
     let first = kallistors::io::FastqReader::new(Cursor::new(first_prefix).chain(first));
     let second = second.map(|reader| {
@@ -402,7 +431,7 @@ fn map_with_orientation<'a>(
         )
     });
     let counts =
-        count_reads(index, first, second, strand, options, threads).map_err(mapping_error)?;
+        count_reads(index, first, second, options, threads, unique).map_err(mapping_error)?;
     Ok((counts, Some(evidence)))
 }
 
@@ -423,12 +452,26 @@ fn count_reads<R: kallistors::io::ReadSource + kallistors::io::PackedSeqBatchSou
     index: &kallistors::pseudoalign::BifrostIndex,
     mut first: R,
     second: Option<R>,
-    strand: kallistors::pseudoalign::Strand,
-    options: kallistors::pseudoalign::PseudoalignOptions,
+    options: PseudoalignOptions,
     threads: usize,
-) -> kallistors::Result<kallistors::pseudoalign::EcCounts> {
-    if let Some(mut second) = second {
-        kallistors::pseudoalign::pseudoalign_paired_bifrost_with_options_threaded(
+    unique: bool,
+) -> kallistors::Result<Mapped> {
+    use kallistors::pseudoalign as engine;
+    let strand = Strand::Unstranded;
+    match (second, unique) {
+        (Some(mut second), true) => engine::pseudoalign_paired_bifrost_oriented_threaded(
+            index,
+            &mut first,
+            &mut second,
+            options,
+            threads,
+        )
+        .map(|(counts, orientations)| (counts, Some(orientations))),
+        (None, true) => engine::pseudoalign_single_end_bifrost_oriented_threaded(
+            index, &mut first, options, threads,
+        )
+        .map(|(counts, orientations)| (counts, Some(orientations))),
+        (Some(mut second), false) => engine::pseudoalign_paired_bifrost_with_options_threaded(
             index,
             &mut first,
             &mut second,
@@ -436,10 +479,11 @@ fn count_reads<R: kallistors::io::ReadSource + kallistors::io::PackedSeqBatchSou
             options,
             threads,
         )
-    } else {
-        kallistors::pseudoalign::pseudoalign_single_end_bifrost_with_options_threaded(
+        .map(|counts| (counts, None)),
+        (None, false) => engine::pseudoalign_single_end_bifrost_with_options_threaded(
             index, &mut first, strand, None, options, threads,
         )
+        .map(|counts| (counts, None)),
     }
 }
 
@@ -482,6 +526,7 @@ struct Auxiliary {
     call: String,
     paired: bool,
     maximum: u64,
+    unique: Option<unique::Summary>,
 }
 
 /// Estimate abundances from the equivalence-class counts.
@@ -580,6 +625,7 @@ fn write_run_info(
         call,
         paired,
         maximum,
+        unique: unique_counts,
     } = auxiliary;
     writer.fence.poll()?;
     // Preserve the one-decimal percentages of the engine's JSON output.
@@ -591,7 +637,7 @@ fn write_run_info(
         };
         format!("{value:.1}").parse::<f64>()
     };
-    let info = json!({
+    let mut info = json!({
         "n_targets": index.transcript_names.len(),
         "n_bootstraps": 0,
         "n_processed": reads_processed,
@@ -613,6 +659,9 @@ fn write_run_info(
             "single_fragment_sd": (!paired).then_some(config.quant.single_fragment_sd),
         },
     });
+    if let Some(unique_counts) = unique_counts {
+        info["rnaa_quant"]["unique_counts"] = serde_json::to_value(unique_counts)?;
+    }
     writer.write("RUN_INFO.JSON", run_info_json, |output| {
         rnaa_runtime::json::encode_checked(
             BufWriter::with_capacity(64 * 1024, output),
@@ -674,7 +723,8 @@ struct RunPlan {
 struct MappedRun {
     index: RunLease,
     estimate: resources::QuantResources,
-    counts: kallistors::pseudoalign::EcCounts,
+    counts: EcCounts,
+    orientations: Option<OrientationCounts>,
     fastq_execution: FastqSummary,
     library_orientation: Option<orientation::Evidence>,
 }

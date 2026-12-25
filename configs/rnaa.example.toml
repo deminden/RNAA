@@ -70,7 +70,8 @@ wait_seconds = 300
 
 [quant]
 # Library strandedness and single-end fragment distribution assumptions.
-strand = "unstranded" # unstranded | forward | reverse
+strand = "unstranded" # unstranded | forward | reverse | auto
+unique_counts = false # also count fragments of a single gene, by orientation
 single_fragment_length = 200.0
 single_fragment_sd = 20.0
 worker_budget = 0 # 0 = auto (all available minus reserve), otherwise total CPU budget for preprocess+quant

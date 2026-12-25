@@ -6,6 +6,7 @@ mod orientation;
 mod policy;
 mod reconcile;
 mod resources;
+mod unique;
 pub use external::{declare_external_quant_batch, external_quant_matches};
 pub use index_group::{QuantIndexGroup, QuantIndexStats};
 pub use index_plan::QuantIndexPlan;
@@ -37,7 +38,8 @@ pub struct QuantDestination<'a> {
 /// Keep the witnesses written into the manifest and the digest of that document.
 pub struct ProducedQuant {
     pub artifacts: QuantArtifacts,
-    pub outputs: [ManifestArtifact; 3],
+    /// Abundance, run statistics and manifest, then unique counts if requested.
+    pub outputs: Vec<ManifestArtifact>,
     input_artifacts: Vec<ManifestArtifact>,
 }
 
@@ -49,7 +51,7 @@ impl ProducedQuant {
         maximum: u64,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let [abundance, stats] = manifest.output_artifacts.as_slice() else {
+        let [abundance, stats, unique @ ..] = manifest.output_artifacts.as_slice() else {
             anyhow::bail!("quantification requires abundance and run statistics witnesses");
         };
         anyhow::ensure!(
@@ -57,10 +59,14 @@ impl ProducedQuant {
                 && Path::new(&stats.path) == artifacts.run_info_json
                 && abundance.checksum_type == "sha256"
                 && stats.checksum_type == "sha256"
+                && unique.len() <= 1
+                && unique.iter().all(|file| {
+                    file.path() == artifacts.unique_counts && file.checksum_type == "sha256"
+                })
                 && manifest.matches_identity("quant", &artifacts.run_accession),
             "quantification producer manifest has an invalid output contract"
         );
-        let [abundance, stats] = [abundance.clone(), stats.clone()];
+        let mut outputs = manifest.output_artifacts.clone();
         #[derive(serde::Serialize)]
         struct Binding<'a> {
             reference_binding: &'a ReferenceSelection,
@@ -76,8 +82,9 @@ impl ProducedQuant {
             rnaa_runtime::json::Layout::Compact,
             fence,
         )?;
+        outputs.insert(2, witness);
         Ok(Self {
-            outputs: [abundance, stats, witness],
+            outputs,
             artifacts,
             input_artifacts: manifest.input_artifacts,
         })
@@ -106,6 +113,7 @@ use serde_json::json;
 
 const PROCESS_MEMORY_BYTES: u128 = 64 * 1024 * 1024;
 const QUANT_ALGORITHM_VERSION: u32 = 6;
+const STRAND_FILTER_VERSION: u32 = 1;
 
 #[cfg(test)]
 fn build_fixture_index(path: &Path, inputs: &[std::path::PathBuf], k: usize) -> Result<()> {
@@ -133,6 +141,13 @@ fn worker_stack_bytes() -> u64 {
 pub struct QuantSettings {
     layout: rnaa_storage::LibraryLayout,
     strand: rnaa_storage::config::QuantStrand,
+    /// How a strand given by the user is applied. RNAA 0.7.1 and earlier did
+    /// not filter by library orientation then, and recorded nothing here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    strand_filter: Option<u32>,
+    /// The transcript-to-gene table that unique fragments were counted with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unique_counts: Option<String>,
     single_fragment_length: Option<f64>,
     single_fragment_sd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -150,6 +165,11 @@ pub struct SettingDifference {
 }
 
 impl QuantSettings {
+    /// Whether the counts come with a table of unique fragments.
+    pub fn has_unique_counts(&self) -> bool {
+        self.unique_counts.is_some()
+    }
+
     /// Settings of `[quant]` that differ from the ones these counts used.
     pub fn differences(&self, config: &ProjectConfig) -> Vec<SettingDifference> {
         let strand = |strand: rnaa_storage::config::QuantStrand| {
@@ -192,9 +212,26 @@ impl QuantSettings {
     }
 }
 
+/// Digests of the reference files that a quantification depends on.
+#[derive(Clone, Copy)]
+pub struct QuantReference<'a> {
+    pub index: &'a str,
+    /// The transcript-to-gene table, used only for unique fragments.
+    pub mapping: &'a str,
+}
+
+impl<'a> From<&'a ReferenceSelection> for QuantReference<'a> {
+    fn from(reference: &'a ReferenceSelection) -> Self {
+        Self {
+            index: &reference.index.checksum,
+            mapping: &reference.mapping.checksum,
+        }
+    }
+}
+
 pub fn quant_request<'a>(
     run: &RunRecord,
-    index_sha256: &str,
+    reference: QuantReference<'_>,
     config: &ProjectConfig,
     inputs: impl IntoIterator<Item = &'a ManifestArtifact>,
 ) -> QuantRequest {
@@ -206,6 +243,16 @@ pub fn quant_request<'a>(
         QuantSettings {
             layout: run.library_layout,
             strand: config.quant.strand,
+            strand_filter: matches!(
+                config.quant.strand,
+                rnaa_storage::config::QuantStrand::Forward
+                    | rnaa_storage::config::QuantStrand::Reverse
+            )
+            .then_some(STRAND_FILTER_VERSION),
+            unique_counts: config
+                .quant
+                .unique_counts
+                .then(|| reference.mapping.to_owned()),
             single_fragment_length: single.then_some(config.quant.single_fragment_length),
             single_fragment_sd: single.then_some(config.quant.single_fragment_sd),
             paired_sampling_threads: paired.then_some(config.quant.threads.max(1)),
@@ -217,7 +264,7 @@ pub fn quant_request<'a>(
     .with_inputs(inputs.into_iter().map(InputIdentity::from).collect())
     .with_dependencies(BTreeMap::from([(
         "reference_index".into(),
-        index_sha256.into(),
+        reference.index.into(),
     )]))
 }
 

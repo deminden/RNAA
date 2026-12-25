@@ -26,6 +26,8 @@ struct Shape {
     genes: u128,
     mapping_bytes: u128,
     transcripts: u128,
+    /// Whether matrices of unique fragments are written.
+    unique: bool,
 }
 
 impl Estimate {
@@ -68,6 +70,7 @@ impl Estimate {
         let mut mapping_bytes = 0;
         let mut transcripts = 0_u128;
         let mut abundance_bytes = 0_u128;
+        let mut unique = false;
         for input in inputs {
             fence.poll()?;
             if input.kind.starts_with("ABUNDANCE:") {
@@ -79,6 +82,12 @@ impl Estimate {
                     .checked_add(bound)
                     .context("DE abundance input total overflow")?;
                 largest = largest.max(bound);
+                continue;
+            }
+            // Read one row at a time into a sum per gene; the per-cell
+            // allowance covers those and both matrices.
+            if input.kind.starts_with(abundance::UNIQUE_ROLE) {
+                unique = true;
                 continue;
             }
             let size = u128::from(input.bytes);
@@ -100,6 +109,7 @@ impl Estimate {
                 genes: genes.context("DE resource plan is missing TX2GENE")?,
                 mapping_bytes,
                 transcripts,
+                unique,
             },
             samples,
             contrasts,
@@ -123,6 +133,7 @@ impl Estimate {
             genes,
             mapping_bytes,
             transcripts,
+            unique,
         } = shape;
         let samples = samples as u128;
         let contrasts = contrasts as u128;
@@ -195,7 +206,11 @@ impl Estimate {
                     .checked_add(labels.checked_mul(3)?)
             };
             let output = (16 * 1024 * 1024_u128)
-                .checked_add(hdf5(cells.checked_mul(4)?)?)?
+                .checked_add(hdf5(cells.checked_mul(4)?)?.checked_mul(if unique {
+                    3
+                } else {
+                    1
+                })?)?
                 .checked_add(hdf5(cells.checked_mul(8)?)?.checked_mul(2)?)?
                 .checked_add(hdf5(genes.checked_mul(7 * 8)?)?.checked_mul(contrasts)?)?
                 .checked_add(samples.checked_add(1)?.checked_pow(2)?.checked_mul(384)?)?
@@ -245,6 +260,7 @@ mod tests {
             genes,
             mapping_bytes: bytes,
             transcripts,
+            unique: false,
         }
     }
     #[test]
@@ -386,6 +402,7 @@ mod tests {
                 genes: 1,
                 mapping_bytes: u128::from(map.bytes),
                 transcripts: 1003,
+                unique: false,
             },
             2,
             0,

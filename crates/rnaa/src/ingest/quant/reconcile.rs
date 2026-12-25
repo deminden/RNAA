@@ -1,6 +1,6 @@
 //! Protected count/QC reconciliation, including deferred source selections.
 use super::*;
-use crate::ingest::recovery::{InterruptedDependencies, Plan, Purpose};
+use crate::ingest::recovery::{Action, InterruptedDependencies, Plan, Purpose};
 use rnaa_storage::jobs::JobAttempt;
 use std::collections::{HashMap, HashSet};
 
@@ -108,7 +108,42 @@ fn reconcile_idle(
             }
         }
     }
+    let again = result.plans.iter().filter(|plan| plan.for_unique_counts);
+    let runs = again.count();
+    if runs > 0 {
+        // Restored reads are planned a second time in the same command.
+        static NOTED: std::sync::Once = std::sync::Once::new();
+        NOTED.call_once(|| {
+            eprintln!(
+                "note: quantified runs without unique counts: {runs}. Counting them needs the \
+                 reads again, which are downloaded if they are no longer on disk."
+            );
+        });
+    }
     Ok(result)
+}
+
+/// Whether the selected counts are current apart from unique fragments.
+fn counts_without_unique(
+    project: ProjectCtx<'_>,
+    run: &RunRecord,
+    reference: &ReferenceSelection,
+    fence: &Fence<'_>,
+) -> Result<bool> {
+    let ProjectCtx { paths, db, config } = project;
+    let (paths, selected) = paths.with_count_selection(db, &run.run_accession)?;
+    let mut plain = config.clone();
+    plain.quant.unique_counts = false;
+    Ok(reconcile_current_quant_artifacts(
+        ProjectCtx::new(&paths, db, &plain),
+        selected.map(|head| (head, QuantArtifacts::for_run(&paths, &run.run_accession))),
+        run,
+        reference,
+        None,
+        SamplingThreads::Requested,
+        fence,
+    )?
+    .is_some())
 }
 
 fn reconcile_run(
@@ -177,7 +212,17 @@ fn reconcile_run(
         Purpose::Counts
     };
     if let Some(plans) = plans {
-        let plan = Plan::capture(db, config, &reference_guard, &run, purpose)?;
+        let mut plan = Plan::capture(db, config, &reference_guard, &run, purpose)?;
+        plan.for_unique_counts = purpose == Purpose::Counts
+            && config.quant.unique_counts
+            && counts_without_unique(project, &run, &reference_guard, fence)?;
+        if plan.for_unique_counts && complete && plan.action == Action::Blocked {
+            tracing::warn!(
+                run = run_accession,
+                "its reads are unavailable, so it keeps its counts without unique fragments"
+            );
+            return Ok(Reconciliation::Unchanged);
+        }
         plan.publish(db, &run)?;
         plans.push(plan);
     }

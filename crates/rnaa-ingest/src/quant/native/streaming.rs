@@ -509,7 +509,7 @@ pub(super) fn map(
     let Admission {
         estimate, retry, ..
     } = admission.into_inner().expect("quant run admission lock");
-    let Some((counts, fastq_execution, library_orientation)) = mapped? else {
+    let Some(((counts, orientations), fastq_execution, library_orientation)) = mapped? else {
         return Ok(ControlFlow::Break(
             retry.context("missing FASTQ prefix for quantification retry")?,
         ));
@@ -518,6 +518,7 @@ pub(super) fn map(
         index,
         estimate,
         counts,
+        orientations,
         fastq_execution,
         library_orientation,
     }))

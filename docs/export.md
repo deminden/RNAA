@@ -3,6 +3,7 @@
 ```sh
 rnaa export --what counts --format csv
 rnaa export --what transcripts --format tsv
+rnaa export --what unique --format tsv
 rnaa export --what normalized --format tsv
 rnaa export --what vst
 rnaa export --what vst --format h5ad
@@ -28,6 +29,12 @@ factors. Matrix selections generate plain and annotated projections under
 their original text table names. Export TSV-era numerical results with the
 RNAA release that produced them, or rerun the stage for native HDF5.
 [Analysis storage](analysis-storage.md)
+
+`unique` writes `de/unique_forward` and `de/unique_reverse`: for each gene and sample, the
+fragments that belong to that gene only, by library orientation. Genes and samples are
+in the order of the gene counts, and technical runs of a sample are added. The tables exist
+when every run was quantified with [`--unique-counts`](operations.md#unique-counts-by-orientation)
+before `rnaa deseq2`. `all` includes them when they exist.
 
 `--format h5ad` writes one AnnData file per selected sample matrix
 (`--what counts`, `normalized` or `vst`): `X` is samples x genes (counts as

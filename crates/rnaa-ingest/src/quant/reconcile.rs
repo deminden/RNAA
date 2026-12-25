@@ -1,8 +1,9 @@
 //! Payload/scientific validity is distinct from current physical input admission.
-use super::{QuantSettings, SamplingThreads, quant_request};
+use super::{QuantReference, QuantSettings, SamplingThreads, quant_request};
 use anyhow::Result;
 use rnaa_storage::{
-    Fence, ManifestArtifact, ProjectConfig, QuantArtifacts, RunRecord, StageManifest,
+    ArtifactKind, Fence, ManifestArtifact, ProjectConfig, QuantArtifacts, RunRecord, StageManifest,
+    engines::{KALLISTORS, KALLISTORS_RESULTS},
     fingerprint::{InputIdentity, RetainedInput},
     shared_store::SharedResult,
 };
@@ -16,6 +17,7 @@ pub struct VerifiedQuantResult {
     manifest_sha256: String,
     request_sha256: String,
     paired_sampling_threads: Option<usize>,
+    unique_counts: Option<String>,
 }
 
 pub struct CountInputEvidence<'a> {
@@ -45,6 +47,7 @@ pub fn read_quant_result<'a>(
         &artifacts.run_accession,
         request_sha256,
         [abundance, stats],
+        file_witness(&artifacts.unique_counts),
     )?
     else {
         return Ok(None);
@@ -54,6 +57,7 @@ pub fn read_quant_result<'a>(
         manifest_sha256: witness.checksum.clone(),
         request_sha256: request_sha256.into(),
         paired_sampling_threads: settings.paired_sampling_threads,
+        unique_counts: settings.unique_counts,
     }))
 }
 
@@ -62,6 +66,7 @@ fn verified_manifest_settings(
     run: &str,
     request_sha256: &str,
     outputs: [&ManifestArtifact; 2],
+    unique: Option<&ManifestArtifact>,
 ) -> Result<Option<QuantSettings>> {
     #[derive(serde::Deserialize)]
     struct Payload<'a> {
@@ -78,9 +83,9 @@ fn verified_manifest_settings(
         || !manifest.decode_parameters::<Payload<'_>>().is_ok_and(|p| {
             p.engine == "kallistors" && p.payload_format == rnaa_formats::quant_h5::FORMAT
         })
-        || manifest.output_artifacts.len() != outputs.len()
+        || manifest.output_artifacts.len() != outputs.len() + usize::from(unique.is_some())
         || outputs[0].path == outputs[1].path
-        || !outputs.into_iter().all(|witness| {
+        || !outputs.into_iter().chain(unique).all(|witness| {
             witness.bytes > 0
                 && manifest
                     .output_artifacts
@@ -93,7 +98,18 @@ fn verified_manifest_settings(
     Ok(manifest
         .verified_request::<QuantSettings>()?
         .filter(|request| {
-            manifest.tool_versions.get("kallistors") == request.engines.get("kallistors")
+            request.parameters.has_unique_counts() == unique.is_some()
+                && manifest
+                    .tool_versions
+                    .get("kallistors")
+                    .is_some_and(|used| {
+                        Some(used) == request.engines.get("kallistors")
+                            || (used == KALLISTORS
+                                && request
+                                    .engines
+                                    .get("kallistors")
+                                    .is_some_and(|results| results == KALLISTORS_RESULTS))
+                    })
                 && InputIdentity::matches_artifacts(&request.inputs, &manifest.input_artifacts)
         })
         .map(|request| request.parameters))
@@ -108,13 +124,14 @@ pub fn shared_quant_matches(source: &SharedResult, fence: &Fence<'_>) -> Result<
         &head.subject,
         &head.request_sha256,
         [abundance?, stats?],
+        source.artifact(ArtifactKind::QuantUniqueCounts).ok(),
     )?
     .is_some())
 }
 
 fn scientific_match(
     run: &RunRecord,
-    index_digest: &str,
+    reference: QuantReference<'_>,
     config: &ProjectConfig,
     result: &VerifiedQuantResult,
     inputs: &[ManifestArtifact],
@@ -128,7 +145,7 @@ fn scientific_match(
     let inputs = inputs
         .iter()
         .filter(|input| !originals_omitted || !input.is_raw_fastq());
-    let mut request = quant_request(run, index_digest, config, inputs);
+    let mut request = quant_request(run, reference, config, inputs);
     if sampling == SamplingThreads::Recorded && request.parameters.paired_sampling_threads.is_some()
     {
         let Some(threads) = result
@@ -138,6 +155,14 @@ fn scientific_match(
             return Ok(false);
         };
         request.parameters.paired_sampling_threads = Some(threads);
+    }
+    // Counts stay valid with and without the table of unique fragments. Only
+    // a quantification that asks for the table needs it.
+    if sampling == SamplingThreads::Recorded || !config.quant.unique_counts {
+        request
+            .parameters
+            .unique_counts
+            .clone_from(&result.unique_counts);
     }
     Ok(request.digest()? == result.request_sha256)
 }
@@ -152,7 +177,7 @@ impl VerifiedQuantResult {
     pub fn reconcile(
         self,
         run: &RunRecord,
-        index_digest: &str,
+        reference: QuantReference<'_>,
         config: &ProjectConfig,
         evidence: CountInputEvidence<'_>,
         sampling: SamplingThreads,
@@ -160,7 +185,7 @@ impl VerifiedQuantResult {
     ) -> Result<bool> {
         let inputs = evidence.binding.unwrap_or_else(|| self.input_artifacts());
         Ok(
-            scientific_match(run, index_digest, config, &self, inputs, sampling)?
+            scientific_match(run, reference, config, &self, inputs, sampling)?
                 && reconcile_inputs(&self.manifest_sha256, inputs, &evidence, fence)?,
         )
     }
@@ -208,6 +233,11 @@ mod tests {
     use super::*;
     use rnaa_storage::{LibraryLayout, RunState};
 
+    const REFERENCE: QuantReference<'_> = QuantReference {
+        index: "index",
+        mapping: "mapping",
+    };
+
     #[test]
     fn count_manifest_binds_artifacts_to_its_verified_request() -> Result<()> {
         let run = RunRecord::new(
@@ -228,7 +258,7 @@ mod tests {
             artifact("ABUNDANCE.H5", "abundance.h5", "3"),
             artifact("RUN_INFO.JSON", "run_info.json", "4"),
         ];
-        let request = quant_request(&run, "index", &ProjectConfig::default(), &inputs);
+        let request = quant_request(&run, REFERENCE, &ProjectConfig::default(), &inputs);
         let digest = request.digest()?;
         let mut manifest = StageManifest::completed("quant", "RUN", "fixture".into());
         manifest.parameters = serde_json::json!({
@@ -240,7 +270,7 @@ mod tests {
         manifest.output_artifacts = outputs.to_vec();
         manifest.set_request(&request, &digest)?;
         let verify = |manifest: &StageManifest| {
-            verified_manifest_settings(manifest, "RUN", &digest, [&outputs[0], &outputs[1]])
+            verified_manifest_settings(manifest, "RUN", &digest, [&outputs[0], &outputs[1]], None)
         };
         assert!(verify(&manifest)?.is_some());
 

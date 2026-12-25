@@ -272,3 +272,26 @@ fn native_and_reused_count_views_are_read_only_and_private_corruption_cannot_rea
     }
     assert_empty_pool(&shared.join("pool"));
 }
+
+#[test]
+fn unique_counts_are_reused_with_the_counts_of_another_project() {
+    let (_root, _, [(a, first), (b, second)]) = prepare_pair();
+    for root in [&a, &b] {
+        success(root, &["quant", "--unique-counts"]);
+    }
+    let table = |db: &Database| {
+        let file = db
+            .list_artifacts()
+            .unwrap()
+            .into_iter()
+            .find(|file| file.kind == ArtifactKind::QuantUniqueCounts)
+            .unwrap();
+        fs::read(file.path).unwrap()
+    };
+    assert_eq!(
+        manifest(&second).parameters["execution"],
+        "shared_result_reuse"
+    );
+    assert!(table(&first).starts_with(b"gene_id\tunique_forward\tunique_reverse\n"));
+    assert_eq!(table(&second), table(&first));
+}

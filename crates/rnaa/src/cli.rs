@@ -425,6 +425,10 @@ pub(crate) struct DownloadArgs {
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct QuantOverrides {
+    /// Also count, per gene and library orientation, the fragments that belong
+    /// to that gene only.
+    #[arg(long, default_value_t = false)]
+    pub(crate) unique_counts: bool,
     /// CPU threads for trimming and quantification together; 0 is automatic.
     #[arg(long)]
     pub(crate) worker_budget: Option<usize>,

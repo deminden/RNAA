@@ -64,6 +64,24 @@ pub(super) fn materialize(
     let Some(result) = admission::find(ctx, &lookup, index_group)? else {
         return Ok(None);
     };
+    let artifacts = QuantArtifacts::for_run(paths, &run.run_accession);
+    let output = &artifacts.out_dir;
+    let [abundance, stats] = QuantArtifacts::DATA_KINDS;
+    let mut files = vec![
+        (abundance, artifacts.abundance_h5.as_path(), "ABUNDANCE.H5"),
+        (stats, artifacts.run_info_json.as_path(), "RUN_INFO.JSON"),
+    ];
+    if lookup.request.parameters.has_unique_counts() {
+        files.push((
+            ArtifactKind::QuantUniqueCounts,
+            artifacts.unique_counts.as_path(),
+            "UNIQUE_COUNTS.TSV",
+        ));
+    }
+    let payload = files.iter().try_fold(0_u64, |n, (kind, ..)| {
+        n.checked_add(result.artifact(*kind)?.bytes)
+            .context("shared result output size overflow")
+    })?;
     let Lookup {
         shared,
         inputs,
@@ -71,13 +89,6 @@ pub(super) fn materialize(
         digest,
         ..
     } = lookup;
-    let artifacts = QuantArtifacts::for_run(paths, &run.run_accession);
-    let output = &artifacts.out_dir;
-    let kinds = QuantArtifacts::DATA_KINDS;
-    let payload = kinds.iter().try_fold(0_u64, |n, kind| {
-        n.checked_add(result.artifact(*kind)?.bytes)
-            .context("shared result output size overflow")
-    })?;
     let input_bytes = rnaa_storage::util::json_size_checked(inputs, fence)?;
     let manifest_cap = result
         .artifact(ArtifactKind::Manifest)?
@@ -121,11 +132,7 @@ pub(super) fn materialize(
     }
     fs::create_dir_all(output)?;
     let mut manifest = local_manifest(&result, &reservation, &lookup, reference, run, fence)?;
-    for ((kind, target), label) in kinds
-        .into_iter()
-        .zip(artifacts.data_paths())
-        .zip(["ABUNDANCE.H5", "RUN_INFO.JSON"])
-    {
+    for (kind, target, label) in files {
         manifest
             .output_artifacts
             .push(result.copy(kind, target, fence)?.with_kind(label));

@@ -6,11 +6,12 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.12.0, kallistors 0.8.1, mincorr 0.5.0,
+The current source uses rsdeseq2 0.12.0, kallistors 0.9.0, mincorr 0.5.0,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.7.1 and need `rnaa quant` first, with the original
-FASTQ files available. Those from 0.7.0 keep their counts. Export older projects with their producing release, then
+0.5.0 to 0.6.3 open in 0.8.0 and need `rnaa quant` first, with the original
+FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
+with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
 [Downloads](https://github.com/deminden/RNAA/releases) ·
 [Changelog](../CHANGELOG.md) · [Upgrade guide](releasing.md#upgrade-from-an-earlier-release) ·
@@ -152,8 +153,48 @@ quantify as unstranded.
 The manifest records the votes, the setting applied, and a length histogram
 for eligible paired fragments. If the reference index lacks transcript
 strand annotations, automatic quantification uses the unstranded setting.
-Explicit `forward` and `reverse` use kallistors' directional search settings.
-RNAA warns when the library sample strongly favors the opposite direction.
+Explicit `forward` and `reverse` keep only the fragments of that library orientation,
+as kallisto's `--fr-stranded` and `--rf-stranded` do, and need transcript strand annotations in the
+reference index. RNAA warns when the library sample strongly favors the opposite direction.
+
+### Unique counts by orientation
+
+```sh
+rnaa quant --unique-counts          # or unique_counts = true under [quant]
+rnaa deseq2
+rnaa export --what unique
+```
+
+`--unique-counts` also counts the fragments that belong to a single gene, that
+is, whose compatible transcripts are all of one gene. Each run gets a table
+`unique_counts.tsv` beside its `abundance.h5`:
+
+| Column | Meaning |
+| --- | --- |
+| `gene_id` | Every gene of the reference annotation, also those without fragments |
+| `unique_forward` | Unique fragments among those that a forward-stranded library keeps |
+| `unique_reverse` | Unique fragments among those that a reverse-stranded library keeps |
+
+Both columns are always written and do not depend on `--strand`. In a
+reverse-stranded library `unique_reverse` has the sense fragments and
+`unique_forward` the antisense ones. The orientation is applied to each
+fragment first. A fragment from two overlapping genes on opposite strands is
+therefore unique to one gene in each orientation, although it is ambiguous without
+strand information, and the two columns can add up to more than the fragments of
+the run.
+
+The run's manifest records the fragments processed, the fragments pseudoaligned in each
+orientation and the totals of both columns. `rnaa lineage --group quant` lists the table
+with its checksum. [Exported tables](export.md)
+
+The counts come from the same mapping pass. Mapping took 3-7% longer in two human
+libraries. Estimated counts, TPM and all later analyses stay the same, and
+counts made without the option stay valid. Turning the option on for runs that are
+already quantified needs their reads again: RNAA says how many runs this concerns
+and downloads reads that are no longer on disk. A run whose reads cannot be
+obtained keeps its counts without the table.
+
+`rnaa export --what unique` needs the table for every run of the differential-expression result.
 
 ## Runtime Behavior
 
@@ -678,7 +719,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.7.1. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.8.0. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -721,8 +762,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-Direct dependency versions were checked against stable crates.io releases on 2026-12-24.
-See the [dependency audit](../validation/dependencies/2026-12-25-0.7.1.json).
+Direct dependency versions were checked against stable crates.io releases on 2026-12-25.
+See the [dependency audit](../validation/dependencies/2026-12-25-0.8.0.json).
 Run it again with Python 3.11+:
 
 ```sh

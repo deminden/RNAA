@@ -357,6 +357,8 @@ impl StorageConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct QuantConfig {
     pub strand: QuantStrand,
+    /// Also count the fragments that belong to a single gene, by orientation.
+    pub unique_counts: bool,
     pub single_fragment_length: f64,
     pub single_fragment_sd: f64,
     pub worker_budget: usize,
@@ -381,6 +383,7 @@ impl Default for QuantConfig {
     fn default() -> Self {
         Self {
             strand: QuantStrand::Unstranded,
+            unique_counts: false,
             single_fragment_length: 200.0,
             single_fragment_sd: 20.0,
             worker_budget: 0,

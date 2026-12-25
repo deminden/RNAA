@@ -38,6 +38,7 @@ pub struct QuantIndexGroup {
     id: String,
     index: Mutex<Option<Arc<ResidentIndex>>>,
     resident_overhead: u64,
+    genes: Mutex<Option<Arc<super::unique::GeneGroups>>>,
     attempts: AtomicUsize,
     loads: AtomicUsize,
     plan: OnceLock<QuantIndexPlan>,
@@ -65,11 +66,35 @@ impl QuantIndexGroup {
             ),
             index: Mutex::new(None),
             resident_overhead: 0,
+            genes: Mutex::new(None),
             attempts: AtomicUsize::new(0),
             loads: AtomicUsize::new(0),
             plan: OnceLock::new(),
             evictions: AtomicUsize::new(0),
         })
+    }
+
+    /// Load strand annotations for unique fragments whatever the strand setting.
+    pub fn with_unique_counts(mut self, requested: bool) -> Self {
+        self.positional |= requested;
+        self
+    }
+
+    /// Genes of the index's transcripts, read once for all runs of the group.
+    pub(super) fn genes(
+        &self,
+        index: &BifrostIndex,
+        mapping: &ManifestArtifact,
+        fence: &Fence<'_>,
+    ) -> Result<Arc<super::unique::GeneGroups>> {
+        let mut genes = self.genes.lock().expect("gene groups lock");
+        if let Some(genes) = genes.as_ref().filter(|genes| genes.matches(mapping)) {
+            return Ok(Arc::clone(genes));
+        }
+        let names = index.transcript_names.iter().map(String::as_str);
+        let read = Arc::new(super::unique::GeneGroups::read(mapping, names, fence)?);
+        *genes = Some(Arc::clone(&read));
+        Ok(read)
     }
 
     /// Additional process memory measured before the workers start.

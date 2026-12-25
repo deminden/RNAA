@@ -45,10 +45,18 @@ pub(super) fn overhead(
         observations = observations
             .checked_add(std::fs::metadata(&provenance.1)?.len())
             .context("DE observations overflow")?;
+        let unique = dir.join(rnaa_storage::QuantArtifacts::UNIQUE_COUNTS);
+        let unique = unique.exists().then(|| {
+            let role = rnaa_stages::abundance::UNIQUE_ROLE;
+            ((format!("{role}{}", run.run_accession), unique), true)
+        });
         // Measure the actual JSON spelling/escaping of every prospective role.
         // Maximal byte counters cover a source growing before witness capture;
         // changed observation sizes are rejected before retaining cache evidence.
-        for ((role, path), scientific) in [(abundance, true), (provenance, false)] {
+        for ((role, path), scientific) in [(abundance, true), (provenance, false)]
+            .into_iter()
+            .chain(unique)
+        {
             let witness = ManifestArtifact::from_sha256(&role, &path, "0".repeat(64), u64::MAX);
             bytes = bytes
                 .checked_add(json_size_checked(&witness, fence)? as u128)

@@ -1,5 +1,5 @@
 use super::*;
-use crate::quant::{QuantDestination, quant_request};
+use crate::quant::{QuantDestination, QuantReference, quant_request};
 use rnaa_storage::{
     LibraryLayout, ProjectConfig,
     config::QuantStrand,
@@ -283,7 +283,10 @@ fn shared_mapping_matches_independent_loads_for_layout_strand_and_thread_options
                         &baseline,
                     )?;
                     let separate = separate_attempt.quantify(
-                        &self::group(reference)?,
+                        &QuantIndexGroup::new(
+                            ManifestArtifact::snapshot("REFERENCE_INDEX", reference)?,
+                            baseline.quant.strand,
+                        )?,
                         reference,
                         inputs,
                         &baseline,
@@ -316,9 +319,12 @@ fn shared_mapping_matches_independent_loads_for_layout_strand_and_thread_options
                             .unwrap()
                             <= 1024 * 1024
                     );
-                    let index_sha256 = &group.index_input().checksum;
+                    let reference = QuantReference {
+                        index: &group.index_input().checksum,
+                        mapping: "",
+                    };
                     let request_key = |config: &rnaa_storage::ProjectConfig| {
-                        quant_request(run, index_sha256, config, inputs).digest()
+                        quant_request(run, reference, config, inputs).digest()
                     };
                     let key = request_key(&config)?;
                     config.quant.match_cache_mb = 32;

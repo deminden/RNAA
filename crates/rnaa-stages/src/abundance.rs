@@ -30,6 +30,54 @@ pub fn run_input_paths(dir: &Path, run: &str) -> [(String, PathBuf); 2] {
     ]
 }
 
+/// The unique fragment tables of these runs, as request inputs. Empty unless
+/// every run has one that was counted with this transcript-to-gene table.
+pub fn unique_inputs<'a>(
+    runs: impl IntoIterator<Item = (&'a str, PathBuf)>,
+    mapping_sha256: &str,
+    fence: &Fence<'_>,
+) -> Result<Vec<ManifestArtifact>> {
+    #[derive(serde::Deserialize)]
+    struct Parameters {
+        unique_counts: Option<Counted>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Counted {
+        mapping_sha256: String,
+    }
+    let mut inputs = Vec::new();
+    let mut missing = 0;
+    for (run, dir) in runs {
+        fence.poll()?;
+        let path = dir.join(QuantArtifacts::UNIQUE_COUNTS);
+        let (_, provenance) = run_paths(&dir);
+        let current = path.exists()
+            && ManifestArtifact::snapshot_checked("MANIFEST", &provenance, fence)?
+                .read_required_json::<rnaa_storage::StageManifest>(fence)?
+                .decode_parameters::<Parameters>()?
+                .unique_counts
+                .is_some_and(|counted| counted.mapping_sha256 == mapping_sha256);
+        if current {
+            let role = format!("{UNIQUE_ROLE}{run}");
+            inputs.push(ManifestArtifact::snapshot_checked(&role, &path, fence)?);
+        } else {
+            missing += 1;
+        }
+    }
+    if missing > 0 {
+        if !inputs.is_empty() {
+            tracing::warn!(
+                missing,
+                "unique fragment matrices are left out: not all runs have current unique counts"
+            );
+        }
+        inputs.clear();
+    }
+    Ok(inputs)
+}
+
+pub const UNIQUE_ROLE: &str = "UNIQUE:";
+
 /// Upper bounds for transcript rows and decoded identifier bytes used in DE
 /// admission. Inspect the original artifact without retaining decoder state.
 pub fn bounds(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<(u64, u64)> {

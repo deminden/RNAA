@@ -114,5 +114,7 @@ mod strict_native_integration;
 mod survey_integration;
 #[path = "../typed_design_integration.rs"]
 mod typed_design_integration;
+#[path = "../unique_counts_integration.rs"]
+mod unique_counts_integration;
 #[path = "../unpublished_cleanup_integration.rs"]
 mod unpublished_cleanup_integration;

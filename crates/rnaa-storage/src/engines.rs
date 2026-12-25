@@ -6,7 +6,10 @@ pub const RSFGSEA: &str = env!("RNAA_RSFGSEA_VERSION");
 pub const MINCORR: &str = env!("RNAA_MINCORR_VERSION");
 pub const MINCORR_REVISION: &str = env!("RNAA_MINCORR_REVISION");
 pub const DEPENDENCY_LOCK_SHA256: &str = env!("RNAA_DEPENDENCY_LOCK_SHA256");
-/// kallistors with its locked dependencies; identifies references and counts.
+/// The oldest kallistors whose indexes and counts equal those of `KALLISTORS`.
+pub const KALLISTORS_RESULTS: &str = env!("RNAA_KALLISTORS_RESULTS_VERSION");
+/// `KALLISTORS_RESULTS` with the locked dependencies; identifies references and
+/// counts.
 pub const KALLISTORS_DEPENDENCIES_SHA256: &str = env!("RNAA_KALLISTORS_DEPENDENCIES_SHA256");
 /// fasterp with its locked dependencies; identifies trimmed reads.
 pub const FASTERP_DEPENDENCIES_SHA256: &str = env!("RNAA_FASTERP_DEPENDENCIES_SHA256");

@@ -218,6 +218,16 @@ pub fn deseq_request_with_plan(
             inputs.push(ManifestArtifact::snapshot_checked(&role, &path, fence)?);
         }
     }
+    let mapping_sha256 = inputs[1].checksum.clone();
+    inputs.extend(crate::abundance::unique_inputs(
+        sample_plan
+            .samples
+            .iter()
+            .flat_map(|sample| &sample.runs)
+            .map(|run| (run.as_str(), paths.quant_run_dir(run))),
+        &mapping_sha256,
+        fence,
+    )?);
     let request = StageRequest::new(
         stage,
         crate::deseq2::DE_ALGORITHM_VERSION,

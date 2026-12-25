@@ -1629,9 +1629,9 @@ dependencies = [
 
 [[package]]
 name = "kallistors"
-version = "0.8.1"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b183534bf329c7912189686edecb293ac2ee90f3b2d4b1f40aa9e03d24b17bcd"
+checksum = "d339db5eb134ac836918abd429cc8a72e82bde5b69d7e24fc4ef9a371f88d250"
 dependencies = [
  "anyhow",
  "boomphf",
@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2920,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-analysis"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2943,7 +2943,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-bench"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2962,7 +2962,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-formats"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "csv",
@@ -2976,7 +2976,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-ingest"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "csv",
@@ -3004,7 +3004,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-runtime"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -3014,7 +3014,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-stages"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "csv",
@@ -3039,7 +3039,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-storage"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "chrono",

@@ -63,6 +63,8 @@ pub(crate) enum Selection {
     All,
     Transcripts,
     Counts,
+    /// Fragments of one gene only, a matrix for each library orientation.
+    Unique,
     Normalized,
     Vst,
     De,
@@ -76,6 +78,8 @@ impl Selection {
             Self::All => matches!(
                 kind,
                 Counts
+                    | UniqueForward
+                    | UniqueReverse
                     | NormalizedCounts
                     | Vst
                     | DeTable
@@ -88,6 +92,7 @@ impl Selection {
                     | AdjustedMatrix
             ),
             Self::Counts => kind == Counts,
+            Self::Unique => matches!(kind, UniqueForward | UniqueReverse),
             Self::Normalized => kind == NormalizedCounts,
             Self::Vst => kind == Vst,
             Self::De => kind == DeTable,

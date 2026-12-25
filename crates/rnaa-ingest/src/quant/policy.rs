@@ -29,6 +29,8 @@ fn matches(
             || expected.quant.single_fragment_length == current.quant.single_fragment_length
                 && expected.quant.single_fragment_sd == current.quant.single_fragment_sd)
         && (policy != InputPolicy::Quantify
+            || expected.quant.unique_counts == current.quant.unique_counts)
+        && (policy != InputPolicy::Quantify
             || layout != LibraryLayout::Paired
             || same_sampling_threads(expected, current))
         && QcPolicy::from_config(expected) == QcPolicy::from_config(current)

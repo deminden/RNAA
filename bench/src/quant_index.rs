@@ -2,7 +2,7 @@
 //! Build the reference in a separate process so build RSS cannot mask load RSS.
 use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
-use rnaa_ingest::quant::{QuantDestination, QuantIndexGroup, quant_request};
+use rnaa_ingest::quant::{QuantDestination, QuantIndexGroup, QuantReference, quant_request};
 use rnaa_storage::{Fence, LibraryLayout, ManifestArtifact, ProjectConfig};
 use std::{
     collections::BTreeSet,

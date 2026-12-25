@@ -220,14 +220,14 @@ pub(super) fn count_candidate<'a>(
         inputs.extend(outputs);
     }
     let preprocessing = preprocessing.map(SelectedGeneration::into_head_and_binding);
-    let index_digest = &reference.index.checksum;
-    let full = quant_request(run, index_digest, config, &inputs).digest()?;
+    let digests = reference.into();
+    let full = quant_request(run, digests, config, &inputs).digest()?;
     let mut requests = vec![full.as_str()];
     // Quantification after pruning may have consumed only retained trimmed reads.
     let retained = &inputs[source.raw().len()..];
     let retained_digest;
     if !retained.is_empty() && !source.raw().is_empty() {
-        retained_digest = quant_request(run, index_digest, config, retained).digest()?;
+        retained_digest = quant_request(run, digests, config, retained).digest()?;
         requests.push(&retained_digest);
     }
     for head in

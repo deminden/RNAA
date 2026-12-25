@@ -251,7 +251,19 @@ impl Cohort {
         let (metadata_source, samplesheet) =
             write_filtered_deseq2_samplesheet_checked(paths, &runs, &samplesheet, None, fence)?;
         let lrt = config.deseq2.reduced_design_for(stage).is_some();
-        let data = super::shared_de::data_outputs(&contrasts, lrt && contrasts.is_empty())?;
+        let unique = rnaa_stages::abundance::unique_inputs(
+            runs.iter().map(|run| {
+                let run = run.run_accession.as_str();
+                (run, paths.quant_run_dir(run))
+            }),
+            &reference_guard.mapping.checksum,
+            fence,
+        )?;
+        let data = super::shared_de::data_outputs(
+            &contrasts,
+            lrt && contrasts.is_empty(),
+            !unique.is_empty(),
+        )?;
         Ok(Self {
             currency: AnalysisCurrency {
                 config,
@@ -287,6 +299,19 @@ impl Cohort {
             self.stage,
             fence,
         )?;
+        let has_unique = request
+            .inputs
+            .iter()
+            .any(|input| input.kind.starts_with(rnaa_stages::abundance::UNIQUE_ROLE));
+        if has_unique
+            != self
+                .data
+                .iter()
+                .any(|(kind, _)| *kind == rnaa_storage::ArtifactKind::UniqueForward)
+        {
+            return Err(Condition::InputChanged
+                .with_message("unique fragment tables changed while preparing the analysis"));
+        }
         self.currency.bind(&mut request, &self.metadata_source)?;
         Ok(request)
     }

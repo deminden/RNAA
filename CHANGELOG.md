@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.8.0
+
+### Upgrade
+
+- **Projects quantified with `--strand forward` or `--strand reverse` need `rnaa quant`
+  again**, with the original FASTQ files available. Those counts included reads of
+  both orientations, see [Fixed](#fixed). Then repeat `rnaa deseq2` and `rnaa corr`.
+- Counts of 0.7.0 and 0.7.1 made with `--strand unstranded` or `auto` stay valid.
+  Older projects need `rnaa quant` first, as for 0.7.0.
+
+### Added
+
+- **`--unique-counts` for `rnaa quant` and `rnaa run`** counts, for every gene and both
+  library orientations, the fragments that belong to that gene only. It shows
+  antisense transcription and which counts rest on shared sequence. The counts
+  come from the same mapping pass, which took 3-7% longer in two human libraries.
+  Set `unique_counts = true` under `[quant]` to keep it on.
+  [Unique counts](docs/operations.md#unique-counts-by-orientation)
+- `rnaa export --what unique` writes the two tables of genes and samples, in the gene order
+  of the gene counts. `rnaa survey` includes them, and `rnaa report` shows how each run's
+  unique fragments split by orientation.
+- Turning the option on does not change abundances or make existing counts invalid.
+  Runs that are already quantified need their reads again. RNAA says how many, and
+  keeps the counts of runs whose reads are no longer available.
+
+### Fixed
+
+- **`--strand forward` and `--strand reverse` now keep only reads of that library
+  orientation**, as `--strand auto` does. Before, they set a search direction in
+  the index and kept almost all reads. In a reverse-stranded human library
+  `forward` counted 4.3 million of 4.4 million pairs; 0.25 million have that
+  orientation. `unstranded`, the default, and `auto` were not affected.
+
+### Dependencies
+
+- kallistors 0.9.0, which counts both orientations in one pass. Its other results are
+  those of 0.8.1. [Release notes](https://github.com/deminden/kallistors/blob/main/docs/releases/0.9.0.md)
+
 ## 0.7.1
 
 ### Upgrade

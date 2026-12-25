@@ -86,6 +86,8 @@ pub(crate) struct Plan {
     available_inputs: Vec<ManifestArtifact>,
     fingerprint: String,
     purpose: Purpose,
+    /// The counts are valid and only lack the requested unique fragments.
+    pub(super) for_unique_counts: bool,
 }
 impl Plan {
     pub(crate) fn capture(
@@ -97,8 +99,8 @@ impl Plan {
     ) -> Result<Self> {
         let fence = db.job_fence();
         fence.poll()?;
-        let target = rnaa_ingest::quant::quant_request(run, &reference.index.checksum, config, &[])
-            .digest()?;
+        let target =
+            rnaa_ingest::quant::quant_request(run, reference.into(), config, &[]).digest()?;
         let qc_rejected = config.quant.preprocess
             && db
                 .eligibility(&run.run_accession)?
@@ -198,6 +200,7 @@ impl Plan {
             fingerprint,
             reason: reason.into(),
             purpose,
+            for_unique_counts: false,
         })
     }
 

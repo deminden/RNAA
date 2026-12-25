@@ -36,6 +36,7 @@ mod matrices;
 mod output;
 mod sex_markers;
 mod tables;
+mod unique;
 use output::read_annotation;
 use tables::{write_results, write_size_factors};
 /// Fitting policy changes invalidate normalization/DE requests as well as results.
@@ -127,6 +128,15 @@ impl DeseqJob<'_> {
             (ArtifactKind::Manifest, design_path),
         ];
         outputs.extend(matrices);
+        outputs.extend(unique::write_matrices(
+            inputs,
+            &sample_plan,
+            &counts,
+            &annotation,
+            &de_dir,
+            self.threads,
+            fence,
+        )?);
         let (result_policies, results) = fitted.write_contrasts(
             &de_dir,
             design,
@@ -352,6 +362,13 @@ pub const MATRIX_OUTPUTS: [(ArtifactKind, &str); 4] = [
     (ArtifactKind::NormalizedCounts, "gene_norm_counts.h5"),
     (ArtifactKind::Vst, "vst.h5"),
     (ArtifactKind::SizeFactors, "size_factors.h5"),
+];
+
+/// Fragments of one gene only, by library orientation. Written when all runs
+/// were quantified with unique counts.
+pub const UNIQUE_OUTPUTS: [(ArtifactKind, &str); 2] = [
+    (ArtifactKind::UniqueForward, "unique_forward.h5"),
+    (ArtifactKind::UniqueReverse, "unique_reverse.h5"),
 ];
 
 pub fn contrast_filename(name: &str) -> String {

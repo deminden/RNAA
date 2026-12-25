@@ -7,6 +7,11 @@ the original TPM values; they never reconstruct TPM from counts or effective
 lengths. Technical runs use the same pooling, scaling, offsets and rounding as
 TSV inputs. Numerical engines are unchanged.
 
+With `--unique-counts` the generation also has `unique_counts.tsv`, a small table with
+one row per gene. The abundance file is the same with and without it, and requests
+without the option accept counts that have it.
+[Unique counts](operations.md#unique-counts-by-orientation)
+
 ## Format and identity
 
 `abundance.h5` uses **RNAA quant HDF5 schema 1**, identified in the quant request

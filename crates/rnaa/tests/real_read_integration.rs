@@ -19,6 +19,7 @@ fn prepare(root: &Path, input: &Path, binary: &Path) -> Result<()> {
     config.refs.custom_gtf = input.join("annotation.gtf").display().to_string();
     config.refs.index_k = 31;
     config.quant.preprocess = false;
+    config.quant.unique_counts = true;
     config.quant.single_fragment_length = 200.0;
     config.quant.single_fragment_sd = 20.0;
     config.deseq2.design = "~ condition".into();
@@ -85,6 +86,55 @@ fn compare(actual: &Path, expected: &Path, tolerance: f64) -> Result<()> {
             }
         }
     }
+    Ok(())
+}
+
+/// The exported matrices hold the tables of the runs, in the rows of the
+/// count matrix. Each sample of this fixture has one run.
+fn compare_unique(db: &Database, output: &Path) -> Result<()> {
+    let read = |name: &str| -> Result<Vec<csv::StringRecord>> {
+        Ok(crate::support::tables::tsv_reader()
+            .has_headers(false)
+            .from_path(output.join(name))?
+            .into_records()
+            .collect::<csv::Result<_>>()?)
+    };
+    let counts = read("de/gene_counts.tsv")?;
+    let mut total = 0;
+    for (side, name) in ["de/unique_forward.tsv", "de/unique_reverse.tsv"]
+        .into_iter()
+        .enumerate()
+    {
+        let matrix = read(name)?;
+        assert_eq!(matrix[0], counts[0]);
+        assert_eq!(matrix.len(), counts.len());
+        for (column, run) in matrix[0].iter().enumerate().skip(1) {
+            let head = db
+                .generation_head(rnaa_storage::generations::OutputGroup::Quant, run)?
+                .context("missing quantification")?;
+            let table = db
+                .generation_output_artifacts(&head)?
+                .into_iter()
+                .find(|file| file.kind == "UNIQUE_COUNTS")
+                .context("missing unique counts")?;
+            let mut genes = BTreeMap::new();
+            rnaa_formats::unique_counts::visit(
+                fs::File::open(table.path)?,
+                &rnaa_storage::Fence::never(),
+                |(gene, counts)| {
+                    genes.insert(gene.to_owned(), counts[side]);
+                    Ok(())
+                },
+            )?;
+            for (row, count) in matrix.iter().zip(&counts).skip(1) {
+                assert_eq!(row[0], count[0]);
+                let value: u64 = row[column].parse()?;
+                assert_eq!(value, genes[&row[0]], "{run} {}", &row[0]);
+                total += value;
+            }
+        }
+    }
+    assert!(total > 0);
     Ok(())
 }
 
@@ -269,6 +319,7 @@ fn public_yeast_reads_match_exact_assignments_and_r() -> Result<()> {
         compare(&output.join(name), &input.join(oracle), tolerance)
             .with_context(|| name.to_owned())?;
     }
+    compare_unique(&db, output)?;
     // The sparse fixture has measurable local-trend differences. Exact Wald
     // parity gets its own gate on the airway and GTEx cohorts.
     compare_wald(

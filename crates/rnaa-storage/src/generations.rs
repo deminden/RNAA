@@ -116,7 +116,15 @@ impl OutputGroup {
             Self::Extract => &crate::ArtifactKind::RAW_FASTQS,
             Self::Preprocess => &crate::ArtifactKind::TRIMMED_FASTQS,
             Self::Quant => &[QuantAbundanceH5],
-            Self::De => &[Counts, NormalizedCounts, SizeFactors, Vst, DeTable],
+            Self::De => &[
+                Counts,
+                UniqueForward,
+                UniqueReverse,
+                NormalizedCounts,
+                SizeFactors,
+                Vst,
+                DeTable,
+            ],
             Self::Corr => &[
                 CorrEdges,
                 CorrDense,

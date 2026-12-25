@@ -101,6 +101,7 @@ fn fixture(memory: u64, headroom: u64) -> Result<Fixture> {
         run_accession: "RUN1".into(),
         abundance_h5: output.join("abundance.h5"),
         run_info_json: output.join("run_info.json"),
+        unique_counts: output.join("unique_counts.tsv"),
         manifest_path: output.join("manifest.json"),
         out_dir: output,
     };

@@ -1,5 +1,11 @@
 # RNAA roadmap
 
+## RNAA 0.8.0
+
+- Count the fragments that belong to a single gene, by library orientation, in
+  the same mapping pass.
+  [Unique counts](docs/operations.md#unique-counts-by-orientation)
+
 ## RNAA 0.7.1
 
 - Test pathways of co-expression modules with fgsea's multilevel method, which

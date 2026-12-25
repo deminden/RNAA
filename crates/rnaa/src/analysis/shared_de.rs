@@ -46,12 +46,16 @@ pub(super) fn output_contract(directory: &Path, data: &[DataOutput]) -> OutputCo
 pub(super) fn data_outputs(
     contrasts: &[ContrastSpec],
     default_lrt: bool,
+    unique: bool,
 ) -> Result<Vec<DataOutput>> {
-    use rnaa_stages::deseq2::{MATRIX_OUTPUTS, contrast_filename};
+    use rnaa_stages::deseq2::{MATRIX_OUTPUTS, UNIQUE_OUTPUTS, contrast_filename};
 
     let mut outputs = MATRIX_OUTPUTS
         .map(|(kind, name)| (kind, name.to_owned()))
         .to_vec();
+    if unique {
+        outputs.extend(UNIQUE_OUTPUTS.map(|(kind, name)| (kind, name.to_owned())));
+    }
     outputs.extend(
         contrasts
             .iter()

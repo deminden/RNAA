@@ -319,6 +319,19 @@ fn write_correlation_reference(
 struct Mapping {
     n_processed: Option<u64>,
     n_pseudoaligned: Option<u64>,
+    #[serde(default)]
+    rnaa_quant: Option<Details>,
+}
+
+#[derive(Deserialize)]
+struct Details {
+    unique_counts: Option<UniqueFragments>,
+}
+
+#[derive(Deserialize)]
+struct UniqueFragments {
+    unique_forward: u64,
+    unique_reverse: u64,
 }
 
 fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> {
@@ -329,11 +342,11 @@ fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> 
     writeln!(out, "\n## Current runs, preprocessing QC and mapping\n")?;
     writeln!(
         out,
-        "Run status and QC describe the current catalog. Mapping rates use the identified quantification generation for each run.\n"
+        "Run status and QC describe the current catalog. Mapping rates use the identified quantification generation for each run. Unique forward / reverse splits the fragments that belong to a single gene by library orientation, for runs quantified with unique counts.\n"
     )?;
     writeln!(
         out,
-        "| Run | Sample accession | State | Preprocess gate | Read pass rate | Pseudoaligned | Quant generation |\n| --- | --- | --- | --- | ---: | ---: | --- |"
+        "| Run | Sample accession | State | Preprocess gate | Read pass rate | Pseudoaligned | Unique forward / reverse | Quant generation |\n| --- | --- | --- | --- | ---: | ---: | ---: | --- |"
     )?;
     for run in runs {
         fence.check()?;
@@ -361,26 +374,43 @@ fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> 
             .quantification
             .as_ref()
             .map_or(("—", None), |(id, info)| (id.as_str(), info.as_ref()));
-        let mapping = mapping_rate(source, fence)?;
+        let [mapping, unique] = mapping_rates(source, fence)?;
         writeln!(
             out,
-            "| {} | {} | {} | {gate} | {pass} | {} | {} |",
+            "| {} | {} | {} | {gate} | {pass} | {} | {} | {} |",
             cell(&run.run_accession),
             cell(run.sample_accession.as_deref().unwrap_or("—")),
             run.state.as_str(),
             mapping.as_deref().unwrap_or("—"),
+            unique.as_deref().unwrap_or("—"),
             generation
         )?;
     }
     Ok(())
 }
 
-fn mapping_rate(source: Option<&ManifestArtifact>, fence: &Fence<'_>) -> Result<Option<String>> {
+/// The pseudoaligned share, and how unique fragments split by orientation.
+fn mapping_rates(
+    source: Option<&ManifestArtifact>,
+    fence: &Fence<'_>,
+) -> Result<[Option<String>; 2]> {
     let Some(source) = source else {
-        return Ok(None);
+        return Ok([None, None]);
     };
     let mapping: Mapping = source.read_required_json(fence)?;
-    Ok(mapping
+    let unique = mapping
+        .rnaa_quant
+        .and_then(|details| details.unique_counts)
+        .and_then(|unique| {
+            let UniqueFragments {
+                unique_forward: forward,
+                unique_reverse: reverse,
+            } = unique;
+            let total = forward.checked_add(reverse).filter(|&total| total > 0)?;
+            let share = |side: u64| 100.0 * side as f64 / total as f64;
+            Some(format!("{:.1}% / {:.1}%", share(forward), share(reverse)))
+        });
+    let aligned = mapping
         .n_pseudoaligned
         .zip(mapping.n_processed)
         .filter(|(aligned, processed)| *processed > 0 && aligned <= processed)
@@ -389,5 +419,6 @@ fn mapping_rate(source: Option<&ManifestArtifact>, fence: &Fence<'_>) -> Result<
                 "{:.1}% ({aligned}/{processed})",
                 100.0 * aligned as f64 / processed as f64
             )
-        }))
+        });
+    Ok([aligned, unique])
 }

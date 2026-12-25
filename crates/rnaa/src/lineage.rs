@@ -1,7 +1,7 @@
 //! Read-only, machine-readable provenance inspection with optional payload checks.
 use crate::cli::LineageArgs;
 use anyhow::{Context, Result, bail};
-use rnaa_storage::Database;
+use rnaa_storage::{ArtifactKind, Database, generations::OutputGroup};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub(crate) fn inspect(db: &Database, args: LineageArgs) -> Result<()> {
@@ -64,16 +64,24 @@ fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
                 }
             }
         }
+        let unique_counts = if head.output_group == OutputGroup::Quant {
+            db.generation_output_artifacts(&head)?
+                .into_iter()
+                .find(|file| file.kind == ArtifactKind::QuantUniqueCounts.as_str())
+        } else {
+            None
+        };
         failed |= verified == Some(false);
         let binding_verified = input_binding.as_ref().and_then(|binding| {
             args.verify
                 .then(|| db.verify_input_binding(binding, fence).is_ok())
         });
         failed |= binding_verified == Some(false);
-        entries.insert(
-            head.generation_id.clone(),
-            serde_json::json!({"lineage":lineage,"payload_verified":verified,"selected":selected,"input_binding":input_binding,"input_binding_verified":binding_verified}),
-        );
+        let mut entry = serde_json::json!({"lineage":lineage,"payload_verified":verified,"selected":selected,"input_binding":input_binding,"input_binding_verified":binding_verified});
+        if let Some(table) = unique_counts {
+            entry["unique_counts"] = serde_json::to_value(table)?;
+        }
+        entries.insert(head.generation_id.clone(), entry);
     }
     crate::print_json(&serde_json::json!({
         "schema_version":1,"generations":entries.into_values().collect::<Vec<_>>()

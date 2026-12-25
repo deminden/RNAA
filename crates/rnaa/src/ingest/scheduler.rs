@@ -629,6 +629,7 @@ impl<'a> Dispatch<'a> {
                 rnaa_storage::references::ReferenceScope::Index,
             )?;
             let group = QuantIndexGroup::new(selected.index, config.quant.strand)?
+                .with_unique_counts(config.quant.unique_counts)
                 .with_resident_overhead(self.state.resident_bytes);
             self.state.index_group.get_or_init(|| group);
         }

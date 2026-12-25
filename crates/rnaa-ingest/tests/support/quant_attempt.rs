@@ -1,5 +1,5 @@
 //! Set up a quantification attempt for a temporary test or benchmark project.
-use super::{QuantDestination, QuantIndexGroup, quant_request};
+use super::{QuantDestination, QuantIndexGroup, QuantReference, quant_request};
 pub(super) use crate::run_attempt::RunAttempt as QuantAttempt;
 use crate::test_support;
 use anyhow::Result;
@@ -31,7 +31,11 @@ impl QuantAttempt {
         let db = self.lease.database();
         let owner = db.job_fence();
         let fence = Fence::join(&owner, fence);
-        let request = quant_request(&self.run, &group.index_input().checksum, config, fastqs);
+        let reference = QuantReference {
+            index: &group.index_input().checksum,
+            mapping: "",
+        };
+        let request = quant_request(&self.run, reference, config, fastqs);
         db.set_job_request(&request.digest()?)?;
         group
             .quantify(

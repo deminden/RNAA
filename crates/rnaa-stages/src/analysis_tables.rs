@@ -33,7 +33,9 @@ impl TableFormat {
     /// Schema required by a registered native analysis artifact.
     pub fn for_native_kind(kind: ArtifactKind) -> Self {
         let (kind, annotated) = match kind {
-            ArtifactKind::Counts => (MatrixKind::Counts, true),
+            ArtifactKind::Counts | ArtifactKind::UniqueForward | ArtifactKind::UniqueReverse => {
+                (MatrixKind::Counts, true)
+            }
             ArtifactKind::NormalizedCounts | ArtifactKind::Vst => (MatrixKind::Expression, true),
             ArtifactKind::AdjustedMatrix => (MatrixKind::Expression, false),
             ArtifactKind::CorrDense => (MatrixKind::DenseCorrelation, false),
