@@ -7,11 +7,11 @@ use kallistors::pseudoalign::{
     ec_for_sequence_bifrost_counting,
 };
 use rnaa_storage::{Fence, error::Condition};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, io::Read};
 
 /// Pairs from the start of the run that are checked.
 const PAIRS: u64 = 1_000_000;
-/// Sequence and quality of each mate that are held at a time.
+/// Bytes of complete records and part of the next one held for each mate.
 const WINDOW: u64 = 2 * 1024 * 1024;
 /// Fewer pairs with both mates mapped cannot support a decision.
 const MIN_BOTH_MAPPED: u64 = 100;
@@ -177,9 +177,8 @@ pub(super) fn check(
     let mut counts = Counts::default();
     while counts.pairs < PAIRS {
         for (mate, held) in mates.iter_mut().zip(&mut held) {
-            if (held.len() as u64) < WINDOW {
-                held.extend(mate.replay_prefix(WINDOW)?);
-            }
+            let room = WINDOW.saturating_sub(held.len() as u64);
+            mate.by_ref().take(room).read_to_end(held)?;
         }
         let pairs = complete_sequences(&held[0])
             .zip(complete_sequences(&held[1]))

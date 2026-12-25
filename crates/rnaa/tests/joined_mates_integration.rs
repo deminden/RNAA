@@ -27,14 +27,18 @@ fn reverse_complement(sequence: &str) -> String {
 
 /// Fragments of 230 to 269 bases from genes of different abundance.
 fn library(transcripts: &[String]) -> [Vec<String>; 2] {
+    library_of(transcripts, PAIRS)
+}
+
+fn library_of(transcripts: &[String], pairs: usize) -> [Vec<String>; 2] {
     let fragment = |pair: usize| {
         let transcript = &transcripts[pair * pair % GENES];
         let length = 230 + pair % 40;
         let start = pair * 37 % (transcript.len() - length);
         &transcript[start..start + length]
     };
-    let first = (0..PAIRS).map(|pair| fragment(pair)[..80].to_owned());
-    let second = (0..PAIRS).map(|pair| {
+    let first = (0..pairs).map(|pair| fragment(pair)[..80].to_owned());
+    let second = (0..pairs).map(|pair| {
         let fragment = fragment(pair);
         reverse_complement(&fragment[fragment.len() - 80..])
     });
@@ -284,6 +288,24 @@ fn trimming_joined_mates_gives_the_trimmed_pair() {
         file_checksum::<Sha256>(&project.files().abundance_h5).unwrap()
     });
     assert_eq!(results[0], results[1]);
+}
+
+#[test]
+fn the_pairing_check_reads_more_than_one_window() {
+    let transcripts = reference();
+    // Each mate has over 5 MB, and the check holds 2 MB at a time.
+    let pairs = 30_000;
+    let mates = library_of(&transcripts, pairs);
+    let project = Project::new(
+        &transcripts,
+        Files::Joined(fastq(&blocks(&mates, [0, 1]))),
+        LibraryLayout::PairedJoined,
+    )
+    .counted();
+    let check = &project.library("quant")["pairing_check"];
+    assert_eq!(check["pairs"], pairs);
+    assert_eq!(check["agreeing_pairs"], check["both_mates_mapped"]);
+    assert_eq!(check["both_mates_mapped"], pairs);
 }
 
 #[test]
