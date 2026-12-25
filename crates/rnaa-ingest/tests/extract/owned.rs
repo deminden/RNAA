@@ -557,7 +557,6 @@ fn invalid_biological_records_fail_before_publication() -> Result<()> {
         b"@archive.extra.1.0\nACGT\n+\nIIII\n@archive.extra.2.0\nACGT\n+\nIIII\n",
         b"@archive.1.0\nACGT\n+\n    \n@archive.2.0\nACGT\n+\nIIII\n",
         b"@archive.2.0\nACGT\n+\nIIII\n@archive.1.0\nACGT\n+\nIIII\n",
-        b"@archive.1.0\nACGT\n+\nIIII\n@archive.2.1\nACGT\n+\nIIII\n",
         b"@archive.1.0\nACGT\n+\nIIII\n@archive.2.0\nACGT\n+\nIIII\n@archive.3.0\nACGT\n+\nIIII\n",
         b"@archive.1.0\nACGT\n+\nIIII\n@archive.2.0\nACGT\n+\nIIII",
         b"@archive.1.0\nACG\r\r\n+\nIIII\n@archive.2.0\nACGT\n+\nIIII\n",

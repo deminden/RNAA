@@ -1,0 +1,413 @@
+//! Runs whose mates are stored one after the other in a single read stream.
+#![cfg(unix)]
+use crate::support::catalog::{generation_head, run_state};
+use crate::support::commands::{command, json_output, success};
+use crate::support::download::{self, Server};
+use crate::support::project::{temporary_project, write_reference_sources};
+use crate::support::quant::fixture_sequence;
+use rnaa_storage::{
+    Database, LibraryLayout, ProjectConfig, ProjectPaths, QuantArtifacts, RemoteFileKind, RunState,
+    generations::OutputGroup,
+    util::{Sha256, file_checksum},
+};
+use std::{fs, path::Path};
+
+const PAIRS: usize = 400;
+const GENES: usize = 12;
+
+fn reverse_complement(sequence: &str) -> String {
+    let complement = |base| match base {
+        'A' => 'T',
+        'C' => 'G',
+        'G' => 'C',
+        _ => 'A',
+    };
+    sequence.chars().rev().map(complement).collect()
+}
+
+/// Fragments of 230 to 269 bases from genes of different abundance.
+fn library(transcripts: &[String]) -> [Vec<String>; 2] {
+    let fragment = |pair: usize| {
+        let transcript = &transcripts[pair * pair % GENES];
+        let length = 230 + pair % 40;
+        let start = pair * 37 % (transcript.len() - length);
+        &transcript[start..start + length]
+    };
+    let first = (0..PAIRS).map(|pair| fragment(pair)[..80].to_owned());
+    let second = (0..PAIRS).map(|pair| {
+        let fragment = fragment(pair);
+        reverse_complement(&fragment[fragment.len() - 80..])
+    });
+    [first.collect(), second.collect()]
+}
+
+/// Reads with their mate, in the order of the stream.
+type Stream = Vec<(usize, String)>;
+
+fn blocks(mates: &[Vec<String>; 2], order: [usize; 2]) -> Stream {
+    let block = |mate: usize| mates[mate].iter().map(move |read| (mate, read.clone()));
+    block(order[0]).chain(block(order[1])).collect()
+}
+
+/// The records of ENA: a running number and the label of the mate.
+fn fastq(stream: &Stream) -> Vec<u8> {
+    let records = stream.iter().enumerate().map(|(index, (mate, read))| {
+        let number = index + 1;
+        format!(
+            "@RUN1.{number} {number}/{}\n{read}\n+\n{}\n",
+            mate + 1,
+            "I".repeat(read.len())
+        )
+    });
+    records.collect::<String>().into_bytes()
+}
+
+/// What xsra writes for an archive with one read per spot.
+fn archive(stream: &Stream) -> Vec<u8> {
+    let records = stream.iter().enumerate().map(|(index, (mate, read))| {
+        format!(
+            "@archive.{}.{mate}\n{read}\n+\n{}\n",
+            index + 1,
+            "I".repeat(read.len())
+        )
+    });
+    records.collect::<String>().into_bytes()
+}
+
+enum Files {
+    Pair(Vec<u8>, Vec<u8>),
+    Joined(Vec<u8>),
+    Archive(Vec<u8>, usize),
+}
+
+struct Project {
+    _root: tempfile::TempDir,
+    _server: Server,
+    paths: ProjectPaths,
+    db: Database,
+}
+
+impl Project {
+    fn new(transcripts: &[String], files: Files, layout: LibraryLayout) -> Self {
+        let (root, paths, db) = temporary_project(download::setup);
+        let mut config = ProjectConfig::load(&paths.config_path).unwrap();
+        let fasta = transcripts
+            .iter()
+            .enumerate()
+            .map(|(gene, sequence)| format!(">tx{gene}.1\n{sequence}\n"))
+            .collect::<String>();
+        let gtf = (0..transcripts.len())
+            .map(|gene| format!("chr1\tx\ttranscript\t1\t900\t.\t+\t.\tgene_id \"G{gene}.1\"; transcript_id \"tx{gene}.1\";\n"))
+            .collect::<String>();
+        write_reference_sources(root.path(), &mut config, &fasta, &gtf);
+        config.quant.unique_counts = true;
+        config.quant.worker_budget = 3;
+        config.quant.threads = 2;
+        config.resources.cpu_threads = 3;
+        config.resources.memory_mb = 2048;
+        config.resources.disk_headroom_mb = 0;
+        config.extract.timeout_seconds = 30;
+        let server = Server::new();
+        let mut remotes = Vec::new();
+        let mut add = |name: &str, kind, body: Vec<u8>| {
+            let path = format!("/{name}");
+            server.origin(&path, body, Some("\"v1\""), 200);
+            let mut remote = server.remote(root.path(), &path, name, true);
+            remote.kind = kind;
+            remotes.push(remote);
+        };
+        match files {
+            Files::Pair(first, second) => {
+                add("RUN1_1.fastq", RemoteFileKind::FastqR1, first);
+                add("RUN1_2.fastq", RemoteFileKind::FastqR2, second);
+            }
+            Files::Joined(reads) => {
+                let kind = if layout == LibraryLayout::PairedJoined {
+                    RemoteFileKind::FastqJoined
+                } else {
+                    RemoteFileKind::Fastq
+                };
+                add("RUN1.fastq", kind, reads);
+            }
+            Files::Archive(reads, spots) => {
+                add("RUN1.sra", RemoteFileKind::Sra, reads);
+                config.extract.executable = fake_xsra(root.path(), spots);
+            }
+        }
+        crate::support::project::save_config(&paths, &db, &config);
+        download::choose(&db, remotes);
+        let mut run = db.list_runs().unwrap().remove(0);
+        run.library_layout = layout;
+        db.upsert_run(&run).unwrap();
+        Self {
+            _root: root,
+            _server: server,
+            paths,
+            db,
+        }
+    }
+
+    fn root(&self) -> &Path {
+        &self.paths.root
+    }
+
+    fn counted(self) -> Self {
+        success(self.root(), &["download"]);
+        success(self.root(), &["quant"]);
+        assert_eq!(run_state(&self.db, "RUN1"), RunState::QuantDone);
+        self
+    }
+
+    /// The message that the failed run shows in `rnaa status`.
+    fn refused(self, state: RunState) -> String {
+        success(self.root(), &["download"]);
+        assert!(!command(self.root(), &["quant"]).status.success());
+        assert_eq!(run_state(&self.db, "RUN1"), state);
+        let status = command(self.root(), &["status"]);
+        assert!(status.status.success());
+        String::from_utf8(status.stdout).unwrap()
+    }
+
+    fn files(&self) -> QuantArtifacts {
+        let paths = self.paths.with_generation_heads(&self.db).unwrap();
+        QuantArtifacts::for_run(&paths, "RUN1")
+    }
+
+    fn results(&self) -> [String; 2] {
+        let files = self.files();
+        [&files.abundance_h5, &files.unique_counts]
+            .map(|path| file_checksum::<Sha256>(path).unwrap())
+    }
+
+    fn library(&self, group: &str) -> serde_json::Value {
+        let lineage = json_output(self.root(), &["lineage", "--group", group, "--verify"]);
+        lineage["generations"][0]["library"].clone()
+    }
+}
+
+/// Copies its input and describes one biological and one empty segment.
+fn fake_xsra(root: &Path, spots: usize) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let tool = root.join("fake-xsra");
+    let describe = format!(
+        r#"{{"total_spots":{spots},"stats":[{{"segment_type":"Biological","mean_length":80}},{{"segment_type":"Technical","mean_length":0}}]}}"#
+    );
+    fs::write(&tool, format!("#!/bin/sh\ncase \"$1\" in\n--version) printf 'xsra 0.2.29\\n';;\ndescribe) printf '{describe}';;\ndump) for last do :; done; /bin/cat \"$last\";;\nesac\n")).unwrap();
+    fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
+    tool.display().to_string()
+}
+
+fn reference() -> Vec<String> {
+    let mut random = 4242;
+    (0..GENES)
+        .map(|_| fixture_sequence(900, &mut random))
+        .collect()
+}
+
+#[test]
+fn joined_mates_give_the_results_of_the_same_reads_as_two_files() {
+    let transcripts = reference();
+    let mates = library(&transcripts);
+    let single = |mate: usize| {
+        fastq(
+            &mates[mate]
+                .iter()
+                .map(|read| (mate, read.clone()))
+                .collect(),
+        )
+    };
+    let split = Project::new(
+        &transcripts,
+        Files::Pair(single(0), single(1)),
+        LibraryLayout::Paired,
+    )
+    .counted();
+    assert!(split.library("quant").is_null());
+    for order in [[0, 1], [1, 0]] {
+        let stream = blocks(&mates, order);
+        for (files, group) in [
+            (Files::Joined(fastq(&stream)), "FASTQ"),
+            (Files::Archive(archive(&stream), stream.len()), "SRA"),
+        ] {
+            let joined = Project::new(&transcripts, files, LibraryLayout::PairedJoined).counted();
+            assert_eq!(joined.results(), split.results(), "{group} {order:?}");
+            let source = joined.library("extract");
+            assert_eq!(source["layout_used"], "PAIRED_JOINED");
+            assert_eq!(source["detected"]["pattern"], "joined mates");
+            assert_eq!(source["detected"]["first_block_mate"], order[0] + 1);
+            assert_eq!(source["detected"]["reads_per_mate"], PAIRS);
+            let counts = joined.library("quant");
+            assert_eq!(counts["layout_used"], "PAIRED_JOINED");
+            let check = &counts["pairing_check"];
+            assert_eq!(check["pairs"], PAIRS);
+            assert_eq!(check["agreeing_pairs"], check["both_mates_mapped"]);
+            let median = check["fragment_length_percentiles"][1].as_i64().unwrap();
+            assert!((230..270).contains(&median), "{check}");
+            // Unchanged runs keep their counts.
+            let head = generation_head(&joined.db, OutputGroup::Quant, "RUN1");
+            success(joined.root(), &["quant"]);
+            assert_eq!(
+                generation_head(&joined.db, OutputGroup::Quant, "RUN1"),
+                head
+            );
+        }
+    }
+}
+
+#[test]
+fn trimming_joined_mates_gives_the_trimmed_pair() {
+    let transcripts = reference();
+    let mates = library(&transcripts);
+    let single = |mate: usize| {
+        fastq(
+            &mates[mate]
+                .iter()
+                .map(|read| (mate, read.clone()))
+                .collect(),
+        )
+    };
+    let results = [
+        (Files::Pair(single(0), single(1)), LibraryLayout::Paired),
+        (
+            Files::Joined(fastq(&blocks(&mates, [1, 0]))),
+            LibraryLayout::PairedJoined,
+        ),
+    ]
+    .map(|(files, layout)| {
+        let project = Project::new(&transcripts, files, layout);
+        // The check also needs fragment lengths from an index without strands.
+        crate::support::project::configure_project(&project.paths, &project.db, |config| {
+            config.quant.unique_counts = false;
+        });
+        success(project.root(), &["download"]);
+        success(project.root(), &["quant", "--preprocess"]);
+        file_checksum::<Sha256>(&project.files().abundance_h5).unwrap()
+    });
+    assert_eq!(results[0], results[1]);
+}
+
+#[test]
+fn a_shuffled_second_block_fails_the_pairing_check() {
+    let transcripts = reference();
+    let mut mates = library(&transcripts);
+    mates[1].rotate_left(PAIRS / 3);
+    for files in [
+        Files::Joined(fastq(&blocks(&mates, [0, 1]))),
+        Files::Archive(archive(&blocks(&mates, [0, 1])), 2 * PAIRS),
+    ] {
+        let status = Project::new(&transcripts, files, LibraryLayout::PairedJoined)
+            .refused(RunState::QuantFailed);
+        assert!(
+            status.contains("pairing check failed for the joined mates of RUN1"),
+            "{status}"
+        );
+    }
+}
+
+#[test]
+fn a_paired_run_with_joined_mates_is_named_and_never_paired_silently() {
+    let transcripts = reference();
+    let mates = library(&transcripts);
+    let stream = blocks(&mates, [1, 0]);
+    let status = Project::new(
+        &transcripts,
+        Files::Archive(archive(&stream), stream.len()),
+        LibraryLayout::Paired,
+    )
+    .refused(RunState::ExtractFailed);
+    for part in [
+        "RUN1 has joined mates: its reads are one stream with 400 reads of mate 2, then 400 of mate 1",
+        "PAIRED_JOINED",
+        "SINGLE",
+    ] {
+        assert!(status.contains(part), "{status}");
+    }
+    // One FASTQ file cannot be inspected before it is downloaded.
+    let project = Project::new(
+        &transcripts,
+        Files::Joined(fastq(&stream)),
+        LibraryLayout::Paired,
+    );
+    command(project.root(), &["download"]);
+    assert_eq!(run_state(&project.db, "RUN1"), RunState::DownloadFailed);
+    let status = String::from_utf8(command(project.root(), &["status"]).stdout).unwrap();
+    assert!(
+        status.contains("(joined mates), set library_layout to PAIRED_JOINED"),
+        "{status}"
+    );
+}
+
+#[test]
+fn joined_mates_count_as_single_reads_from_both_sources() {
+    let transcripts = reference();
+    let mates = library(&transcripts);
+    let stream = blocks(&mates, [0, 1]);
+    let results = [
+        (Files::Joined(fastq(&stream)), "download"),
+        (Files::Archive(archive(&stream), stream.len()), "extract"),
+    ]
+    .map(|(files, group)| {
+        let project = Project::new(&transcripts, files, LibraryLayout::Single).counted();
+        let library = project.library(group);
+        assert_eq!(library["layout_used"], "SINGLE");
+        assert_eq!(library["detected"]["reads_per_mate"], PAIRS);
+        let info: serde_json::Value =
+            crate::support::tables::read_json(&project.files().run_info_json);
+        assert_eq!(info["n_processed"], 2 * PAIRS);
+        project.results()
+    });
+    assert_eq!(results[0], results[1]);
+}
+
+#[test]
+fn streams_that_are_not_two_equal_labelled_blocks_are_refused() {
+    let transcripts = reference();
+    let mates = library(&transcripts);
+    let whole = blocks(&mates, [0, 1]);
+    let unequal = whole[..whole.len() - 1].to_vec();
+    let mut switches = whole.clone();
+    switches.swap(10, PAIRS + 10);
+    let mut unlabelled = String::from_utf8(fastq(&whole)).unwrap();
+    unlabelled = unlabelled.replacen("@RUN1.5 5/1", "@RUN1.5 5", 1);
+    for (files, reason) in [
+        (Files::Joined(fastq(&unequal)), "400 and 399 reads"),
+        (Files::Joined(fastq(&switches)), "changes more than once"),
+        (
+            Files::Joined(unlabelled.into_bytes()),
+            "read 5 has no mate label",
+        ),
+        (
+            Files::Archive(archive(&unequal), unequal.len()),
+            "400 and 399 reads",
+        ),
+        (
+            Files::Archive(archive(&switches), switches.len()),
+            "changes more than once",
+        ),
+    ] {
+        let status = Project::new(&transcripts, files, LibraryLayout::PairedJoined)
+            .refused(RunState::ExtractFailed);
+        assert!(status.contains(reason), "{reason}: {status}");
+    }
+    let status = Project::new(
+        &transcripts,
+        Files::Archive(archive(&switches), switches.len()),
+        LibraryLayout::Single,
+    )
+    .refused(RunState::ExtractFailed);
+    assert!(
+        status.contains("biological segment identity changes between SRA spots"),
+        "{status}"
+    );
+    // An archive that only looks similar keeps the general message.
+    let status = Project::new(
+        &transcripts,
+        Files::Archive(archive(&unequal), unequal.len()),
+        LibraryLayout::Paired,
+    )
+    .refused(RunState::ExtractFailed);
+    assert!(
+        status.contains("RUN1 is declared PAIRED, but its archive has 1 biological read per spot"),
+        "{status}"
+    );
+}
