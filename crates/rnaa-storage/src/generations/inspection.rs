@@ -50,7 +50,7 @@ impl GenerationMetadataPlan {
 
     /// Account for pages left resident by the preceding engine after its data drops.
     pub fn retained_process_memory(fallback_bytes: u64) -> u64 {
-        crate::subprocess::current_process_rss()
+        crate::subprocess::current_process_data_rss()
             .unwrap_or(fallback_bytes)
             .saturating_sub(Self::PROCESS_MEMORY_BYTES)
     }

@@ -136,23 +136,29 @@ fn wait_readable(open: &[std::os::fd::RawFd]) -> Result<()> {
 }
 #[cfg(target_os = "linux")]
 fn rss(pid: u32) -> Result<u64> {
+    resident(pid).map(|[total, _]| total)
+}
+/// Resident memory, in total and of file mappings such as the executable.
+#[cfg(target_os = "linux")]
+fn resident(pid: u32) -> Result<[u64; 2]> {
     let path = format!("/proc/{pid}/statm");
     let mut data = String::new();
     std::fs::File::open(path)?
         .take(1024)
         .read_to_string(&mut data)?;
-    let pages: u64 = data
-        .split_whitespace()
-        .nth(1)
-        .context("missing extractor RSS")?
-        .parse()?;
+    let mut pages = data.split_whitespace().skip(1).map(str::parse::<u64>);
     let size = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
     if size <= 0 {
         anyhow::bail!("cannot determine extractor RSS page size");
     }
-    pages
-        .checked_mul(size as u64)
-        .context("extractor RSS overflows")
+    let mut bytes = || -> Result<u64> {
+        pages
+            .next()
+            .context("missing extractor RSS")??
+            .checked_mul(size as u64)
+            .context("extractor RSS overflows")
+    };
+    Ok([bytes()?, bytes()?])
 }
 #[cfg(target_os = "macos")]
 fn rss(pid: u32) -> Result<u64> {
@@ -186,6 +192,20 @@ pub fn current_process_rss() -> Option<u64> {
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         None
+    }
+}
+
+/// Resident memory of this process without the code pages of its executable,
+/// where the platform tells them apart. A debug build can map over 64 MiB of code.
+pub fn current_process_data_rss() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        let [total, files] = resident(std::process::id()).ok()?;
+        total.checked_sub(files).filter(|&bytes| bytes != 0)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        current_process_rss()
     }
 }
 
