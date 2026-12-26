@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ mod reuse;
 mod storage;
 mod worker;
 use crate::config_observation::ConfigObservation;
+use crate::http_transfer::Connections;
 use files::{CachedFile, artifact_kind, verify_existing_or_download};
 
 type DownloadObservation = ConfigObservation<DownloadPreference>;
@@ -116,7 +118,14 @@ pub fn recover_inputs(
             "no complete downloadable FASTQ/SRA group for {run}; restore/register original reads or resolve a supported source"
         )));
     }
-    process_run_controlled(db, paths, config, run, &worker::Control::default())?;
+    process_run_controlled(
+        db,
+        paths,
+        config,
+        run,
+        &worker::Control::default(),
+        &Connections::new(&config.download),
+    )?;
     while db.run_state(run)? == Some(RunState::Downloading) {
         db.recover_jobs()?;
         thread::sleep(Duration::from_millis(200));
@@ -144,6 +153,7 @@ fn process_run_controlled(
     config: &ProjectConfig,
     run: &str,
     control: &worker::Control,
+    connections: &Arc<Connections>,
 ) -> Result<()> {
     control.check()?;
     if !db.run_is_active(run)? {
@@ -163,7 +173,7 @@ fn process_run_controlled(
             db.cancel_job(lease.attempt_id())?;
             control.check()?;
         }
-        process_run_owned(&owned, paths, config, run, lease.attempt_id())
+        process_run_owned(&owned, paths, config, run, lease.attempt_id(), connections)
     })();
     if let Err(error) = &result {
         let _ = lifecycle::fail_run(&owned, run, JobStage::Download, error);
@@ -177,6 +187,7 @@ fn process_run_owned(
     config: &ProjectConfig,
     queued: &str,
     attempt_id: &str,
+    connections: &Arc<Connections>,
 ) -> Result<()> {
     let run = db
         .get_run_for_ingest(queued)?
@@ -218,7 +229,7 @@ fn process_run_owned(
         json!({"prefer":config.download.prefer, "method":"reqwest"}),
     )?;
     let transfer = paths.download_transfer_dir(&run.run_accession, &attempt.digest);
-    let cached = attempt.download_files(&transfer, &admission, fence)?;
+    let cached = attempt.download_files(&transfer, &admission, connections, fence)?;
     attempt.publish(&transfer, cached, &admission, &measurement, fence)
 }
 
@@ -348,6 +359,7 @@ impl<'a> Attempt<'a> {
         &self,
         transfer: &Path,
         admission: &ExecutionResources,
+        connections: &Arc<Connections>,
         fence: &Fence<'_>,
     ) -> Result<Vec<CachedFile>> {
         let remotes = &self.remotes;
@@ -392,7 +404,7 @@ impl<'a> Attempt<'a> {
                     &target,
                     &target.with_added_extension("part"),
                     &self.paths.generations_dir,
-                    &self.config.download,
+                    (&self.config.download, connections),
                     admission,
                     fence,
                 )

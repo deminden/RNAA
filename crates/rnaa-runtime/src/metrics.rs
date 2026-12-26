@@ -110,6 +110,42 @@ pub fn add_digest_bytes(path: &std::path::Path, amount: u64) {
     }
 }
 
+/// One file fetched by a command.
+#[derive(Clone, Debug, Serialize)]
+pub struct TransferRecord {
+    pub file: String,
+    pub bytes: u64,
+    pub seconds: f64,
+    pub megabytes_per_second: f64,
+    /// The highest number of connections that were open together.
+    pub connections: usize,
+}
+
+/// Collected only for a command that reports its metrics.
+static TRANSFERS: Mutex<Option<Vec<TransferRecord>>> = Mutex::new(None);
+
+pub fn collect_transfers() {
+    if let Ok(mut transfers) = TRANSFERS.lock() {
+        transfers.get_or_insert_default();
+    }
+}
+
+pub fn record_transfer(record: TransferRecord) {
+    if let Ok(mut transfers) = TRANSFERS.lock()
+        && let Some(transfers) = &mut *transfers
+    {
+        transfers.push(record);
+    }
+}
+
+pub fn take_transfers() -> Vec<TransferRecord> {
+    TRANSFERS
+        .lock()
+        .ok()
+        .and_then(|mut transfers| transfers.take())
+        .unwrap_or_default()
+}
+
 /// Totals for one named phase.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PhaseTotals {

@@ -23,3 +23,11 @@ the memory reservation, which also lowers the number when memory is short.
 ENA files that have an MD5 alternate between HTTPS and HTTP after a failure.
 Some networks cut ENA's HTTPS connections. The MD5 comes from ENA's metadata
 service over HTTPS, so a changed file is still detected.
+
+## Connections from idle slots (0.9.0)
+
+A project with one large run left the other download slots unused. The budget is now
+`concurrency` × `parts` for the whole command, divided over the files being fetched.
+A file starts with `parts` connections and tries twice as many while its speed rises.
+The count therefore ends where the network, the server or the budget sets the limit,
+and a server that limits each client is not given more connections for nothing.

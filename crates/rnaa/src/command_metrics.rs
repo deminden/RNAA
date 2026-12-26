@@ -1,6 +1,6 @@
 //! Command-level execution metrics requested with `--metrics` or `--metrics-json`.
 use anyhow::{Context, Result};
-use rnaa_runtime::metrics::Snapshot;
+use rnaa_runtime::metrics::{Snapshot, TransferRecord, collect_transfers, take_transfers};
 use rnaa_storage::error::{Condition, condition};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -25,11 +25,16 @@ struct Report<'a> {
     wall_ns: u64,
     ownership_probe_interval_ns: u64,
     metrics: Snapshot,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    downloads: Vec<TransferRecord>,
 }
 
 impl CommandMetrics {
     /// Start measuring only when the user asked for metrics.
     pub(crate) fn begin(command: &'static str, print: bool, json: Option<PathBuf>) -> Option<Self> {
+        if json.is_some() {
+            collect_transfers();
+        }
         (print || json.is_some()).then(|| Self {
             command,
             start: Snapshot::now(),
@@ -63,6 +68,7 @@ impl CommandMetrics {
                     .interval()
                     .as_nanos() as u64,
                 metrics,
+                downloads: take_transfers(),
             };
             std::fs::write(path, serde_json::to_vec_pretty(&report)?)
                 .with_context(|| format!("failed to write metrics to {}", path.display()))?;

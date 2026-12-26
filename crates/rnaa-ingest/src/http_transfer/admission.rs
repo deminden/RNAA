@@ -31,6 +31,9 @@ pub(crate) struct TransferExecution {
     model: String,
     max_pending_disk_bytes: u64,
     reservation: ReservationSnapshot,
+    /// Absent from receipts of RNAA 0.8.1 and earlier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<super::Network>,
 }
 
 pub(super) fn request(path: &Path, future: u64) -> Result<ResourceRequest> {
@@ -146,24 +149,34 @@ impl<'a> TransferBudget<'a> {
     /// Reserve the block window for as many connections as currently fit.
     pub fn admit_parts(&mut self, split: Split, mut parts: usize) -> Result<usize> {
         while parts > 1 {
-            self.block_memory = split.memory_bytes(parts);
-            let mut claim = self.guard.snapshot().requested.clone();
-            claim.memory_bytes = claim
-                .memory_bytes
-                .checked_add(self.block_memory)
-                .context("HTTP block memory overflows")?;
-            if self
-                .guard
-                .try_resize(claim)
-                .map_err(ResourceAdmissionError::new)?
-                .is_none()
-            {
+            if self.widen(split, parts)? {
                 return Ok(parts);
             }
             parts /= 2;
         }
-        self.block_memory = 0;
         Ok(1)
+    }
+    /// Reserve the block window for more connections, if it fits now. The
+    /// largest window stays reserved, because its blocks can still be waiting.
+    pub fn widen(&mut self, split: Split, parts: usize) -> Result<bool> {
+        let extra = split.memory_bytes(parts).saturating_sub(self.block_memory);
+        if extra == 0 {
+            return Ok(true);
+        }
+        let mut claim = self.guard.snapshot().requested.clone();
+        claim.memory_bytes = claim
+            .memory_bytes
+            .checked_add(extra)
+            .context("HTTP block memory overflows")?;
+        let granted = self
+            .guard
+            .try_resize(claim)
+            .map_err(ResourceAdmissionError::new)?
+            .is_none();
+        if granted {
+            self.block_memory += extra;
+        }
+        Ok(granted)
     }
     pub fn begin(&mut self, start: u64, total: Option<u64>) -> Result<()> {
         if !self.resize(start, total)? {
@@ -205,6 +218,7 @@ impl<'a> TransferBudget<'a> {
             model: "http-streaming-window-v1".into(),
             max_pending_disk_bytes: self.maximum_pending,
             reservation: self.guard.snapshot().clone(),
+            network: None,
         }
     }
 }

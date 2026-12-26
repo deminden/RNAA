@@ -74,7 +74,8 @@ fn shutdown_fences_late_registered_claims_and_never_cancels_foreign_producers() 
             &ProjectPaths::new(root.path()),
             &ProjectConfig::default(),
             "OWN",
-            &control
+            &control,
+            &Connections::new(&ProjectConfig::default().download),
         )
         .is_err()
     );

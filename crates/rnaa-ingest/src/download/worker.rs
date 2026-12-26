@@ -1,6 +1,6 @@
 //! Download service lifetime, finite/forever queues and joined child workers.
 use super::*;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use tracing::error;
 mod control;
 mod handle;
@@ -101,11 +101,13 @@ fn run_batch(
     let queue = Arc::new(Mutex::new(runs));
     let failures = Arc::new(Mutex::new(Failures::default()));
     let project = Arc::new((db.clone(), paths.clone(), config.clone()));
+    let connections = Connections::new(&config.download);
     let mut batch = DownloadWorker::new(control.clone());
     for _ in 0..workers {
         let queue = Arc::clone(&queue);
         let project = Arc::clone(&project);
         let failures = Arc::clone(&failures);
+        let connections = Arc::clone(&connections);
         batch.spawn("rnaa-download", move |control| {
             let (db, paths, config) = &*project;
             loop {
@@ -119,7 +121,9 @@ fn run_batch(
                     queue.pop()
                 };
                 let Some(run) = run else { break };
-                if let Err(err) = process_run_controlled(db, paths, config, &run, control) {
+                if let Err(err) =
+                    process_run_controlled(db, paths, config, &run, control, &connections)
+                {
                     error!("download failed for {run}: {err:#}");
                     let mut failures = failures.lock().expect("download failures poisoned");
                     failures.count += 1;

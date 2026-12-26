@@ -3,14 +3,17 @@
 //! Workers fetch consecutive blocks into a bounded window ahead of the reader.
 //! The transfer still has one writer that appends, hashes and checkpoints a
 //! prefix, so resuming and verification do not depend on the connection count.
-use super::{Checkpoint, DownloadConfig, Transfer, content_range, identity_request, same_location};
+use super::{
+    Checkpoint, DownloadConfig, Transfer, admission::TransferBudget, connections::Tuner,
+    content_range, identity_request, same_location,
+};
 use anyhow::{Context, Result, bail};
 use reqwest::{
     Method, StatusCode,
     blocking::Response,
     header::{
         CONTENT_ENCODING, CONTENT_RANGE, ETAG, HeaderMap, HeaderName, IF_RANGE, LAST_MODIFIED,
-        RANGE,
+        RANGE, RETRY_AFTER,
     },
 };
 use std::{
@@ -23,18 +26,38 @@ use std::{
 
 const CHUNK: usize = 64 * 1024;
 const BLOCK_RETRIES: u32 = 3;
+/// A server that asks for less load gets more time for each block.
+const REFUSED_RETRIES: u32 = 8;
+const LONGEST_WAIT: Duration = Duration::from_secs(30);
+
+/// The server answered 429 or 503.
+#[derive(Debug)]
+struct Refused {
+    status: StatusCode,
+    wait: Option<Duration>,
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "block request returned status {}", self.status)
+    }
+}
+impl std::error::Error for Refused {}
 
 /// How a file is divided. Small files are not worth extra connections.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Split {
     pub block: u64,
     pub minimum: u64,
+    /// Time over which the speed at one number of connections is measured.
+    pub probe: Duration,
 }
 
 impl Split {
     pub const DEFAULT: Self = Self {
         block: 8 * 1024 * 1024,
         minimum: 64 * 1024 * 1024,
+        probe: Duration::from_secs(3),
     };
 
     /// Blocks kept ahead of the reader. The spare ones let the other
@@ -89,6 +112,19 @@ impl Source {
         if response.status() == StatusCode::OK {
             return Ok(None);
         }
+        if matches!(
+            response.status(),
+            StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
+        ) {
+            let wait = header(response.headers(), RETRY_AFTER)
+                .and_then(|value| value.parse().ok())
+                .map(Duration::from_secs);
+            return Err(Refused {
+                status: response.status(),
+                wait,
+            }
+            .into());
+        }
         if response.status() != StatusCode::PARTIAL_CONTENT {
             bail!("block request returned status {}", response.status());
         }
@@ -126,11 +162,16 @@ struct State {
     ranges_refused: bool,
     failure: Option<String>,
     stopped: bool,
+    /// Connections that should work, and those that do.
+    wanted: usize,
+    working: usize,
+    received: u64,
+    /// The server asked for less load since the count was last chosen.
+    refused: bool,
 }
 
 struct Shared {
     source: Source,
-    window: u64,
     state: Mutex<State>,
     changed: Condvar,
 }
@@ -156,13 +197,29 @@ impl Shared {
         }
     }
 
+    /// Ask for a number of connections. Extra ones end after their block.
+    fn want(&self, count: usize) -> usize {
+        let mut state = self.lock();
+        state.wanted = count;
+        state.refused = false;
+        let missing = count.saturating_sub(state.working);
+        state.working += missing;
+        drop(state);
+        self.changed.notify_all();
+        missing
+    }
+
     fn claim(&self) -> Option<u64> {
         let mut state = self.lock();
         loop {
-            if state.stopped || state.next_fetch >= self.source.blocks() {
+            if state.stopped
+                || state.next_fetch >= self.source.blocks()
+                || state.working > state.wanted
+            {
+                state.working -= 1;
                 return None;
             }
-            if state.next_fetch < state.next_read + self.window {
+            if state.next_fetch < state.next_read + Split::window(state.wanted) {
                 let block = state.next_fetch;
                 state.next_fetch += 1;
                 state.blocks.insert(block, Block::default());
@@ -176,16 +233,31 @@ impl Shared {
         let (mut start, end) = self.source.range(block);
         let mut attempt = 0;
         loop {
+            let from = start;
             let error = match self.copy(block, &mut start, end) {
                 Ok(()) => return Ok(()),
                 Err(error) => error,
             };
-            attempt += 1;
-            if attempt > BLOCK_RETRIES {
+            // A connection that delivered something is no repeated failure.
+            attempt = if start > from { 1 } else { attempt + 1 };
+            let refused = error.downcast_ref::<Refused>();
+            let retries = if refused.is_some() {
+                REFUSED_RETRIES
+            } else {
+                BLOCK_RETRIES
+            };
+            let wait = refused
+                .and_then(|refused| refused.wait)
+                .unwrap_or(Duration::from_millis(250 << attempt))
+                .min(LONGEST_WAIT);
+            if refused.is_some() {
+                self.lock().refused = true;
+            }
+            if attempt > retries {
                 return Err(error.context(format!("bytes {start}-{} failed", end - 1)));
             }
             tracing::debug!(url = self.source.url, start, "HTTP block retry: {error:#}");
-            let until = Instant::now() + Duration::from_millis(250 << attempt);
+            let until = Instant::now() + wait;
             let mut state = self.lock();
             while !state.stopped && Instant::now() < until {
                 let wait = until.saturating_duration_since(Instant::now());
@@ -237,6 +309,7 @@ impl Shared {
                 .context("HTTP block is not claimed")?;
             slot.chunks.push_back(chunk);
             slot.complete = *start == end;
+            state.received += count as u64;
             drop(state);
             self.changed.notify_all();
         }
@@ -250,6 +323,8 @@ pub(super) struct Body {
     /// Bytes of the current block that the open response still has to deliver.
     first_left: u64,
     parallel: Option<Parallel>,
+    /// The highest number of connections that this body used.
+    pub connections: usize,
 }
 
 struct Parallel {
@@ -257,6 +332,9 @@ struct Parallel {
     workers: Vec<JoinHandle<()>>,
     chunk: Vec<u8>,
     used: usize,
+    split: Split,
+    /// Starts when the first response is closed, which competes until then.
+    tuner: Option<Tuner>,
 }
 
 impl Drop for Parallel {
@@ -274,6 +352,7 @@ impl Body {
             first: Some(response),
             first_left: 0,
             parallel: None,
+            connections: 1,
         }
     }
 
@@ -303,7 +382,6 @@ impl Body {
         let (start, end) = source.range(0);
         let shared = Arc::new(Shared {
             source,
-            window: Split::window(parts),
             state: Mutex::new(State {
                 next_fetch: 1,
                 next_read: 1,
@@ -316,20 +394,43 @@ impl Body {
             workers: Vec::with_capacity(parts),
             chunk: Vec::new(),
             used: 0,
+            split,
+            tuner: None,
         };
-        for _ in 0..parts {
-            let shared = Arc::clone(&shared);
-            parallel.workers.push(
-                std::thread::Builder::new()
-                    .name("rnaa-http-block".into())
-                    .spawn(move || shared.work())?,
-            );
-        }
+        parallel.connect(parts)?;
         Ok(Self {
             first: Some(response),
             first_left: end - start,
             parallel: Some(parallel),
+            connections: parts,
         })
+    }
+
+    /// Change the number of connections when that makes the file arrive faster,
+    /// or when its share of the budget changed.
+    pub fn tune(&mut self, limit: usize, budget: &mut TransferBudget<'_>) -> Result<()> {
+        let (None, Some(parallel)) = (&self.first, &mut self.parallel) else {
+            return Ok(());
+        };
+        let (count, received, refused) = {
+            let state = parallel.shared.lock();
+            (state.wanted, state.received, state.refused)
+        };
+        let now = Instant::now();
+        let Some(next) = parallel
+            .tuner
+            .get_or_insert_with(|| Tuner::new(parallel.split.probe, now, count))
+            .next(now, count, limit, received, refused)
+        else {
+            return Ok(());
+        };
+        if next > count && !budget.widen(parallel.split, next)? {
+            return Ok(());
+        }
+        tracing::debug!(url = parallel.shared.source.url, next, "HTTP connections");
+        parallel.connect(next)?;
+        self.connections = self.connections.max(next);
+        Ok(())
     }
 
     pub fn read(&mut self, buffer: &mut [u8], control: &Transfer<'_>) -> Result<usize> {
@@ -355,6 +456,7 @@ impl Body {
                     .min(buffer.len());
                 let count = response.read(&mut buffer[..limit])?;
                 self.first_left -= count as u64;
+                parallel.shared.lock().received += count as u64;
                 return Ok(count);
             }
             self.first = None;
@@ -367,6 +469,19 @@ impl Body {
 }
 
 impl Parallel {
+    fn connect(&mut self, count: usize) -> Result<()> {
+        self.workers.retain(|worker| !worker.is_finished());
+        for _ in 0..self.shared.want(count) {
+            let shared = Arc::clone(&self.shared);
+            self.workers.push(
+                std::thread::Builder::new()
+                    .name("rnaa-http-block".into())
+                    .spawn(move || shared.work())?,
+            );
+        }
+        Ok(())
+    }
+
     fn wait<'a>(&'a self, state: MutexGuard<'a, State>) -> MutexGuard<'a, State> {
         // Wake regularly so the caller can observe cancellation and deadlines.
         self.shared

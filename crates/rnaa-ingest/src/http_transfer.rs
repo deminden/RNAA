@@ -2,12 +2,15 @@
 //! checkpoint; bytes beyond it are never trusted after interruption.
 mod admission;
 mod blocks;
+mod connections;
 mod output;
 mod version;
 pub(crate) use admission::TransferExecution;
 use admission::{ReadmitLength, TransferBudget};
 use anyhow::{Context, Result, bail};
 use blocks::{Body, Split};
+pub(crate) use connections::Connections;
+use connections::Share;
 use md5::Md5;
 pub(crate) use output::PrivateTransferFile;
 use output::TransferOutput;
@@ -30,7 +33,10 @@ use std::{
     fs::{self, File, OpenOptions},
     io::Read,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 pub(crate) use version::validate_saved_version;
@@ -450,6 +456,7 @@ pub(crate) fn download(
     let mut attempt = 0_u32;
     let mut learned_total = None;
     let mut pending = None;
+    let started = Instant::now();
     let mut route = Route::new(&target, config);
     loop {
         control.poll()?;
@@ -490,8 +497,26 @@ pub(crate) fn download(
             state.output.as_mut(),
             &control,
         )?;
-        match request(&target, config, &control, &mut pending, &mut budget, &route) {
-            Ok(Some(completed)) => return Ok(completed),
+        match request(
+            &target,
+            config,
+            &control,
+            &mut pending,
+            &mut budget,
+            &mut route,
+        ) {
+            Ok(Some(mut completed)) => {
+                let network = route.network(started);
+                metrics::record_transfer(metrics::TransferRecord {
+                    file: url.to_owned(),
+                    bytes: network.bytes,
+                    seconds: network.seconds,
+                    megabytes_per_second: network.megabytes_per_second,
+                    connections: network.connections,
+                });
+                completed.execution.network = Some(network);
+                return Ok(completed);
+            }
             Ok(None) => continue, // A valid shorter range made progress.
             Err(error) => {
                 // The request and its response buffers have unwound. Release
@@ -540,14 +565,32 @@ pub(crate) struct Target<'a> {
     private_output: bool,
     publication_directory: Option<&'a Path>,
     split: Split,
+    connections: Option<&'a Arc<Connections>>,
     #[cfg(target_os = "macos")]
     archive: bool,
+}
+
+/// What one transfer took from the network, over all of its attempts.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Network {
+    /// Received bytes, without a prefix from an earlier command.
+    bytes: u64,
+    seconds: f64,
+    megabytes_per_second: f64,
+    /// The highest number of connections that were open together.
+    connections: usize,
 }
 
 /// The address and connection count that the next attempt uses.
 struct Route {
     parts: usize,
     plain_http: bool,
+    /// A failed attempt lowers the number of connections for the rest.
+    failed: bool,
+    share: Share,
+    bytes: u64,
+    connections: usize,
 }
 
 /// ENA serves the same files over both protocols, and some networks reset or
@@ -556,9 +599,45 @@ static ENA_NEEDS_HTTP: AtomicBool = AtomicBool::new(false);
 
 impl Route {
     fn new(target: &Target<'_>, config: &DownloadConfig) -> Self {
+        let own;
+        let connections = match target.connections {
+            Some(shared) => shared,
+            None => {
+                own = Connections::new(config);
+                &own
+            }
+        };
         Self {
             parts: config.parts,
             plain_http: Self::may_use_http(target) && ENA_NEEDS_HTTP.load(Ordering::Relaxed),
+            failed: false,
+            share: connections.join(
+                target
+                    .expected_bytes
+                    .is_none_or(|bytes| bytes >= target.split.minimum),
+            ),
+            bytes: 0,
+            connections: 1,
+        }
+    }
+
+    fn limit(&self) -> usize {
+        let share = self.share.limit();
+        if self.failed {
+            share.min(self.parts)
+        } else {
+            share
+        }
+    }
+
+    fn network(&self, started: Instant) -> Network {
+        let seconds = started.elapsed().as_secs_f64();
+        let round = |value: f64| (value * 1000.0).round() / 1000.0;
+        Network {
+            bytes: self.bytes,
+            seconds: round(seconds),
+            megabytes_per_second: round(self.bytes as f64 / 1e6 / seconds.max(1e-6)),
+            connections: self.connections,
         }
     }
 
@@ -578,6 +657,7 @@ impl Route {
     fn after_failure(&mut self, target: &Target<'_>) {
         // A server that limits connections gets fewer of them.
         self.parts = (self.parts / 2).max(1);
+        self.failed = true;
         if Self::may_use_http(target) {
             self.plain_http = !self.plain_http;
             if self.plain_http {
@@ -611,9 +691,16 @@ impl<'a> Target<'a> {
             private_output: false,
             publication_directory: None,
             split: Split::DEFAULT,
+            connections: None,
             #[cfg(target_os = "macos")]
             archive: false,
         }
+    }
+
+    /// Share the connection budget of a command that fetches several files.
+    pub(crate) fn with_connections(mut self, connections: &'a Arc<Connections>) -> Self {
+        self.connections = Some(connections);
+        self
     }
 
     pub(crate) fn with_private_output(mut self) -> Self {
@@ -827,7 +914,7 @@ fn request(
     control: &Transfer<'_>,
     pending: &mut PendingPrefix,
     budget: &mut TransferBudget<'_>,
-    route: &Route,
+    route: &mut Route,
 ) -> Result<Option<CompletedTransfer>> {
     let Target {
         url,
@@ -919,24 +1006,25 @@ fn request(
     let remaining = saved.total_bytes.map_or(0, |total| total - start);
     // Blocks from several responses must belong to one version of the file.
     let parts = if remaining >= target.split.minimum && saved.validator().or(md5).is_some() {
-        budget.admit_parts(target.split, route.parts)?
+        budget.admit_parts(target.split, route.parts.min(route.limit()))?
     } else {
         1
     };
-    let body = if parts > 1 {
+    let mut body = if parts > 1 {
         Body::parallel(response, &saved, target.split, parts, config, control)?
     } else {
         Body::single(response)
     };
     let written = write_body(
         target,
-        (body, expected_body),
-        saved,
-        state,
+        (&mut body, expected_body),
+        (saved, state),
         budget,
         control,
         pending,
+        route,
     );
+    route.connections = route.connections.max(body.connections);
     if route.plain_http && matches!(written, Ok(Some(_))) {
         ENA_NEEDS_HTTP.store(true, Ordering::Relaxed);
     }
@@ -945,14 +1033,14 @@ fn request(
 
 fn write_body(
     target: &Target<'_>,
-    body: (Body, Option<u64>),
-    mut saved: Checkpoint,
-    state: TransferState,
+    body: (&mut Body, Option<u64>),
+    (mut saved, state): (Checkpoint, TransferState),
     budget: &mut TransferBudget<'_>,
     control: &Transfer<'_>,
     pending: &mut PendingPrefix,
+    route: &mut Route,
 ) -> Result<Option<CompletedTransfer>> {
-    let (mut response, expected_body) = body;
+    let (response, expected_body) = body;
     let part = target.part;
     let start = saved.committed_bytes;
     if start == 0 {
@@ -994,6 +1082,7 @@ fn write_body(
     let mut last_checkpoint = Instant::now();
     loop {
         control.poll()?;
+        response.tune(route.limit(), budget)?;
         let count = match response.read(&mut buffer, control) {
             Ok(count) => count,
             Err(error) => {
@@ -1022,6 +1111,7 @@ fn write_body(
         output.write_all(&buffer[..count])?;
         hash.update(&buffer[..count]);
         written = next_written;
+        route.bytes += count as u64;
         if written - saved.committed_bytes >= CHECKPOINT_BYTES
             || last_checkpoint.elapsed() >= Duration::from_secs(1)
         {

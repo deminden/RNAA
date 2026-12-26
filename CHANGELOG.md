@@ -6,6 +6,14 @@
 
 - Projects from 0.8.0 and 0.8.1 open unchanged and keep their finished counts.
 
+### Changed
+
+- **One large file uses the connections of idle download slots.** `--concurrency` ×
+  `--parts` is now the budget of the whole command, with at most 64 connections for one
+  file. RNAA adds connections while the file arrives faster, and gives them back when the
+  server answers 429 or 503 or the speed falls. `--metrics-json` and the download manifest
+  record the connections and MB/s of each file.
+
 ### Removed
 
 - `rnaa storage migrate-views`, which converted results made before a project had a

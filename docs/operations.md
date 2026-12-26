@@ -119,10 +119,18 @@ publication work is not fully admitted.
 These estimates do not establish a pipeline-wide memory or disk ceiling. See
 [resource reservations](resource-reservations.md).
 
-Files with 64 MB or more left to fetch use `download.parts` connections (8 by
-default, `--parts` on the command line). Raise it where single connections are
-slow and the network is not; each connection reserves 16 MiB of memory. See
+Files with 64 MB or more left to fetch start with `download.parts` connections (8 by
+default, `--parts` on the command line). `download.concurrency` × `download.parts` is the
+connection budget of the command. When fewer files are being fetched, they share the
+spare connections, up to 64 for each file. RNAA doubles the connections of a file while
+that makes it arrive at least 15% faster, and goes back otherwise. It halves them when
+the server answers 429 or 503, or when the speed falls to half. `parts = 1` keeps one
+connection for each file. Each connection reserves 16 MiB of memory. See
 [parallel downloads](adr/0069-parallel-downloads-keep-one-writer.md).
+
+`--metrics-json` lists the size, time, MB/s and highest number of connections of each file
+under `downloads`. The download manifest has them under
+`resource_execution.transfers[].network`.
 
 Download admission covers transfer buffers, remaining known-size writes or checked
 unknown-size write windows, FASTQ validation and the extra generation publication

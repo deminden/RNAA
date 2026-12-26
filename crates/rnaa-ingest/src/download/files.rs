@@ -40,7 +40,7 @@ pub(super) fn verify_existing_or_download(
     target: &Path,
     part: &Path,
     publication_directory: &Path,
-    config: &rnaa_storage::config::DownloadConfig,
+    (config, connections): (&rnaa_storage::config::DownloadConfig, &Arc<Connections>),
     admission: &rnaa_storage::resources::ExecutionResources,
     fence: &Fence<'_>,
 ) -> Result<CachedFile> {
@@ -58,7 +58,8 @@ pub(super) fn verify_existing_or_download(
     let kind = artifact_kind(remote);
     let transfer =
         crate::http_transfer::Target::new(&remote.url, part, remote.md5.as_deref(), remote.bytes)
-            .with_publication_directory(publication_directory, kind == ArtifactKind::Sra);
+            .with_publication_directory(publication_directory, kind == ArtifactKind::Sra)
+            .with_connections(connections);
     let transfer = crate::http_transfer::download(transfer, config, admission, fence)?;
     let _guard = admission.reserve("verify", verification, fence)?;
     let mut artifact = transfer.artifact(kind.as_str(), part);
