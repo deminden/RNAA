@@ -14,7 +14,7 @@ use output::{Output, OutputLimits, WINDOW};
 pub use owned::{ReadDemand, extract_owned};
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord,
-    error::{Condition, tag},
+    error::{Condition, Need, needs, tag},
     fingerprint::{InputIdentity, StageRequest},
     model::ArtifactKind,
     resources::{ResourceRequest, ResourceReservation},
@@ -136,7 +136,12 @@ fn resolve(path: &Path) -> Result<PathBuf> {
     if path.components().count() > 1 || path.is_absolute() {
         return fs::canonicalize(path)
             .context("xsra executable does not exist")
-            .map_err(|error| tag(error, Condition::InvalidConfiguration));
+            .map_err(|error| {
+                needs(
+                    tag(error, Condition::InvalidConfiguration),
+                    Need::Setting("extract.executable"),
+                )
+            });
     }
     let paths = std::env::var_os("PATH").ok_or_else(|| {
         Condition::InvalidConfiguration.with_message("xsra unavailable: PATH is unset")
@@ -147,8 +152,11 @@ fn resolve(path: &Path) -> Result<PathBuf> {
             return Ok(fs::canonicalize(candidate)?);
         }
     }
-    Err(Condition::InvalidConfiguration.with_message(
-        "xsra unavailable: install the qualified 0.2.29 tool or configure its executable path",
+    Err(needs(
+        Condition::InvalidConfiguration.with_message(
+            "xsra unavailable: install the qualified 0.2.29 tool or configure its executable path",
+        ),
+        Need::Setting("extract.executable"),
     ))
 }
 
@@ -228,10 +236,13 @@ fn resize_phase(
     }
     next.disks = request.disks;
     if let Some(wait) = claim.try_resize(next)? {
-        return Err(Condition::ResourceRefused.with_message(format_args!(
-            "extraction cannot reserve its next disk phase: {} requested {}, available {}",
-            wait.resource, wait.requested, wait.available,
-        )));
+        return Err(needs(
+            Condition::ResourceRefused.with_message(format_args!(
+                "extraction cannot reserve its next disk phase: {} requested {}, available {}",
+                wait.resource, wait.requested, wait.available,
+            )),
+            Need::resource(wait.resource),
+        ));
     }
     fence.poll()
 }
@@ -315,12 +326,12 @@ impl NativeExecution<'_> {
     ) -> Result<child::ProcessStats> {
         self.run(command, proof, consume).map_err(|error| {
             if format!("{error:#}").contains(MISSING_REFERENCE) {
-                tag(
+                needs(tag(
                     error.context(
                         "this archive stores its reads as alignments and needs reference sequences from NCBI. Set allow_remote_references = true under [extract] in rnaa.toml to let xsra fetch them, or download FASTQ instead",
                     ),
                     Condition::InvalidInput,
-                )
+                ), Need::Setting("extract.allow_remote_references"))
             } else {
                 error
             }
@@ -548,10 +559,10 @@ impl XsraExtractor<'_> {
             // while writing.
             && expected / 11 * 10 > maximum
         {
-            return Err(Condition::ResourceRefused.with_message(format_args!(
+            return Err(needs(Condition::ResourceRefused.with_message(format_args!(
                 "{} needs about {expected} bytes for its extracted reads, above extract.max_output_bytes = {maximum}; raise it, or set it to 0 for no fixed limit",
                 run.run_accession
-            )));
+            )), Need::Setting("extract.max_output_bytes")));
         }
         Ok(limits)
     }
@@ -581,9 +592,12 @@ impl XsraExtractor<'_> {
         let proof = claim.child_keepalive()?;
         let version = native.capture(frozen.command().arg("--version"), &proof)?;
         if !std::str::from_utf8(&version).is_ok_and(|version| version.trim() == SUPPORTED) {
-            return Err(Condition::InvalidConfiguration.with_message(format_args!(
-                "unsupported xsra version; this adapter is qualified for {SUPPORTED}"
-            )));
+            return Err(needs(
+                Condition::InvalidConfiguration.with_message(format_args!(
+                    "unsupported xsra version; this adapter is qualified for {SUPPORTED}"
+                )),
+                Need::Setting("extract.executable"),
+            ));
         }
         let data = native.capture(
             frozen

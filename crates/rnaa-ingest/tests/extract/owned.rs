@@ -6,7 +6,7 @@ use rnaa_ingest::{
 use rnaa_storage::{
     ArtifactKind, ArtifactRecord, Database, ProjectConfig, RemoteFile, RemoteFileKind,
     config::DownloadPreference,
-    error::{Condition, condition},
+    error::{Condition, FailureClass, condition},
     generations::{Generation, GenerationHead, OutputGroup},
     jobs::{JobLease, JobOutcome},
 };
@@ -659,10 +659,9 @@ fn a_wrong_layout_and_a_small_limit_are_reported_before_decoding() -> Result<()>
         message.contains("RUN1 is declared PAIRED, but its archive has 1 biological read"),
         "{message}"
     );
-    assert_eq!(
-        f.db.run_failure_condition("RUN1", &message)?,
-        Some(Condition::InvalidInput)
-    );
+    let failure = f.db.run_failure("RUN1", &message)?;
+    assert_eq!(failure.class, FailureClass::NeedsSetting);
+    assert_eq!(failure.setting.as_deref(), Some("library_layout"));
 
     let mut f = Fixture::new(PAIRED, LibraryLayout::Paired)?;
     describe_segments(&f, &[("Biological", 4), ("Biological", 4)])?;

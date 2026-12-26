@@ -70,7 +70,8 @@ pub fn fails_with_condition(root: &Path, args: &[&str], expected: Condition) {
 
 #[track_caller]
 pub fn assert_failure_condition(status: ExitStatus, metrics: &Path, expected: Condition) {
-    assert_eq!(status.code(), Some(1));
+    // Failed runs have exit codes of their own.
+    assert!(matches!(status.code(), Some(1 | 3 | 4)), "{status}");
     let report: serde_json::Value = super::tables::read_json(metrics);
     assert_eq!(report["succeeded"], false);
     let actual: Option<Condition> =

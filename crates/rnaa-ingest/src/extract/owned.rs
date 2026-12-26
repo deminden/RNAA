@@ -52,6 +52,7 @@ pub fn extract_owned(
             serde_json::json!({
                 "error": format!("{error:#}"),
                 "error_condition": rnaa_storage::error::condition(error),
+                "failure": rnaa_storage::error::Failure::of(error),
             }),
         );
     }
@@ -116,9 +117,9 @@ fn execute(
         return Ok(None);
     }
     if !split && options.max_cpu_threads < 3 {
-        return Err(Condition::ResourceRefused.with_message(
+        return Err(needs(Condition::ResourceRefused.with_message(
             "SRA decoding needs a worker budget of at least 3 (native tool, guardian and parent)",
-        ));
+        ), Need::Resource("cpu")));
     }
     download::wait_for_active_storage(
         &owned,

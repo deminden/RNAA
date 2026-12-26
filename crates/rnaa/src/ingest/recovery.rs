@@ -356,7 +356,7 @@ pub(crate) fn restage(
                 "recovery",
                 Some(&plan.run),
                 message,
-                serde_json::json!({"error":format!("{error:#}"),"error_condition":condition(&error)}),
+                serde_json::json!({"error":format!("{error:#}"),"error_condition":condition(&error),"failure":rnaa_storage::error::Failure::of(&error)}),
             )?;
             failed.insert(plan.run.clone());
         }

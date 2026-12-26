@@ -277,12 +277,9 @@ impl Database {
         })
     }
 
-    /// The kind of a run's recorded failure, when its event kept one.
-    pub fn run_failure_condition(
-        &self,
-        run: &str,
-        error: &str,
-    ) -> Result<Option<crate::error::Condition>> {
+    /// What a run's recorded failure needs, from the event that recorded it.
+    pub fn run_failure(&self, run: &str, error: &str) -> Result<crate::error::Failure> {
+        use crate::error::{Condition, Failure};
         let context: Option<String> = self.read(|conn| {
             use rusqlite::OptionalExtension as _;
             Ok(conn
@@ -295,13 +292,17 @@ impl Database {
                 )
                 .optional()?)
         })?;
-        #[derive(serde::Deserialize)]
-        struct Failure {
-            error_condition: Option<crate::error::Condition>,
+        #[derive(Default, serde::Deserialize)]
+        struct Event {
+            failure: Option<Failure>,
+            error_condition: Option<Condition>,
         }
-        Ok(context
-            .and_then(|context| serde_json::from_str::<Failure>(&context).ok())
-            .and_then(|failure| failure.error_condition))
+        let event = context
+            .and_then(|context| serde_json::from_str::<Event>(&context).ok())
+            .unwrap_or_default();
+        Ok(event
+            .failure
+            .unwrap_or_else(|| Failure::from_condition(event.error_condition)))
     }
 
     pub fn last_errors(&self, limit: usize) -> Result<Vec<(String, String, String)>> {

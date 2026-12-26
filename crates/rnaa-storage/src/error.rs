@@ -8,7 +8,9 @@
 use crate::resources::ResourceAdmissionError;
 use rnaa_runtime::error::error_cause;
 pub(crate) use rnaa_runtime::error::probe_io_error;
-pub use rnaa_runtime::error::{Condition, Tagged, io_error, tag};
+pub use rnaa_runtime::error::{Condition, Need, Tagged, io_error, need, needs, tag};
+mod failure;
+pub use failure::{Failure, FailureClass};
 
 /// The first explicit condition, including reader payloads. Admission errors
 /// without an explicit condition report resource refusal.

@@ -246,12 +246,12 @@ impl Output {
             .checked_add(META)
             .context("extractor output promise overflows")?;
         if let Some(wait) = self.claim.try_resize(proposal)? {
-            return Err(Condition::ResourceRefused.with_message(format_args!(
+            return Err(needs(Condition::ResourceRefused.with_message(format_args!(
                 "xsra output cannot reserve its next write window: {} requested {}, available {}; safely free capacity and retry",
                 wait.resource,
                 wait.requested,
                 wait.available
-            )));
+            )), Need::resource(wait.resource)));
         }
         Ok(())
     }
@@ -263,9 +263,9 @@ impl Output {
             .maximum
             .is_some_and(|maximum| self.accepted > maximum)
         {
-            return Err(Condition::ResourceRefused.with_message(
+            return Err(needs(Condition::ResourceRefused.with_message(
                 "extracted FASTQ output exceeds extract.max_output_bytes; raise it, or set it to 0 for no fixed limit",
-            ));
+            ), Need::Setting("extract.max_output_bytes")));
         }
         let mut bytes = bytes;
         while !bytes.is_empty() {

@@ -67,12 +67,12 @@ impl Description {
                 )));
             }
         };
-        Err(Condition::InvalidInput.with_message(format_args!(
+        Err(needs(Condition::InvalidInput.with_message(format_args!(
             "{} is declared {declared}, but its archive has {} biological read{} per spot (mean length {lengths}). {advice}To use it as {actual}, add a metadata table with the columns run_accession and library_layout using `rnaa add --metadata FILE`, then run `rnaa resolve`",
             run.run_accession,
             reads.len(),
             if reads.len() == 1 { "" } else { "s" },
-        )))
+        )), Need::Setting("library_layout")))
     }
 
     /// FASTQ size for the declared layout, with a margin for varying lengths.

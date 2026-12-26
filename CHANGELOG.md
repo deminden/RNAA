@@ -6,8 +6,19 @@
 
 - Projects from 0.8.0 and 0.8.1 open unchanged and keep their finished counts.
 
+### Added
+
+- **Scripts can tell which failures are worth repeating.** `rnaa status --json` gives each
+  failed run a `failure_class`: `permanent_data`, `needs_setting`, `needs_resources` or
+  `temporary`, with the setting or resource when RNAA knows it. `download`, `quant` and
+  `run` end with exit code 3 when every failed run would fail again unchanged, and with 4
+  when some may succeed. Other errors still give 1.
+  [Failed runs](docs/operations.md#failed-runs)
+
 ### Changed
 
+- `rnaa quant` now fails when a run of the project failed earlier and was not repeated,
+  for example at download. It ended with success before.
 - **One large file uses the connections of idle download slots.** `--concurrency` ×
   `--parts` is now the budget of the whole command, with at most 64 connections for one
   file. RNAA adds connections while the file arrives faster, and gives them back when the

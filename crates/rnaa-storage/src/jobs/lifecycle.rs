@@ -116,7 +116,11 @@ pub fn fail_run(db: &Database, run: &str, stage: JobStage, error: &anyhow::Error
             stage.as_str(),
             Some(run),
             event,
-            json!({"error":message, "error_condition":crate::error::condition(error)}),
+            json!({
+                "error": message,
+                "error_condition": crate::error::condition(error),
+                "failure": crate::error::Failure::of(error),
+            }),
         )?;
         // Quantification returns the generation before its caller closes the lease.
         if stage != JobStage::Quant {

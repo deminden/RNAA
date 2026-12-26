@@ -7,6 +7,7 @@ mod command_metrics;
 mod context;
 mod doctor;
 mod export;
+mod failures;
 mod ingest;
 mod lineage;
 mod metadata;
@@ -50,7 +51,7 @@ fn main() {
     }
     if let Err(err) = run() {
         eprintln!("error: {err:#}");
-        std::process::exit(1);
+        std::process::exit(failures::exit_code(&err));
     }
 }
 

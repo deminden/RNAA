@@ -56,9 +56,12 @@ fn wait(
     reason: Option<AdmissionWait>,
 ) -> Result<()> {
     if started.elapsed() >= context.timeout() {
-        return Err(ResourceAdmissionError::new(anyhow::anyhow!(
-            "quant resource admission timed out waiting for {}",
-            reason.map_or("index loader".to_string(), |w| w.resource.to_string())
+        return Err(ResourceAdmissionError::new(rnaa_storage::error::needs(
+            anyhow::anyhow!(
+                "quant resource admission timed out waiting for {}",
+                reason.as_ref().map_or("index loader", |w| w.resource)
+            ),
+            rnaa_storage::error::Need::resource(reason.map_or("memory", |wait| wait.resource)),
         ))
         .into());
     }
@@ -253,8 +256,11 @@ impl QuantIndexGroup {
                     .checked_add(run.memory_bytes)
                     .is_none_or(|n| n > context.limits().memory_bytes)
                 {
-                    return Err(ResourceAdmissionError::new(anyhow::anyhow!(
-                        "resident index plus quant run exceeds its own memory capacity"
+                    return Err(ResourceAdmissionError::new(rnaa_storage::error::needs(
+                        anyhow::anyhow!(
+                            "resident index plus quant run exceeds its own memory capacity"
+                        ),
+                        rnaa_storage::error::Need::Resource("memory"),
                     ))
                     .into());
                 }

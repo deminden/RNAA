@@ -3,7 +3,10 @@ use super::{
     ReservationOwner, ResourcePool, ResourceRequest, ResourceReservation, platform,
 };
 use crate::filesystem::{LockMode, poll_delay, wait_for_file_lock};
-use crate::{Fence, error::Condition};
+use crate::{
+    Fence,
+    error::{Condition, Need, needs},
+};
 use anyhow::{Context, Result, bail};
 use std::{
     path::Path,
@@ -164,10 +167,10 @@ impl ResourcePool {
                     WaitPolicy::Single => "resource admission",
                     WaitPolicy::Bundle(_) => "resource bundle admission",
                 };
-                return Err(Condition::ResourceRefused.with_message(format_args!(
+                return Err(needs(Condition::ResourceRefused.with_message(format_args!(
                     "{subject} timed out waiting for {}: requested {}, available {}, live reservations {}",
                     wait.resource, wait.requested, wait.available, wait.live_reservations
-                )));
+                )), Need::resource(wait.resource)));
             }
             fence.poll()?;
             if let WaitPolicy::Bundle(on_wait) = &mut policy {

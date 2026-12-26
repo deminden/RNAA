@@ -1,6 +1,7 @@
 //! Future-write windows and lifetime claims for a bounded HTTP request.
 use super::{Transfer, blocks::Split, output::TransferOutput};
 use anyhow::{Context, Result};
+use rnaa_storage::error::{Need, needs};
 use rnaa_storage::generations::GenerationMetadataPlan;
 use rnaa_storage::resources::{
     Admission, DiskRequest, ExecutionResources, ReservationSnapshot, ResourceAdmissionError,
@@ -185,10 +186,7 @@ impl<'a> TransferBudget<'a> {
             if let Some(total) = total {
                 return Err(ReadmitLength(total).into());
             }
-            return Err(ResourceAdmissionError::new(anyhow::anyhow!(
-                "HTTP initial write window lacks shared disk capacity"
-            ))
-            .into());
+            return Err(disk("HTTP initial write window lacks shared disk capacity"));
         }
         Ok(())
     }
@@ -196,16 +194,17 @@ impl<'a> TransferBudget<'a> {
         if next > self.end && !self.resize(written, self.total)? {
             // Unknown-length growth cannot wait while retaining a response and
             // CPU/memory ownership. The caller saves its proven prefix and exits.
-            return Err(ResourceAdmissionError::new(anyhow::anyhow!("HTTP write window cannot grow within shared disk capacity; saved prefix can be retried")).into());
+            return Err(disk(
+                "HTTP write window cannot grow within shared disk capacity; saved prefix can be retried",
+            ));
         }
         Ok(())
     }
     pub fn progress(&mut self, written: u64) -> Result<()> {
         if self.total.is_some() && !self.resize(written, self.total)? {
-            return Err(ResourceAdmissionError::new(anyhow::anyhow!(
-                "HTTP remaining-write claim no longer fits the live policy"
-            ))
-            .into());
+            return Err(disk(
+                "HTTP remaining-write claim no longer fits the live policy",
+            ));
         }
         Ok(())
     }
@@ -221,6 +220,11 @@ impl<'a> TransferBudget<'a> {
             network: None,
         }
     }
+}
+
+fn disk(message: &'static str) -> anyhow::Error {
+    let refusal = needs(anyhow::anyhow!(message), Need::Resource("disk"));
+    ResourceAdmissionError::new(refusal).into()
 }
 
 fn transfer_request(

@@ -141,11 +141,11 @@ impl QuantIndexPlan {
     pub fn check_memory_limit(&self, capacity: u64, threads: usize) -> Result<()> {
         let requested = self.load_memory_bytes(threads)?;
         if requested > capacity {
-            return Err(rnaa_storage::resources::ResourceAdmissionError::new(anyhow::anyhow!(
+            return Err(rnaa_storage::resources::ResourceAdmissionError::new(rnaa_storage::error::needs(anyhow::anyhow!(
                 "loading the reference index needs about {} MB, above the {} MB in resources.memory_mb",
                 requested.div_ceil(1024 * 1024),
                 capacity / (1024 * 1024)
-            )).into());
+            ), rnaa_storage::error::Need::Resource("memory"))).into());
         }
         Ok(())
     }

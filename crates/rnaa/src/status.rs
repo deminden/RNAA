@@ -1,13 +1,15 @@
 //! Human-readable project status and environment diagnostics.
 mod json;
+use crate::failures::FailedRun;
 use crate::ingest::inputs::recover_interrupted_work;
 use crate::progress::{ProgressSnapshot, load_progress_snapshot, ratio_pct};
+use crate::run_state::is_ingest_failure;
 use crate::storage::project_active_storage_bytes;
 use crate::{quality, reference};
 use anyhow::Result;
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, ProjectRecord, ProjectStageRecord, RunRecord,
-    StatusCounts, cohorts::ActiveCohort, eligibility::StoredEligibility,
+    StatusCounts, cohorts::ActiveCohort, eligibility::StoredEligibility, error::Failure,
     generations::GenerationHead, util::dir_size,
 };
 use std::collections::BTreeMap;
@@ -48,6 +50,11 @@ pub(crate) fn cmd_status(
     Ok(())
 }
 
+struct RunFailure {
+    stage: String,
+    failure: Failure,
+}
+
 struct StatusSnapshot {
     project: ProjectRecord,
     counts: StatusCounts,
@@ -62,6 +69,7 @@ struct StatusSnapshot {
     qc_failed: usize,
     stages: Vec<ProjectStageRecord>,
     errors: Vec<(String, String, String)>,
+    failures: BTreeMap<String, RunFailure>,
     disk_usage: u64,
     active_storage: u64,
     storage_limit: Option<u64>,
@@ -88,7 +96,17 @@ impl StatusSnapshot {
         for run in &runs {
             *run_counts.entry(run.state.as_str()).or_insert(0) += 1;
         }
+        let mut failures = BTreeMap::new();
+        for run in runs.iter().filter(|run| is_ingest_failure(run.state)) {
+            let failed = FailedRun::read(db, run)?;
+            let failure = RunFailure {
+                stage: failed.stage,
+                failure: failed.failure,
+            };
+            failures.insert(run.run_accession.clone(), failure);
+        }
         Ok(Self {
+            failures,
             reference,
             cohort_error,
             run_counts,

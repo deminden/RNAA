@@ -817,6 +817,32 @@ Supported layout on a cluster: keep the project directory (catalog, logs) and
 from one node. Large inputs may live on shared storage and be registered from
 there; outputs are written under the project.
 
+## Failed runs
+
+`download`, `quant` and `run` end with one line on stderr for each failed run: the stage,
+the cause and a class. `rnaa status --json` has the class for each failed run in
+`active_runs`, with `failed_stage` and, when RNAA knows it, `failure_setting` or
+`failure_resource`.
+
+| `failure_class` | Meaning | Repeat unchanged? |
+| --- | --- | --- |
+| `permanent_data` | The data cannot be used, such as a malformed file | No |
+| `needs_setting` | A key of `rnaa.toml` or a metadata column has to change. `failure_setting` names it, such as `library_layout` or `extract.executable` | No |
+| `needs_resources` | `failure_resource` is `cpu`, `memory` or `disk`; it is empty for a time limit | It can help when other work held the resource, otherwise raise the limit |
+| `temporary` | A network or server error, an interruption, or an unknown cause | Yes |
+
+Exit codes of these commands:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | No run failed. `rnaa run` also ends with 0 when enough runs succeeded |
+| 1 | The command itself failed, for example while preparing the reference |
+| 2 | Wrong command line |
+| 3 | Runs failed, and all of them would fail again unchanged |
+| 4 | Runs failed, and at least one may succeed when the command is repeated |
+
+Runs that the QC gate excluded count as failures that need a setting.
+
 ## Partial failures in `rnaa run`
 
 `rnaa run` continues to normalisation, DE and correlation when at least

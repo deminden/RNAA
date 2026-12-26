@@ -26,11 +26,24 @@ pub(super) fn print_status(
     let project = &status.project;
     let ready = status.cohort_error.is_none();
     let active_runs = ready.then(|| {
-        status.runs.iter().map(|run| json!({
-        "run_accession":run.run_accession, "sample_accession":run.sample_accession,
-        "state":run.state.as_str(), "last_error":run.last_error, "updated_at":run.updated_at,
-        "eligibility":status.eligibility.get(&run.run_accession),
-    })).collect::<Vec<_>>()
+        status
+            .runs
+            .iter()
+            .map(|run| {
+                let mut value = json!({
+                    "run_accession":run.run_accession, "sample_accession":run.sample_accession,
+                    "state":run.state.as_str(), "last_error":run.last_error, "updated_at":run.updated_at,
+                    "eligibility":status.eligibility.get(&run.run_accession),
+                });
+                if let Some(failed) = status.failures.get(&run.run_accession) {
+                    value["failed_stage"] = json!(failed.stage);
+                    value["failure_class"] = json!(failed.failure.class);
+                    value["failure_setting"] = json!(failed.failure.setting);
+                    value["failure_resource"] = json!(failed.failure.resource);
+                }
+                value
+            })
+            .collect::<Vec<_>>()
     });
     let stages: Vec<Value> = status
         .stages

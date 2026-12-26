@@ -373,7 +373,7 @@ impl QuantResources {
     pub(super) fn check_resident_memory(&self, capacity: u64) -> Result<()> {
         let required = u128::from(self.index_resident_bytes) + u128::from(self.run_memory_bytes);
         if required > u128::from(capacity) {
-            return Err(Condition::ResourceRefused.with_message(format_args!(
+            return Err(rnaa_storage::error::needs(Condition::ResourceRefused.with_message(format_args!(
                 "quantification needs about {} MB, above the limit of {} MB (resources.memory_mb): {} MB for the index and {} MB for this run, of which {} MB for {}",
                 megabytes(required),
                 megabytes(capacity.into()),
@@ -381,7 +381,7 @@ impl QuantResources {
                 megabytes(self.run_memory_bytes.into()),
                 megabytes(self.largest_term.bytes.into()),
                 self.largest_term.name,
-            )));
+            )), rnaa_storage::error::Need::Resource("memory")));
         }
         Ok(())
     }

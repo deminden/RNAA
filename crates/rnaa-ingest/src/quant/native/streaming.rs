@@ -437,11 +437,11 @@ impl MemoryWatch {
         const MIB: u64 = 1024 * 1024;
         match used {
             Some(used) if used > self.capacity => {
-                Err(Condition::ResourceRefused.with_message(format_args!(
+                Err(rnaa_storage::error::needs(Condition::ResourceRefused.with_message(format_args!(
                     "quantification reached its memory limit: this process uses {} MB of the {} MB in resources.memory_mb; raise the limit or run fewer samples at once (quant.workers)",
                     used / MIB,
                     self.capacity / MIB
-                )))
+                )), rnaa_storage::error::Need::Resource("memory")))
             }
             _ => Ok(()),
         }

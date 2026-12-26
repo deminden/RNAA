@@ -33,15 +33,37 @@ impl Condition {
     pub fn from_cause(cause: &(dyn std::error::Error + 'static)) -> Option<Self> {
         cause
             .downcast_ref::<Tagged>()
-            .map(|tagged| tagged.condition)
+            .and_then(|tagged| tagged.condition.or_else(|| condition(&tagged.inner)))
             .or_else(|| cause.downcast_ref::<Self>().copied())
     }
 }
 
-/// An error tagged with a [`Condition`]. Displays exactly as the wrapped error.
+/// What has to change before the same work can succeed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    /// A key of `rnaa.toml`, or a column of a metadata table.
+    Setting(&'static str),
+    /// `cpu`, `memory` or `disk`.
+    Resource(&'static str),
+}
+
+impl Need {
+    /// The resource that an admission decision names.
+    pub fn resource(name: &str) -> Self {
+        Self::Resource(match name {
+            "CPU" => "cpu",
+            "disk" => "disk",
+            _ => "memory",
+        })
+    }
+}
+
+/// An error tagged with a [`Condition`] or a [`Need`]. Displays exactly as the
+/// wrapped error.
 #[derive(Debug)]
 pub struct Tagged {
-    condition: Condition,
+    condition: Option<Condition>,
+    need: Option<Need>,
     inner: anyhow::Error,
 }
 
@@ -61,8 +83,26 @@ impl std::error::Error for Tagged {
 /// Tag `error` with `condition`, keeping its message and causes.
 pub fn tag(error: anyhow::Error, condition: Condition) -> anyhow::Error {
     anyhow::Error::new(Tagged {
-        condition,
+        condition: Some(condition),
+        need: None,
         inner: error,
+    })
+}
+
+/// Name what has to change, keeping the message, causes and condition.
+pub fn needs(error: anyhow::Error, need: Need) -> anyhow::Error {
+    anyhow::Error::new(Tagged {
+        condition: None,
+        need: Some(need),
+        inner: error,
+    })
+}
+
+/// Find the outermost named need, also inside tagged errors.
+pub fn need(error: &anyhow::Error) -> Option<Need> {
+    std::iter::successors(Some(error.as_ref()), |cause| error_cause(*cause)).find_map(|cause| {
+        let tagged = cause.downcast_ref::<Tagged>()?;
+        tagged.need.or_else(|| need(&tagged.inner))
     })
 }
 

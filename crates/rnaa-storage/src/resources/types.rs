@@ -94,9 +94,14 @@ impl ResourceRequest {
     pub(super) fn validate(&self, limits: PoolLimits) -> Result<()> {
         limits.validate()?;
         if self.cpu_threads > limits.cpu_threads || self.memory_bytes > limits.memory_bytes {
-            return Err(Condition::ResourceRefused.with_message(
+            let resource = if self.cpu_threads > limits.cpu_threads {
+                "cpu"
+            } else {
+                "memory"
+            };
+            return Err(crate::error::needs(Condition::ResourceRefused.with_message(
                 "resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit"
-            ));
+            ), crate::error::Need::Resource(resource)));
         }
         if self.cpu_threads == 0 && self.memory_bytes == 0 && self.disk_bytes()? == 0 {
             bail!("resource request must reserve CPU, memory or disk");

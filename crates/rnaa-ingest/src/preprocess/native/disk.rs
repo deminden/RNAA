@@ -1,7 +1,10 @@
 //! Reserve encoded output before it reaches either staging file.
 use super::{ResourceReservation, resources};
 use anyhow::{Context, Result};
-use rnaa_storage::{Fence, error::Condition};
+use rnaa_storage::{
+    Fence,
+    error::{Condition, Need, needs},
+};
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
@@ -67,8 +70,11 @@ impl Disk {
             }
         }
         if denied.as_ref().is_some_and(|wait| wait.resource == "disk") {
-            return Err(Condition::ResourceRefused
-                .with_message("insufficient admitted disk for preprocessing metadata"));
+            return Err(needs(
+                Condition::ResourceRefused
+                    .with_message("insufficient admitted disk for preprocessing metadata"),
+                Need::Resource("disk"),
+            ));
         }
         if denied.is_none() {
             self.metadata_bytes = estimate.metadata_bytes;
@@ -119,8 +125,11 @@ impl Disk {
 }
 
 fn output_disk_refused() -> anyhow::Error {
-    Condition::ResourceRefused
-        .with_message("insufficient admitted disk for compressed preprocessing output")
+    needs(
+        Condition::ResourceRefused
+            .with_message("insufficient admitted disk for compressed preprocessing output"),
+        Need::Resource("disk"),
+    )
 }
 
 pub(super) struct Sink<'a> {

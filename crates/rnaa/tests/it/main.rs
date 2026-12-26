@@ -32,6 +32,8 @@ mod download_resources_integration;
 mod download_worker_integration;
 #[path = "../export_integration.rs"]
 mod export_integration;
+#[path = "../failure_class_integration.rs"]
+mod failure_class_integration;
 #[path = "../file_cleanup_integration.rs"]
 mod file_cleanup_integration;
 #[path = "../fresh_input_views_integration.rs"]

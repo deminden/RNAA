@@ -3,7 +3,7 @@ use anyhow::{Context, Result};
 use rnaa_runtime::DeadlineReason;
 use rnaa_storage::{
     Database, Fence, ProjectConfig, ProjectPaths,
-    error::Condition,
+    error::{Condition, Need, needs},
     resources::{ExecutionResources, ResourceRequest},
     storage_usage::ACTIVE_ROOTS,
 };
@@ -110,11 +110,11 @@ impl DeadlineReason for WaitBudget {
             || "usage has not been fully inspected".into(),
             |bytes| format!("last fully observed usage {bytes} bytes"),
         );
-        Condition::ResourceRefused.with_message(format_args!(
+        needs(Condition::ResourceRefused.with_message(format_args!(
             "active storage wait exceeded {} seconds: limit {} bytes, {observed}; retained generations, transfer caches and in-flight files count toward this gate; inspect `rnaa storage usage --details`, safely clean unused data or raise the limit, then retry",
             self.timeout.as_secs(),
             self.limit
-        ))
+        )), Need::Resource("disk"))
     }
 }
 

@@ -14,6 +14,7 @@ use crate::analysis::corr::cmd_corr;
 use crate::analysis::de::cmd_deseq2;
 use crate::cli::{DownloadArgs, QuantArgs, RunArgs, command_defaults};
 use crate::context::ProjectCtx;
+use crate::failures::{self, RunFailures};
 use crate::ingest::inputs::{has_pending_download_runs, recover_interrupted_work};
 use crate::ingest::quant::{ReconcileRuns, reconcile_quant};
 use crate::ingest::scheduler::{QuantPreparation, drive_quant_phase};
@@ -21,7 +22,6 @@ use crate::metadata::refresh_samplesheet;
 use crate::project::cmd_resolve;
 use crate::quality;
 use crate::resources::{SchedulerBudget, resolve_scheduler_budget};
-use crate::run_state::is_ingest_failure;
 use anyhow::{Result, bail};
 use rnaa_ingest::download;
 use rnaa_ingest::refs::ensure_reference;
@@ -29,7 +29,7 @@ use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::generations::{GenerationMetadataPlan, OutputGroup};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
-use rnaa_storage::{Database, ReferenceBundle, RunRecord, error::Condition};
+use rnaa_storage::{Database, ReferenceBundle};
 
 pub(crate) fn cmd_download(
     paths: &ProjectPaths,
@@ -40,7 +40,15 @@ pub(crate) fn cmd_download(
     let config = settings::download(config, &args)?;
     db.set_project_config(&config)?;
     recover_interrupted_work(&db)?;
-    download::run_worker(db.clone(), paths.clone(), config, args.forever)?;
+    if let Err(error) = download::run_worker(db.clone(), paths.clone(), config, args.forever) {
+        let runs = db.list_active_runs_for_progress()?;
+        let failed = failures::report(&db, &runs, &Default::default())?;
+        if failed.is_empty() {
+            return Err(error);
+        }
+        let message = format!("{} requested run(s) failed", failed.len());
+        return Err(error.context(RunFailures::new(message, &failed, false)));
+    }
     if !args.forever {
         refresh_samplesheet(paths, &db)?;
     }
@@ -75,36 +83,6 @@ fn configure_quant_scheduler(
     config.quant.threads = scheduler.quant_threads;
     db.set_project_config(&config)?;
     Ok((config, scheduler))
-}
-
-/// One line for each failed run: where it failed, why, and whether repeating
-/// the command can help.
-fn report_failures(db: &Database, failed: &[&RunRecord]) -> Result<()> {
-    for run in failed {
-        let accession = &run.run_accession;
-        let job = db.latest_run_job(accession)?;
-        let cause = run
-            .last_error
-            .clone()
-            .or_else(|| job.as_ref()?.last_error.clone())
-            .unwrap_or_else(|| "no cause was recorded; see logs/".into());
-        let stage = match run.state {
-            RunState::DownloadFailed => "download",
-            RunState::ExtractFailed => "extract",
-            RunState::PreprocessFailed => "preprocess",
-            RunState::QuantFailed => "quant",
-            _ => job.as_ref().map_or("ingest", |job| job.stage.as_str()),
-        };
-        let advice = match db.run_failure_condition(accession, &cause)? {
-            Some(Condition::InvalidInput) => " [the same data will fail again]",
-            Some(Condition::InvalidConfiguration) => " [change the settings before repeating]",
-            Some(Condition::ResourceRefused) => " [needs more resources or higher limits]",
-            Some(Condition::Cancelled | Condition::InputChanged) | None => "",
-        };
-        let cause = cause.split_whitespace().collect::<Vec<_>>().join(" ");
-        eprintln!("failed: {accession} at {stage}: {cause}{advice}");
-    }
-    Ok(())
 }
 
 fn finish_cleanup(db: &Database, config: &ProjectConfig, result: Result<()>) -> Result<()> {
@@ -153,61 +131,35 @@ fn quant_command(
             .map(|head| head.subject),
     );
     let recovery_failed = recovery_failed.len();
+    let failed = failures::report(db, &active_runs, &summary.failed_sources)?;
+    let blocked = quality::blocked_count(db, config, &active_runs)?;
+    let failures = |message| Err(RunFailures::new(message, &failed, recovery_failed > 0).into());
     if !summary.did_work {
         println!("quant\tno_ready_runs");
-        let blocked = quality::blocked_count(db, config, &active_runs)?;
-        let extraction_failed = active_runs
-            .iter()
-            .filter(|run| {
-                run.state == RunState::ExtractFailed
-                    || summary.failed_sources.contains(&run.run_accession)
-            })
-            .count();
-        let failed = active_runs
-            .iter()
-            .filter(|run| {
-                is_ingest_failure(run.state) || summary.failed_sources.contains(&run.run_accession)
-            })
-            .collect::<Vec<_>>();
-        report_failures(db, &failed)?;
-        if blocked > 0 || recovery_failed > 0 || extraction_failed > 0 {
-            bail!(
-                "{blocked} requested run(s) are ineligible under current QC policy; {extraction_failed} extractions failed; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved"
-            );
+        if !failed.is_empty() || blocked > 0 || recovery_failed > 0 {
+            return failures(format!(
+                "{} requested run(s) failed earlier; {blocked} run(s) are ineligible under current QC policy; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved",
+                failed.len()
+            ));
         }
         return Ok(());
     }
 
-    let tracked = summary.attempted_runs;
-    let runs = active_runs;
-    let completed = runs
-        .iter()
-        .filter(|run| tracked.contains(&run.run_accession) && run.state == RunState::QuantDone)
-        .count() as u64;
-    let failed = runs
+    let completed = active_runs
         .iter()
         .filter(|run| {
-            summary.failed_sources.contains(&run.run_accession)
-                || tracked.contains(&run.run_accession)
-                    && matches!(
-                        run.state,
-                        RunState::ExtractFailed
-                            | RunState::PreprocessFailed
-                            | RunState::QuantFailed
-                    )
+            summary.attempted_runs.contains(&run.run_accession) && run.state == RunState::QuantDone
         })
-        .collect::<Vec<_>>();
-    report_failures(db, &failed)?;
-    let failed = failed.len() as u64;
+        .count();
     println!("quant_workers\t{}", scheduler.quant_workers);
-    println!("quant_completed\t{}", completed);
-    println!("quant_failed\t{}", failed);
-    let blocked = quality::blocked_count(db, config, &runs)?;
+    println!("quant_completed\t{completed}");
+    println!("quant_failed\t{}", failed.len());
     println!("quant_ineligible\t{blocked}");
-    if failed > 0 || blocked > 0 || recovery_failed > 0 {
-        bail!(
-            "quantification failed for {failed} requested run(s); {blocked} run(s) are ineligible under current QC policy; {recovery_failed} dependency recoveries are blocked or failed"
-        );
+    if !failed.is_empty() || blocked > 0 || recovery_failed > 0 {
+        return failures(format!(
+            "quantification failed for {} requested run(s); {blocked} run(s) are ineligible under current QC policy; {recovery_failed} dependency recoveries are blocked or failed",
+            failed.len()
+        ));
     }
     Ok(())
 }
@@ -370,24 +322,22 @@ fn check_success(
     min_success_fraction: f64,
 ) -> Result<()> {
     let runs = db.list_active_runs_for_progress()?;
-    let failed = runs
-        .iter()
-        .filter(|run| {
-            summary.failed_sources.contains(&run.run_accession) || is_ingest_failure(run.state)
-        })
-        .collect::<Vec<_>>();
-    report_failures(db, &failed)?;
-    let failed = failed.len();
+    let failures = failures::report(db, &runs, &summary.failed_sources)?;
+    let failed = failures.len();
     let blocked = quality::blocked_count(db, config, &runs)?;
     if failed > 0 || blocked > 0 {
         let requested = runs.len().max(1);
         let usable = requested.saturating_sub(failed + blocked);
         let fraction = usable as f64 / requested as f64;
         if fraction < min_success_fraction || usable == 0 {
-            bail!(
-                "pipeline failed for {failed} requested run(s); {blocked} run(s) are ineligible under current QC policy ({usable} of {requested} usable, below --min-success-fraction {})",
-                min_success_fraction
-            );
+            return Err(RunFailures::new(
+                format!(
+                    "pipeline failed for {failed} requested run(s); {blocked} run(s) are ineligible under current QC policy ({usable} of {requested} usable, below --min-success-fraction {min_success_fraction})"
+                ),
+                &failures,
+                false,
+            )
+            .into());
         }
         eprintln!(
             "warning: continuing with {usable} of {requested} runs: {failed} failed and {blocked} are ineligible under current QC policy; see `rnaa status`"
