@@ -22,6 +22,11 @@
   `extract.reference_cache` sets the directory.
   [Aligned archives](docs/sra-extraction.md#aligned-archives)
 
+- **RNAA says why a preferred source is not used.** With `download.prefer = "fastq"`, a run
+  without fitting FASTQ files at ENA falls back to its SRA archive. `download` now prints
+  one line for such a run with the reason, and the download manifest records the source.
+  Until now only the log file had a message.
+
 ### Changed
 
 - `extract.fetch_references` replaces `extract.allow_remote_references`, which let xsra

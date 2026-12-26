@@ -119,6 +119,12 @@ publication work is not fully admitted.
 These estimates do not establish a pipeline-wide memory or disk ceiling. See
 [resource reservations](resource-reservations.md).
 
+`download.prefer` chooses between FASTQ files from ENA (`fastq`, the default) and SRA
+archives (`sra`). When the preferred source cannot be used, `rnaa download` prints one
+line with the reason, for example that ENA lists one FASTQ file for a paired run. The
+download manifest has it under `source`. ENA files that have an MD5 are tried over HTTP
+when HTTPS fails.
+
 Files with 64 MB or more left to fetch start with `download.parts` connections (8 by
 default, `--parts` on the command line). `download.concurrency` × `download.parts` is the
 connection budget of the command. When fewer files are being fetched, they share the

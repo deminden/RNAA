@@ -102,3 +102,67 @@ fn remote_selection_prefers_fastq() {
         ));
     }
 }
+
+#[test]
+fn a_source_that_is_not_the_preferred_one_has_a_reason() {
+    use RemoteFileKind::{Fastq, FastqJoined, FastqR1, FastqR2, Sra};
+    let choice = |layout, kinds: &[RemoteFileKind], preferred| {
+        let mut run =
+            crate::test_support::run_record("p", "SRR12513944", layout, RunState::Resolved);
+        run.remote_files = kinds
+            .iter()
+            .enumerate()
+            .map(|(index, &kind)| RemoteFile {
+                url: format!("https://example.com/{index}"),
+                md5: None,
+                bytes: None,
+                kind,
+                basename: index.to_string(),
+            })
+            .collect();
+        SourceChoice::of(&run, preferred)
+    };
+    let paired = LibraryLayout::Paired;
+    let (fastq, sra) = (DownloadPreference::Fastq, DownloadPreference::Sra);
+    for (layout, kinds, reason) in [
+        (paired, &[Sra][..], "ENA lists no FASTQ file"),
+        (
+            paired,
+            &[Fastq, Sra][..],
+            "set library_layout to PAIRED_JOINED",
+        ),
+        (
+            paired,
+            &[FastqR1, FastqR2, Fastq, Sra][..],
+            "lost their mate",
+        ),
+        (
+            LibraryLayout::Unknown,
+            &[FastqR1, Sra][..],
+            "layout UNKNOWN",
+        ),
+    ] {
+        let choice = choice(layout, kinds, fastq);
+        assert_eq!((choice.preferred, choice.used), (fastq, sra));
+        assert!(
+            choice.reason.as_ref().unwrap().contains(reason),
+            "{choice:?}"
+        );
+    }
+    let without_archive = choice(paired, &[FastqR1, FastqR2], sra);
+    assert_eq!(without_archive.used, fastq);
+    assert!(
+        without_archive
+            .reason
+            .unwrap()
+            .contains("no public archive")
+    );
+    for (layout, kinds, preferred) in [
+        (paired, &[FastqR1, FastqR2, Sra][..], fastq),
+        (LibraryLayout::PairedJoined, &[FastqJoined, Sra][..], fastq),
+        (paired, &[FastqR1, FastqR2, Sra][..], sra),
+    ] {
+        let choice = choice(layout, kinds, preferred);
+        assert_eq!((choice.used, choice.reason), (preferred, None));
+    }
+}

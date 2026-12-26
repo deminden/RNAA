@@ -212,21 +212,18 @@ fn process_run_owned(
     // stale work before HTTP as well as at the final publication fence.
     fence.poll()?;
     attempt.verify_current(db, fence)?;
-    if config.download.prefer == DownloadPreference::Fastq
-        && sra_selected(&run, config.download.prefer)
-        && !joined_fastq_selected(&run, config.download.prefer)
-    {
-        warn!(
-            run = %run.run_accession,
-            "no complete FASTQ group is listed for this run; downloading its SRA archive, which needs xsra{}",
-            joined_hint(&run)
-        );
+    let source = SourceChoice::of(&run, config.download.prefer);
+    if let Some(reason) = &source.reason {
+        // The log has it too, but a dropped preference should not need the log.
+        let line = format!("{}: {reason}", run.run_accession);
+        eprintln!("note: {line}");
+        warn!("{line}");
     }
     db.append_event(
         "download",
         Some(&run.run_accession),
         "download started",
-        json!({"prefer":config.download.prefer, "method":"reqwest"}),
+        json!({"prefer":config.download.prefer, "method":"reqwest", "source":source}),
     )?;
     let transfer = paths.download_transfer_dir(&run.run_accession, &attempt.digest);
     let cached = attempt.download_files(&transfer, &admission, connections, fence)?;
@@ -279,6 +276,61 @@ fn reconcile_completed(
         Ok(())
     })?;
     Ok(())
+}
+
+/// The kind of source that a run's reads come from, and why it is not the
+/// preferred one.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct SourceChoice {
+    pub preferred: DownloadPreference,
+    pub used: DownloadPreference,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+impl SourceChoice {
+    pub fn of(run: &RunRecord, preferred: DownloadPreference) -> Self {
+        let files = select_remote_files(run, preferred);
+        let used = if files.iter().any(|file| file.kind == RemoteFileKind::Sra) {
+            DownloadPreference::Sra
+        } else {
+            DownloadPreference::Fastq
+        };
+        let reason = (used != preferred && !files.is_empty()).then(|| match preferred {
+            DownloadPreference::Fastq => format!(
+                "using the SRA archive, which needs xsra, although FASTQ is preferred: {}",
+                fastq_problem(run)
+            ),
+            DownloadPreference::Sra => "using FASTQ files, although the SRA archive is preferred: no public archive with full base qualities is listed".into(),
+        });
+        Self {
+            preferred,
+            used,
+            reason,
+        }
+    }
+}
+
+/// Why the FASTQ files that ENA lists cannot be used for the run's layout.
+fn fastq_problem(run: &RunRecord) -> String {
+    let layout = run.library_layout;
+    let count = run
+        .remote_files
+        .iter()
+        .filter(|file| file.kind.is_fastq())
+        .count();
+    match count {
+        0 => "ENA lists no FASTQ file".into(),
+        1 => format!(
+            "ENA lists one FASTQ file, which does not fit the layout {layout}{}",
+            joined_hint(run)
+        ),
+        3 if layout == rnaa_storage::LibraryLayout::Paired => {
+            "ENA lists three FASTQ files: two with mates and one with reads that lost their mate"
+                .into()
+        }
+        _ => format!("ENA lists {count} FASTQ files, which do not fit the layout {layout}"),
+    }
 }
 
 /// One FASTQ file for a run that is declared paired can hold joined mates.

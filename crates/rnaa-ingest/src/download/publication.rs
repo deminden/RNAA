@@ -18,6 +18,7 @@ struct DownloadParameters<'a> {
     request: &'a DownloadRequest<'a>,
     request_sha256: &'a str,
     method: &'static str,
+    source: SourceChoice,
     http_sources: Vec<&'a Checkpoint>,
     #[serde(skip_serializing_if = "Option::is_none")]
     library: Option<crate::joined::Library>,
@@ -281,6 +282,7 @@ impl Attempt<'_> {
                 request: &self.request,
                 request_sha256: &self.digest,
                 method: "reqwest",
+                source: SourceChoice::of(run, self.config.download.prefer),
                 http_sources: source_versions.iter().map(|receipt| &receipt.http).collect(),
                 library,
                 resource_execution: DownloadExecution {

@@ -4,7 +4,8 @@ use crate::support::commands::{command, json_output, success};
 use crate::support::download::{self, Server};
 use crate::support::project::{configure_project, temporary_project, write_reference_sources};
 use crate::support::quant as quant_support;
-use rnaa_storage::RemoteFileKind;
+use crate::support::{catalog::generation_head, tables::read_json};
+use rnaa_storage::{RemoteFileKind, generations::OutputGroup};
 use std::path::Path;
 
 const NO_RETRY: i32 = 3;
@@ -66,7 +67,25 @@ fn a_missing_tool_needs_a_setting() {
         config.extract.executable = "/no/such/xsra".into();
         config.resources.cpu_threads = 3;
     });
-    success(root.path(), &["download"]);
+    let download = command(root.path(), &["download"]);
+    assert!(download.status.success());
+    // FASTQ is preferred by default. The output says why it is not used.
+    let stderr = String::from_utf8_lossy(&download.stderr);
+    assert!(
+        stderr.contains("note: RUN1: using the SRA archive"),
+        "{stderr}"
+    );
+    let manifest: serde_json::Value = read_json(
+        generation_head(&db, OutputGroup::Download, "RUN1")
+            .payload_path
+            .join("manifests/download/RUN1.json"),
+    );
+    let source = &manifest["parameters"]["source"];
+    assert_eq!(
+        (&source["preferred"], &source["used"]),
+        (&"fastq".into(), &"sra".into())
+    );
+    assert!(source["reason"].as_str().unwrap().contains("no FASTQ file"));
     let need = Some(("failure_setting", "extract.executable"));
     let quant = &["quant", "--worker-budget", "3"];
     assert_failure(root.path(), quant, NO_RETRY, "needs_setting", need);
