@@ -43,8 +43,7 @@ and publishes current local metadata and lineage with producer receipts. Fresh
 count and normalization/DE HDF5 and correlation numerical publication materialize
 immutable shared views. Fresh reference generations publish the five reference
 payloads through the same independent-inode contract. Existing committed
-generations keep their original representation until explicitly migrated. Retained
-input, reference and numerical history can be migrated as described below.
+generations keep their original representation.
 Fresh downloaded, extracted and trimmed inputs also use these shared views.
 Source-independent complete shared results remain open.
 Reconciliation of old outputs preserves the existing representation.
@@ -73,9 +72,7 @@ registration and handoff completion. Conservative estimates are not hard RSS or
 filesystem quotas.
 
 A healthy existing reference still reuses its original head before opening the
-resource pool or store. Enabling sharing does not silently rewrite that history:
-use `storage migrate-views` to retrofit its eligible payloads explicitly. Sharing
-does not authorize deleting original project paths or external input files.
+resource pool or store. Enabling sharing does not rewrite that history. Sharing does not authorize deleting original project paths or external input files.
 Source-independent cache authority, large-history/combined
 resource qualification and power-loss acceptance remain separate work.
 
@@ -108,8 +105,7 @@ Final work and blob guards remain live through sealing, atomic registration and
 ownership completion. These estimates are not hard RSS or filesystem quotas.
 
 Healthy existing input generations retain their original representation and reuse
-rules. Enable sharing before fresh work, or explicitly migrate eligible retained
-history below. Equal bytes in a store do not replace download authority, skip
+rules. Enable sharing before fresh work. Equal bytes in a store do not replace download authority, skip
 source/tool verification or authorize pruning original inputs. Normal count-backed
 trash, restore and purge rules continue to apply to newly shared inputs too.
 
@@ -127,64 +123,12 @@ FASTQ migration and current-producer real-SRA archive/extracted/trimmed migratio
 Descriptors are seeded and references synthetic; large/combined workloads,
 source-independent authority/pruning and physical power loss remain open.
 
-## Migrate retained input, reference and numerical files
+## Results made before sharing was enabled
 
-`migrate-views` previews byte-preserving shared views for retained generations
-from a current project. The command preserves their scientific requests,
-inventories, seals, lineage and selected heads. Use a project catalog created
-by the current build and a schema 6 shared store. Use the producing release
-to export results from earlier catalogs.
-[Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
-
-```sh
-rnaa --root /path/to/project storage --shared-root /path/to/store migrate-views
-rnaa --root /path/to/project storage --shared-root /path/to/store migrate-views --apply
-```
-
-Omit `--shared-root` when the store is configured. Repeat `--generation UUID` to
-select exact committed generations; the default includes all eligible retained
-history. The command supports registered downloaded FASTQ/SRA, extracted FASTQ,
-trimmed FASTQ, the five reference payload kinds above,
-sealed abundance HDF5/TSV, count/normalized/transformed
-matrices, size factors, DE tables, correlation networks, annotations and module
-tables. Older unregistered correlation data needs its exact original sealed
-witness; the report calls this `SEALED_AUXILIARY` without changing its scientific
-registry. Manifests, preprocessing reports, supporting metadata and unregistered
-input/reference files are preserved without being assigned scientific roles.
-Generations without eligible present payloads are reported as skipped. Restore retired generations
-before migrating them. Unmanaged or unsealed files need verified provenance through
-their existing import workflow first.
-
-Preview verifies the retained project files and lists proposed associations;
-it creates no shared store, payload views, owners or migration associations.
-The usual project catalog upgrade can still occur when the command opens it.
-Apply also verifies shared content and reports each file's `blob_id`, `shared_path`
-and actual `reflink` or `copy` method. It reserves the complete copy fallback,
-staging and metadata allowances before execution. Resource waits release decoded
-plans and project exclusion, then recheck catalog, configuration and file witnesses.
-Active project workers or readers return a busy report and a failed command.
-
-Apply keeps original input/reference/numerical bytes and format. It atomically replaces each
-verified local file with a read-only independent-inode view, preserving or tightening
-its access permissions. An intact repeated application reports `already_shared`
-and keeps the existing inode and receipt. This command does not convert scientific
-data or create new scientific generations.
-
-An interruption can leave a completed prefix and pending per-file receipts.
-Rerun the same apply command after the project becomes idle. Durable project intent
-and global ownership precede replacement; resume verifies the original authority
-and current project bytes. A missing shared copy can be rebuilt from the unchanged
-authenticated project file. A corrupted project file is never repaired from a
-healthy blob. Ambiguous copies, unexpected hardlinks or damaged receipts stop
-migration and preserve evidence for diagnosis. Valid incoming ownership can cancel
-a pending shared collection without discarding other projects' owners. Migration
-does not claim an atomic transaction across all files and both catalogs.
-
-Migrated historical files retain global owners through project retirement and
-restore. Verified full-generation purge can release those owners; input files
-also support the separately verified per-file purge described below.
-Missing project catalogs or changed association/original-authority witnesses keep
-the last known ownership protected during collection.
+Results that were committed before the project had a shared store keep their private
+files and stay valid. RNAA 0.8.1 and earlier could convert them with
+`storage migrate-views`; 0.9.0 removed that command. Views that it made are still read,
+protected during collection and released after a verified purge.
 
 ### Retained input cleanup
 
@@ -198,24 +142,9 @@ producer, count consumer/binding and both filesystem absences in one read-only
 catalog snapshot, while retaining project exclusion. Missing, changed, oversized
 or incomplete evidence and substituted paths keep ownership protected.
 
-The migration report's `skipped_files` names inputs held by trash, restore or purge
-operations. Finish pending operations and restore retained trash before migration.
 Permanently purged inputs are not recreated by sharing, including byte-identical
 files manually put back at old names. Recover physical inputs through their normal
-download/extraction workflow when a new scientific request needs them. Existing
-count reuse continues to require its original verified absence/consumption proof.
-Fresh producers use the input publication contract above; migrating retained
-history remains an explicit operation and grants no additional cleanup authority.
-
-The [old-producer upgrade record](../validation/retained-views/qualification.json)
-checks 24 real private numerical files on macOS/Linux ARM64, created by preserved
-schema-22 executables and migrated with new release builds. Eighteen strict exports
-remain byte-identical on each platform; repeated apply preserves inodes/receipts,
-and applied collection retains every owner. macOS observed reflinks and Linux
-used verified copy fallback. Controlled tests separately cover resource and
-corruption boundaries, auxiliary data, retirement and seven actual process kills,
-including a partially written shared copy. This does not qualify large histories,
-format conversion, every filesystem or power loss.
+download/extraction workflow when a new scientific request needs them.
 
 ## Publication handoff
 

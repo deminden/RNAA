@@ -101,7 +101,6 @@ input for analysis.
 DE results, size factors, expression/adjusted matrices and dense correlations use
 [canonical HDF5](analysis-storage.md), with TSV/CSV generated during export.
 Cross-project analysis reuse and immutable shared numerical views are implemented.
-`storage migrate-views` adds views to retained files without changing their format.
 Retained TSV-era abundances are not converted; re-quantify them. Complete
 source-independent authority and original pruning remain in the
 [full roadmap](../ROADMAP.md).

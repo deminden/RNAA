@@ -13,7 +13,7 @@ mod tests;
 
 pub const VIEW_MEMORY_BYTES: u64 = 256 * 1024;
 pub const VIEW_STAGING_BYTES: u64 = 64 * 1024;
-pub(crate) const VIEW_OWNER_BYTES: u64 = 16 * 1024;
+const VIEW_OWNER_BYTES: u64 = 16 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ViewBudget {
@@ -199,36 +199,9 @@ impl BlobPublication {
             || !matches!(state.as_str(), "BUILDING" | "SEALED")
             || !target.starts_with(&payload)
         {
-            bail!("committed generation views require explicit maintenance migration");
-        }
-        if !matches!(&self._project_pin, ProjectExclusion::Reader { .. }) {
-            bail!("unpublished view publication requires a reader pin");
+            bail!("shared views can be added only before their generation is committed");
         }
         let container = Path::new(&payload)
-            .parent()
-            .context("generation has no container")?;
-        self.replace_view(container, policy, fence)
-    }
-
-    pub(crate) fn materialize_retained_view(
-        &self,
-        policy: ViewPolicy,
-        fence: &Fence<'_>,
-    ) -> Result<ViewMethod> {
-        let ProjectExclusion::Maintenance(guard) = &self._project_pin else {
-            bail!("retained views require exclusive maintenance authority");
-        };
-        let descriptor = self.store.validate_retained_preparation(
-            &self.db,
-            guard,
-            Path::new(&self.owner.artifact_path),
-            &self.record.checksum,
-            self.record.bytes,
-        )?;
-        if self.owner.generation_id.as_ref() != Some(&descriptor.generation_id) {
-            bail!("retained views require the original committed payload");
-        }
-        let container = Path::new(&descriptor.seal_file.path)
             .parent()
             .context("generation has no container")?;
         self.replace_view(container, policy, fence)
@@ -323,43 +296,5 @@ impl BlobPublication {
         }
         files::protect_verified_blob(path, &file, &verified)?;
         fence.poll()
-    }
-}
-
-impl SharedStore {
-    pub(super) fn validate_retained_preparation(
-        &self,
-        db: &Database,
-        guard: &crate::generations::pins::MaintenanceGuard,
-        source: &Path,
-        sha256: &str,
-        bytes: u64,
-    ) -> Result<crate::generations::retained_views::catalog::Descriptor> {
-        guard.validate(db)?;
-        let json_bytes = db
-            .inspection_limits
-            .context("retained views require scoped metadata reads")?
-            .max_json_bytes;
-        let metadata_memory = crate::generations::GenerationMetadataPlan::memory_for_json(
-            json_bytes,
-            crate::generations::retained_views::METADATA_MEMORY_FACTOR,
-        )?
-        .checked_add(VIEW_MEMORY_BYTES)
-        .context("retained metadata memory estimate overflow")?;
-        let snapshot = guard.work().snapshot();
-        let local = bytes
-            .checked_add(VIEW_STAGING_BYTES)
-            .context("view staging size overflow")?;
-        let shared = bytes
-            .checked_add(16 * 1024 * 1024 + VIEW_OWNER_BYTES)
-            .context("view catalog size overflow")?;
-        if snapshot.requested.cpu_threads < 1
-            || snapshot.requested.memory_bytes < metadata_memory
-            || view_disk_bytes(&snapshot.requested.disks, source)? < local
-            || view_disk_bytes(&snapshot.requested.disks, self.root())? < shared
-        {
-            bail!("retained views require complete local/shared fallback and metadata allowances");
-        }
-        crate::generations::retained_views::check_intent(db, source, self.root(), sha256, bytes)
     }
 }

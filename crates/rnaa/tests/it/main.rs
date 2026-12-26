@@ -90,10 +90,6 @@ mod reference_integration;
 mod reference_resources_integration;
 #[path = "../restart_integration.rs"]
 mod restart_integration;
-#[path = "../retained_input_views_integration.rs"]
-mod retained_input_views_integration;
-#[path = "../retained_views_integration.rs"]
-mod retained_views_integration;
 #[path = "../run_resolution_integration.rs"]
 mod run_resolution_integration;
 #[path = "../semantic_metadata_integration.rs"]

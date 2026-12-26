@@ -428,28 +428,6 @@ pub fn assert_shared_file(local: &Path, shared: &Path, checksum: &str) {
 }
 
 #[cfg(unix)]
-pub fn migrate_views(
-    root: &Path,
-    store: &Path,
-    generations: &[&GenerationHead],
-    apply: bool,
-) -> Value {
-    let mut args = vec![
-        "storage",
-        "--shared-root",
-        store.to_str().unwrap(),
-        "migrate-views",
-    ];
-    for head in generations {
-        args.extend(["--generation", head.generation_id.as_str()]);
-    }
-    if apply {
-        args.push("--apply");
-    }
-    super::commands::json_output(root, &args)
-}
-
-#[cfg(unix)]
 pub fn collect_shared_blobs(
     store: &rnaa_storage::shared_store::SharedStore,
 ) -> rnaa_storage::shared_store::GcReport {

@@ -2,34 +2,6 @@
 use super::*;
 
 impl Database {
-    pub(in crate::generations) fn file_trash_view_absence(
-        &self,
-        producer: &Seal,
-        file: &ManifestArtifact,
-    ) -> Result<Option<&'static str>> {
-        if !producer.head.output_group.allows_pruned_inputs() {
-            return Ok(None);
-        }
-        for row in self.file_trash_rows(ReceiptScope::Source(&file.path))? {
-            if row.state != "RESTORED"
-                && row.descriptor.producer.as_deref() == Some(&producer.head.generation_id)
-                && row.descriptor.source.same_file_identity(file)
-            {
-                return Ok(Some(match row.state.as_str() {
-                    "PURGED" => {
-                        "input file was permanently purged; view migration cannot restore it"
-                    }
-                    "PURGING" => "finish pending input purge; view migration cannot restore it",
-                    "RESTORING" => "finish pending input restore before migrating views",
-                    "MOVING" => "finish input trash and restore it before migrating views",
-                    "TRASHED" => "restore retained input file trash before migrating views",
-                    _ => bail!("unknown input retention state; preserve its bytes"),
-                }));
-            }
-        }
-        Ok(None)
-    }
-
     /// The caller retains an existing read-only SQL snapshot and immediate
     /// project pin. A missing or damaged receipt never grants absence authority.
     pub(crate) fn shared_input_file_purged(

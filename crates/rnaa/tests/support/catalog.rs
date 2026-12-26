@@ -270,61 +270,6 @@ pub fn shared_owner_count(store: &rnaa_storage::shared_store::SharedStore) -> u6
     store.status().unwrap().iter().map(|blob| blob.owners).sum()
 }
 
-#[cfg(unix)]
-#[derive(Debug, PartialEq, Eq)]
-pub struct CommittedScience {
-    pub generations: Vec<SealedScience>,
-    requests: Vec<(String, String)>,
-    heads: Vec<GenerationHead>,
-}
-
-#[cfg(unix)]
-#[derive(Debug, PartialEq, Eq)]
-pub struct SealedScience {
-    id: String,
-    inventory: String,
-    pub registry: String,
-    seal: Vec<u8>,
-}
-
-#[cfg(unix)]
-pub fn committed_science(db: &Database) -> CommittedScience {
-    let catalog = read_catalog(db);
-    let generations = catalog
-        .prepare(
-            "SELECT generation_id, inventory_json, artifacts_json, payload_path
-             FROM artifact_generations WHERE state='COMMITTED' ORDER BY generation_id",
-        )
-        .unwrap()
-        .query_map([], |row| {
-            let payload = PathBuf::from(row.get::<_, String>(3)?);
-            Ok(SealedScience {
-                id: row.get(0)?,
-                inventory: row.get(1)?,
-                registry: row.get(2)?,
-                seal: fs::read(seal_path(&payload)).unwrap(),
-            })
-        })
-        .unwrap()
-        .collect::<rusqlite::Result<_>>()
-        .unwrap();
-    let requests = catalog
-        .prepare(
-            "SELECT request_sha256, request_json FROM scientific_requests ORDER BY request_sha256",
-        )
-        .unwrap()
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-        .unwrap()
-        .collect::<rusqlite::Result<_>>()
-        .unwrap();
-    let heads = db.generation_heads().unwrap();
-    CommittedScience {
-        generations,
-        requests,
-        heads,
-    }
-}
-
 /// After reaping the owner, exercise both sides of its recorded lease deadline.
 #[track_caller]
 pub fn recover_dead_attempt(db: &Database, attempt_id: &str) {

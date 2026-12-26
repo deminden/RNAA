@@ -4,8 +4,6 @@
 //! the module path.
 #![deny(clippy::disallowed_methods)]
 
-#[path = "../retained_views_crash.rs"]
-mod retained_views_crash;
 #[path = "../shared_copy_crash.rs"]
 mod shared_copy_crash;
 #[path = "../subprocess.rs"]

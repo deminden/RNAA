@@ -11,8 +11,7 @@ The normal CLI reads those files directly through model preparation, selection,
 adjustment, network computation and module analysis. Sparse edges use HDF5,
 and module reports use TSV. Complete normalization/DE/correlation results can
 be [reused across projects](shared-results.md) as verified independent local copies.
-Fresh numerical outputs also use verified immutable shared views, and
-`storage migrate-views` applies byte-preserving views to retained results.
+Fresh numerical outputs also use verified immutable shared views.
 Retained TSV-era numerical outputs are no longer converted or read: re-run the
 stage, or export with 0.3.1 first. Complete source-independent cache authority and
 original pruning remain in the [roadmap](../ROADMAP.md).

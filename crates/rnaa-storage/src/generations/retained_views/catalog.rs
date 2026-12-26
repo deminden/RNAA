@@ -108,25 +108,6 @@ pub(super) fn storage_path(root: &Path, hash: &str) -> PathBuf {
 
 pub(crate) use rnaa_runtime::file_identity::InodeIdentity as ViewIdentity;
 
-pub(super) fn view_identity(path: &Path) -> Result<ViewIdentity> {
-    let metadata = path.symlink_metadata()?;
-    if !metadata.is_file() || !metadata.permissions().readonly() {
-        bail!("retained view must be a read-only regular file");
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if metadata.nlink() != 1 {
-            bail!("retained views must have independent inodes");
-        }
-        Ok(ViewIdentity::of(&metadata))
-    }
-    #[cfg(not(unix))]
-    {
-        bail!("retained-view migration requires a qualified Unix filesystem");
-    }
-}
-
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub(crate) struct Association {
     pub descriptor: Descriptor,

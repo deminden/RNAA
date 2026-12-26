@@ -13,7 +13,6 @@ use rnaa_storage::shared_store::SharedStore;
 use rnaa_storage::storage_usage::ACTIVE_ROOTS;
 use rnaa_storage::util::dir_size;
 use std::path::{Path, PathBuf};
-mod maintenance_signals;
 
 pub(crate) fn project_active_storage_bytes(paths: &ProjectPaths) -> u64 {
     ACTIVE_ROOTS
@@ -50,9 +49,6 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
     };
     let open_store = || SharedStore::open(&shared_root()?);
     match args.command {
-        StorageCommand::MigrateViews { apply, generation } => {
-            migrate_views(project_root, &shared_root()?, &config, apply, &generation)?;
-        }
         StorageCommand::Usage {
             include_shared,
             details,
@@ -95,33 +91,6 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
                 "{}",
                 serde_json::json!({"blob_id":format!("sha256:{hash}"),"state":"LIVE"})
             );
-        }
-    }
-    Ok(())
-}
-
-fn migrate_views(
-    project_root: &Path,
-    root: &Path,
-    config: &ProjectConfig,
-    apply: bool,
-    generation: &[String],
-) -> Result<()> {
-    let db = Database::open(project_root)?;
-    let signals = maintenance_signals::Signals::install()?;
-    let fence = rnaa_storage::Fence::for_probe(&signals);
-    match db.migrate_retained_views(root, generation, apply, &config.resources, &fence) {
-        Ok(report) => {
-            print_json(report.report())?;
-            if report.report().busy {
-                bail!("project is busy; retry view migration after its workers and readers finish");
-            }
-        }
-        Err(error) => {
-            print_json(&serde_json::json!({
-                "schema_version":1,"applied":apply,"complete":false,"error":format!("{error:#}"),
-            }))?;
-            return Err(error);
         }
     }
     Ok(())

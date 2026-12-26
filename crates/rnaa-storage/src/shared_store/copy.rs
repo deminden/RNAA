@@ -210,32 +210,6 @@ impl SharedStore {
         let dir = self.copy_directory(sha)?;
         Ok(indexed || dir.symlink_metadata().is_ok())
     }
-    /// The temporary/final pair is the sole exception to the external-link
-    /// refusal during an incoming retained-owner revival. Validate both exact
-    /// recorded names/inodes and bytes; never infer ownership from nlink alone.
-    pub(super) fn recoverable_copy_pair(
-        &self,
-        path: &Path,
-        sha: &str,
-        bytes: u64,
-        fence: &Fence<'_>,
-    ) -> Result<bool> {
-        let Some(mut intent) = Self::copy_intent(&self.connection()?, sha)? else {
-            return Ok(false);
-        };
-        if intent.state != "WRITING" || intent.bytes != bytes || path != self.blob_path(sha)? {
-            return Ok(false);
-        }
-        let directory = self.copy_directory(sha)?;
-        intent.bind_device(path.parent().context("shared blob has no parent")?)?;
-        self.verify_copy_directory(&directory, &intent)?;
-        let part = directory.join(COPY_PART);
-        if !part.try_exists()? {
-            return Ok(false);
-        }
-        self.verify_copy_pair(path, &part, sha, &intent, fence)?;
-        Ok(true)
-    }
     fn verify_copy_directory(&self, dir: &Path, intent: &Intent) -> Result<bool> {
         let metadata = match dir.symlink_metadata() {
             Ok(metadata) => metadata,

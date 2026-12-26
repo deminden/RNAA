@@ -1,9 +1,7 @@
 //! Failure boundaries use real child processes so locks are released by death.
 use super::*;
 use crate::test_support::{run_record, write_artifact};
-use rnaa_runtime::test_wait::{park_ready, spawn_logged};
 #[cfg(unix)]
-mod shared;
 use crate::{
     Fence, LibraryLayout, RunRecord, RunState,
     generations::{
@@ -11,6 +9,7 @@ use crate::{
         tests::{begin_run_generation, commit_fixture, maintenance_fixture},
     },
 };
+use rnaa_runtime::test_wait::{park_ready, spawn_logged};
 
 fn options(apply: bool) -> FileCleanupOptions {
     FileCleanupOptions {

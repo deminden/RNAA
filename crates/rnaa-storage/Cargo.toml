@@ -60,9 +60,5 @@ mincorr-revision = "4f29b73d18ee83e4c39c61eec4317eb969f15f2c"
 workspace = true
 
 [[test]]
-name = "it"
-path = "tests/it/main.rs"
-
-[[test]]
 name = "crash"
 path = "tests/crash/main.rs"

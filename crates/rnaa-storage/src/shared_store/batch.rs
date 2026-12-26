@@ -96,9 +96,7 @@ impl SharedStore {
                             .get(input.checksum.as_str())
                             .context("shared batch lock missing")?
                             .clone(),
-                        project: ProjectExclusion::Reader {
-                            _pin: project.clone(),
-                        },
+                        project: project.clone(),
                     },
                     fence,
                 )?,

@@ -4,7 +4,7 @@ use crate::{Database, Fence};
 use anyhow::{Context, Result, bail};
 use std::{
     fs::{self, File},
-    path::{Path, PathBuf},
+    path::Path,
     sync::Arc,
     time::Duration,
 };
@@ -75,68 +75,6 @@ pub(crate) fn maintenance_lock_path(path: &Path) -> Result<Option<File>> {
     Ok(try_file_lock(&lock, LockMode::Exclusive)?.then_some(lock))
 }
 
-/// Private authority for a resource-admitted maintenance operation. Keeping this
-/// capability alive retains both exclusive project access and its work claim.
-pub(crate) struct MaintenanceGuard {
-    path: PathBuf,
-    project_id: String,
-    work: Arc<crate::resources::ResourceReservation>,
-    _lock: File,
-}
-impl MaintenanceGuard {
-    pub(crate) fn acquire(
-        db: &Database,
-        work: Arc<crate::resources::ResourceReservation>,
-    ) -> Result<Option<Arc<Self>>> {
-        if db.read_only || db.job.is_some() {
-            bail!("retained-view maintenance requires an idle writable project");
-        }
-        Self::acquire_project(db, work)
-    }
-    fn acquire_project(
-        db: &Database,
-        work: Arc<crate::resources::ResourceReservation>,
-    ) -> Result<Option<Arc<Self>>> {
-        let path = fs::canonicalize(db.path())?;
-        let root = path.parent().context("maintenance project root missing")?;
-        let snapshot = work.snapshot();
-        if snapshot.owner.project_root != root || snapshot.requested.cpu_threads < 1 {
-            bail!("maintenance work allowance belongs to another project");
-        }
-        let Some(lock) = maintenance_lock_path(&path)? else {
-            return Ok(None);
-        };
-        // Compare borrowed catalog values in SQLite rather than cloning any
-        // substituted, potentially oversized project identity into this claim.
-        let project: bool = db.read_row(
-            "SELECT (SELECT COUNT(*) FROM projects)=1 AND EXISTS(SELECT 1 FROM projects WHERE project_id=?1)",
-            [db.project_id()],|row|row.get(0))?;
-        if !project {
-            bail!("maintenance project identity changed");
-        }
-        Ok(Some(Arc::new(Self {
-            path,
-            project_id: db.project_id().into(),
-            work,
-            _lock: lock,
-        })))
-    }
-    pub(crate) fn validate(&self, db: &Database) -> Result<()> {
-        if !db.generation_maintenance
-            || db.inspection_limits.is_none()
-            || db.job.is_some()
-            || db.read_only
-            || self.project_id != db.project_id()
-            || self.path != fs::canonicalize(db.path())?
-        {
-            bail!("invalid retained-view maintenance authority");
-        }
-        Ok(())
-    }
-    pub(crate) fn work(&self) -> &crate::resources::ResourceReservation {
-        &self.work
-    }
-}
 #[derive(Debug)]
 pub struct GenerationStorePin {
     _lock: File,

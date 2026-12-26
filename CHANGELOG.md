@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+### Upgrade
+
+- Projects from 0.8.0 and 0.8.1 open unchanged and keep their finished counts.
+
+### Removed
+
+- `rnaa storage migrate-views`, which converted results made before a project had a
+  shared store. Those results stay valid as private files, and views that the command
+  made earlier keep working.
+
 ## 0.8.1
 
 ### Upgrade

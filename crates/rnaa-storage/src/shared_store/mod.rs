@@ -7,11 +7,9 @@ mod files;
 mod gc;
 mod ownership;
 mod results;
-mod retained;
 mod views;
 pub(crate) use files::{COPY_PART, blob_relative, copy_relative, trash_relative, validate_hash};
 pub use results::{SharedResult, SharedResultClaim, SharedResultKey, SuspendedSharedResult};
-pub(crate) use views::VIEW_OWNER_BYTES;
 pub use views::{
     PreparedViews, VIEW_MEMORY_BYTES, VIEW_STAGING_BYTES, ViewBudget, ViewMethod, ViewPolicy,
 };
@@ -57,7 +55,7 @@ fn read_u64(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<u64> {
 /// A crash leaves a durable PREPARED owner which collection must reconcile.
 pub struct BlobPublication {
     db: Database,
-    _project_pin: ProjectExclusion,
+    _project_pin: std::sync::Arc<crate::generations::GenerationStorePin>,
     store: SharedStore,
     owner: ownership::Owner,
     record: SharedBlobRecord,
@@ -71,16 +69,9 @@ struct Reflink {
     blob: rnaa_runtime::file_identity::FileIdentity,
 }
 
-#[derive(Clone)]
-enum ProjectExclusion {
-    Reader {
-        _pin: std::sync::Arc<crate::generations::GenerationStorePin>,
-    },
-    Maintenance(std::sync::Arc<crate::generations::pins::MaintenanceGuard>),
-}
 /// One handoff retains both project-before-blob exclusions together.
 struct PublicationExclusion {
-    project: ProjectExclusion,
+    project: std::sync::Arc<crate::generations::GenerationStorePin>,
     blob: std::sync::Arc<File>,
 }
 
@@ -94,22 +85,8 @@ impl BlobPublication {
     pub fn prepare_alias(&self, source: &Path, fence: &Fence<'_>) -> Result<Self> {
         let owned = self.db.ownership_fence(Some(fence));
         let fence = &owned;
-        if let ProjectExclusion::Maintenance(guard) = &self._project_pin {
-            self.store.validate_retained_preparation(
-                &self.db,
-                guard,
-                source,
-                &self.record.checksum,
-                self.record.bytes,
-            )?;
-        } else {
-            self.store.verify_file_checked(
-                source,
-                &self.record.checksum,
-                self.record.bytes,
-                fence,
-            )?;
-        }
+        self.store
+            .verify_file_checked(source, &self.record.checksum, self.record.bytes, fence)?;
         self.store.prepare_locked(
             &self.db,
             source,
@@ -123,9 +100,6 @@ impl BlobPublication {
         )
     }
     pub fn finish(&self) -> Result<()> {
-        if !matches!(&self._project_pin, ProjectExclusion::Reader { .. }) {
-            bail!("retained publication requires its scoped maintenance finalizer");
-        }
         let bytes = self.store.connection()?.query_row(
             "SELECT bytes FROM blobs WHERE sha256=?1",
             [&self.owner.sha256],
@@ -354,33 +328,6 @@ impl SharedStore {
             .context("shared publication did not return its owner")
     }
 
-    pub(crate) fn prepare_retained(
-        &self,
-        db: &Database,
-        guard: &std::sync::Arc<crate::generations::pins::MaintenanceGuard>,
-        source: &Path,
-        sha256: &str,
-        bytes: u64,
-        fence: &Fence<'_>,
-    ) -> Result<BlobPublication> {
-        self.validate_retained_preparation(db, guard, source, sha256, bytes)?;
-        files::validate_hash(sha256)?;
-        let lock = self.wait_for_blob(sha256, fence, "retained-view migration")?;
-        let publication = self.prepare_locked(
-            db,
-            source,
-            sha256,
-            bytes,
-            PublicationExclusion {
-                blob: std::sync::Arc::new(lock),
-                project: ProjectExclusion::Maintenance(guard.clone()),
-            },
-            fence,
-        )?;
-        publication.protect_blob(fence, true)?;
-        Ok(publication)
-    }
-
     fn wait_for_blob(&self, sha256: &str, fence: &Fence<'_>, operation: &str) -> Result<File> {
         crate::filesystem::wait_for_lock(
             || self.lock(sha256, false),
@@ -405,42 +352,31 @@ impl SharedStore {
         fence.poll()?;
         let path = self.blob_path(sha256)?;
         let generation = ownership::source_generation(db, source)?;
-        let retained = matches!(&exclusion.project, ProjectExclusion::Maintenance(_));
-        if retained && generation.is_none() {
-            bail!("retained publication lost its managed generation");
-        }
-        let building_download = db.job.is_some()
-            && !retained
-            && generation.as_ref().is_some_and(|(_, download)| *download);
+        let building_download =
+            db.job.is_some() && generation.as_ref().is_some_and(|(_, download)| *download);
         let owner = ownership::Owner::incoming(db, source, sha256, generation.map(|(id, _)| id))?;
-        if retained {
-            // An authenticated retained owner can cancel collection without
-            // reading other projects or relinquishing their owners.
-            self.revive_for_owner(source, bytes, &owner, fence)?;
-        } else {
-            let connection = self.connection()?;
-            let existing = self.recover_blob_state(&connection, sha256, fence)?;
-            let mut activate = false;
-            if let Some(blob) = &existing {
-                if blob.bytes != bytes {
-                    bail!("shared catalog size differs from requested blob");
-                }
-                match blob.state.as_str() {
-                    "TRASHED" => self.restore_retained(&connection, sha256, bytes, fence)?,
-                    "DELETED" => activate = true,
-                    "LIVE" => {}
-                    _ => bail!("shared blob has an unresolved operation"),
-                }
+        let connection = self.connection()?;
+        let existing = self.recover_blob_state(&connection, sha256, fence)?;
+        let mut activate = false;
+        if let Some(blob) = &existing {
+            if blob.bytes != bytes {
+                bail!("shared catalog size differs from requested blob");
             }
-            // This durable reservation precedes the first shared payload byte.
-            fence.check_now()?;
-            self.reserve_blob_owner(
-                &owner,
-                bytes,
-                existing.is_none().then(|| path.exists()),
-                activate,
-            )?;
+            match blob.state.as_str() {
+                "TRASHED" => self.restore_retained(&connection, sha256, bytes, fence)?,
+                "DELETED" => activate = true,
+                "LIVE" => {}
+                _ => bail!("shared blob has an unresolved operation"),
+            }
         }
+        // This durable reservation precedes the first shared payload byte.
+        fence.check_now()?;
+        self.reserve_blob_owner(
+            &owner,
+            bytes,
+            existing.is_none().then(|| path.exists()),
+            activate,
+        )?;
         let reflink = self.publish_owned_copy(source, sha256, bytes, building_download, fence)?;
         fence.poll()?;
         Ok(BlobPublication {
