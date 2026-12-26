@@ -336,6 +336,9 @@ impl QuantWork<'_> {
         let fastqs = &self.fastqs;
         let source = super::source::Source::capture(db, run, config, Some(fastqs.raw()))?
             .ok_or_else(|| {
+                if let Some(problem) = super::source::local_problem(run, fastqs.raw(), fence) {
+                    return Condition::InvalidInput.with_message(problem);
+                }
                 Condition::InvalidInput.with_message(format_args!(
                     "current original reads are unverified or incomplete for declared {} layout",
                     run.library_layout

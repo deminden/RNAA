@@ -171,6 +171,31 @@ Explicit `forward` and `reverse` keep only the fragments of that library orienta
 as kallisto's `--fr-stranded` and `--rf-stranded` do, and need transcript strand annotations in the
 reference index. RNAA warns when the library sample strongly favors the opposite direction.
 
+### Local FASTQ files
+
+Add reads that are already on this computer, then resolve and quantify as usual:
+
+```bash
+rnaa add --fastq liver_1.fastq.gz liver_2.fastq.gz --run liver_a --sample liver
+rnaa add --fastq-table runs.csv
+rnaa resolve
+rnaa quant
+```
+
+One file makes a single-end run and two files a paired run. A table has the columns
+`run` and `fastq_1`, and can have `sample` and `fastq_2`. All other columns become sample
+metadata, such as `condition`. Several lanes are separated with `;`, and relative paths
+start at the table's directory. Local runs and accessions can be mixed in one project.
+
+`add` hashes the files once and stores paths, sizes and SHA-256 in
+`metadata/local_runs`. The files stay where they are and are never deleted or changed,
+also when `fastq_retention` removes reads. With `--copy`, the project keeps its own copy,
+which retention can remove. If a file changes or disappears, the run fails with the
+file's name. Add the run again to use the new content.
+
+A single file with joined mates has to be split into two files first. RNAA does this by
+itself only for runs from ENA and SRA.
+
 ### Unique counts by orientation
 
 ```sh

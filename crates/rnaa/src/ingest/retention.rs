@@ -11,6 +11,12 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+/// Files that the user keeps outside the project are never deleted.
+fn belongs_to_project(root: &Path, file: &rnaa_storage::ArtifactRecord) -> bool {
+    let path = Path::new(&file.path);
+    path.starts_with(root) || fs::canonicalize(root).is_ok_and(|root| path.starts_with(root))
+}
+
 fn should_prune(policy: FastqRetention, kind: ArtifactKind) -> bool {
     match policy {
         FastqRetention::Both => false,
@@ -39,7 +45,9 @@ pub(crate) fn run_fastq_retention(
         || !db
             .list_artifacts_for_run(Some(run_accession))?
             .iter()
-            .any(|artifact| should_prune(retention, artifact.kind))
+            .any(|artifact| {
+                should_prune(retention, artifact.kind) && belongs_to_project(&paths.root, artifact)
+            })
     {
         return Ok(());
     }
@@ -69,7 +77,9 @@ fn apply_fastq_retention(
     let selected = db
         .list_artifacts_for_run(Some(run_accession))?
         .iter()
-        .filter(|artifact| should_prune(retention, artifact.kind))
+        .filter(|artifact| {
+            should_prune(retention, artifact.kind) && belongs_to_project(&paths.root, artifact)
+        })
         .map(ManifestArtifact::from)
         .collect::<Vec<_>>();
     if selected.is_empty() {

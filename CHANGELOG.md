@@ -27,6 +27,13 @@
   one line for such a run with the reason, and the download manifest records the source.
   Until now only the log file had a message.
 
+- **FASTQ files on this computer can be quantified.** `rnaa add --fastq R1 [R2] --run NAME
+  --sample NAME` adds one run, and `--fastq-table FILE` adds many. The files are used where
+  they are, or copied with `--copy`. They get the same trimming, counting and manifests as
+  downloaded runs, and the same files give the same counts. Lineage records their paths,
+  sizes and SHA-256. RNAA never deletes files outside the project.
+  [Local FASTQ files](docs/operations.md#local-fastq-files)
+
 ### Changed
 
 - `extract.fetch_references` replaces `extract.allow_remote_references`, which let xsra

@@ -33,6 +33,42 @@ pub(super) enum Verification {
     Current(InputPolicy),
 }
 
+/// Files added with `rnaa add` have to keep their content. Other registered
+/// files get new counts when they change.
+fn differs(run: &RunRecord, added: &ManifestArtifact, current: &ManifestArtifact) -> bool {
+    run.study_accession == rnaa_ingest::local::STUDY
+        && added.checksum_type == "sha256"
+        && added.checksum != current.checksum
+}
+
+/// What happened to local files after they were added, if that is why a run has
+/// no usable reads.
+pub(super) fn local_problem(
+    run: &RunRecord,
+    registered: &[ManifestArtifact],
+    fence: &Fence<'_>,
+) -> Option<String> {
+    if !run.remote_files.is_empty() {
+        return None;
+    }
+    registered.iter().find_map(|file| {
+        let path = Path::new(&file.path);
+        let what = if !path.is_file() {
+            "is missing"
+        } else if ManifestArtifact::snapshot_checked(&file.kind, path, fence)
+            .is_ok_and(|current| differs(run, file, &current))
+        {
+            "changed after it was added"
+        } else {
+            return None;
+        };
+        Some(format!(
+            "{} {what}; restore it, or add the run again and run `rnaa resolve`",
+            file.path
+        ))
+    })
+}
+
 impl Source {
     pub fn raw(&self) -> &[ManifestArtifact] {
         match self {
@@ -129,12 +165,16 @@ impl Source {
             {
                 return Ok(None);
             }
-            registered
-                .iter()
-                .map(|item| {
-                    ManifestArtifact::snapshot_checked(&item.kind, Path::new(&item.path), fence)
-                })
-                .collect::<Result<_>>()?
+            let mut inputs = Vec::with_capacity(registered.len());
+            for item in &registered {
+                let current =
+                    ManifestArtifact::snapshot_checked(&item.kind, Path::new(&item.path), fence)?;
+                if differs(run, item, &current) {
+                    return Ok(None);
+                }
+                inputs.push(current);
+            }
+            inputs
         };
         let valid = ArtifactKind::raw_fastq_layout(inputs.iter().map(|file| file.kind.as_str()))
             == Some(run.library_layout.of_reads());

@@ -104,6 +104,10 @@ impl<'a> Stage for PreprocessCommand<'a> {
             .map(Step::Complete);
         }
         let Some(source) = source else {
+            if let Some(problem) = crate::ingest::source::local_problem(run, &raw_fastqs, fence) {
+                let error = Condition::InvalidInput.with_message(problem);
+                return fail_preprocess(db, &run.run_accession, error).map(Step::Complete);
+            }
             return fail_preprocess(
                 db,
                 &run.run_accession,

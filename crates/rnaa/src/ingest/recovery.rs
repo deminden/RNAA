@@ -13,7 +13,7 @@ use rnaa_storage::{
     CleanupMode, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
     RunState,
     eligibility::EligibilityState,
-    error::condition,
+    error::{Condition, Failure, condition},
     generations::{GenerationHead, OutputGroup},
     references::ReferenceSelection,
 };
@@ -183,6 +183,13 @@ impl Plan {
                 "required reads are unavailable and no complete supported FASTQ source is selected; restore/register original reads or resolve a downloadable FASTQ source",
             )
         };
+        let local = (action == Action::Blocked)
+            .then(|| {
+                let registered = super::inputs::load_raw_fastq_artifacts(db, &run.run_accession)?;
+                Ok::<_, anyhow::Error>(super::source::local_problem(run, &registered, &fence))
+            })
+            .transpose()?
+            .flatten();
         let available_inputs = trimmed.or(raw).unwrap_or_default();
         let source_request = download::source_request_digest(run, config.download.prefer)?;
         let previous = db.generation_head(OutputGroup::Quant, &run.run_accession)?;
@@ -198,7 +205,7 @@ impl Plan {
             previous,
             available_inputs,
             fingerprint,
-            reason: reason.into(),
+            reason: local.unwrap_or_else(|| reason.into()),
             purpose,
             for_unique_counts: false,
         })
@@ -235,6 +242,10 @@ impl Plan {
                     message,
                     serde_json::json!({
                         "schema_version":2,
+                        "error":reason,
+                        // Reads that cannot be obtained stay unavailable.
+                        "failure":(self.action == Action::Blocked)
+                            .then(|| Failure::of(&Condition::InvalidInput.into())),
                         "purpose":self.purpose.as_str(),
                         "action":self.action.as_str(),
                         "reason":self.reason,
@@ -356,7 +367,7 @@ pub(crate) fn restage(
                 "recovery",
                 Some(&plan.run),
                 message,
-                serde_json::json!({"error":format!("{error:#}"),"error_condition":condition(&error),"failure":rnaa_storage::error::Failure::of(&error)}),
+                serde_json::json!({"error":format!("{error:#}"),"error_condition":condition(&error),"failure":Failure::of(&error)}),
             )?;
             failed.insert(plan.run.clone());
         }

@@ -62,10 +62,12 @@ pub(super) fn extend(
     use crate::download;
     for run in runs {
         fence.check()?;
-        if run
-            .remote_files
-            .iter()
-            .any(|f| f.kind == RemoteFileKind::Sra)
+        // Local runs have no remote source.
+        if run.state == rnaa_storage::RunState::Verified
+            || run
+                .remote_files
+                .iter()
+                .any(|f| f.kind == RemoteFileKind::Sra)
             || preference == DownloadPreference::Fastq
                 && download::fastq_recovery_available(run, DownloadPreference::Fastq)
             || !matches!(

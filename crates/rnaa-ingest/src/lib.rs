@@ -21,6 +21,7 @@ pub mod download;
 mod engines;
 pub mod extract;
 pub mod fastq;
+pub mod local;
 pub mod payload_publication;
 pub mod preprocess;
 pub mod quant;

@@ -5,6 +5,7 @@ use crate::cli::{
     validate_where_predicate,
 };
 use anyhow::{Result, bail};
+use rnaa_ingest::local::{self, LocalReads};
 use rnaa_ingest::refs::prepare_reference;
 use rnaa_ingest::resolver::EnaResolver;
 use rnaa_storage::Database;
@@ -60,9 +61,43 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     Ok(())
 }
 
+/// Runs from local files. Returns their number.
+fn add_local_runs(paths: &ProjectPaths, db: &Database, args: &mut AddArgs) -> Result<usize> {
+    let mut runs = Vec::new();
+    if let Some(run) = args.run.take() {
+        // With local files, --sample is a name instead of an accession.
+        let sample = args.samples.pop().unwrap_or_default();
+        if !args.samples.is_empty() {
+            bail!("--fastq takes one --sample; add other samples with another command");
+        }
+        let mut files = std::mem::take(&mut args.fastq).into_iter();
+        runs.push(LocalReads {
+            run,
+            sample,
+            first: files.next().into_iter().collect(),
+            second: files.collect(),
+            metadata: Default::default(),
+        });
+    }
+    for table in &args.fastq_table {
+        runs.extend(local::read_table(table)?);
+    }
+    if args.copy && runs.is_empty() {
+        bail!("--copy needs --fastq or --fastq-table");
+    }
+    let count = runs.len();
+    if count > 0 {
+        eprintln!("Checking the FASTQ files of {count} run(s)");
+        local::add(db, paths, runs, args.copy, &db.job_fence())?;
+    }
+    Ok(count)
+}
+
 pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Result<()> {
     let merge_strategy = args.merge_strategy;
-    let mut total_inputs = 0_usize;
+    let mut args = args;
+    let local = add_local_runs(paths, db, &mut args)?;
+    let mut total_inputs = local;
     for input_id in &args.ids {
         let input_type = InputType::from_accession(input_id)?;
         db.add_input(input_id, input_type)?;
@@ -85,7 +120,7 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
     }
     if total_inputs == 0 && args.metadata.is_empty() {
         bail!(
-            "nothing to add; provide at least one --id/--sample/--include-sample/--exclude-sample/--where/--exclude-where or --metadata"
+            "nothing to add; provide at least one --id/--sample/--include-sample/--exclude-sample/--where/--exclude-where, --fastq, --fastq-table or --metadata"
         );
     }
 
@@ -111,6 +146,10 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
     }
 
     println!("added_inputs\t{}", total_inputs);
+    println!("added_local_runs\t{local}");
+    if local > 0 {
+        eprintln!("note: run `rnaa resolve` to make the local runs part of the project");
+    }
     println!("added_accessions\t{}", args.ids.len());
     println!("added_samples\t{}", args.samples.len());
     println!("added_include_samples\t{}", args.include_samples.len());

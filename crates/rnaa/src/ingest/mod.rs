@@ -124,6 +124,7 @@ fn quant_command(
         .iter()
         .filter(|run| run.state != RunState::QuantDone)
         .map(|run| run.run_accession.as_str());
+    let retry = !summary.failed_dependencies.is_empty();
     let mut recovery_failed = summary.failed_dependencies;
     recovery_failed.extend(
         db.generation_heads_for_subjects(OutputGroup::Quant, incomplete)?
@@ -133,7 +134,7 @@ fn quant_command(
     let recovery_failed = recovery_failed.len();
     let failed = failures::report(db, &active_runs, &summary.failed_sources)?;
     let blocked = quality::blocked_count(db, config, &active_runs)?;
-    let failures = |message| Err(RunFailures::new(message, &failed, recovery_failed > 0).into());
+    let failures = |message| Err(RunFailures::new(message, &failed, retry).into());
     if !summary.did_work {
         println!("quant\tno_ready_runs");
         if !failed.is_empty() || blocked > 0 || recovery_failed > 0 {

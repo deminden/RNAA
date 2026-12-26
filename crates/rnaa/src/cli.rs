@@ -286,7 +286,7 @@ pub(crate) struct AddArgs {
     #[arg(long = "id")]
     pub(crate) ids: Vec<String>,
 
-    /// Sample accession or name; repeat as needed.
+    /// Sample accession; repeat as needed. With --fastq, the sample's name.
     #[arg(long = "sample")]
     pub(crate) samples: Vec<String>,
 
@@ -309,6 +309,25 @@ pub(crate) struct AddArgs {
     /// Table with sample metadata, such as condition and batch.
     #[arg(long = "metadata")]
     pub(crate) metadata: Vec<PathBuf>,
+
+    /// Add a run from FASTQ files on this computer: one file, or both mates.
+    /// The files are used where they are. Needs --run; --sample names its sample.
+    #[arg(long, num_args = 1..=2, value_names = ["R1", "R2"], requires = "run",
+        conflicts_with_all = ["ids", "fastq_table"])]
+    pub(crate) fastq: Vec<PathBuf>,
+
+    /// Name of the run given with --fastq.
+    #[arg(long, requires = "fastq")]
+    pub(crate) run: Option<String>,
+
+    /// Add many runs from a table with the columns run, sample, fastq_1 and
+    /// fastq_2. Other columns become metadata.
+    #[arg(long, value_name = "TABLE")]
+    pub(crate) fastq_table: Vec<PathBuf>,
+
+    /// Copy the files of --fastq and --fastq-table into the project.
+    #[arg(long)]
+    pub(crate) copy: bool,
 
     /// Which value wins when your table and the archive differ.
     #[arg(long, value_enum, default_value = "prefer_local")]

@@ -17,6 +17,7 @@ use std::fs;
 use std::path::Path;
 use std::str::FromStr;
 
+use crate::local::LocalRun;
 use anyhow::{Context, Result, anyhow, bail};
 use csv::ReaderBuilder;
 use reqwest::blocking::Client;
@@ -108,6 +109,10 @@ impl EnaResolver {
             config,
             &fence,
             |input| {
+                if input.input_type == InputType::Local {
+                    let run = LocalRun::load(paths, &input.input_id)?;
+                    return Ok(vec![run.record(db.project_id())]);
+                }
                 retry::resolve(
                     input,
                     || self.fetch_input(&input.input_id),
@@ -181,6 +186,15 @@ impl EnaResolver {
             resolve_input,
             fence,
         )?;
+        let local = inputs
+            .iter()
+            .filter(|input| input.input_type == InputType::Local)
+            .filter(|input| runs.iter().any(|run| run.run_accession == input.input_id))
+            .map(|input| LocalRun::load(paths, &input.input_id))
+            .collect::<Result<Vec<_>>>()?;
+        for described in &local {
+            described.check_record(&runs)?;
+        }
         sra::keep_downloaded(&mut runs, |run| {
             let preference = config.download.prefer;
             let Some(head) = db.generation_head(OutputGroup::Download, run)? else {
@@ -228,7 +242,10 @@ impl EnaResolver {
             &runs,
             &selector_contract,
             expected_head.as_deref(),
-            |db| metadata.commit_catalog_preverified(db),
+            |db| {
+                local.iter().try_for_each(|run| run.register(db))?;
+                metadata.commit_catalog_preverified(db)
+            },
         )?;
         recover_view(db, paths, self.metadata_conflicts, fence)?;
         let parameters = ResolveParameters {
