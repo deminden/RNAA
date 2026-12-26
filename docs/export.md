@@ -49,6 +49,33 @@ the file directly to disk.
 Correlation edge tables and their annotations export from native HDF5 to
 TSV or CSV. Module and enrichment tables use TSV sources.
 
+## One directory per run
+
+```sh
+rnaa export --per-run results/
+```
+
+Each run with counts gets a directory with fixed names, so a workflow need not search
+RNAA's internal directories:
+
+| File | Content |
+| --- | --- |
+| `abundance.h5` | Transcripts: estimated counts, TPM and lengths |
+| `gene_counts.tsv` | Genes: `gene_id`, `gene_name`, `est_counts` and `tpm`, each the plain sum over the gene's transcripts in the project's reference |
+| `unique_counts.tsv` | Fragments of one gene only, with `--unique-counts` |
+| `run_info.json` | Mapping rates of the run |
+| `fasterp.json` | Trimming report, with `--preprocess` |
+| `manifests/` | `download.json`, `extract.json`, `preprocess.json`, `quant.json` and `reference.json`, as far as the run has them |
+| `rnaa_run.json` | Run, sample, reference, and size and SHA-256 of each file |
+
+The gene table is not rounded or scaled. `rnaa_run.json` gives the counts of transcripts
+without a gene as `est_counts_without_gene`. A directory appears complete or not at all.
+Repeating the command writes only new and changed runs. It works with the counts that the
+project has, and does not check them against the current settings. A run that was
+counted with an earlier reference is an error.
+
+## Analysis tables
+
 The default selection is `all` and the default format is `tsv`. Every successful
 command prints the path of a new directory under the project's `exports/`. The
 `de/` and `corr/` subdirectories contain selected tables; `provenance/` retains

@@ -88,6 +88,49 @@ fn import_inputs(
     import.finish(mode)
 }
 
+/// Estimated fragments and TPM of one gene: the sums over its transcripts.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GeneCount {
+    pub gene_id: String,
+    pub est_counts: f64,
+    pub tpm: f64,
+}
+
+/// Sum one run's transcripts by gene, sorted by gene ID, without rounding or
+/// scaling. The second value holds the fragments of transcripts without a gene.
+pub fn gene_counts(
+    abundance: &ManifestArtifact,
+    mapping: &ManifestArtifact,
+    fence: &Fence<'_>,
+) -> Result<(Vec<GeneCount>, f64)> {
+    let tx2gene = mapping::read(mapping, fence)?;
+    let sample = QuantifiedSample::single("run".into(), abundance.clone());
+    let mut mapped = Vec::new();
+    let rows = read_sample(&sample, tx2gene.len(), fence, |transcript| {
+        mapped.push(tx2gene.get(transcript.as_ref()));
+        Ok(Some(mapped.len() - 1))
+    })?;
+    let (genes, gene_of) = gene_mapping(mapped);
+    let mut sums: Vec<_> = genes
+        .into_iter()
+        .map(|gene_id| GeneCount {
+            gene_id,
+            ..Default::default()
+        })
+        .collect();
+    let mut unmapped = 0.0;
+    for ((_, count, tpm, _), gene) in rows.into_iter().zip(gene_of) {
+        match gene {
+            Some(gene) => {
+                sums[gene].est_counts += count;
+                sums[gene].tpm += tpm;
+            }
+            None => unmapped += count,
+        }
+    }
+    Ok((sums, unmapped))
+}
+
 fn read_indexed_sample(
     index: &TranscriptPositions,
     sample: &QuantifiedSample<'_>,

@@ -6,7 +6,7 @@ use crate::cli::{
 };
 use anyhow::{Result, bail};
 use rnaa_ingest::local::{self, LocalReads};
-use rnaa_ingest::refs::prepare_reference;
+use rnaa_ingest::refs::{ExportedReference, export_reference, import_reference, prepare_reference};
 use rnaa_ingest::resolver::EnaResolver;
 use rnaa_storage::Database;
 use rnaa_storage::config::ProjectConfig;
@@ -192,7 +192,45 @@ pub(crate) fn cmd_refs(
 ) -> Result<()> {
     match args.command {
         RefsCommand::Prepare(prepare) => cmd_refs_prepare(paths, db, config, prepare),
+        RefsCommand::Export { directory } => {
+            let reference = export_reference(db, &config, &directory)?;
+            println!("reference_id\t{reference}");
+            println!("directory\t{}", directory.display());
+            Ok(())
+        }
+        RefsCommand::Import { directory } => cmd_refs_import(paths, db, config, &directory),
     }
+}
+
+fn cmd_refs_import(
+    paths: &ProjectPaths,
+    db: &Database,
+    mut config: ProjectConfig,
+    directory: &std::path::Path,
+) -> Result<()> {
+    let exported = ExportedReference::open(directory, &rnaa_storage::Fence::never())?;
+    let before = config.refs.clone();
+    exported.apply(&mut config.refs)?;
+    config.validate()?;
+    if config.refs != before {
+        for (key, value) in rnaa_storage::config::save_refs(&paths.config_path, &config.refs)? {
+            println!("setting\trefs.{key} = {value}");
+        }
+    }
+    db.set_project_config(&config)?;
+    let disk = ProjectConfig::load(&paths.config_path)?;
+    let db = &db.clone().with_config_file_baseline(&disk);
+    let reference = import_reference(paths, db, &config, &exported)?;
+    print_reference(&reference);
+    Ok(())
+}
+
+fn print_reference(reference: &rnaa_storage::ReferenceBundle) {
+    println!("reference_id\t{}", reference.id);
+    println!("cdna\t{}", reference.cdna_path.display());
+    println!("gtf\t{}", reference.gtf_path.display());
+    println!("index\t{}", reference.kallisto_index_path.display());
+    println!("manifest\t{}", reference.manifest_path.display());
 }
 
 fn cmd_refs_prepare(
@@ -221,10 +259,6 @@ fn cmd_refs_prepare(
     db.set_project_config(&config)?;
 
     let reference = prepare_reference(paths, db, &config)?;
-    println!("reference_id\t{}", reference.id);
-    println!("cdna\t{}", reference.cdna_path.display());
-    println!("gtf\t{}", reference.gtf_path.display());
-    println!("index\t{}", reference.kallisto_index_path.display());
-    println!("manifest\t{}", reference.manifest_path.display());
+    print_reference(&reference);
     Ok(())
 }

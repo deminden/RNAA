@@ -14,7 +14,7 @@ use std::{fs, path::Path};
 
 const SEQUENCES: usize = 6;
 
-fn transcripts() -> Vec<String> {
+pub(crate) fn transcripts() -> Vec<String> {
     let mut random = 77;
     (0..SEQUENCES)
         .map(|_| fixture_sequence(900, &mut random))
@@ -22,7 +22,7 @@ fn transcripts() -> Vec<String> {
 }
 
 /// Two gzip files with 300 pairs.
-fn mates(transcripts: &[String]) -> [Vec<u8>; 2] {
+pub(crate) fn mates(transcripts: &[String]) -> [Vec<u8>; 2] {
     let reverse = |sequence: &str| -> String {
         let complement = |base| match base {
             'A' => 'T',
@@ -49,7 +49,7 @@ fn mates(transcripts: &[String]) -> [Vec<u8>; 2] {
     })
 }
 
-fn project(
+pub(crate) fn project(
     setup: impl FnOnce(&Path) -> (ProjectPaths, Database),
 ) -> (tempfile::TempDir, ProjectPaths, Database) {
     let (root, paths, db) = temporary_project(setup);
@@ -71,12 +71,12 @@ fn project(
     (root, paths, db)
 }
 
-fn empty(root: &Path) -> (ProjectPaths, Database) {
+pub(crate) fn empty(root: &Path) -> (ProjectPaths, Database) {
     success(root, &["init"]);
     (ProjectPaths::new(root), Database::open(root).unwrap())
 }
 
-fn results(paths: &ProjectPaths, db: &Database, run: &str) -> [String; 2] {
+pub(crate) fn results(paths: &ProjectPaths, db: &Database, run: &str) -> [String; 2] {
     let paths = paths.with_generation_heads(db).unwrap();
     let files = QuantArtifacts::for_run(&paths, run);
     [&files.abundance_h5, &files.unique_counts].map(|path| file_checksum::<Sha256>(path).unwrap())

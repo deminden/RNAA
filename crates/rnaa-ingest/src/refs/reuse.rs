@@ -39,23 +39,6 @@ pub(super) fn recorded_preset(
     selected: &ReferenceSelection,
     fence: &Fence<'_>,
 ) -> Result<Option<ReferenceSpec>> {
-    #[derive(serde::Deserialize)]
-    struct Recorded {
-        request: Request,
-        transcript_source: source::SourceSpec,
-        gtf_source: source::SourceSpec,
-        checksum_catalog: Option<serde_json::Value>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Request {
-        parameters: Settings,
-    }
-    #[derive(serde::Deserialize)]
-    struct Settings {
-        provider: String,
-        organism: String,
-        release: String,
-    }
     let transcripts = source::preset_transcripts(&config.refs);
     if selected.policy != ReferencePolicy::from_config(config)
         || !selected.reference_id.ends_with(&format!("_{transcripts}"))
@@ -74,16 +57,44 @@ pub(super) fn recorded_preset(
     let Some(manifest) = witness.read_json_checked::<StageManifest>(fence)? else {
         return Ok(None);
     };
-    let Ok(recorded) = serde_json::from_value::<Recorded>(manifest.parameters) else {
-        return Ok(None);
-    };
+    Ok(recorded_spec(
+        manifest.parameters,
+        selected.reference_id.clone(),
+        transcripts,
+    ))
+}
+
+/// The description of a preset reference in the manifest of its preparation.
+pub(super) fn recorded_spec(
+    parameters: serde_json::Value,
+    reference_id: String,
+    transcripts: &'static str,
+) -> Option<ReferenceSpec> {
+    #[derive(serde::Deserialize)]
+    struct Recorded {
+        request: Request,
+        transcript_source: source::SourceSpec,
+        gtf_source: source::SourceSpec,
+        checksum_catalog: Option<serde_json::Value>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Request {
+        parameters: Settings,
+    }
+    #[derive(serde::Deserialize)]
+    struct Settings {
+        provider: String,
+        organism: String,
+        release: String,
+    }
+    let recorded = serde_json::from_value::<Recorded>(parameters).ok()?;
     let Settings {
         provider,
         organism,
         release,
     } = recorded.request.parameters;
-    Ok(Some(ReferenceSpec {
-        reference_id: selected.reference_id.clone(),
+    Some(ReferenceSpec {
+        reference_id,
         provider,
         organism,
         release,
@@ -91,7 +102,7 @@ pub(super) fn recorded_preset(
         transcript_source: recorded.transcript_source,
         gtf_source: recorded.gtf_source,
         checksum_catalog: recorded.checksum_catalog,
-    }))
+    })
 }
 
 fn validate_bundle(
@@ -102,7 +113,7 @@ fn validate_bundle(
     fence: &Fence<'_>,
 ) -> Result<Option<(ReferenceBundle, ReferenceSelection)>> {
     let Preparation { config, spec, .. } = *preparation;
-    let result = bundle(&head.paths(paths)?, spec);
+    let result = bundle_paths(&head.paths(paths)?, spec);
     let Ok(selection) = ReferenceSelection::from_outputs(&result, head.clone(), config, outputs)
     else {
         return Ok(None);

@@ -391,6 +391,16 @@ pub(crate) struct RefsArgs {
 pub(crate) enum RefsCommand {
     /// Download or import a reference and build its index.
     Prepare(RefsPrepareArgs),
+    /// Copy the prepared reference into a new directory for other projects.
+    Export {
+        /// New or empty directory.
+        directory: PathBuf,
+    },
+    /// Use a reference from `rnaa refs export`, without network or index building.
+    Import {
+        /// Directory written by `rnaa refs export`.
+        directory: PathBuf,
+    },
 }
 
 #[derive(Args, Debug)]
@@ -659,6 +669,10 @@ pub(crate) struct ExportArgs {
     /// Select analysis tables or transcripts from sealed quantification generations.
     #[arg(long, value_enum, default_value = "all")]
     pub(crate) what: crate::export::Selection,
+    /// Write one directory per counted run into DIR instead: abundance.h5, gene
+    /// and unique counts, run_info.json and the manifests, with fixed names.
+    #[arg(long, value_name = "DIR", conflicts_with_all = ["format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
+    pub(crate) per_run: Option<PathBuf>,
     #[command(flatten)]
     pub(crate) validation: ExportValidationArgs,
 }

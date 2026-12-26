@@ -342,7 +342,7 @@ fn changing_sources_and_cancelled_parents_cannot_publish_a_reference_replacement
         parent_fence: &fence,
     };
     fs::write(&config.refs.custom_gtf, "changed after resolution")?;
-    let error = build::run_reference(&paths, &lease, &preparation).unwrap_err();
+    let error = build::run_reference(&paths, &lease, &preparation, &preparation).unwrap_err();
     assert_eq!(condition(&error), Some(Condition::InputChanged));
     lease.finish(JobOutcome::Failed, Some("source changed"))?;
     drop(lease);
@@ -362,7 +362,7 @@ fn changing_sources_and_cancelled_parents_cannot_publish_a_reference_replacement
         parent_fence: &parent_fence,
         ..preparation
     };
-    let error = build::run_reference(&paths, &child, &preparation).unwrap_err();
+    let error = build::run_reference(&paths, &child, &preparation, &preparation).unwrap_err();
     assert_eq!(condition(&error), Some(Condition::Cancelled));
     child.finish(JobOutcome::Failed, Some("parent cancelled"))?;
     parent.finish(JobOutcome::Failed, Some("cancelled"))?;

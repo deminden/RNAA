@@ -851,6 +851,11 @@ Supported layout on a cluster: keep the project directory (catalog, logs) and
 from one node. Large inputs may live on shared storage and be registered from
 there; outputs are written under the project.
 
+Prepare the reference once and give it to each project with
+[`refs export` and `refs import`](shared-references.md). Collect the results with
+[`rnaa export --per-run DIR`](export.md#one-directory-per-run) before the node-local directory
+is removed.
+
 ## Failed runs
 
 `download`, `quant` and `run` end with one line on stderr for each failed run: the stage,

@@ -182,3 +182,27 @@ fn unexpressed_targets_keep_positive_effective_lengths_without_inventing_mass() 
     assert!(pooled, "zero-count transcript must still be imported");
     Ok(())
 }
+
+#[test]
+fn one_run_is_summed_by_gene_without_rounding() -> Result<()> {
+    use super::super::{GeneCount, gene_counts};
+    let dir = tempfile::tempdir()?;
+    let rows = "t2.1\t1000\t100\t0.25\t1\nt1.3\t1000\t200\t1.5\t2\nt3\t1000\t100\t10\t4\nt4\t9\t9\t0.5\t1\n";
+    let [table] = abundances(dir.path(), [rows])?;
+    let table = ManifestArtifact::snapshot("ABUNDANCE", &table)?;
+    let mapping = dir.path().join("mapping.tsv");
+    std::fs::write(
+        &mapping,
+        "transcript_id\tgene_id\nt1\tG2\nt2\tG2\nt3\tG1\nt9\tG9\n",
+    )?;
+    let mapping = ManifestArtifact::snapshot("TX2GENE", &mapping)?;
+    let (genes, without_gene) = gene_counts(&table, &mapping, &Fence::never())?;
+    let gene = |id: &str, est_counts, tpm| GeneCount {
+        gene_id: id.into(),
+        est_counts,
+        tpm,
+    };
+    assert_eq!(genes, [gene("G1", 10.0, 4.0), gene("G2", 1.75, 3.0)]);
+    assert_eq!(without_gene, 0.5);
+    Ok(())
+}

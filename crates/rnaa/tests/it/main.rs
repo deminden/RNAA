@@ -70,6 +70,8 @@ mod normalize_corr_module_workflow;
 mod normalize_integration;
 #[path = "../output_identity.rs"]
 mod output_identity;
+#[path = "../per_run_export_integration.rs"]
+mod per_run_export_integration;
 #[path = "../preparation_admission_integration.rs"]
 mod preparation_admission_integration;
 #[path = "../preprocessing_resources_integration.rs"]
@@ -88,6 +90,8 @@ mod quant_retention_integration;
 mod real_read_integration;
 #[path = "../recovery_crash_integration.rs"]
 mod recovery_crash_integration;
+#[path = "../reference_bundle_integration.rs"]
+mod reference_bundle_integration;
 #[path = "../reference_integration.rs"]
 mod reference_integration;
 #[path = "../reference_resources_integration.rs"]

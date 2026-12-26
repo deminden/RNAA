@@ -1,12 +1,14 @@
 //! Verified reference preparation and immutable bundle publication.
 mod annotation;
 mod build;
+mod bundle;
 mod lock;
 mod planning;
 mod reuse;
 mod source;
 mod transcripts;
 use crate::config_observation::ConfigObservation;
+pub use bundle::{ExportedReference, export_reference, import_reference};
 use reuse::{current_reference, reuse_reference};
 #[cfg(test)]
 mod tests;
@@ -100,8 +102,18 @@ pub fn prepare_reference(
     parent: &Database,
     config: &ProjectConfig,
 ) -> Result<ReferenceBundle> {
-    config.refs.validate()?;
     config.download.validate()?;
+    prepare_with(paths, parent, config, None)
+}
+
+/// Select the reference in the project, building or importing it if it is new.
+fn prepare_with(
+    paths: &ProjectPaths,
+    parent: &Database,
+    config: &ProjectConfig,
+    import: Option<&ExportedReference>,
+) -> Result<ReferenceBundle> {
+    config.refs.validate()?;
     let parent_fence = parent.job_fence();
     parent_fence.poll()?;
     let observation = observe_reference(parent, config, &parent_fence)?;
@@ -110,7 +122,10 @@ pub fn prepare_reference(
         .as_ref()
         .map(ReferenceSelection::selection_token)
         .transpose()?;
-    let spec = resolve_reference_spec(config, &parent_fence)?;
+    let spec = match import {
+        Some(exported) => exported.spec(config, &parent_fence)?,
+        None => resolve_reference_spec(config, &parent_fence)?,
+    };
     parent_fence.check_now()?;
     lock::check_or_pin(
         &paths.root,
@@ -145,7 +160,16 @@ pub fn prepare_reference(
             std::thread::sleep(std::time::Duration::from_millis(100));
             continue;
         };
-        let result = build::run_reference(paths, &lease, &preparation);
+        let result = match import {
+            Some(exported) => {
+                let stage = bundle::Import {
+                    preparation: &preparation,
+                    exported,
+                };
+                build::run_reference(paths, &lease, &preparation, stage)
+            }
+            None => build::run_reference(paths, &lease, &preparation, &preparation),
+        };
         return lease.finish_result(result, |_| JobOutcome::Succeeded);
     }
 }
@@ -227,7 +251,7 @@ fn reference_request<'a, 'input>(
         .collect(),
     )
 }
-fn bundle(paths: &ProjectPaths, spec: &ReferenceSpec) -> ReferenceBundle {
+fn bundle_paths(paths: &ProjectPaths, spec: &ReferenceSpec) -> ReferenceBundle {
     let dir = paths.reference_dir(&spec.reference_id);
     ReferenceBundle {
         id: spec.reference_id.clone(),

@@ -3,6 +3,7 @@ mod cohort;
 mod design;
 mod execution;
 mod inspection;
+mod per_run;
 mod publication;
 mod reader_inputs;
 mod recovery;
@@ -230,6 +231,9 @@ pub(crate) fn run(
     config: &ProjectConfig,
     args: ExportArgs,
 ) -> Result<()> {
+    if let Some(directory) = args.per_run {
+        return export_per_run(paths, db, config, &directory);
+    }
     let selection = args.what;
     let validation = Validation::from(args.validation);
     if matches!(selection, Selection::Transcripts) && validation != Validation::Sealed {
@@ -256,6 +260,25 @@ pub(crate) fn run(
             validation,
         },
     )
+}
+
+fn export_per_run(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: &ProjectConfig,
+    directory: &Path,
+) -> Result<()> {
+    let mut lease = JobLease::try_acquire(db, JobStage::Export, None, &[])?
+        .context("another project analysis or export is active")?;
+    let owned = lease.database();
+    let result = (|| {
+        let project = ProjectCtx::new(paths, &owned, config);
+        let resources = project.open_resources("export", lease.attempt_id(), None)?;
+        per_run::run(project, &resources, directory, &owned.job_fence())
+    })();
+    lease.finish_result(result, |_| JobOutcome::Succeeded)?;
+    println!("export\t{}", directory.display());
+    Ok(())
 }
 
 pub(crate) fn survey(

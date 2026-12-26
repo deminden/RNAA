@@ -59,6 +59,7 @@ reference releases in `rnaa.lock.toml`. [Configuration precedence](docs/adr/0023
 | --- | --- |
 | `init`, `add`, `resolve`, `metadata` | create a project, select runs and their metadata |
 | `refs prepare` | build or reuse a transcriptome reference and index |
+| `refs export`, `refs import` | use a prepared reference in other projects |
 | `download`, `quant` | fetch, (trim) and quantify runs; `--workers`, `--threads` |
 | `normalize`, `deseq2` | gene import, size factors, VST, Wald contrasts |
 | `corr` | [adjusted correlation](docs/correlation-resources.md) including Gaussian-rank, distance correlation and Chatterjee's ξ, with optional modules and enrichment |
@@ -99,6 +100,7 @@ The validation README records agreement and remaining limits for each dataset.
 
 - [Operations reference](docs/operations.md): runtime behaviour, configuration, recovery, outputs
 - [Glossary](docs/glossary.md) of storage and scheduling terms
+- [One reference for many projects](docs/shared-references.md)
 - [Export](docs/export.md), [survey](docs/survey.md), [model designs](docs/model-designs.md), [technical runs](docs/technical-runs.md)
 - [Resource reservations](docs/resource-reservations.md), [FASTQ preparation](docs/fastq-preparation.md), [shared storage](docs/shared-storage.md)
 - [Architecture](docs/architecture.md), [roadmap](ROADMAP.md), [releasing](docs/releasing.md), [contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md)

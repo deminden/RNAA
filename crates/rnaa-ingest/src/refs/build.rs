@@ -50,6 +50,7 @@ pub(super) fn run_reference(
     paths: &ProjectPaths,
     lease: &JobLease,
     preparation: &Preparation<'_>,
+    stage: impl Stage<Output = ReferenceBundle>,
 ) -> Result<ReferenceBundle> {
     let db = lease.database();
     let child_fence = db.job_fence();
@@ -62,7 +63,7 @@ pub(super) fn run_reference(
             attempt: lease.attempt_id(),
             fence: &fence,
         },
-        preparation,
+        stage,
     )
 }
 
@@ -81,10 +82,10 @@ pub(super) struct ReferenceWork<'a> {
 }
 
 pub(super) struct ComputedReference<'a> {
-    output_witnesses: Vec<ManifestArtifact>,
-    request: StageRequest<ReferenceSettings<'a>>,
-    build_guard: ResourceReservation,
-    control_bytes: u64,
+    pub output_witnesses: Vec<ManifestArtifact>,
+    pub request: StageRequest<ReferenceSettings<'a>>,
+    pub build_guard: ResourceReservation,
+    pub control_bytes: u64,
 }
 
 impl<'a> Stage for &'a Preparation<'a> {
@@ -152,7 +153,7 @@ impl<'a> Stage for &'a Preparation<'a> {
         )?;
         let generation = Generation::begin(db, OutputGroup::Refs)?;
         let pinned = generation.paths(paths)?;
-        let result = bundle(&pinned, spec);
+        let result = bundle_paths(&pinned, spec);
         let workspace = generation.head().payload_path.join(".rnaa_reference_work");
         fs::create_dir_all(&workspace)?;
         fs::create_dir_all(pinned.reference_dir(&spec.reference_id))?;
@@ -307,67 +308,91 @@ impl<'a> Stage for &'a Preparation<'a> {
         ready: ReferenceWork<'a>,
         computed: ComputedReference<'a>,
     ) -> Result<ReferenceBundle> {
-        let OwnedStage {
-            paths, db, fence, ..
-        } = *owned;
         let ReferenceWork {
             preparation,
             sources,
-            mut generation,
+            generation,
             result,
             admission,
             ..
         } = ready;
-        let Preparation {
-            config,
-            expected,
-            parent_fence,
-            ..
-        } = *preparation;
-        let ComputedReference {
-            output_witnesses,
-            request,
-            build_guard,
-            control_bytes,
-        } = computed;
         let inputs = sources.each_ref().map(|source| source.input.clone());
-        let shared =
-            SharedStore::configured_root(&config.storage.shared_root, &paths.root).is_some();
-        let publication = crate::payload_publication::prepare(
-            db,
-            &mut generation,
-            paths,
-            &config.storage.shared_root,
-            crate::payload_publication::Payload {
-                outputs: &output_witnesses,
-                resources: &admission,
-                claims: vec![build_guard],
-                control_bytes,
-                source_verification_bytes: 0,
-            },
-            fence,
-            &|bounded, _| {
-                preparation.observation.verify_current(bounded, fence)?;
-                // Local publication has no earlier shared writes. The seal
-                // authenticates the sources immediately after admission.
-                if shared {
-                    for input in &inputs {
-                        input.require_current(
-                            fence,
-                            "reference source changed during publication admission",
-                        )?;
-                    }
-                }
-                Ok(())
-            },
+        publish_reference(
+            owned,
+            preparation,
+            inputs,
+            (generation, &result, &admission),
+            computed,
         )?;
-        // Release the generation's work claim before its retained control.
-        let mut generation = generation;
-        publication.commit(
+        // Retain failed transfers for retry; successful generations own separate copies.
+        for source in sources {
+            if let Err(error) = source.discard_transfer() {
+                tracing::warn!("reference transfer cache cleanup failed: {error:#}");
+            }
+        }
+        Ok(result)
+    }
+}
+
+/// Seal the files of a new or imported reference and select it.
+pub(super) fn publish_reference(
+    owned: &OwnedStage<'_>,
+    preparation: &Preparation<'_>,
+    inputs: [ManifestArtifact; 2],
+    (mut generation, result, admission): (Generation, &ReferenceBundle, &ExecutionResources),
+    computed: ComputedReference<'_>,
+) -> Result<()> {
+    let OwnedStage {
+        paths, db, fence, ..
+    } = *owned;
+    let Preparation {
+        config,
+        expected,
+        parent_fence,
+        ..
+    } = *preparation;
+    let ComputedReference {
+        output_witnesses,
+        request,
+        build_guard,
+        control_bytes,
+    } = computed;
+    let shared = SharedStore::configured_root(&config.storage.shared_root, &paths.root).is_some();
+    let publication = crate::payload_publication::prepare(
+        db,
+        &mut generation,
+        paths,
+        &config.storage.shared_root,
+        crate::payload_publication::Payload {
+            outputs: &output_witnesses,
+            resources: admission,
+            claims: vec![build_guard],
+            control_bytes,
+            source_verification_bytes: 0,
+        },
+        fence,
+        &|bounded, _| {
+            preparation.observation.verify_current(bounded, fence)?;
+            // Local publication has no earlier shared writes. The seal
+            // authenticates the sources immediately after admission.
+            if shared {
+                for input in &inputs {
+                    input.require_current(
+                        fence,
+                        "reference source changed during publication admission",
+                    )?;
+                }
+            }
+            Ok(())
+        },
+    )?;
+    // Release the generation's work claim before its retained control.
+    let mut generation = generation;
+    publication.commit(
             lifecycle::Publication::new(&mut generation, &request, &inputs),
             fence,
             |head| {
-                let selection = ReferenceSelection::from_outputs(&result, head.clone(), config, &output_witnesses)?;
+                let selection = ReferenceSelection::from_outputs(result, head.clone(), config, &output_witnesses)?;
                 preparation.observation.verify_current(&publication.db, fence)?;
                 Ok(selection)
             },
@@ -384,14 +409,7 @@ impl<'a> Stage for &'a Preparation<'a> {
                 )
             },
         )?;
-        // Retain failed transfers for retry; successful generations own separate copies.
-        for source in sources {
-            if let Err(error) = source.discard_transfer() {
-                tracing::warn!("reference transfer cache cleanup failed: {error:#}");
-            }
-        }
-        Ok(result)
-    }
+    Ok(())
 }
 
 fn build_native_index(

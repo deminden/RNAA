@@ -33,6 +33,16 @@
   `extract.incomplete_spots = "skip"` leaves such spots out and records how many.
   [Incomplete spots](docs/sra-extraction.md#incomplete-spots)
 
+- **Projects can share a prepared reference.** `rnaa refs export DIR` writes a reference with
+  its checksums, and `rnaa refs import DIR` uses it in another project, on any machine,
+  without network and without building the index again. The index and the counts are the
+  same. [One reference for many projects](docs/shared-references.md)
+
+- **Results of each run have stable names.** `rnaa export --per-run DIR` writes one directory
+  per run with `abundance.h5`, `unique_counts.tsv`, `run_info.json` and the manifests. It adds
+  `gene_counts.tsv`, the estimated counts and TPM per gene.
+  [One directory per run](docs/export.md#one-directory-per-run)
+
 - **FASTQ files on this computer can be quantified.** `rnaa add --fastq R1 [R2] --run NAME
   --sample NAME` adds one run, and `--fastq-table FILE` adds many. The files are used where
   they are, or copied with `--copy`. They get the same trimming, counting and manifests as
