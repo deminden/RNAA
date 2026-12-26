@@ -4,6 +4,7 @@ use rnaa_storage::subprocess as child;
 mod description;
 mod output;
 mod owned;
+mod references;
 mod source;
 mod split;
 mod stream;
@@ -12,6 +13,7 @@ use anyhow::{Context, Result};
 use description::Description;
 use output::{Output, OutputLimits, WINDOW};
 pub use owned::{ReadDemand, extract_owned};
+use references::{ReferenceSequence, References};
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord,
     error::{Condition, Need, needs, tag},
@@ -32,13 +34,14 @@ use std::{
 const META: u64 = 4 * 1024 * 1024;
 const SUPPORTED: &str = "xsra 0.2.29";
 const OFFLINE: &str = "/repository/remote/disabled = \"true\"\n/repository/site/disabled = \"true\"\n/repository/user/disabled = \"true\"\n";
-/// Reference sequences of an aligned archive come from NCBI's public resolver.
-/// Bases are checked against the checksums that the archive stores for them.
-const REMOTE_REFERENCES: &str = "/repository/site/disabled = \"true\"\n/repository/user/disabled = \"true\"\n/repository/remote/main/SDL.2/resolver-cgi = \"https://locate.ncbi.nlm.nih.gov/sdl/2/retrieve\"\n";
+/// Reference sequences of an aligned archive come from RNAA. Bases are also
+/// checked against the checksums that the archive stores for them.
+const LOCAL_REFERENCES: &str = "/repository/site/disabled = \"true\"\n/repository/user/disabled = \"true\"\n/repository/remote/main/SDL.2/resolver-cgi = ";
 const MISSING_REFERENCE: &str = "while opening manager within virtual file system module";
 /// Child memory for archives that are rebuilt from reference sequences. A human
-/// run of 68 million pairs, SRR10215494, reached 2.1 GB.
-const REFERENCE_MEMORY: u64 = 4 * 1024 * 1024 * 1024;
+/// run of 68 million pairs, SRR10215494, reached 2.1 GB, and one of 61 million
+/// single reads, SRR19378991, 4.3 GB.
+const REFERENCE_MEMORY: u64 = 6 * 1024 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub struct XsraOptions {
@@ -48,7 +51,11 @@ pub struct XsraOptions {
     /// Zero derives the size from the archive and free disk space.
     pub max_output_bytes: u64,
     pub child_memory_bytes: u64,
-    /// Let the decoder fetch the reference sequences of aligned archives.
+    /// Serve the reference sequences of aligned archives to the decoder.
+    pub fetch_references: bool,
+    pub reference_cache: Option<PathBuf>,
+    pub reference_resolver: String,
+    /// Part of the identity of extractions in older projects.
     pub allow_remote_references: bool,
     pub max_line_bytes: usize,
     pub timeout: Duration,
@@ -61,17 +68,25 @@ impl XsraOptions {
         Ok(Self {
             executable: config.executable.clone().into(),
             max_output_bytes: config.max_output_bytes,
-            child_memory_bytes: if config.allow_remote_references {
-                config.child_memory_bytes.max(REFERENCE_MEMORY)
-            } else {
-                config.child_memory_bytes
-            },
+            child_memory_bytes: config.child_memory_bytes,
+            fetch_references: config.fetch_references,
+            reference_cache: config.reference_cache_path(),
+            reference_resolver: references::RESOLVER.into(),
             allow_remote_references: config.allow_remote_references,
             max_line_bytes: config.max_line_bytes.try_into()?,
             timeout: Duration::from_secs(config.timeout_seconds),
             guardian: None,
             max_cpu_threads: 3,
         })
+    }
+
+    /// Decoding aligned reads needs more memory than the setting's default.
+    fn for_archive(&self, archive: &ManifestArtifact) -> Result<Self> {
+        let mut options = self.clone();
+        if options.fetch_references && references::is_aligned(archive.path())? {
+            options.child_memory_bytes = options.child_memory_bytes.max(REFERENCE_MEMORY);
+        }
+        Ok(options)
     }
 
     /// Diagnostics resolve an optional tool without running it or changing a project.
@@ -195,6 +210,9 @@ struct ExtractManifest<'a> {
     execution_metrics: rnaa_runtime::metrics::Execution,
     #[serde(skip_serializing_if = "Option::is_none")]
     library: Option<Library>,
+    /// Sequences that the reads of an aligned archive were rebuilt from.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    references: &'a [ReferenceSequence],
     execution: ExtractExecution,
 }
 
@@ -253,6 +271,8 @@ struct FrozenInputs {
     executable: PathBuf,
     archive: PathBuf,
     settings: PathBuf,
+    /// Serves an aligned archive until its decoding ends.
+    references: Option<References>,
     /// The archive's identity between its verification and its decoding.
     observed: fs::Metadata,
 }
@@ -278,6 +298,12 @@ impl FrozenInputs {
         // of its own. The settings that RNAA relies on stay in `VDB_CONFIG`.
         let user_settings = self.settings.with_file_name("vdb-user-settings.mkfg");
         let mut command = child::GuardedCommand::new(&self.executable);
+        // The decoder talks only to RNAA, and it ignores `no_proxy`.
+        for name in ["http_proxy", "https_proxy", "all_proxy"] {
+            command
+                .env_remove(name)
+                .env_remove(name.to_ascii_uppercase());
+        }
         command
             .env_remove("KLIB_CONFIG")
             .env_remove("VDBCONFIG")
@@ -320,27 +346,48 @@ impl NativeExecution<'_> {
     /// Run the tool and explain the known failure of aligned archives.
     fn checked(
         &self,
+        frozen: &FrozenInputs,
         command: &child::GuardedCommand,
         proof: &File,
         consume: impl FnMut(&[u8]) -> Result<()>,
     ) -> Result<child::ProcessStats> {
         self.run(command, proof, consume).map_err(|error| {
-            if format!("{error:#}").contains(MISSING_REFERENCE) {
+            if let Some(failure) = frozen
+                .references
+                .as_ref()
+                .and_then(References::take_failure)
+            {
+                return failure.context("this archive stores its reads as alignments");
+            }
+            let text = format!("{error:#}");
+            if text.contains(child::OVER_MEMORY) {
+                needs(
+                    error.context(
+                        "xsra needs more memory than child_memory_bytes under [extract] in rnaa.toml allows",
+                    ),
+                    Need::resource("memory"),
+                )
+            } else if text.contains(MISSING_REFERENCE) {
                 needs(tag(
                     error.context(
-                        "this archive stores its reads as alignments and needs reference sequences from NCBI. Set allow_remote_references = true under [extract] in rnaa.toml to let xsra fetch them, or download FASTQ instead",
+                        "this archive stores its reads as alignments and needs reference sequences from NCBI. Set fetch_references = true under [extract] in rnaa.toml to let RNAA fetch them, or download FASTQ instead",
                     ),
                     Condition::InvalidInput,
-                ), Need::Setting("extract.allow_remote_references"))
+                ), Need::Setting("extract.fetch_references"))
             } else {
                 error
             }
         })
     }
 
-    fn capture(&self, command: &child::GuardedCommand, proof: &File) -> Result<Vec<u8>> {
+    fn capture(
+        &self,
+        frozen: &FrozenInputs,
+        command: &child::GuardedCommand,
+        proof: &File,
+    ) -> Result<Vec<u8>> {
         let mut data = Vec::new();
-        self.checked(command, proof, |chunk| {
+        self.checked(frozen, command, proof, |chunk| {
             if data.len() + chunk.len() > 65536 {
                 return Err(
                     Condition::ResourceRefused.with_message("xsra control output exceeds 64 KiB")
@@ -381,6 +428,7 @@ impl XsraExtractor<'_> {
         fence.poll()?;
         let write = |witnesses: Vec<ManifestArtifact>,
                      joined: Option<JoinedMates>,
+                     references: &[ReferenceSequence],
                      execution: ExtractExecution,
                      output_claim: ResourceReservation|
          -> Result<Vec<ManifestArtifact>> {
@@ -403,6 +451,7 @@ impl XsraExtractor<'_> {
                 output_artifacts: &witnesses,
                 execution_metrics: measurement.execution(),
                 library,
+                references,
                 execution,
             };
             let manifest_path = output_dir.join("rnaa_extract_manifest.json");
@@ -428,7 +477,13 @@ impl XsraExtractor<'_> {
                 child_memory_bytes: 0,
                 process: None,
             };
-            return write(finished.artifacts, Some(joined), execution, finished.claim);
+            return write(
+                finished.artifacts,
+                Some(joined),
+                &[],
+                execution,
+                finished.claim,
+            );
         };
         let memory = self.options.memory_bytes()?;
         let launcher = self
@@ -478,10 +533,14 @@ impl XsraExtractor<'_> {
         // The frozen inputs authenticate the bytes consumed by the decoder.
         // Publication rechecks the current archive and tool under its allowance.
         fence.check_now()?;
+        let references = frozen
+            .references
+            .as_ref()
+            .map_or_else(Vec::new, References::served);
         // Private frozen inputs/tool/settings are never part of result artifacts.
         drop(frozen);
         fence.poll()?;
-        write(witnesses, joined, execution, output_claim)
+        write(witnesses, joined, &references, execution, output_claim)
     }
 
     fn freeze_inputs(
@@ -526,14 +585,26 @@ impl XsraExtractor<'_> {
         #[cfg(not(unix))]
         freeze(self.archive, &archive, fence)?;
         let observed = fs::metadata(&archive)?;
-        fs::write(
-            &settings,
-            if self.options.allow_remote_references {
-                REMOTE_REFERENCES
-            } else {
-                OFFLINE
-            },
-        )?;
+        let references = if self.options.fetch_references && references::is_aligned(&source)? {
+            let cache = self.options.reference_cache.as_deref().ok_or_else(|| {
+                needs(
+                    Condition::InvalidConfiguration.with_message(
+                        "HOME is not set; name a directory for extract.reference_cache in rnaa.toml",
+                    ),
+                    Need::Setting("extract.reference_cache"),
+                )
+            })?;
+            Some(References::start(&self.options.reference_resolver, cache)?)
+        } else {
+            None
+        };
+        match &references {
+            Some(references) => {
+                let resolver = references.resolver();
+                fs::write(&settings, format!("{LOCAL_REFERENCES}\"{resolver}\"\n"))?;
+            }
+            None => fs::write(&settings, OFFLINE)?,
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -545,6 +616,7 @@ impl XsraExtractor<'_> {
             executable,
             archive,
             settings,
+            references,
             observed,
         })
     }
@@ -590,7 +662,7 @@ impl XsraExtractor<'_> {
             native.fence,
         )?;
         let proof = claim.child_keepalive()?;
-        let version = native.capture(frozen.command().arg("--version"), &proof)?;
+        let version = native.capture(frozen, frozen.command().arg("--version"), &proof)?;
         if !std::str::from_utf8(&version).is_ok_and(|version| version.trim() == SUPPORTED) {
             return Err(needs(
                 Condition::InvalidConfiguration.with_message(format_args!(
@@ -600,6 +672,7 @@ impl XsraExtractor<'_> {
             ));
         }
         let data = native.capture(
+            frozen,
             frozen
                 .command()
                 .args(["describe", "--limit", description::SAMPLE_SPOTS, "--"])
@@ -707,6 +780,7 @@ fn dump(
     mut consume: impl FnMut(&[u8]) -> Result<()>,
 ) -> Result<child::ProcessStats> {
     native.checked(
+        frozen,
         frozen
             .command()
             .args([

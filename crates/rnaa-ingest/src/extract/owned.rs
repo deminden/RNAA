@@ -77,6 +77,13 @@ fn execute(
         options.validate()?;
     }
     validate_inputs(run, archive)?;
+    let adjusted;
+    let options = if split {
+        options
+    } else {
+        adjusted = options.for_archive(archive)?;
+        &adjusted
+    };
     let owned = lease.database();
     let stage = demand.stage();
     owned.check_job_scope(stage, Some(&run.run_accession))?;

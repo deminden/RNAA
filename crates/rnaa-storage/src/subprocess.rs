@@ -231,6 +231,10 @@ pub fn current_process_peak_rss() -> Option<u64> {
     }
 }
 
+/// How the refusal of a tool that outgrew its memory begins. The refusal passes
+/// through the guardian process as text.
+pub const OVER_MEMORY: &str = "external tool exceeded its memory allowance";
+
 #[cfg(unix)]
 struct MemoryObservation {
     limit: u64,
@@ -257,7 +261,7 @@ impl MemoryObservation {
                 self.peak = self.peak.max(bytes);
                 if bytes > self.limit {
                     return Err(Condition::ResourceRefused.with_message(format_args!(
-                        "external tool observed RSS {bytes} exceeds its {}-byte allowance",
+                        "{OVER_MEMORY}: {bytes} bytes observed, {} allowed",
                         self.limit
                     )));
                 }

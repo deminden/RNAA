@@ -677,17 +677,15 @@ fn a_wrong_layout_and_a_small_limit_are_reported_before_decoding() -> Result<()>
 }
 
 #[test]
-fn an_archive_that_needs_references_says_so_and_a_setting_is_a_new_request() -> Result<()> {
+fn an_archive_that_needs_references_says_so_and_fetching_them_keeps_the_request() -> Result<()> {
     if !isolated_extraction_case(
-        "owned::an_archive_that_needs_references_says_so_and_a_setting_is_a_new_request",
+        "owned::an_archive_that_needs_references_says_so_and_fetching_them_keeps_the_request",
     )? {
         return Ok(());
     }
     let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
-    f.options.allow_remote_references = true;
-    f.options.child_memory_bytes = 512 * 1024 * 1024;
-    let fetched = f.extract()?;
-    assert_ne!(fetched.request_sha256, head.request_sha256);
+    f.options.fetch_references = !f.options.fetch_references;
+    assert_eq!(f.extract()?.generation_id, head.generation_id);
 
     let f = Fixture::new(SINGLE, LibraryLayout::Single)?;
     let script = fs::read_to_string(&f.options.executable)?;
@@ -701,7 +699,29 @@ fn an_archive_that_needs_references_says_so_and_a_setting_is_a_new_request() -> 
     let error = f.extract().unwrap_err();
     assert_eq!(condition(&error), Some(Condition::InvalidInput));
     assert!(
-        format!("{error:#}").contains("allow_remote_references = true"),
+        format!("{error:#}").contains("fetch_references = true"),
+        "{error:#}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_decoder_that_outgrows_its_memory_names_the_setting() -> Result<()> {
+    if !isolated_extraction_case("owned::a_decoder_that_outgrows_its_memory_names_the_setting")? {
+        return Ok(());
+    }
+    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
+    let script = fs::read_to_string(&f.options.executable)?;
+    fs::write(
+        &f.options.executable,
+        script.replace("describe) printf", "describe) sleep 2; printf"),
+    )?;
+    f.options.child_memory_bytes = 4096;
+    let error = f.extract().unwrap_err();
+    let failure = rnaa_storage::error::Failure::of(&error);
+    assert_eq!(failure.resource.as_deref(), Some("memory"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("child_memory_bytes under [extract]"),
         "{error:#}"
     );
     Ok(())

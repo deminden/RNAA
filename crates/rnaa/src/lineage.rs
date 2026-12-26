@@ -71,7 +71,7 @@ fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
         } else {
             None
         };
-        let library = library_decision(db, &head)?;
+        let (library, references) = recorded_inputs(db, &head)?;
         failed |= verified == Some(false);
         let binding_verified = input_binding.as_ref().and_then(|binding| {
             args.verify
@@ -85,6 +85,9 @@ fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
         if let Some(library) = library {
             entry["library"] = library;
         }
+        if let Some(references) = references {
+            entry["reference_sequences"] = references;
+        }
         entries.insert(head.generation_id.clone(), entry);
     }
     crate::print_json(&serde_json::json!({
@@ -97,11 +100,12 @@ fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
 }
 
 /// How a run with joined mates was recognised and used, from the manifests of
-/// its download, extraction and counts. Other runs record nothing.
-fn library_decision(
+/// its download, extraction and counts, and the reference sequences that aligned
+/// reads were rebuilt from. Other runs record nothing.
+fn recorded_inputs(
     db: &Database,
     head: &rnaa_storage::generations::GenerationHead,
-) -> Result<Option<serde_json::Value>> {
+) -> Result<(Option<serde_json::Value>, Option<serde_json::Value>)> {
     #[derive(serde::Deserialize, Default)]
     struct Parameters {
         library: Option<serde_json::Value>,
@@ -109,6 +113,7 @@ fn library_decision(
     #[derive(serde::Deserialize)]
     struct Manifest {
         library: Option<serde_json::Value>,
+        references: Option<serde_json::Value>,
         #[serde(default)]
         parameters: Parameters,
     }
@@ -116,7 +121,7 @@ fn library_decision(
         head.output_group,
         OutputGroup::Download | OutputGroup::Extract | OutputGroup::Quant
     ) {
-        return Ok(None);
+        return Ok((None, None));
     }
     let manifest = db
         .generation_output_artifacts(head)?
@@ -126,5 +131,8 @@ fn library_decision(
     Ok(manifest
         .and_then(|file| std::fs::File::open(&file.path).ok())
         .and_then(|file| serde_json::from_reader::<_, Manifest>(std::io::BufReader::new(file)).ok())
-        .and_then(|manifest| manifest.library.or(manifest.parameters.library)))
+        .map_or((None, None), |manifest| {
+            let library = manifest.library.or(manifest.parameters.library);
+            (library, manifest.references)
+        }))
 }

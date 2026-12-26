@@ -115,7 +115,7 @@ fn extract(
     let options = XsraOptions {
         executable: xsra.canonicalize()?,
         ..XsraOptions::from_config(&rnaa_storage::ExtractionConfig {
-            allow_remote_references,
+            fetch_references: allow_remote_references,
             ..Default::default()
         })?
     };

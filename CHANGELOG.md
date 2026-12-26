@@ -15,8 +15,17 @@
   when some may succeed. Other errors still give 1.
   [Failed runs](docs/operations.md#failed-runs)
 
+- **Archives of aligned reads work with the default settings.** RNAA fetches the reference
+  sequences that SRR6129069, SRR16313925 and similar archives need, checks their
+  published MD5, keeps them for later runs and records them in the extraction manifest
+  and `rnaa lineage`. `extract.fetch_references = false` turns this off, and
+  `extract.reference_cache` sets the directory.
+  [Aligned archives](docs/sra-extraction.md#aligned-archives)
+
 ### Changed
 
+- `extract.fetch_references` replaces `extract.allow_remote_references`, which let xsra
+  fetch sequences that RNAA neither checked nor recorded.
 - `rnaa quant` now fails when a run of the project failed earlier and was not repeated,
   for example at download. It ended with success before.
 - **One large file uses the connections of idle download slots.** `--concurrency` ×

@@ -2999,6 +2999,7 @@ dependencies = [
  "tempfile",
  "toml",
  "tracing",
+ "uuid",
  "walkdir 3.1.1",
 ]
 

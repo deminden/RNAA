@@ -9,7 +9,15 @@ pub struct ExtractionConfig {
     /// Zero derives the size from the archive and free disk space.
     pub max_output_bytes: u64,
     pub child_memory_bytes: u64,
-    /// Let the decoder fetch the reference sequences of aligned archives.
+    /// Fetch, check and record the reference sequences that archives of aligned
+    /// reads need.
+    pub fetch_references: bool,
+    /// Where fetched sequences stay for later runs. Empty uses
+    /// `$HOME/.cache/rnaa/refseq/v1`.
+    pub reference_cache: String,
+    /// Projects of RNAA 0.8.1 and earlier could let the decoder fetch the
+    /// sequences. This was part of an extraction's identity, so it is kept there.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_remote_references: bool,
     pub max_line_bytes: u64,
     pub timeout_seconds: u64,
@@ -20,6 +28,8 @@ impl Default for ExtractionConfig {
             executable: "xsra".into(),
             max_output_bytes: 0,
             child_memory_bytes: 1024 * 1024 * 1024,
+            fetch_references: true,
+            reference_cache: String::new(),
             allow_remote_references: false,
             max_line_bytes: 1024 * 1024,
             timeout_seconds: 86400,
@@ -27,9 +37,21 @@ impl Default for ExtractionConfig {
     }
 }
 impl ExtractionConfig {
+    /// `None` when the default is used and `HOME` is not set.
+    pub fn reference_cache_path(&self) -> Option<std::path::PathBuf> {
+        if !self.reference_cache.is_empty() {
+            return Some((&self.reference_cache).into());
+        }
+        let home = std::path::PathBuf::from(std::env::var_os("HOME")?);
+        Some(home.join(".cache/rnaa/refseq/v1"))
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self.executable.trim().is_empty() || self.executable.contains('\0') {
             bail!("extract.executable must be a nonempty tool name or path without NUL bytes");
+        }
+        if self.reference_cache.contains('\0') {
+            bail!("extract.reference_cache must be a path without NUL bytes");
         }
         if self.child_memory_bytes == 0 || self.max_line_bytes == 0 || self.timeout_seconds == 0 {
             bail!("extraction memory, line and timeout limits must be positive");

@@ -33,7 +33,8 @@ The optional `[extract]` settings default to:
 executable = "xsra"
 max_output_bytes = 0
 child_memory_bytes = 1073741824
-allow_remote_references = false
+fetch_references = true
+reference_cache = ""
 max_line_bytes = 1048576
 timeout_seconds = 86400
 ```
@@ -52,12 +53,26 @@ resource pool. A missing optional tool does not make a FASTQ-only project invali
 ## Aligned archives
 
 Some archives store reads as alignments and leave the sequence to a reference at
-NCBI. Offline decoding stops with an error that names the setting. With
-`allow_remote_references = true`, xsra fetches the reference sequences while it
-decodes, and RNAA allows it at least 4 GiB of memory. SRR10215494 (68 million pairs)
-decoded completely with 2.1 GB, and its bases match ENA's count. This is part of the
-extraction's identity. RNAA does not record or verify the fetched references.
-Downloading FASTQ from ENA avoids the question.
+NCBI, for example SRR6129069. RNAA recognises them from their list of tables. While
+xsra decodes such an archive, it asks RNAA for each reference sequence on a local
+address. RNAA fetches the sequence from NCBI, checks its published size and MD5, and
+passes it on. xsra itself has no access to the network. The bases are also checked
+against the checksums in the archive.
+
+The sequences stay in `extract.reference_cache`, by default
+`$HOME/.cache/rnaa/refseq/v1`, and are checked again before each use. A human
+assembly takes about 0.7 GB. On a cluster, point the setting to a directory that the
+nodes share. The extraction manifest and `rnaa lineage` list the accession, address,
+size and MD5 of each sequence that was used.
+
+These archives need more memory: RNAA allows xsra at least 6 GiB. A run of 68 million
+pairs, SRR10215494, reached 2.1 GB, and one of 61 million single reads, SRR19378991,
+4.3 GB. With `fetch_references = false` such a run fails with the class
+`needs_setting`.
+
+The setting does not change the identity of an extraction. Projects of RNAA 0.8.1 and
+earlier can have `allow_remote_references`. It only keeps their finished extractions
+valid.
 
 ## Layout conflicts
 
@@ -162,7 +177,8 @@ locks protect the run and its files after parent death.
 
 The executable is copied through a verified reader into a temporary private file.
 The archive is verified and read in place through a private name, and must have the
-same file identity after decoding. VDB settings disable remote/site/user repositories;
+same file identity after decoding. VDB settings disable remote/site/user repositories, except for RNAA's own local address
+for the references of [aligned archives](#aligned-archives);
 the command receives an existing local archive, not an accession. This is tool
 configuration, not an operating-system network isolation boundary. Frozen input and
 executable digests are recorded, and their original sources are checked again before

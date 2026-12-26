@@ -37,7 +37,8 @@ prefer = "fastq"
 # Optional executable, used only for SRA-only sources; never installed by RNAA.
 executable = "xsra" # qualified xsra 0.2.29; tool bytes enter scientific identity
 max_output_bytes = 0 # 0 = size from the archive, checked against free disk space
-allow_remote_references = false # true lets xsra fetch reference sequences for aligned archives
+fetch_references = true # reference sequences from NCBI for archives of aligned reads
+reference_cache = "" # where they stay; empty = $HOME/.cache/rnaa/refseq/v1
 child_memory_bytes = 1073741824 # sampled native RSS allowance, separate from guardian/parent
 max_line_bytes = 1048576
 timeout_seconds = 86400

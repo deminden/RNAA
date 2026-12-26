@@ -71,9 +71,6 @@
 
 ## Follow-up
 
-- Record and verify the reference sequences that aligned SRA archives need, so
-  they decode offline. `extract.allow_remote_references` only lets xsra fetch
-  them.
 - Report the reads of each gene that belong to it alone, split by orientation.
 - Physical power-loss qualification is deferred. The ext4 replay exercised
   all 14 copy and collection handoffs. [Block replay](review/reports/WP6.md#replay-shared-storage-after-losing-unflushed-block-writes)
