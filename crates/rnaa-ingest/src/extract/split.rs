@@ -42,7 +42,7 @@ pub(super) fn run(
         maximum: (options.max_output_bytes > 0).then_some(options.max_output_bytes),
         expected: None,
     };
-    let mut output = Output::open(run, directory, claim, limits, fence)?;
+    let mut output = Output::open(run, directory, claim, (limits, options.disk_wait), fence)?;
     let mut blocks = MateBlocks::default();
     let mut header = Vec::new();
     visit_records(
@@ -57,7 +57,7 @@ pub(super) fn run(
             header.clear();
             writeln!(header, "@{}.{number}", run.run_accession)?;
             for bytes in [&header, sequence, b"+\n", quality] {
-                output.write(block, bytes)?;
+                output.write(block, bytes, fence)?;
             }
             Ok(())
         },

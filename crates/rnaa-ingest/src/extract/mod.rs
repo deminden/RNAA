@@ -9,6 +9,7 @@ mod source;
 mod split;
 mod stream;
 use crate::joined::{JoinedMates, Library, warn_single};
+use crate::preprocess::streamed::{MateReader, Staging, Trimmed, Trimmer};
 use anyhow::{Context, Result};
 use description::Description;
 use output::{Output, OutputLimits, WINDOW};
@@ -59,6 +60,8 @@ pub struct XsraOptions {
     pub allow_remote_references: bool,
     pub max_line_bytes: usize,
     pub timeout: Duration,
+    /// How long to wait for disk space that others use.
+    pub disk_wait: Duration,
     /// Local command budget. Cache hits need one CPU; decoding needs three.
     pub max_cpu_threads: u64,
 }
@@ -75,6 +78,7 @@ impl XsraOptions {
             allow_remote_references: config.allow_remote_references,
             max_line_bytes: config.max_line_bytes.try_into()?,
             timeout: Duration::from_secs(config.timeout_seconds),
+            disk_wait: Duration::ZERO,
             guardian: None,
             max_cpu_threads: 3,
         })
@@ -137,6 +141,8 @@ impl XsraOptions {
 
 /// Decode into the unpublished generation using the owning job's locks.
 struct XsraExtractor<'a> {
+    /// The run's reads are trimmed, which needs more disk space.
+    trims: bool,
     db: &'a rnaa_storage::Database,
     archive: &'a ManifestArtifact,
     options: &'a XsraOptions,
@@ -213,6 +219,9 @@ struct ExtractManifest<'a> {
     /// Sequences that the reads of an aligned archive were rebuilt from.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     references: &'a [ReferenceSequence],
+    /// The reads went to trimming in memory and were not stored.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    streamed: bool,
     execution: ExtractExecution,
 }
 
@@ -244,6 +253,7 @@ struct ExtractSettings {
 fn resize_phase(
     claim: &mut ResourceReservation,
     request: ResourceRequest,
+    disk_wait: Duration,
     fence: &Fence<'_>,
 ) -> Result<()> {
     fence.poll()?;
@@ -253,16 +263,93 @@ fn resize_phase(
             .with_message("extraction exceeds its admitted execution envelope"));
     }
     next.disks = request.disks;
-    if let Some(wait) = claim.try_resize(next)? {
+    if let Some(wait) = claim.resize_when_disk_allows(next, disk_wait, fence)? {
         return Err(needs(
             Condition::ResourceRefused.with_message(format_args!(
-                "extraction cannot reserve its next disk phase: {} requested {}, available {}",
+                "extraction cannot reserve its next disk phase after waiting {} s: {} requested {}, available {}",
+                disk_wait.as_secs(),
                 wait.resource, wait.requested, wait.available,
             )),
             Need::resource(wait.resource),
         ));
     }
     fence.poll()
+}
+
+/// Trimming that reads from the decoder instead of files.
+struct Trimming<'a> {
+    trimmer: &'a Trimmer,
+    guard: ResourceReservation,
+    directory: PathBuf,
+    disk_wait: Duration,
+}
+
+impl Trimming<'_> {
+    fn run(self, readers: Vec<MateReader>, fence: &Fence<'_>) -> Result<Trimmed> {
+        self.trimmer
+            .run(readers, &self.directory, self.guard, self.disk_wait, fence)
+    }
+}
+
+/// The engine could not trim the reads as they were decoded. Extraction to
+/// files and a separate trimming step decide what that means for the run.
+#[derive(Debug)]
+struct TrimmingFailed(String);
+
+impl std::fmt::Display for TrimmingFailed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "trimming during extraction failed: {}", self.0)
+    }
+}
+
+impl std::error::Error for TrimmingFailed {}
+
+/// Missing disk space and lost ownership would also stop the longer way.
+fn trimming_failed(cause: anyhow::Error, fence: &Fence<'_>) -> anyhow::Error {
+    if let Err(stopped) = fence.check_now() {
+        return stopped;
+    }
+    if rnaa_storage::error::condition(&cause) == Some(Condition::ResourceRefused) {
+        return cause.context("trimming during extraction failed");
+    }
+    TrimmingFailed(format!("{cause:#}")).into()
+}
+
+fn reader_gone(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|error| error.kind() == std::io::ErrorKind::BrokenPipe)
+    })
+}
+
+/// Size of trimmed gzip files relative to the text of the reads, with a margin.
+/// SRR22512357 has 0.22, SRR11015891 0.27 and SRR12513944 0.38.
+const TRIMMED_RATIO: f64 = 0.4;
+
+/// Say how much disk the run needs beside the results of other runs.
+fn announce_disk(run: &RunRecord, archive: u64, text: Option<u64>, streamed: bool, trims: bool) {
+    let Some(text) = text else {
+        return;
+    };
+    let gigabytes = |bytes: f64| format!("{:.1} GB", bytes / 1e9);
+    let mut parts = vec![(archive as f64, "archive")];
+    if !streamed {
+        parts.push((text as f64, "extracted reads"));
+    }
+    if streamed || trims {
+        parts.push((text as f64 * TRIMMED_RATIO, "trimmed reads"));
+    }
+    eprintln!(
+        "disk: {} needs about {} at its peak ({})",
+        run.run_accession,
+        gigabytes(parts.iter().map(|(bytes, _)| bytes).sum()),
+        parts
+            .iter()
+            .map(|(bytes, name)| format!("{} {name}", gigabytes(*bytes)))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
 }
 
 struct FrozenInputs {
@@ -278,6 +365,12 @@ struct FrozenInputs {
 }
 
 impl FrozenInputs {
+    fn served(&self) -> Vec<ReferenceSequence> {
+        self.references
+            .as_ref()
+            .map_or_else(Vec::new, References::served)
+    }
+
     /// The decoder read the archive in place. An unchanged identity proves
     /// that it read the verified bytes.
     fn verify_archive(&self, archive: &ManifestArtifact, fence: &Fence<'_>) -> Result<()> {
@@ -407,9 +500,9 @@ impl XsraExtractor<'_> {
         paths: &ProjectPaths,
         mut claim: ResourceReservation,
         tool: Option<&ManifestArtifact>,
-        scientific_request: &StageRequest<ExtractSettings>,
-        digest: &str,
-    ) -> Result<Vec<ManifestArtifact>> {
+        (scientific_request, digest): (&StageRequest<ExtractSettings>, &str),
+        trimming: Option<Trimming<'_>>,
+    ) -> Result<(Vec<ManifestArtifact>, Option<Trimmed>)> {
         let measurement = rnaa_runtime::metrics::Measurement::start();
         let output_dir = paths.extract_run_dir(&run.run_accession);
         let output_root = output_dir
@@ -429,6 +522,7 @@ impl XsraExtractor<'_> {
         let write = |witnesses: Vec<ManifestArtifact>,
                      joined: Option<JoinedMates>,
                      references: &[ReferenceSequence],
+                     streamed: bool,
                      execution: ExtractExecution,
                      output_claim: ResourceReservation|
          -> Result<Vec<ManifestArtifact>> {
@@ -452,6 +546,7 @@ impl XsraExtractor<'_> {
                 execution_metrics: measurement.execution(),
                 library,
                 references,
+                streamed,
                 execution,
             };
             let manifest_path = output_dir.join("rnaa_extract_manifest.json");
@@ -477,13 +572,15 @@ impl XsraExtractor<'_> {
                 child_memory_bytes: 0,
                 process: None,
             };
-            return write(
+            let outputs = write(
                 finished.artifacts,
                 Some(joined),
                 &[],
+                false,
                 execution,
                 finished.claim,
-            );
+            )?;
+            return Ok((outputs, None));
         };
         let memory = self.options.memory_bytes()?;
         let launcher = self
@@ -503,6 +600,59 @@ impl XsraExtractor<'_> {
 
         let frozen = self.freeze_inputs(output_root, tool, &mut claim, fence)?;
         let (description, decoder) = self.probe(run, &frozen, output_root, &native, &mut claim)?;
+        // Longer reads than trimming reserved memory for go to files first.
+        let trimming = trimming.filter(|_| Trimmer::suits(description.longest_mean()));
+        if let Some(trimming) = trimming {
+            announce_disk(
+                run,
+                self.archive.bytes,
+                description.fastq_bytes(run),
+                true,
+                true,
+            );
+            let (output, readers) = Output::stream(run, &output_dir, claim)?;
+            let total = description.total_spots;
+            let ((witnesses, joined, execution, output_claim), trimmed) =
+                std::thread::scope(|scope| {
+                    let engine = std::thread::Builder::new()
+                        .name("rnaa-trim".into())
+                        .spawn_scoped(scope, || trimming.run(readers, fence))?;
+                    // The end of the decoder, good or bad, also ends the engine.
+                    let decoded = self.decode(&frozen, &native, total, decoder, output);
+                    let trimmed = engine
+                        .join()
+                        .map_err(|_| anyhow::anyhow!("trimming thread panicked"))?;
+                    match (decoded, trimmed) {
+                        (Ok(decoded), Ok(trimmed)) => Ok((decoded, trimmed)),
+                        // The decoder only saw that its reader had gone.
+                        (Err(error), Err(cause)) if reader_gone(&error) => {
+                            Err(trimming_failed(cause, fence))
+                        }
+                        (Err(error), _) => Err(error),
+                        (Ok(_), Err(cause)) => Err(trimming_failed(cause, fence)),
+                    }
+                })?;
+            frozen.verify_archive(self.archive, fence)?;
+            fence.check_now()?;
+            let references = frozen.served();
+            drop(frozen);
+            let outputs = write(
+                witnesses,
+                joined,
+                &references,
+                true,
+                execution,
+                output_claim,
+            )?;
+            return Ok((outputs, Some(trimmed)));
+        }
+        announce_disk(
+            run,
+            self.archive.bytes,
+            description.fastq_bytes(run),
+            false,
+            self.trims,
+        );
         let limits = self.output_limits(run, &description)?;
         resize_phase(
             &mut claim,
@@ -515,6 +665,7 @@ impl XsraExtractor<'_> {
                     .checked_add(META)
                     .context("extraction size overflows")?,
             ),
+            self.options.disk_wait,
             fence,
         )
         .with_context(|| match limits.expected {
@@ -525,7 +676,13 @@ impl XsraExtractor<'_> {
             ),
             None => format!("cannot start extracting {}", run.run_accession),
         })?;
-        let output = Output::open(run, &output_dir, claim, limits, fence)?;
+        let output = Output::open(
+            run,
+            &output_dir,
+            claim,
+            (limits, self.options.disk_wait),
+            fence,
+        )?;
         let (witnesses, joined, execution, output_claim) =
             self.decode(&frozen, &native, description.total_spots, decoder, output)?;
         frozen.verify_archive(self.archive, fence)?;
@@ -533,14 +690,19 @@ impl XsraExtractor<'_> {
         // The frozen inputs authenticate the bytes consumed by the decoder.
         // Publication rechecks the current archive and tool under its allowance.
         fence.check_now()?;
-        let references = frozen
-            .references
-            .as_ref()
-            .map_or_else(Vec::new, References::served);
+        let references = frozen.served();
         // Private frozen inputs/tool/settings are never part of result artifacts.
         drop(frozen);
         fence.poll()?;
-        write(witnesses, joined, &references, execution, output_claim)
+        let outputs = write(
+            witnesses,
+            joined,
+            &references,
+            false,
+            execution,
+            output_claim,
+        )?;
+        Ok((outputs, None))
     }
 
     fn freeze_inputs(
@@ -561,6 +723,7 @@ impl XsraExtractor<'_> {
         resize_phase(
             claim,
             request(1, 64 * 1024 * 1024, output_root, freeze_bytes),
+            self.options.disk_wait,
             fence,
         )?;
         fs::create_dir_all(output_root)?;
@@ -659,6 +822,7 @@ impl XsraExtractor<'_> {
                 output_root,
                 META,
             ),
+            self.options.disk_wait,
             native.fence,
         )?;
         let proof = claim.child_keepalive()?;
@@ -749,7 +913,9 @@ impl XsraExtractor<'_> {
     )> {
         let proof = output.claim.child_keepalive()?;
         let stats = dump(frozen, native, &proof, |chunk| {
-            decoder.feed(chunk, &mut |role, bytes| output.write(role, bytes))
+            decoder.feed(chunk, &mut |role, bytes| {
+                output.write(role, bytes, native.fence)
+            })
         })?;
         let (records, joined) = decoder.finish()?;
         let output::FinishedOutput {

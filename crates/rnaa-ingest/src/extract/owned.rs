@@ -77,13 +77,13 @@ fn execute(
         options.validate()?;
     }
     validate_inputs(run, archive)?;
-    let adjusted;
-    let options = if split {
-        options
+    let mut options = if split {
+        options.clone()
     } else {
-        adjusted = options.for_archive(archive)?;
-        &adjusted
+        options.for_archive(archive)?
     };
+    options.disk_wait = std::time::Duration::from_secs(config.resources.wait_seconds);
+    let options = &options;
     let owned = lease.database();
     let stage = demand.stage();
     owned.check_job_scope(stage, Some(&run.run_accession))?;
@@ -136,46 +136,16 @@ fn execute(
         &run.run_accession,
         &fence,
     )?;
-    let plan = work.plan()?;
-    let (cpu, memory) = if split {
-        (split::cpu_threads(options), split::memory_bytes(options)?)
+    // The decoder needs three. One stays free for downloads, so that trimming
+    // never makes a run wait that could be decoded.
+    let spare_cpu = options.max_cpu_threads.saturating_sub(4);
+    let trimmer = if split {
+        None
     } else {
-        (3, options.memory_bytes()?)
+        Trimmer::new(run, config, spare_cpu)?
     };
-    let peak = memory.max(64 * 1024 * 1024);
-    if plan
-        .metadata
-        .memory_bytes
-        .checked_add(peak)
-        .context("extraction memory estimate overflows")?
-        > resources.limits().memory_bytes
-    {
-        return Err(Condition::ResourceRefused.with_message(
-            "extraction metadata and execution cannot fit the declared shared memory capacity; increase resources.memory_mb or reduce extractor limits",
-        ));
-    }
-    let freeze = plan
-        .tool
-        .as_ref()
-        .map_or(0, |tool| tool.bytes)
-        .checked_add(META)
-        .context("extractor freeze bytes overflow")?;
-    let mut claims = resources.reserve_bundle(
-        vec![
-            (
-                "metadata",
-                request(0, plan.metadata.memory_bytes, &paths.root, META),
-            ),
-            (
-                "execution",
-                request(cpu, peak, &paths.root, freeze.max(WINDOW + META)),
-            ),
-        ],
-        &fence,
-    )?;
-    let execution = claims.pop().context("execution allowance missing")?;
-    let metadata = claims.pop().context("metadata allowance missing")?;
-    work.publish(plan, metadata, execution, lease).map(Some)
+    work.produce(lease, trimmer.as_ref().map(|trimmer| (trimmer, spare_cpu)))
+        .map(Some)
 }
 
 struct Work<'a> {
@@ -199,6 +169,70 @@ struct Plan {
 }
 
 impl Work<'_> {
+    /// Decode the archive, and trim its reads on the way if asked and if the
+    /// memory allows it.
+    fn produce(
+        &self,
+        lease: &JobLease,
+        trimming: Option<(&Trimmer, u64)>,
+    ) -> Result<GenerationHead> {
+        let options = self.options;
+        let plan = self.plan()?;
+        let (cpu, memory) = if self.split {
+            (split::cpu_threads(options), split::memory_bytes(options)?)
+        } else {
+            (3, options.memory_bytes()?)
+        };
+        let peak = memory.max(64 * 1024 * 1024);
+        let needed = plan
+            .metadata
+            .memory_bytes
+            .checked_add(peak)
+            .context("extraction memory estimate overflows")?;
+        let capacity = self.resources.limits().memory_bytes;
+        if needed > capacity {
+            return Err(Condition::ResourceRefused.with_message(
+                "extraction metadata and execution cannot fit the declared shared memory capacity; increase resources.memory_mb or reduce extractor limits",
+            ));
+        }
+        let trimming = trimming
+            .map(|(trimmer, cpu)| (trimmer, trimmer.request(&self.paths.root, cpu)))
+            .filter(|(_, request)| request.memory_bytes <= capacity - needed);
+        let freeze = plan
+            .tool
+            .as_ref()
+            .map_or(0, |tool| tool.bytes)
+            .checked_add(META)
+            .context("extractor freeze bytes overflow")?;
+        let mut phases = vec![
+            (
+                "metadata",
+                request(0, plan.metadata.memory_bytes, &self.paths.root, META),
+            ),
+            (
+                "execution",
+                request(cpu, peak, &self.paths.root, freeze.max(WINDOW + META)),
+            ),
+        ];
+        phases.extend(
+            trimming
+                .iter()
+                .map(|(_, request)| ("trimming", request.clone())),
+        );
+        let mut claims = self.resources.reserve_bundle(phases, self.fence)?;
+        let trimming = trimming
+            .map(|(trimmer, _)| {
+                Ok::<_, anyhow::Error>((
+                    trimmer,
+                    claims.pop().context("trimming allowance missing")?,
+                ))
+            })
+            .transpose()?;
+        let execution = claims.pop().context("execution allowance missing")?;
+        let metadata = claims.pop().context("metadata allowance missing")?;
+        self.publish(plan, metadata, execution, trimming, lease)
+    }
+
     fn plan(&self) -> Result<Plan> {
         let _inspect = self.resources.reserve(
             "inspection",
@@ -286,6 +320,7 @@ impl Work<'_> {
         plan: Plan,
         metadata: ResourceReservation,
         execution: ResourceReservation,
+        trimming: Option<(&Trimmer, ResourceReservation)>,
         lease: &JobLease,
     ) -> Result<GenerationHead> {
         let Plan {
@@ -301,9 +336,15 @@ impl Work<'_> {
         let source = ArchiveSource::capture(&db, self)?;
         db.set_job_request(&digest)?;
         let output_paths = generation.paths(self.paths)?;
-        let outputs = {
+        let mut staging = trimming
+            .is_some()
+            .then(|| Staging::create(self.paths, generation.head()))
+            .transpose()?;
+        let trimmer = trimming.as_ref().map(|(trimmer, _)| *trimmer);
+        let decode = |execution, trimming| {
             let [writer, maintenance] = lease.child_keepalives()?;
             XsraExtractor {
+                trims: self.config.quant.preprocess,
                 db: self.db,
                 archive: self.archive,
                 options: self.options,
@@ -315,10 +356,44 @@ impl Work<'_> {
                 &output_paths,
                 execution,
                 tool.as_ref(),
-                &request,
-                &digest,
-            )?
+                (&request, &digest),
+                trimming,
+            )
         };
+        let allowance = execution.snapshot().requested.clone();
+        let trimming = trimming
+            .zip(staging.as_ref())
+            .map(|((trimmer, guard), staging)| Trimming {
+                trimmer,
+                guard,
+                directory: staging.directory().into(),
+                disk_wait: self.options.disk_wait,
+            });
+        let (outputs, trimmed) = match decode(execution, trimming) {
+            Err(error) if error.is::<TrimmingFailed>() => {
+                self.fence.check_now()?;
+                tracing::warn!(run = %self.run.run_accession, %error, "extracting to files instead");
+                staging = None;
+                fs::remove_dir_all(output_paths.extract_run_dir(&self.run.run_accession))?;
+                let execution = self.resources.reserve("execution", allowance, self.fence)?;
+                decode(execution, None)?
+            }
+            result => result?,
+        };
+        // Without trimmed reads the outputs are files.
+        let staging =
+            if let (Some(staging), Some(trimmer), Some(trimmed)) = (staging, trimmer, trimmed) {
+                let reads: Vec<_> = outputs
+                    .iter()
+                    .filter(|file| file.is_raw_fastq())
+                    .cloned()
+                    .collect();
+                staging.finish(trimmer, trimmed, &reads, self.fence)?;
+                generation.record_streamed(reads)?;
+                Some(staging)
+            } else {
+                None
+            };
         let cpu =
             self.resources
                 .reserve("publication", ResourceRequest::compute(1, 0), self.fence)?;
@@ -370,6 +445,9 @@ impl Work<'_> {
                 complete(db, self.run, false)
             },
         )?;
+        if let Some(staging) = staging {
+            staging.keep();
+        }
         Ok(generation.head().clone())
     }
 }

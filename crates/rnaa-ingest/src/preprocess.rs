@@ -2,6 +2,7 @@
 mod engine_upgrade_tests;
 mod native;
 mod resources;
+pub(crate) mod streamed;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
@@ -18,6 +19,7 @@ use rnaa_storage::model::{ArtifactKind, LibraryLayout, RunRecord};
 use rnaa_storage::util::{file_size, now_rfc3339};
 
 pub use native::run_preprocessing;
+pub use streamed::{Handoff, MAX_THREADS as MAX_STREAM_THREADS};
 
 #[derive(Debug)]
 pub struct PreprocessOutput {

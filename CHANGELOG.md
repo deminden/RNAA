@@ -36,6 +36,16 @@
 
 ### Changed
 
+- **Archives need much less disk space.** With trimming on, reads now go from the archive to
+  trimming in memory, and the untrimmed reads are never written. The counts and the recorded
+  SHA-256 of the untrimmed reads stay the same. `quant.fastq_retention` cannot keep the
+  original reads of such runs. Runs without
+  trimming, with joined mates or with reads above about 500 bases still use files.
+  RNAA prints the disk space that a run needs at its peak before it decodes it.
+  [Disk space](docs/sra-extraction.md#disk-space)
+- **Extraction and trimming wait for disk space.** When another job has filled the disk,
+  they now wait up to `resources.wait_seconds` before the run fails with the class
+  `needs_resources`. Extraction failed at once before.
 - `extract.fetch_references` replaces `extract.allow_remote_references`, which let xsra
   fetch sequences that RNAA neither checked nor recorded.
 - `rnaa quant` now fails when a run of the project failed earlier and was not repeated,

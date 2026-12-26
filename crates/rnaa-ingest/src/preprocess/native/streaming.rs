@@ -36,7 +36,12 @@ impl Plan<'_> {
     }
 
     fn estimate(&self, shape: Shape) -> Result<resources::Estimate> {
-        let mut estimate = resources::Estimate::new(shape, self.sources, self.settings)?;
+        let mut estimate = resources::Estimate::new(
+            shape,
+            self.sources.paired(),
+            self.sources.witness_json_bytes(),
+            self.settings,
+        )?;
         estimate.memory_bytes = estimate
             .memory_bytes
             .checked_add(self.resident_bytes)

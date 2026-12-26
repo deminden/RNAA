@@ -33,6 +33,11 @@ impl Description {
             .collect()
     }
 
+    /// The longest mean length of a biological read.
+    pub fn longest_mean(&self) -> Option<f64> {
+        self.reads().into_iter().reduce(f64::max)
+    }
+
     pub fn has_one_read(&self) -> bool {
         self.reads().len() == 1
     }

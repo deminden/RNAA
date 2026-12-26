@@ -25,7 +25,13 @@ fn estimates_follow_records_and_capped_metadata_never_writes() -> Result<()> {
     };
     let memory = |shape, threads, duplication| -> Result<u64> {
         let settings = Settings::new(threads, duplication);
-        Ok(Estimate::new(shape, &sources, settings)?.memory_bytes)
+        Ok(Estimate::new(
+            shape,
+            sources.paired(),
+            sources.witness_json_bytes(),
+            settings,
+        )?
+        .memory_bytes)
     };
     let base = memory(short, 4, false)?;
     // One batch is live at a time, so more input costs nothing.
@@ -52,7 +58,12 @@ fn estimates_follow_records_and_capped_metadata_never_writes() -> Result<()> {
     // Statistics and report curves keep several values for each cycle.
     assert!(memory(long, 4, false)? > base + 2 * 1024 * MIB);
 
-    let small = Estimate::new(short, &sources, Settings::new(1, false))?;
+    let small = Estimate::new(
+        short,
+        sources.paired(),
+        sources.witness_json_bytes(),
+        Settings::new(1, false),
+    )?;
     assert!(small.read_output_bytes > short.volume);
     let disk = |pending| small.request(root.path(), pending)?.disk_bytes();
     assert_eq!(disk(0)?, small.metadata_bytes);

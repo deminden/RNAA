@@ -1,5 +1,7 @@
-//! Extracted FASTQ files, written and hashed in blocks away from the parser.
+//! Extracted FASTQ, hashed in blocks away from the parser and written to files
+//! or handed to the trimming engine.
 use super::*;
+use crate::preprocess::streamed::{Block, MateReader};
 use std::{
     sync::{
         Arc,
@@ -18,14 +20,44 @@ pub(super) const BUFFER_BYTES: u64 = 2 * (QUEUE as u64 + 2) * BLOCK as u64;
 /// Future writes promised beyond the bytes already handed to the writers.
 pub(super) const WINDOW: u64 = 64 * 1024 * 1024;
 
-/// One file with a thread that hashes and writes its blocks in order.
+enum Destination {
+    File(File),
+    Reader(SyncSender<Block>),
+}
+
+impl Destination {
+    fn hand_over(sender: &SyncSender<Block>, block: Block) -> std::io::Result<()> {
+        // The reader reports why it stopped.
+        sender
+            .send(block)
+            .map_err(|_| std::io::ErrorKind::BrokenPipe.into())
+    }
+}
+
+impl Write for Destination {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        match self {
+            Self::File(file) => file.write(bytes),
+            Self::Reader(sender) => {
+                Self::hand_over(sender, Block::Text(bytes.to_vec()))?;
+                Ok(bytes.len())
+            }
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// One output with a thread that hashes and writes its blocks in order.
 struct OutputFile {
     path: PathBuf,
     kind: ArtifactKind,
     filling: Vec<u8>,
     blocks: Option<SyncSender<Vec<u8>>>,
     empty: Receiver<Vec<u8>>,
-    writer: Option<JoinHandle<std::io::Result<HashingWriter<File>>>>,
+    writer: Option<JoinHandle<std::io::Result<HashingWriter<Destination>>>>,
 }
 
 impl OutputFile {
@@ -34,12 +66,21 @@ impl OutputFile {
             .write(true)
             .create_new(true)
             .open(&path)?;
+        Self::start(path, kind, written, Destination::File(file))
+    }
+
+    fn start(
+        path: PathBuf,
+        kind: ArtifactKind,
+        written: Arc<AtomicU64>,
+        destination: Destination,
+    ) -> Result<Self> {
         let (blocks, received) = sync_channel::<Vec<u8>>(QUEUE);
         let (recycle, empty) = channel();
         let writer = std::thread::Builder::new()
             .name("rnaa-extract-write".into())
             .spawn(move || {
-                let mut output = HashingWriter::new(file);
+                let mut output = HashingWriter::new(destination);
                 for mut block in received {
                     output.write_all(&block)?;
                     written.fetch_add(block.len() as u64, Ordering::Release);
@@ -76,7 +117,7 @@ impl OutputFile {
         Ok(())
     }
 
-    fn close(&mut self) -> Result<HashingWriter<File>> {
+    fn close(&mut self) -> Result<HashingWriter<Destination>> {
         self.blocks = None;
         self.writer
             .take()
@@ -95,7 +136,18 @@ impl OutputFile {
         use rnaa_runtime::file_identity::same_observation;
 
         fence.poll()?;
-        let (file, digest) = self.close()?.finish();
+        let (destination, digest) = self.close()?.finish();
+        let file = match destination {
+            Destination::File(file) => file,
+            Destination::Reader(sender) => {
+                Destination::hand_over(&sender, Block::End)?;
+                return Ok(ManifestArtifact::from_digest(
+                    self.kind.as_str(),
+                    &self.path,
+                    digest,
+                ));
+            }
+        };
         file.sync_all()?;
         if let Some((path, kind)) = role {
             fs::rename(&self.path, &path)?;
@@ -132,11 +184,30 @@ impl Drop for OutputFile {
     }
 }
 
+/// The files of a layout. Those of joined mates get their role at the end.
+fn roles(layout: LibraryLayout) -> &'static [(ArtifactKind, &'static str)] {
+    match layout {
+        LibraryLayout::PairedJoined => &[
+            (ArtifactKind::FastqR1, "_block1"),
+            (ArtifactKind::FastqR2, "_block2"),
+        ],
+        LibraryLayout::Paired => &[
+            (ArtifactKind::FastqR1, "_R1"),
+            (ArtifactKind::FastqR2, "_R2"),
+        ],
+        _ => &[(ArtifactKind::FastqSingle, "")],
+    }
+}
+
 pub(super) struct Output {
     files: Vec<OutputFile>,
     /// Final path and kind of each mate, for files that start as blocks.
     mates: Option<[(PathBuf, ArtifactKind); 2]>,
     pub claim: ResourceReservation,
+    /// Handed on in memory, so no disk is promised for the reads.
+    streamed: bool,
+    /// How long to wait for disk space that others use.
+    wait: Duration,
     limits: OutputLimits,
     /// Bytes handed to the writers, and bytes the writers have written.
     sent: u64,
@@ -174,7 +245,7 @@ impl Output {
         run: &RunRecord,
         directory: &Path,
         claim: ResourceReservation,
-        limits: OutputLimits,
+        (limits, wait): (OutputLimits, Duration),
         fence: &Fence<'_>,
     ) -> Result<Self> {
         fence.poll()?;
@@ -207,21 +278,8 @@ impl Output {
                 (directory.join(name), kind)
             })
         });
-        let roles = if joined {
-            &[
-                (ArtifactKind::FastqR1, "_block1"),
-                (ArtifactKind::FastqR2, "_block2"),
-            ][..]
-        } else if run.library_layout == LibraryLayout::Paired {
-            &[
-                (ArtifactKind::FastqR1, "_R1"),
-                (ArtifactKind::FastqR2, "_R2"),
-            ][..]
-        } else {
-            &[(ArtifactKind::FastqSingle, "")][..]
-        };
         let written = Arc::new(AtomicU64::new(0));
-        let files = roles
+        let files = roles(run.library_layout)
             .iter()
             .map(|&(kind, suffix)| {
                 let path = directory.join(format!("{}{suffix}.fastq", run.run_accession));
@@ -232,6 +290,8 @@ impl Output {
             files,
             mates,
             claim,
+            streamed: false,
+            wait,
             limits,
             sent: 0,
             written,
@@ -240,14 +300,55 @@ impl Output {
         })
     }
 
-    fn resize(&mut self, future: u64) -> Result<()> {
+    /// Hand the reads of a run to `MateReader`s instead of files.
+    pub fn stream(
+        run: &RunRecord,
+        directory: &Path,
+        claim: ResourceReservation,
+    ) -> Result<(Self, Vec<MateReader>)> {
+        fs::create_dir_all(directory)?;
+        let written = Arc::new(AtomicU64::new(0));
+        let mut readers = Vec::new();
+        let files = roles(run.library_layout)
+            .iter()
+            .map(|&(kind, suffix)| {
+                let path = directory.join(format!("{}{suffix}.fastq", run.run_accession));
+                let (sender, queue) = sync_channel(QUEUE);
+                readers.push(MateReader::new(queue));
+                let destination = Destination::Reader(sender);
+                OutputFile::start(path, kind, Arc::clone(&written), destination)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let output = Self {
+            files,
+            mates: None,
+            claim,
+            streamed: true,
+            wait: Duration::ZERO,
+            limits: OutputLimits {
+                maximum: None,
+                expected: None,
+            },
+            sent: 0,
+            written,
+            accepted: 0,
+            promised: u64::MAX,
+        };
+        Ok((output, readers))
+    }
+
+    fn resize(&mut self, future: u64, fence: &Fence<'_>) -> Result<()> {
         let mut proposal = self.claim.snapshot().requested.clone();
         proposal.disks[0].bytes = future
             .checked_add(META)
             .context("extractor output promise overflows")?;
-        if let Some(wait) = self.claim.try_resize(proposal)? {
+        if let Some(wait) = self
+            .claim
+            .resize_when_disk_allows(proposal, self.wait, fence)?
+        {
             return Err(needs(Condition::ResourceRefused.with_message(format_args!(
-                "xsra output cannot reserve its next write window: {} requested {}, available {}; safely free capacity and retry",
+                "xsra output cannot reserve its next write window after waiting {} s: {} requested {}, available {}; free capacity and retry",
+                self.wait.as_secs(),
                 wait.resource,
                 wait.requested,
                 wait.available
@@ -256,7 +357,7 @@ impl Output {
         Ok(())
     }
 
-    pub fn write(&mut self, role: usize, bytes: &[u8]) -> Result<()> {
+    pub fn write(&mut self, role: usize, bytes: &[u8], fence: &Fence<'_>) -> Result<()> {
         self.accepted += bytes.len() as u64;
         if self
             .limits
@@ -274,21 +375,21 @@ impl Output {
             file.filling.extend_from_slice(&bytes[..count]);
             bytes = &bytes[count..];
             if file.filling.len() == BLOCK {
-                self.send(role)?;
+                self.send(role, fence)?;
             }
         }
         Ok(())
     }
 
-    fn send(&mut self, role: usize) -> Result<()> {
+    fn send(&mut self, role: usize, fence: &Fence<'_>) -> Result<()> {
         let end = self.sent + self.files[role].filling.len() as u64;
         // Refresh the promise before it is exceeded, and once per window so
         // that written bytes are not also counted as future ones for long.
-        if end > self.promised || end / WINDOW > self.sent / WINDOW {
+        if !self.streamed && (end > self.promised || end / WINDOW > self.sent / WINDOW) {
             // Bytes count as future writes until their write has returned.
             let written = self.written.load(Ordering::Acquire);
             let promised = self.limits.promise(end).max(end);
-            self.resize(promised - written)?;
+            self.resize(promised - written, fence)?;
             self.promised = promised;
         }
         self.sent = end;
@@ -299,7 +400,7 @@ impl Output {
     /// gives the mate in each block of a joined run and is not used otherwise.
     pub fn finish(mut self, block_mates: [usize; 2], fence: &Fence<'_>) -> Result<FinishedOutput> {
         for role in 0..self.files.len() {
-            self.send(role)?;
+            self.send(role, fence)?;
         }
         let mut artifacts = Vec::with_capacity(self.files.len() + 1);
         for (block, file) in std::mem::take(&mut self.files).into_iter().enumerate() {
@@ -312,7 +413,9 @@ impl Output {
         if self.mates.is_some() && block_mates[0] == 1 {
             artifacts.reverse();
         }
-        self.resize(0)?;
+        if !self.streamed {
+            self.resize(0, fence)?;
+        }
         Ok(FinishedOutput {
             artifacts,
             bytes: self.accepted,

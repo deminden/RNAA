@@ -355,7 +355,7 @@ fn schedule_quant_iteration(
         // no additional source work was staged.
         runs = db.list_active_runs_for_progress()?;
     }
-    let extraction_needed = pending_extraction(db, config, state, &runs)?;
+    let extraction_needed = pending_extraction(paths, db, config, state, &runs)?;
     let cleanup = !state.has_workers()
         && config.quant.cleanup != rnaa_storage::CleanupMode::None
         && config.quant.cleanup_on != rnaa_storage::CleanupWhen::Never;
@@ -437,6 +437,7 @@ fn cleanup_completed_counts(
 }
 
 fn pending_extraction(
+    paths: &ProjectPaths,
     db: &Database,
     config: &ProjectConfig,
     state: &QuantSchedulerState,
@@ -450,12 +451,15 @@ fn pending_extraction(
         {
             continue;
         }
-        if extraction_queued(run.state)
+        let needed = extraction_queued(run.state)
             || matches!(
                 run.state,
                 RunState::Verified | RunState::PreprocessFailed | RunState::QuantFailed
-            ) && super::source::Source::capture(db, run, config, None)?.is_none()
-        {
+            ) && match super::source::Source::capture(db, run, config, None)? {
+                Some(source) => super::source::decoding_needed(db, paths, config, run, &source)?,
+                None => true,
+            };
+        if needed {
             extraction_needed.insert(run.run_accession.clone());
         }
     }
@@ -497,7 +501,6 @@ impl<'a> Dispatch<'a> {
         let mut config = self.ctx.config.clone();
         let reference = (stage == JobStage::Quant).then(|| self.reference.clone());
         let index = Arc::clone(&self.state.index_group);
-        let budget = self.budget.cpu_budget;
         let resident_bytes = self.state.resident_bytes;
         let reconcile = stage == JobStage::ExtractSource
             || (stage == JobStage::Extract && self.quant_heads.contains_key(&run.run_accession));
@@ -515,7 +518,7 @@ impl<'a> Dispatch<'a> {
                 let group = index.get().expect("initialized index group");
                 process_quant_run(lease, &paths, &config, &reference, group, run).map(|_| ())
             }
-            JobStage::Extract => super::extraction::process(lease, &paths, &config, &run, Some(budget)),
+            JobStage::Extract => super::extraction::process(lease, &paths, &config, &run, Some(threads)),
             JobStage::ExtractSource => {
                 if let Err(error) = super::extraction::process(lease, &paths, &config, &run, None) {
                     tracing::warn!(%error, "archive source selection failed; prior outputs preserved");
@@ -653,8 +656,15 @@ impl<'a> Dispatch<'a> {
         let ProjectCtx { db, config, .. } = self.ctx;
         let budget = self.budget.cpu_budget;
         let extraction_needed = self.extraction_needed;
-        // Start already-ready FASTQ consumers before archive work.
-        let threads_used = 3.min(budget).max(1);
+        // Reads are trimmed while they are decoded, except for joined mates.
+        let trimming = self
+            .budget
+            .preprocess_threads
+            .min(rnaa_ingest::preprocess::MAX_STREAM_THREADS);
+        let threads_for = |run: &RunRecord| {
+            let joined = run.library_layout == rnaa_storage::LibraryLayout::PairedJoined;
+            (3 + if joined { 0 } else { trimming }).min(budget).max(1)
+        };
         let candidates = self
             .runs
             .iter()
@@ -672,6 +682,7 @@ impl<'a> Dispatch<'a> {
             .map(|head| head.subject)
             .collect();
         // Only runs with counts and no prior source-refresh attempt were queried.
+        // FASTQ consumers that were ready have started before this archive work.
         for run in candidates {
             if self.available_cpu >= 1
                 && extract_heads.contains(&run.run_accession)
@@ -680,6 +691,7 @@ impl<'a> Dispatch<'a> {
                 self.start(JobStage::ExtractSource, run, 1, &[run.state])?;
                 continue;
             }
+            let threads_used = threads_for(run);
             if self.available_cpu < threads_used {
                 break;
             }

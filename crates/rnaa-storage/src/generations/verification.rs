@@ -64,7 +64,7 @@ impl Database {
             Some(evidence) => evidence,
             None => evidence.insert(self.verified_retained_inputs(run)?),
         };
-        Ok(evidence.contains(input))
+        Ok(evidence.contains(input) || self.streamed_input(input)?)
     }
 
     pub fn verified_retained_inputs(&self, run: &str) -> Result<Vec<ManifestArtifact>> {
@@ -516,6 +516,9 @@ impl Database {
         file: &ManifestArtifact,
         registry: &mut Option<Vec<ArtifactRecord>>,
     ) -> Result<bool> {
+        if producer.is_streamed(&file.path) {
+            return Ok(true);
+        }
         if !producer.head.output_group.allows_pruned_inputs() {
             return Ok(false);
         }

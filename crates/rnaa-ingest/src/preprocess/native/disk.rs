@@ -15,7 +15,7 @@ use std::{
 const WRITE_WINDOW: u64 = 1024 * 1024;
 const WRITE_WAIT_POLL: Duration = Duration::from_millis(50);
 
-pub(super) struct Disk {
+pub(in crate::preprocess) struct Disk {
     pub guard: ResourceReservation,
     metadata_bytes: u64,
     // Both mates share the same allowance. File writes consume it while
@@ -100,7 +100,7 @@ impl Disk {
                     // A gzip flush or drop may retry the same denied write.
                     let start = self.write_wait_started.get_or_insert_with(Instant::now);
                     let remaining = timeout.saturating_sub(start.elapsed());
-                    if remaining.is_zero() || wait.live_reservations == 0 {
+                    if remaining.is_zero() {
                         return Err(output_disk_refused());
                     }
                     std::thread::sleep(remaining.min(WRITE_WAIT_POLL));
@@ -132,7 +132,7 @@ fn output_disk_refused() -> anyhow::Error {
     )
 }
 
-pub(super) struct Sink<'a> {
+pub(in crate::preprocess) struct Sink<'a> {
     pub file: File,
     pub disk: &'a Mutex<Disk>,
     pub timeout: Duration,
@@ -157,7 +157,7 @@ impl Write for Sink<'_> {
     }
 }
 
-pub(super) fn write_buffered<'a, T>(
+pub(in crate::preprocess) fn write_buffered<'a, T>(
     (first, second): (Sink<'a>, Option<Sink<'a>>),
     write: impl FnOnce((&mut BufWriter<Sink<'a>>, Option<&mut BufWriter<Sink<'a>>>)) -> Result<T>,
 ) -> Result<T> {

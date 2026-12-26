@@ -9,7 +9,7 @@ use rnaa_storage::resources::{
 use serde_json::Value;
 use std::sync::Mutex;
 
-mod disk;
+pub(super) mod disk;
 pub(super) mod engine;
 mod streaming;
 
@@ -135,7 +135,7 @@ pub fn run_preprocessing(
     )
 }
 
-fn capture_trimmed_reads(
+pub(super) fn capture_trimmed_reads(
     generation: &Generation,
     first: (ArtifactKind, &Path),
     second: Option<&Path>,

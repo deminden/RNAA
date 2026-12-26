@@ -8,6 +8,7 @@ use rnaa_ingest::{
     download,
     extract::ExtractionSource,
     fastq::{validate_fastq_layout, validate_fastqs},
+    preprocess::Handoff,
 };
 use rnaa_storage::{
     CleanupMode, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
@@ -127,6 +128,15 @@ impl Plan {
         } else {
             None
         };
+        let handoff = match &extracted {
+            Some(source)
+                if purpose == Purpose::Counts && trimmed.is_none() && source.streamed() =>
+            {
+                let paths = ProjectPaths::new(&db.canonical_project_root()?);
+                Handoff::find(&paths, config, source.head(), source.outputs())?.is_some()
+            }
+            _ => false,
+        };
         drop(extracted);
         let (action, reason) = if qc_rejected {
             (
@@ -137,6 +147,11 @@ impl Plan {
             (
                 Action::QuantifyTrimmed,
                 "compatible retained trimmed reads are available",
+            )
+        } else if handoff {
+            (
+                Action::PreprocessRaw,
+                "reads trimmed during extraction wait for their registration",
             )
         } else if raw.is_some() {
             (

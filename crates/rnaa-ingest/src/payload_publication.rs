@@ -244,7 +244,14 @@ impl<'a> Publication<'a> {
         let shared = SharedStore::configured_root(shared_root, &paths.root)
             .map(|path| locations::Location::capture(&path))
             .transpose()?;
-        let plan = Plan::capture(db, generation, paths, outputs, shared.is_some(), authority)?;
+        let plan = Plan::capture(
+            db,
+            generation,
+            paths,
+            &generation.stored(outputs),
+            shared.is_some(),
+            authority,
+        )?;
         let control_bytes = rnaa_storage::util::json_size_checked(&plan.views, authority.fence)?
             .checked_mul(64)
             .and_then(|n| n.checked_add(control_bytes))
@@ -345,7 +352,7 @@ impl<'a> Publication<'a> {
             &bounded,
             generation,
             self.paths,
-            self.outputs,
+            &generation.stored(self.outputs),
             self.shared.is_some(),
             authority,
         )?;

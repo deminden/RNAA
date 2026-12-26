@@ -17,6 +17,8 @@ mod restart;
 mod shared;
 #[path = "sra_workflow/source_owners.rs"]
 mod source_owners;
+#[path = "sra_workflow/streamed.rs"]
+mod streamed;
 #[path = "sra_workflow/worker.rs"]
 mod worker;
 use commands::success;
@@ -41,10 +43,21 @@ impl Fixture {
         Self::new_with_config(paired, |_| {})
     }
     fn new_with_config(paired: bool, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
+        Self::described(paired, true, configure)
+    }
+    /// Without read lengths in the description, reads are extracted to files
+    /// before they are trimmed.
+    fn extracting_to_files(paired: bool) -> Self {
+        Self::described(paired, false, |_| {})
+    }
+    fn described(paired: bool, lengths: bool, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
         use std::os::unix::fs::PermissionsExt;
         let (root, paths, db) = temporary_project(download::setup);
         let tool = root.path().join("fake-xsra");
-        fs::write(&tool,"#!/bin/sh\ncase \"$1\" in\n--version) printf 'xsra 0.2.29\\n';;\ndescribe) printf '{\"total_spots\":32}';;\ndump) for last do :; done; /bin/cat \"$last\";;\nesac\n").unwrap();
+        let read = r#"{"segment_type":"Biological","mean_length":100.0}"#;
+        let reads = usize::from(lengths) * (1 + usize::from(paired));
+        let stats = vec![read; reads].join(",");
+        fs::write(&tool, format!("#!/bin/sh\ncase \"$1\" in\n--version) printf 'xsra 0.2.29\\n';;\ndescribe) printf '%s' '{{\"total_spots\":32,\"stats\":[{stats}]}}';;\ndump) for last do :; done; /bin/cat \"$last\";;\nesac\n")).unwrap();
         fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
         native::reference_sources(root.path(), &mut config);
@@ -210,7 +223,7 @@ fn qc_reuses_sealed_extracted_reads_and_rechecks_after_a_same_size_edit() {
     use crate::support::commands::success_metrics;
     use rnaa_storage::eligibility::EligibilityState::PreprocessRequired;
 
-    let f = Fixture::new(true);
+    let f = Fixture::extracting_to_files(true);
     let [counts, extraction] = f.quantify_and_read_heads();
     let reads = f.db.generation_output_artifacts(&extraction).unwrap();
     let raw = reads.iter().find(|file| file.is_raw_fastq()).unwrap();
@@ -291,7 +304,7 @@ fn a_missing_sra_tool_preserves_old_counts_and_allows_an_independent_fastq_run_t
 #[test]
 fn changed_tool_with_unsupported_version_or_refused_output_cannot_replace_prior_counts() {
     for unsupported in [false, true] {
-        let f = Fixture::new(false);
+        let f = Fixture::extracting_to_files(false);
         let [counts, extraction] = f.quantify_and_read_heads();
         let mut script = fs::read_to_string(f.tool()).unwrap();
         if unsupported {

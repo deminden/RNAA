@@ -251,6 +251,32 @@ impl ResourceReservation {
         self.resize_request(request, false)
     }
 
+    /// Change the request, and wait for disk space that others free, inside or
+    /// outside RNAA. Return what is missing when the time is over.
+    pub fn resize_when_disk_allows(
+        &mut self,
+        request: ResourceRequest,
+        timeout: Duration,
+        fence: &Fence<'_>,
+    ) -> Result<Option<AdmissionWait>> {
+        let start = Instant::now();
+        let mut announced = false;
+        loop {
+            let denied = self.try_resize(request.clone())?;
+            let remaining = timeout.saturating_sub(start.elapsed());
+            match &denied {
+                Some(wait) if wait.resource == "disk" && !remaining.is_zero() => {
+                    if !std::mem::replace(&mut announced, true) {
+                        announce_wait(&self.snapshot.owner, wait);
+                    }
+                }
+                _ => return Ok(denied),
+            }
+            std::thread::sleep(remaining.min(Duration::from_millis(250)));
+            fence.check_now()?;
+        }
+    }
+
     /// Keep reserved disk bytes while changing the CPU and memory allowances.
     /// The caller must deduct bytes already spent. A new path or extra bytes
     /// still need fresh disk admission.

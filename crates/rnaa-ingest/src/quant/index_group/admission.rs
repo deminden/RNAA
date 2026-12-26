@@ -59,7 +59,13 @@ fn wait(
         return Err(ResourceAdmissionError::new(rnaa_storage::error::needs(
             anyhow::anyhow!(
                 "quant resource admission timed out waiting for {}",
-                reason.as_ref().map_or("index loader", |w| w.resource)
+                reason.as_ref().map_or_else(
+                    || "index loader".into(),
+                    |wait| format!(
+                        "{}: requested {}, available {}",
+                        wait.resource, wait.requested, wait.available
+                    )
+                )
             ),
             rnaa_storage::error::Need::resource(reason.map_or("memory", |wait| wait.resource)),
         ))

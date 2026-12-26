@@ -192,9 +192,17 @@ pub(crate) struct Seal {
     lineage_version: u32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     dependencies: Vec<GenerationDependency>,
+    /// Paths in `files` that were hashed on their way to the next stage and
+    /// were never written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    streamed: Vec<String>,
 }
 
 impl Seal {
+    fn is_streamed(&self, path: &str) -> bool {
+        self.streamed.iter().any(|streamed| streamed == path)
+    }
+
     fn proves_quant_manifest(&self, run: &str, digest: &str) -> bool {
         self.head.output_group == OutputGroup::Quant
             && self.head.subject == run
@@ -206,6 +214,7 @@ pub struct Generation {
     db: Database,
     head: GenerationHead,
     payload_directory: inventory::PayloadDirectory,
+    streamed: Vec<ManifestArtifact>,
     seal: Option<PreparedSeal>,
     committed: bool,
     // Drop decoded seal/request data before returning the shared allowance.
@@ -225,6 +234,33 @@ pub(crate) struct CommitEvidence<'a> {
 }
 
 impl Generation {
+    /// Record extracted reads that went straight to the next stage. They belong
+    /// to the inventory, but no file of theirs is expected in the payload.
+    pub fn record_streamed(&mut self, files: Vec<ManifestArtifact>) -> Result<()> {
+        if self.seal.is_some()
+            || self.committed
+            || self.head.output_group != OutputGroup::Extract
+            || files.iter().any(|file| {
+                !file.is_raw_fastq()
+                    || file.checksum_type != "sha256"
+                    || !file.path().starts_with(&self.head.payload_path)
+            })
+        {
+            bail!("only extracted reads of an unsealed generation can be streamed");
+        }
+        self.streamed = files;
+        Ok(())
+    }
+
+    /// The files among `outputs` that exist in the payload.
+    pub fn stored(&self, outputs: &[ManifestArtifact]) -> Vec<ManifestArtifact> {
+        outputs
+            .iter()
+            .filter(|file| !self.streamed.iter().any(|item| item.path == file.path))
+            .cloned()
+            .collect()
+    }
+
     /// Resolve the writable preprocessing directory for this run's live attempt.
     pub fn writable_preprocess_dir(&self, run: &str, fence: &Fence<'_>) -> Result<PathBuf> {
         let head = &self.head;
@@ -351,6 +387,7 @@ impl Generation {
             db: db.clone(),
             head,
             payload_directory,
+            streamed: Vec::new(),
             seal: None,
             committed: false,
             publication_reservation: None,
@@ -432,25 +469,41 @@ impl Generation {
         let payload = &self.head.payload_path;
         let in_payload = |input: &ManifestArtifact| input.path().starts_with(payload);
         if !defer_digests {
-            require_inputs_current(
+            db.require_inputs_current(
                 inputs.iter().filter(|input| !in_payload(input)),
                 &[],
                 "before sealing",
                 &checks,
             )?;
         }
-        let files = inventory::collect_payload(
+        let streamed = |file: &ManifestArtifact| {
+            self.streamed
+                .iter()
+                .any(|streamed| streamed.path == file.path)
+        };
+        let mut files = inventory::collect_payload(
             payload,
             inventory::InventoryMode::Seal {
                 directory: &self.payload_directory,
                 defer_digests,
             },
             db.inspection_limits,
-            expected,
+            expected.iter().filter(|file| !streamed(file)),
             &checks,
         )?;
+        if !self.streamed.is_empty() {
+            if files.iter().any(streamed) {
+                bail!("streamed reads also exist as files");
+            }
+            files.extend(
+                self.streamed
+                    .iter()
+                    .map(|file| file.with_kind("GENERATION_FILE")),
+            );
+            files.sort_by(|a, b| a.path.cmp(&b.path));
+        }
         if !defer_digests {
-            require_inputs_current(
+            db.require_inputs_current(
                 inputs.iter().filter(|input| in_payload(input)),
                 &files,
                 "before sealing",
@@ -487,6 +540,7 @@ impl Generation {
             dependencies: self
                 .db
                 .resolve_generation_dependencies(inputs, &self.head.payload_path)?,
+            streamed: self.streamed.iter().map(|file| file.path.clone()).collect(),
         };
         let maximum = db.inspection_limits.map(|limits| limits.max_json_bytes);
         let inventory_json = serialize_json_checked(&seal, maximum, &checks)?;
@@ -592,14 +646,24 @@ impl Generation {
             inventory_json,
             scientific_request,
         } = prepared;
+        let stored: std::borrow::Cow<'_, [ManifestArtifact]> = if seal.streamed.is_empty() {
+            (&seal.files).into()
+        } else {
+            let stored = seal
+                .files
+                .iter()
+                .filter(|file| !seal.is_streamed(&file.path));
+            stored.cloned().collect()
+        };
         inventory::verify_payload(
             &self.head.payload_path,
             inventory::PayloadCheck::Sealed(&self.payload_directory, evidence.archives),
             self.db.inspection_limits,
-            &seal.files,
+            &stored,
             &checks,
         )?;
-        require_inputs_current(&seal.inputs, &seal.files, "before publication", &checks)?;
+        self.db
+            .require_inputs_current(&seal.inputs, &seal.files, "before publication", &checks)?;
         if let Some(record) = self.db.mismatched_output(seal, records, &checks)? {
             return Err(
                 crate::error::Condition::InputChanged.with_message(format_args!(
@@ -641,7 +705,12 @@ impl Generation {
                 }
                 Ok(())
             })?;
-            db.install_generation_selection(&self.head, records, None)?;
+            let stored: Vec<_> = records
+                .iter()
+                .filter(|record| !seal.is_streamed(&record.path))
+                .cloned()
+                .collect();
+            db.install_generation_selection(&self.head, &stored, None)?;
             let value = complete(db)?;
             db.complete_owned_job(outcome, message)?;
             Ok(value)
@@ -655,29 +724,52 @@ impl Generation {
     }
 }
 
-fn require_inputs_current<'a>(
-    inputs: impl IntoIterator<Item = &'a ManifestArtifact>,
-    verified_payload: &[ManifestArtifact],
-    phase: &str,
-    fence: &Fence<'_>,
-) -> Result<()> {
-    for input in inputs {
-        fence.poll()?;
-        // The inventory already authenticated this exact path in this check.
-        let matches = match inventory::file_by_path(verified_payload, &input.path) {
-            Some(file) => file.same_content(input),
-            None => input.matches_file_checked(fence)?,
-        };
-        if !matches {
-            return Err(
-                crate::error::Condition::InputChanged.with_message(format_args!(
-                    "generation input changed {phase}: {}",
-                    input.path
-                )),
-            );
+impl Database {
+    fn require_inputs_current<'a>(
+        &self,
+        inputs: impl IntoIterator<Item = &'a ManifestArtifact>,
+        verified_payload: &[ManifestArtifact],
+        phase: &str,
+        fence: &Fence<'_>,
+    ) -> Result<()> {
+        for input in inputs {
+            fence.poll()?;
+            // The inventory already authenticated this exact path in this check.
+            let matches = match inventory::file_by_path(verified_payload, &input.path) {
+                Some(file) => file.same_content(input),
+                None => input.matches_file_checked(fence)? || self.streamed_input(input)?,
+            };
+            if !matches {
+                return Err(
+                    crate::error::Condition::InputChanged.with_message(format_args!(
+                        "generation input changed {phase}: {}",
+                        input.path
+                    )),
+                );
+            }
         }
+        Ok(())
     }
-    Ok(())
+
+    /// Whether a committed extraction handed these reads on without a file.
+    pub(crate) fn streamed_input(&self, input: &ManifestArtifact) -> Result<bool> {
+        if input.path().exists() {
+            return Ok(false);
+        }
+        let Some(id) = input
+            .path()
+            .strip_prefix(self.canonical_project_root()?.join(".rnaa_generations"))
+            .ok()
+            .and_then(|path| path.components().next()?.as_os_str().to_str())
+        else {
+            return Ok(false);
+        };
+        Ok(self.live_committed_seal(id)?.is_some_and(|seal| {
+            seal.is_streamed(&input.path)
+                && inventory::file_by_path(&seal.files, &input.path)
+                    .is_some_and(|file| file.same_content(input))
+        }))
+    }
 }
 
 impl Drop for Generation {

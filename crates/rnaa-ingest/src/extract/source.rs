@@ -73,6 +73,7 @@ pub struct ExtractionSource {
     download: GenerationHead,
     extract: GenerationHead,
     binding: Option<GenerationInputBinding>,
+    streamed: bool,
     /// Absent for a FASTQ file with joined mates, which RNAA splits itself.
     tool: Option<ManifestArtifact>,
     executable: String,
@@ -87,6 +88,15 @@ pub struct ExtractionSource {
 impl ExtractionSource {
     pub fn outputs(&self) -> &[ManifestArtifact] {
         &self.outputs
+    }
+
+    /// The reads were handed to trimming and never stored.
+    pub fn streamed(&self) -> bool {
+        self.streamed
+    }
+
+    pub fn head(&self) -> &GenerationHead {
+        &self.extract
     }
 
     /// Missing tools and stale producers are unavailable sources. An owned
@@ -138,6 +148,7 @@ impl ExtractionSource {
         let Some(files) = selected.verified_output_artifacts(&db, &fence)? else {
             return Ok(None);
         };
+        let streamed = selected.is_streamed();
         let (extract, binding) = selected.into_head_and_binding();
         if let Some(binding) = &binding {
             db.verify_input_binding(binding, &fence)?;
@@ -154,6 +165,7 @@ impl ExtractionSource {
             download,
             extract,
             binding,
+            streamed,
             tool,
             executable: config.extract.executable.clone(),
             registered,

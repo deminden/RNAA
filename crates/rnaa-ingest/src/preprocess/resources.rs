@@ -100,8 +100,13 @@ pub(super) struct Estimate {
     pub model: &'static str,
 }
 impl Estimate {
-    pub fn new(shape: Shape, inputs: &FastqInputs, settings: Settings) -> Result<Self> {
-        let mates = if inputs.paired() { 2 } else { 1 };
+    pub fn new(
+        shape: Shape,
+        paired: bool,
+        witness_json_bytes: u64,
+        settings: Settings,
+    ) -> Result<Self> {
+        let mates = if paired { 2 } else { 1 };
         let Shape {
             volume,
             sample,
@@ -134,7 +139,7 @@ impl Estimate {
         };
         // Reports have fixed summary fields. Allow for output paths,
         // execution metadata and pretty encoding of the input witnesses.
-        let metadata = u128::from(MIB) + u128::from(inputs.witness_json_bytes()) * 4;
+        let metadata = u128::from(MIB) + u128::from(witness_json_bytes) * 4;
         let outputs = u128::from(MemberWriter::memory_bytes(settings.threads))
             + BLOCK_BYTES as u128
             + COMPRESSED_OUTPUT_BUFFER_BYTES as u128;
@@ -146,7 +151,7 @@ impl Estimate {
             + blocks
             + duplicates
             + crate::fastq::normalizer_memory(
-                inputs.paired(),
+                paired,
                 record.map(|bytes| bytes + 1),
                 sequence.map(|bytes| bytes as usize),
             )

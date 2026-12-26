@@ -41,14 +41,48 @@ timeout_seconds = 86400
 
 The executable can be an explicit path or a name resolved from absolute PATH
 entries. Other limits must be positive and fit checked memory/deadline arithmetic.
-`max_output_bytes = 0` derives the output size from the archive. RNAA then requires
-that much free disk space before it starts decoding. Projects made before 0.7.0
+`max_output_bytes = 0` derives the size of extracted files from the archive. RNAA then
+requires that much free disk space before it writes them. Projects made before 0.7.0
 have a 64 GiB limit in their `rnaa.toml`, which stops runs above about 145 million
 read pairs. Set it to 0 there.
 Fresh decoding requires a local worker budget and shared capacity of at least
-three nominal CPUs; a verified cache selection can use one. `doctor --json`
+three nominal CPUs, and uses up to four more to trim the reads meanwhile; a verified cache selection can use one. `doctor --json`
 reports tool availability without executing it, installing it or opening a
 resource pool. A missing optional tool does not make a FASTQ-only project invalid.
+
+## Disk space
+
+With trimming on (`--preprocess`), extraction hands the reads to the trimming
+engine in memory. Only trimmed, compressed reads are written. RNAA still computes the
+SHA-256 of each untrimmed FASTQ, so results have the same identity as those of RNAA 0.8
+and the extraction manifest shows `streamed: true`. The space needed at the peak is the
+archive plus the trimmed reads, and is printed before decoding:
+
+```text
+disk: SRR22512357 needs about 5.4 GB at its peak (1.4 GB archive, 4.0 GB trimmed reads)
+```
+
+The size of the trimmed reads is an estimate with a margin, 0.4 times the text of the reads.
+
+The trimmed reads wait in `.rnaa_support/trimmed` for a moment until the preprocessing
+job registers them. If RNAA is stopped in between, the next `rnaa quant` uses them, or
+decodes the archive again if they are gone. The archive is also decoded again when a later command
+needs the untrimmed reads, for example after trimming is turned off.
+
+Some runs are still extracted to FASTQ files before trimming, and need space for the uncompressed
+text of their reads:
+
+- runs without trimming, because the files are their input for counting,
+- runs with [joined mates](#joined-mates), because the role of each mate is known only at the end,
+- runs whose reads have a mean length above 512 bases, or a single read above 1,536 bases,
+- projects with a limit in `quant.preprocess_max_input_mb` or `quant.fastq_max_decoded_mb`,
+- and runs for which `resources.memory_mb` leaves no room for the decoder and the trimming
+  engine together.
+
+`extract.max_output_bytes` applies to these files only.
+
+When the disk is full, RNAA waits up to `resources.wait_seconds` (300) for space that other jobs
+free. After that the run fails with the class `needs_resources` and the resource `disk`.
 
 ## Aligned archives
 

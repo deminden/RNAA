@@ -56,6 +56,11 @@ impl SelectedGeneration {
         &self.seal.head
     }
 
+    /// Whether the outputs went to the next stage without being stored.
+    pub fn is_streamed(&self) -> bool {
+        !self.seal.streamed.is_empty()
+    }
+
     pub fn inputs(&self) -> &[ManifestArtifact] {
         self.binding()
             .map_or(&self.seal.inputs, |binding| &binding.inputs)

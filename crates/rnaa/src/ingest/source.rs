@@ -1,9 +1,9 @@
 //! Current read identity, including exact evidence for intentionally pruned files.
 use crate::ingest::inputs::{load_raw_fastq_artifacts, present_read_witness};
 use anyhow::Result;
-use rnaa_ingest::{download, quant::InputPolicy};
+use rnaa_ingest::{download, preprocess::Handoff, quant::InputPolicy};
 use rnaa_storage::{
-    ArtifactKind, Database, Fence, ManifestArtifact, ProjectConfig, RunRecord,
+    ArtifactKind, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
     error::Condition,
     generations::{GenerationHead, OutputGroup},
     resources::{ResourceRequest, ResourceReservation},
@@ -69,11 +69,48 @@ pub(super) fn local_problem(
     })
 }
 
+/// Whether a run whose extraction is verified still has to be decoded again,
+/// because neither its reads nor their trimmed form exist.
+pub(super) fn decoding_needed(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: &RunRecord,
+    source: &Source,
+) -> Result<bool> {
+    if !source.streamed() || source.handoff(paths, config)?.is_some() {
+        return Ok(false);
+    }
+    // Later stages verify the trimmed reads.
+    let trimmed = super::inputs::load_trimmed_fastq_artifacts(db, &run.run_accession)?;
+    Ok(!config.quant.preprocess
+        || trimmed.is_empty()
+        || !trimmed.iter().all(|file| file.path().is_file()))
+}
+
 impl Source {
     pub fn raw(&self) -> &[ManifestArtifact] {
         match self {
             Self::Registered(source) => &source.raw,
             Self::Extracted(source) => source.outputs(),
+        }
+    }
+
+    /// Extracted reads that went to trimming without being stored.
+    pub fn streamed(&self) -> bool {
+        match self {
+            Self::Registered(_) => false,
+            Self::Extracted(source) => source.streamed(),
+        }
+    }
+
+    /// The trimmed reads that such an extraction left for preprocessing.
+    pub fn handoff(&self, paths: &ProjectPaths, config: &ProjectConfig) -> Result<Option<Handoff>> {
+        match self {
+            Self::Registered(_) => Ok(None),
+            Self::Extracted(source) => {
+                Handoff::find(paths, config, source.head(), source.outputs())
+            }
         }
     }
 

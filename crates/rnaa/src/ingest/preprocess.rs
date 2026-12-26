@@ -5,7 +5,7 @@ use crate::ingest::inputs::load_raw_fastq_artifacts;
 use crate::ingest::source::Source;
 use anyhow::Result;
 use rnaa_ingest::preprocess::{
-    PreprocessOutput, PreprocessRequest, request_from_inputs, run_preprocessing,
+    Handoff, PreprocessOutput, PreprocessRequest, request_from_inputs, run_preprocessing,
 };
 use rnaa_ingest::quant::{InputPolicy, QuantIndexGroup};
 use rnaa_storage::config::ProjectConfig;
@@ -71,6 +71,8 @@ struct PreprocessWork<'a> {
     request: PreprocessRequest<'a>,
     frozen_inputs: Vec<rnaa_storage::ManifestArtifact>,
     source: Source,
+    /// Reads that were trimmed while their archive was decoded.
+    handoff: Option<Handoff>,
 }
 
 struct ComputedPreprocess {
@@ -84,15 +86,41 @@ impl<'a> Stage for PreprocessCommand<'a> {
     type Output = bool;
 
     fn prepare(self, owned: &OwnedStage<'_>) -> Result<Step<Self::Ready, bool>> {
-        let OwnedStage { db, fence, .. } = *owned;
+        let OwnedStage {
+            db, paths, fence, ..
+        } = *owned;
         let config = self.config;
         let run = &self.run;
         let raw_fastqs = load_raw_fastq_artifacts(db, &run.run_accession)?;
-        let source = Source::capture(db, run, config, Some(&raw_fastqs))?;
+        let mut source = Source::capture(db, run, config, Some(&raw_fastqs))?;
         if let Some(source) = &source
             && super::reuse::preprocessing(db, config, run, Some(source), fence)?
         {
             return Ok(Step::Complete(true));
+        }
+        if raw_fastqs.is_empty()
+            && let Some(source) = source.take_if(|source| source.streamed())
+        {
+            let Some(handoff) = source.handoff(paths, config)? else {
+                return fail_preprocess(
+                    db,
+                    &run.run_accession,
+                    Condition::InputChanged.with_message(
+                        "the reads trimmed during extraction are gone; run `rnaa quant` again to decode the archive",
+                    ),
+                )
+                .map(Step::Complete);
+            };
+            let frozen_inputs = source.raw().to_vec();
+            let request = request_from_inputs(run, &frozen_inputs, config);
+            db.set_job_request(&request.digest()?)?;
+            return Ok(Step::Ready(PreprocessWork {
+                command: self,
+                request,
+                frozen_inputs,
+                source,
+                handoff: Some(handoff),
+            }));
         }
         if raw_fastqs.is_empty() {
             return fail_preprocess(
@@ -128,6 +156,7 @@ impl<'a> Stage for PreprocessCommand<'a> {
             request,
             frozen_inputs,
             source,
+            handoff: None,
         }))
     }
 
@@ -144,6 +173,7 @@ impl<'a> Stage for PreprocessCommand<'a> {
         let PreprocessWork {
             command,
             frozen_inputs,
+            handoff,
             ..
         } = ready;
         let config = command.config;
@@ -154,6 +184,9 @@ impl<'a> Stage for PreprocessCommand<'a> {
                 "threads":config.quant.preprocess_threads}))?;
         let generation = Generation::begin(db, OutputGroup::Preprocess)?;
         let result = (|| {
+            if let Some(handoff) = &handoff {
+                return handoff.adopt(run, &generation, frozen_inputs, fence);
+            }
             let admission = command.open_resources(ProjectCtx::new(paths, db, config), attempt)?;
             run_preprocessing(
                 run,
@@ -167,6 +200,7 @@ impl<'a> Stage for PreprocessCommand<'a> {
         let result = match result {
             Err(error)
                 if !config.quant.preprocess_strict
+                    && handoff.is_none()
                     && error
                         .downcast_ref::<rnaa_storage::resources::ResourceAdmissionError>()
                         .is_none() =>
@@ -195,7 +229,7 @@ impl<'a> Stage for PreprocessCommand<'a> {
 
     fn publish(
         owned: &OwnedStage<'_>,
-        ready: Self::Ready,
+        mut ready: Self::Ready,
         computed: Self::Computed,
     ) -> Result<bool> {
         let ComputedPreprocess { generation, output } = computed;
@@ -203,12 +237,19 @@ impl<'a> Stage for PreprocessCommand<'a> {
         let resources = ready
             .command
             .open_resources(ctx, &generation.head().attempt_id)?;
-        publication::publish(
+        let handoff = ready.handoff.take();
+        let eligible = publication::publish(
             ctx.with_execution(&resources, owned.fence),
             generation,
             &ready,
             output,
-        )
+        )?;
+        if let Some(handoff) = handoff
+            && let Err(error) = handoff.discard()
+        {
+            tracing::warn!(%error, "an empty directory of trimmed reads is left");
+        }
+        Ok(eligible)
     }
 }
 

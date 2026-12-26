@@ -675,6 +675,57 @@ fn disk_growth_is_reserved_before_writes_and_shrinking_releases_future_bytes() -
 }
 
 #[test]
+fn growing_a_disk_promise_waits_for_space_and_then_names_what_is_missing() -> Result<()> {
+    let (root, pool) = temp_pool()?;
+    let limits = limits(2, 1024);
+    let claim = |label, bytes, limits| {
+        let request = ResourceRequest::on_disk(0, 1, root.path().into(), bytes);
+        pool.reserve(
+            limits,
+            owner(root.path(), label),
+            request,
+            Duration::ZERO,
+            &Fence::never(),
+        )
+    };
+    let mut writer = claim("writer", 1, limits)?;
+    // A peer whose headroom covers the whole disk leaves no space to promise.
+    let peer = PoolLimits {
+        disk_headroom_bytes: u64::MAX,
+        ..limits
+    };
+    let request = ResourceRequest::compute(0, 1);
+    let peer = pool.reserve(
+        peer,
+        owner(root.path(), "peer"),
+        request,
+        Duration::ZERO,
+        &Fence::never(),
+    )?;
+    let larger = ResourceRequest::on_disk(0, 1, root.path().into(), 4096);
+    let start = std::time::Instant::now();
+    let wait = Duration::from_millis(300);
+    let denied = writer
+        .resize_when_disk_allows(larger.clone(), wait, &Fence::never())?
+        .unwrap();
+    assert_eq!(denied.resource, "disk");
+    assert!(start.elapsed() >= wait);
+
+    let peer = std::sync::Mutex::new(Some(peer));
+    let release = || {
+        if let Some(peer) = peer.lock().unwrap().take() {
+            peer.release()?;
+        }
+        Ok(())
+    };
+    let fence = Fence::unthrottled(&release);
+    let denied = writer.resize_when_disk_allows(larger, Duration::from_secs(20), &fence)?;
+    assert!(denied.is_none());
+    assert_eq!(writer.snapshot().requested.disk_bytes()?, 4096);
+    Ok(())
+}
+
+#[test]
 fn snapshots_preserve_files_without_catalog_ownership() -> Result<()> {
     let (_root, pool) = temp_pool()?;
     let held = reserve(&pool, limits(1, 100), "held", request(1, 10))?;

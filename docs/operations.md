@@ -309,6 +309,9 @@ When preprocessing is enabled, RNAA can prune FASTQ inputs after a successful qu
 - `--fastq-retention none` removes both original and trimmed FASTQ files and keeps only downstream quant outputs
 - `--preprocess-threads N` sets per-run `fasterp` threads when preprocessing is enabled
 
+Reads that are trimmed while their SRA archive is decoded have no original FASTQ files, so
+no setting can keep them. See [disk space](sra-extraction.md#disk-space).
+
 Scheduling is budget-first:
 
 - `--worker-budget N` sets the total CPU budget RNAA may spend on preprocessing and quantification
