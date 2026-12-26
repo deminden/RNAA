@@ -1,5 +1,15 @@
 # RNAA roadmap
 
+## RNAA 0.9.0
+
+- Run many projects on a cluster: failure classes and exit codes for scripts, one
+  reference for all projects, results under fixed names, and short logs.
+  [Shared references](docs/shared-references.md)
+- Need less disk space and time: trim archive reads while they are decoded, and use idle
+  connections for large files. [Disk space](docs/sra-extraction.md#disk-space)
+- Use more data: archives of aligned reads, archives with incomplete spots, and FASTQ files
+  that are already on disk.
+
 ## RNAA 0.8.1
 
 - Quantify runs whose two mates are stored one after the other in one stream,
