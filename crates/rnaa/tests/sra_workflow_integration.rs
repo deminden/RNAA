@@ -11,6 +11,8 @@ use crate::support::download;
 use crate::support::project::temporary_project;
 use crate::support::project::{configure_project, save_config};
 use crate::support::recovery_fixture as native;
+#[path = "sra_workflow/incomplete.rs"]
+mod incomplete;
 #[path = "sra_workflow/restart.rs"]
 mod restart;
 #[path = "sra_workflow/shared.rs"]
@@ -43,20 +45,29 @@ impl Fixture {
         Self::new_with_config(paired, |_| {})
     }
     fn new_with_config(paired: bool, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
-        Self::described(paired, true, configure)
+        Self::described(paired, true, archive(paired), configure)
     }
     /// Without read lengths in the description, reads are extracted to files
     /// before they are trimmed.
     fn extracting_to_files(paired: bool) -> Self {
-        Self::described(paired, false, |_| {})
+        Self::described(paired, false, archive(paired), |_| {})
     }
-    fn described(paired: bool, lengths: bool, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
+    /// A paired run with these reads in its archive of 32 spots.
+    fn archived(reads: Vec<u8>, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
+        Self::described(true, true, reads, configure)
+    }
+    fn described(
+        paired: bool,
+        lengths: bool,
+        reads: Vec<u8>,
+        configure: impl FnOnce(&mut ProjectConfig),
+    ) -> Self {
         use std::os::unix::fs::PermissionsExt;
         let (root, paths, db) = temporary_project(download::setup);
         let tool = root.path().join("fake-xsra");
         let read = r#"{"segment_type":"Biological","mean_length":100.0}"#;
-        let reads = usize::from(lengths) * (1 + usize::from(paired));
-        let stats = vec![read; reads].join(",");
+        let mates = usize::from(lengths) * (1 + usize::from(paired));
+        let stats = vec![read; mates].join(",");
         fs::write(&tool, format!("#!/bin/sh\ncase \"$1\" in\n--version) printf 'xsra 0.2.29\\n';;\ndescribe) printf '%s' '{{\"total_spots\":32,\"stats\":[{stats}]}}';;\ndump) for last do :; done; /bin/cat \"$last\";;\nesac\n")).unwrap();
         fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
@@ -77,7 +88,7 @@ impl Fixture {
         configure(&mut config);
         save_config(&paths, &db, &config);
         let server = Server::new();
-        server.origin("/reads.sra", archive(paired), Some("\"archive-v1\""), 200);
+        server.origin("/reads.sra", reads, Some("\"archive-v1\""), 200);
         let mut remote = server.remote(root.path(), "/reads.sra", "RUN1.sra", true);
         remote.kind = RemoteFileKind::Sra;
         download::choose(&db, vec![remote]);

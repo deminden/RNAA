@@ -106,6 +106,15 @@ pub fn need(error: &anyhow::Error) -> Option<Need> {
     })
 }
 
+/// Find an error of a type, also inside tagged errors and I/O adapters.
+pub fn find<T: Error + 'static>(error: &anyhow::Error) -> Option<&T> {
+    std::iter::successors(Some(error.as_ref()), |cause| error_cause(*cause)).find_map(|cause| {
+        cause
+            .downcast_ref::<T>()
+            .or_else(|| find(&cause.downcast_ref::<Tagged>()?.inner))
+    })
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error("{error:#}")]
 struct IoFailure {

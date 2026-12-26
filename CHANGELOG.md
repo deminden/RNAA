@@ -27,6 +27,12 @@
   one line for such a run with the reason, and the download manifest records the source.
   Until now only the log file had a message.
 
+- **Archives with incomplete spots can be used.** In SRR25432047 a quarter of the spots has a
+  read of only one mate, and extraction failed with "expected spot 96276333, got 96276334".
+  RNAA now names the problem and uses the FASTQ files from ENA when they fit. Without them,
+  `extract.incomplete_spots = "skip"` leaves such spots out and records how many.
+  [Incomplete spots](docs/sra-extraction.md#incomplete-spots)
+
 - **FASTQ files on this computer can be quantified.** `rnaa add --fastq R1 [R2] --run NAME
   --sample NAME` adds one run, and `--fastq-table FILE` adds many. The files are used where
   they are, or copied with `--copy`. They get the same trimming, counting and manifests as

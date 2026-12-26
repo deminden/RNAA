@@ -212,6 +212,7 @@ impl EnaResolver {
             Ok(current.then_some(stored))
         })?;
         sra::extend(&mut runs, config.download.prefer, &resolve_archive, fence)?;
+        crate::download::keep_replacements(db, &mut runs)?;
         let metadata_columns = metadata_columns(&runs);
 
         for input in &override_inputs {

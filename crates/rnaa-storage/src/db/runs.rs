@@ -132,6 +132,24 @@ impl Database {
         self.upsert_runs(std::slice::from_ref(run))
     }
 
+    /// Replace the source files of a resolved run.
+    pub fn set_remote_files(&self, run: &str, files: &[crate::RemoteFile]) -> Result<()> {
+        self.write(|conn| {
+            let changed = conn.execute(
+                "UPDATE runs SET remote_files_json=?1, updated_at=?2
+                 WHERE project_id=?3 AND run_accession=?4",
+                params![
+                    serde_json::to_string(files)?,
+                    now_rfc3339(),
+                    self.project_id(),
+                    run
+                ],
+            )?;
+            anyhow::ensure!(changed == 1, "run {run} is not in the project");
+            Ok(())
+        })
+    }
+
     /// Load a run's identity, source files, and progress for ingest.
     /// Sample annotations are read through cohort and listing queries.
     pub fn get_run_for_ingest(&self, run_accession: &str) -> Result<Option<RunRecord>> {

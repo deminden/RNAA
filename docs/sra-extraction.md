@@ -35,6 +35,7 @@ max_output_bytes = 0
 child_memory_bytes = 1073741824
 fetch_references = true
 reference_cache = ""
+incomplete_spots = "fail"
 max_line_bytes = 1048576
 timeout_seconds = 86400
 ```
@@ -107,6 +108,27 @@ pairs, SRR10215494, reached 2.1 GB, and one of 61 million single reads, SRR19378
 The setting does not change the identity of an extraction. Projects of RNAA 0.8.1 and
 earlier can have `allow_remote_references`. It only keeps their finished extractions
 valid.
+
+## Incomplete spots
+
+A paired archive can hold spots with a read of only one mate, for example when reads were
+filtered before submission. In SRR25432047 the first 96,276,332 spots have both mates, and
+the other 33,099,909 have one. A spot number can also be missing altogether. RNAA stops
+at the first such spot and says which one it is. Then:
+
+- If ENA lists FASTQ files with the complete reads, and ENA counted as many spots as the archive
+  has, RNAA downloads and uses them. It prints a note, and the download manifest records
+  the reason. ENA puts reads without their mate into a third file, which RNAA leaves out.
+  Resolving the run again keeps this choice while the archive is the same.
+- Otherwise the run fails with the class `needs_setting` and the setting
+  `extract.incomplete_spots`.
+
+`incomplete_spots = "skip"` under `[extract]` leaves such spots out of the archive's reads
+and needs no second download. RNAA prints how many spots it left out, and the
+extraction manifest lists them as `skipped_spots`. The setting changes nothing for
+archives with complete spots, so results of other runs in the project stay valid.
+Spots that are out of order, or an archive that ends before its described number of
+spots, are errors with either setting (`permanent_data`).
 
 ## Layout conflicts
 

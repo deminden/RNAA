@@ -21,6 +21,7 @@ use rnaa_storage::util::{now_rfc3339, sanitize_basename, write_json_pretty_fence
 use serde_json::json;
 use tracing::warn;
 mod files;
+mod incomplete;
 mod publication;
 mod resources;
 mod reuse;
@@ -29,6 +30,8 @@ mod worker;
 use crate::config_observation::ConfigObservation;
 use crate::http_transfer::Connections;
 use files::{CachedFile, artifact_kind, verify_existing_or_download};
+pub(crate) use incomplete::keep_replacements;
+pub use incomplete::replace_incomplete_archive;
 
 type DownloadObservation = ConfigObservation<DownloadPreference>;
 
@@ -212,7 +215,7 @@ fn process_run_owned(
     // stale work before HTTP as well as at the final publication fence.
     fence.poll()?;
     attempt.verify_current(db, fence)?;
-    let source = SourceChoice::of(&run, config.download.prefer);
+    let source = SourceChoice::recorded(db, &run, config.download.prefer)?;
     if let Some(reason) = &source.reason {
         // The log has it too, but a dropped preference should not need the log.
         let line = format!("{}: {reason}", run.run_accession);
@@ -289,6 +292,15 @@ pub struct SourceChoice {
 }
 
 impl SourceChoice {
+    /// The choice with what an earlier decoding of the archive found.
+    fn recorded(db: &Database, run: &RunRecord, preferred: DownloadPreference) -> Result<Self> {
+        let mut choice = Self::of(run, preferred);
+        if let Some(reason) = incomplete::replacement_reason(db, run)? {
+            choice.reason = Some(reason);
+        }
+        Ok(choice)
+    }
+
     pub fn of(run: &RunRecord, preferred: DownloadPreference) -> Self {
         let files = select_remote_files(run, preferred);
         let used = if files.iter().any(|file| file.kind == RemoteFileKind::Sra) {

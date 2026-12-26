@@ -282,7 +282,7 @@ impl Attempt<'_> {
                 request: &self.request,
                 request_sha256: &self.digest,
                 method: "reqwest",
-                source: SourceChoice::of(run, self.config.download.prefer),
+                source: SourceChoice::recorded(self.db, run, self.config.download.prefer)?,
                 http_sources: source_versions.iter().map(|receipt| &receipt.http).collect(),
                 library,
                 resource_execution: DownloadExecution {

@@ -9,7 +9,7 @@ use rnaa_analysis::design::{CorrelationModelLimits, Purpose};
 use serde::{Deserialize, Serialize};
 mod extract;
 mod options;
-pub use extract::ExtractionConfig;
+pub use extract::{ExtractionConfig, IncompleteSpots};
 pub use options::{Adjustment, LfcAlternative, LfcShrinkage, ParsedSpec, Transform, WaldThreshold};
 pub use rnaa_analysis::tximport::CountMode;
 

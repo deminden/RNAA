@@ -277,6 +277,25 @@ impl Database {
         })
     }
 
+    /// The context of the latest event of a run with this message.
+    pub fn last_event_context(
+        &self,
+        run: &str,
+        stage: &str,
+        message: &str,
+    ) -> Result<Option<serde_json::Value>> {
+        let context: Option<String> = self.read_optional(
+            "SELECT context_json FROM events
+             WHERE run_accession = ?1 AND stage = ?2 AND message = ?3
+             ORDER BY id DESC LIMIT 1",
+            params![run, stage, message],
+            |row| Ok(row.get(0)?),
+        )?;
+        Ok(context
+            .map(|context| serde_json::from_str(&context))
+            .transpose()?)
+    }
+
     /// What a run's recorded failure needs, from the event that recorded it.
     pub fn run_failure(&self, run: &str, error: &str) -> Result<crate::error::Failure> {
         use crate::error::{Condition, Failure};

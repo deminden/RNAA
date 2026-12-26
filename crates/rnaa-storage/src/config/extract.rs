@@ -19,9 +19,22 @@ pub struct ExtractionConfig {
     /// sequences. This was part of an extraction's identity, so it is kept there.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_remote_references: bool,
+    /// What to do with spots that lack a read of the declared layout.
+    pub incomplete_spots: IncompleteSpots,
     pub max_line_bytes: u64,
     pub timeout_seconds: u64,
 }
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IncompleteSpots {
+    /// Use the FASTQ files from ENA if they fit, otherwise fail.
+    #[default]
+    Fail,
+    /// Leave such spots out and record how many there were.
+    Skip,
+}
+
 impl Default for ExtractionConfig {
     fn default() -> Self {
         Self {
@@ -31,6 +44,7 @@ impl Default for ExtractionConfig {
             fetch_references: true,
             reference_cache: String::new(),
             allow_remote_references: false,
+            incomplete_spots: IncompleteSpots::default(),
             max_line_bytes: 1024 * 1024,
             timeout_seconds: 86400,
         }

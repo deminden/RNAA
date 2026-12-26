@@ -8,7 +8,7 @@
 use crate::resources::ResourceAdmissionError;
 use rnaa_runtime::error::error_cause;
 pub(crate) use rnaa_runtime::error::probe_io_error;
-pub use rnaa_runtime::error::{Condition, Need, Tagged, io_error, need, needs, tag};
+pub use rnaa_runtime::error::{Condition, Need, Tagged, find, io_error, need, needs, tag};
 mod failure;
 pub use failure::{Failure, FailureClass};
 

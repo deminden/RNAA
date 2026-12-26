@@ -31,6 +31,8 @@ use std::{
     path::{Component, Path, PathBuf},
     time::{Duration, Instant},
 };
+pub use stream::IncompleteSpot;
+use stream::SkippedSpots;
 
 const META: u64 = 4 * 1024 * 1024;
 const SUPPORTED: &str = "xsra 0.2.29";
@@ -56,6 +58,8 @@ pub struct XsraOptions {
     pub fetch_references: bool,
     pub reference_cache: Option<PathBuf>,
     pub reference_resolver: String,
+    /// Leave out spots that lack reads instead of failing.
+    pub skip_incomplete_spots: bool,
     /// Part of the identity of extractions in older projects.
     pub allow_remote_references: bool,
     pub max_line_bytes: usize,
@@ -75,6 +79,8 @@ impl XsraOptions {
             fetch_references: config.fetch_references,
             reference_cache: config.reference_cache_path(),
             reference_resolver: references::RESOLVER.into(),
+            skip_incomplete_spots: config.incomplete_spots
+                == rnaa_storage::config::IncompleteSpots::Skip,
             allow_remote_references: config.allow_remote_references,
             max_line_bytes: config.max_line_bytes.try_into()?,
             timeout: Duration::from_secs(config.timeout_seconds),
@@ -230,6 +236,9 @@ struct ExtractExecution {
     records: u64,
     spots: u64,
     output_bytes: u64,
+    /// Spots without the reads of the layout, which were left out.
+    #[serde(skip_serializing_if = "SkippedSpots::is_empty")]
+    skipped_spots: SkippedSpots,
     max_output_bytes: u64,
     child_memory_bytes: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -568,6 +577,7 @@ impl XsraExtractor<'_> {
                 records,
                 spots: records,
                 output_bytes: finished.bytes,
+                skipped_spots: SkippedSpots::default(),
                 max_output_bytes: self.options.max_output_bytes,
                 child_memory_bytes: 0,
                 process: None,
@@ -618,7 +628,8 @@ impl XsraExtractor<'_> {
                         .name("rnaa-trim".into())
                         .spawn_scoped(scope, || trimming.run(readers, fence))?;
                     // The end of the decoder, good or bad, also ends the engine.
-                    let decoded = self.decode(&frozen, &native, total, decoder, output);
+                    let decoded =
+                        self.decode(&run.run_accession, &frozen, &native, total, decoder, output);
                     let trimmed = engine
                         .join()
                         .map_err(|_| anyhow::anyhow!("trimming thread panicked"))?;
@@ -683,8 +694,14 @@ impl XsraExtractor<'_> {
             (limits, self.options.disk_wait),
             fence,
         )?;
-        let (witnesses, joined, execution, output_claim) =
-            self.decode(&frozen, &native, description.total_spots, decoder, output)?;
+        let (witnesses, joined, execution, output_claim) = self.decode(
+            &run.run_accession,
+            &frozen,
+            &native,
+            description.total_spots,
+            decoder,
+            output,
+        )?;
         frozen.verify_archive(self.archive, fence)?;
 
         // The frozen inputs authenticate the bytes consumed by the decoder.
@@ -859,7 +876,8 @@ impl XsraExtractor<'_> {
             run.library_layout,
             description.total_spots,
             self.options.max_line_bytes,
-        )?;
+        )?
+        .skip_incomplete(self.options.skip_incomplete_spots);
         Ok((description, decoder))
     }
 
@@ -887,7 +905,7 @@ impl XsraExtractor<'_> {
             decoder.feed(chunk, &mut |_, _| Ok(()))
         });
         match read.and_then(|_| decoder.finish()) {
-            Ok((_, joined)) => Ok(joined),
+            Ok((_, joined, _)) => Ok(joined),
             Err(error)
                 if rnaa_storage::error::condition(&error) == Some(Condition::InvalidInput) =>
             {
@@ -898,8 +916,24 @@ impl XsraExtractor<'_> {
         }
     }
 
+    fn report_skipped(&self, run: &str, skipped: SkippedSpots, total: u64) -> Result<()> {
+        eprintln!(
+            "note: {run}: left out {} of {total} spots: {} with a read of only one mate, {} missing in the archive",
+            skipped.total(),
+            skipped.one_mate,
+            skipped.absent,
+        );
+        self.db.append_event(
+            "extract",
+            Some(run),
+            "left out incomplete spots",
+            serde_json::json!({"spots": total, "skipped_spots": skipped}),
+        )
+    }
+
     fn decode(
         &self,
+        run: &str,
         frozen: &FrozenInputs,
         native: &NativeExecution<'_>,
         total: u64,
@@ -917,7 +951,10 @@ impl XsraExtractor<'_> {
                 output.write(role, bytes, native.fence)
             })
         })?;
-        let (records, joined) = decoder.finish()?;
+        let (records, joined, skipped) = decoder.finish()?;
+        if !skipped.is_empty() {
+            self.report_skipped(run, skipped, total)?;
+        }
         let output::FinishedOutput {
             artifacts,
             bytes,
@@ -930,6 +967,7 @@ impl XsraExtractor<'_> {
             records,
             spots: total,
             output_bytes: bytes,
+            skipped_spots: skipped,
             max_output_bytes: self.options.max_output_bytes,
             child_memory_bytes: self.options.child_memory_bytes,
             process: Some(stats),

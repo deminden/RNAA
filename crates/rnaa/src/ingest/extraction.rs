@@ -1,8 +1,11 @@
 //! SRA producer selection and finite owned worker outcomes.
 use anyhow::{Context, Result};
-use rnaa_ingest::extract::{ReadDemand, XsraOptions, extract_owned, selected_archive};
+use rnaa_ingest::{
+    download::{recover_inputs, replace_incomplete_archive},
+    extract::{IncompleteSpot, ReadDemand, XsraOptions, extract_owned, selected_archive},
+};
 use rnaa_storage::{
-    Database, Fence, ProjectConfig, ProjectPaths, RunRecord,
+    Database, Fence, ProjectConfig, ProjectPaths, RunRecord, error,
     jobs::{JobLease, JobOutcome},
 };
 
@@ -28,6 +31,8 @@ pub(super) fn process(
     run: &RunRecord,
     decode_cpu: Option<usize>,
 ) -> Result<()> {
+    // The lease ends with the extraction, and a replacement needs the catalog.
+    let db = Database::open(&paths.root)?;
     let prepared = (|| {
         let missing = if decode_cpu.is_some() {
             "current SRA archive is unavailable or unverified; recover the selected download"
@@ -55,6 +60,14 @@ pub(super) fn process(
     };
     if decode_cpu.is_some() {
         // A failed archive or tool ends this run while its siblings continue.
+        let result = match result {
+            Err(error) => match error::find::<IncompleteSpot>(&error) {
+                Some(problem) => fetch_fastq(&db, paths, config, run, problem)
+                    .and_then(|done| if done { Ok(()) } else { Err(error) }),
+                None => Err(error),
+            },
+            done => done,
+        };
         if let Err(error) = result {
             tracing::warn!(run=%run.run_accession,%error,"SRA extraction failed; prior outputs preserved");
         }
@@ -62,4 +75,21 @@ pub(super) fn process(
     } else {
         result
     }
+}
+
+/// Get the reads of an archive with incomplete spots from ENA, if it has them.
+fn fetch_fastq(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: &RunRecord,
+    problem: &IncompleteSpot,
+) -> Result<bool> {
+    let run = &run.run_accession;
+    if replace_incomplete_archive(db, run, problem)?.is_none() {
+        return Ok(false);
+    }
+    // The download prints the reason.
+    recover_inputs(db, paths, config, run)?;
+    Ok(true)
 }
