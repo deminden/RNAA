@@ -59,6 +59,10 @@
   trimming, with joined mates or with reads above about 500 bases still use files.
   RNAA prints the disk space that a run needs at its peak before it decodes it.
   [Disk space](docs/sra-extraction.md#disk-space)
+- **CPUs without SHA instructions lose less time.** Extraction and trimming
+  took 48% longer there than on other CPUs, and now take 26% longer, because untrimmed reads are no longer hashed a second time.
+  Hashing was 18% of the CPU time there, so the hash itself stays SHA-256.
+  [Measurements](docs/operations.md#cpus-without-sha-instructions)
 - **Extraction and trimming wait for disk space.** When another job has filled the disk,
   they now wait up to `resources.wait_seconds` before the run fails with the class
   `needs_resources`. Extraction failed at once before.
@@ -76,7 +80,8 @@
 - **One large file uses the connections of idle download slots.** `--concurrency` ×
   `--parts` is now the budget of the whole command, with at most 64 connections for one
   file. RNAA adds connections while the file arrives faster, and gives them back when the
-  server answers 429 or 503 or the speed falls. `--metrics-json` and the download manifest
+  server answers 429 or 503 or the speed falls,
+  but a slow network alone never leaves fewer than `--parts`. `--metrics-json` and the download manifest
   record the connections and MB/s of each file.
 
 ### Removed

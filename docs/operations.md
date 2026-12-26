@@ -495,6 +495,25 @@ For DE and correlation outputs, ENSG-keyed files remain the primary computationa
   correlation generation, with TSV or CSV versions available through export
 - `modules_top_genes_annotated.tsv`
 
+### CPUs without SHA instructions
+
+Checksums cost little on most CPUs. Those without SHA instructions, such as Intel server CPUs
+before Ice Lake, compute SHA-256 at about 290 instead of 1,500 MB/s for each core. The
+following times are for SRR22512357, a 1.4 GB archive with 9.7 GB of read text, with four
+worker threads on two cores. The second CPU type is the same computer with these
+instructions turned off.
+
+| Stage | Read text per second, with SHA instructions | Without |
+| --- | ---: | ---: |
+| 0.8.1: extraction, then trimming | 104 MB/s | 70 MB/s |
+| 0.9.0: both at once | 107 MB/s | 85 MB/s |
+
+The whole run with 0.9.0 took 222 and 238 s. In 0.8.1 hashing took about 18% of the CPU time
+on such a CPU, and 3% on others. Mapping and
+trimming take most of the time on both. 0.9.0 does not write the untrimmed reads and read them
+again, and so hashes fewer bytes. Checksums stay SHA-256, because recorded
+results are identified by them.
+
 ## Configuration
 
 See [`configs/rnaa.example.toml`](../configs/rnaa.example.toml).
