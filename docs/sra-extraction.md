@@ -105,6 +105,13 @@ pairs, SRR10215494, reached 2.1 GB, and one of 61 million single reads, SRR19378
 4.3 GB. With `fetch_references = false` such a run fails with the class
 `needs_setting`.
 
+xsra can crash with a segmentation fault on these archives, mostly with GRCh38 and its many
+short sequences. The NCBI library in xsra loads each sequence in a new thread, and goes wrong
+when that thread ends before the one that started it runs on. With SRR16313925 this stopped one of
+four decodings on an idle computer, and more on a busy one. RNAA starts a crashed decoder again, up
+to three times, and then fails the run with the class `temporary`. The complete output of an
+attempt is unaffected.
+
 The setting does not change the identity of an extraction. Projects of RNAA 0.8.1 and
 earlier can have `allow_remote_references`. It only keeps their finished extractions
 valid.

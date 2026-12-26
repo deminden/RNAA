@@ -155,3 +155,40 @@ fn a_read_longer_than_the_reserved_memory_allows_is_extracted_to_files_first() {
     assert_eq!(run_state(&f.db, "RUN1"), RunState::QuantDone);
     assert_eq!(plain_fastqs(f.root()), 1);
 }
+
+#[test]
+fn a_decoder_that_crashes_is_started_again() {
+    let whole = Fixture::new(true);
+    whole.quant();
+    for (crashes, stored) in [(1, 0), (3, 2), (4, 0)] {
+        let f = if stored == 0 {
+            Fixture::new(true)
+        } else {
+            Fixture::extracting_to_files(true)
+        };
+        let marks = f.root().join("crashes");
+        let tool = fs::read_to_string(f.tool()).unwrap().replace(
+            "/bin/cat \"$last\"",
+            &format!(
+                "if [ \"$(/bin/cat '{0}' 2>/dev/null)\" != \"{1}\" ]; then printf x >> '{0}'; /usr/bin/head -c 3000 \"$last\"; kill -s SEGV $$; fi; /bin/cat \"$last\"",
+                marks.display(),
+                "x".repeat(crashes),
+            ),
+        );
+        fs::write(f.tool(), tool).unwrap();
+        if crashes < 4 {
+            f.quant();
+            for group in [OutputGroup::Extract, OutputGroup::Preprocess] {
+                assert_eq!(f.reads(group), whole.reads(group));
+            }
+            assert_eq!(f.counts(), whole.counts());
+        } else {
+            let output = commands::command(f.root(), &["quant"]);
+            assert_eq!(output.status.code(), Some(4));
+            assert_eq!(run_state(&f.db, "RUN1"), RunState::ExtractFailed);
+        }
+        assert_eq!(plain_fastqs(f.root()), stored);
+        assert_eq!(fs::read(&marks).unwrap().len(), crashes);
+        assert!(!f.waiting_reads().exists());
+    }
+}

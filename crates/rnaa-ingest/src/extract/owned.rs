@@ -336,10 +336,6 @@ impl Work<'_> {
         let source = ArchiveSource::capture(&db, self)?;
         db.set_job_request(&digest)?;
         let output_paths = generation.paths(self.paths)?;
-        let mut staging = trimming
-            .is_some()
-            .then(|| Staging::create(self.paths, generation.head()))
-            .transpose()?;
         let trimmer = trimming.as_ref().map(|(trimmer, _)| *trimmer);
         let decode = |execution, trimming| {
             let [writer, maintenance] = lease.child_keepalives()?;
@@ -360,25 +356,51 @@ impl Work<'_> {
                 trimming,
             )
         };
-        let allowance = execution.snapshot().requested.clone();
-        let trimming = trimming
-            .zip(staging.as_ref())
-            .map(|((trimmer, guard), staging)| Trimming {
-                trimmer,
-                guard,
-                directory: staging.directory().into(),
-                disk_wait: self.options.disk_wait,
-            });
-        let (outputs, trimmed) = match decode(execution, trimming) {
-            Err(error) if error.is::<TrimmingFailed>() => {
-                self.fence.check_now()?;
+        let mut phases = vec![("execution", execution.snapshot().requested.clone())];
+        phases.extend(
+            trimming
+                .iter()
+                .map(|(_, guard)| ("trimming", guard.snapshot().requested.clone())),
+        );
+        let (mut execution, mut guard) = (execution, trimming.map(|(_, guard)| guard));
+        let mut restarts = 0;
+        let (outputs, trimmed, staging) = loop {
+            let staging = guard
+                .is_some()
+                .then(|| Staging::create(self.paths, generation.head()))
+                .transpose()?;
+            let trimming =
+                trimmer
+                    .zip(guard)
+                    .zip(staging.as_ref())
+                    .map(|((trimmer, guard), staging)| Trimming {
+                        trimmer,
+                        guard,
+                        directory: staging.directory().into(),
+                        disk_wait: self.options.disk_wait,
+                    });
+            let error = match decode(execution, trimming) {
+                Ok((outputs, trimmed)) => break (outputs, trimmed, staging),
+                Err(error) => error,
+            };
+            if error.is::<TrimmingFailed>() {
                 tracing::warn!(run = %self.run.run_accession, %error, "extracting to files instead");
-                staging = None;
-                fs::remove_dir_all(output_paths.extract_run_dir(&self.run.run_accession))?;
-                let execution = self.resources.reserve("execution", allowance, self.fence)?;
-                decode(execution, None)?
+                phases.truncate(1);
+            } else if restarts < DECODER_RESTARTS && decoder_crashed(&error) {
+                restarts += 1;
+                tracing::warn!(run = %self.run.run_accession, restarts, %error, "the decoder crashed; starting it again");
+            } else {
+                return Err(error);
             }
-            result => result?,
+            self.fence.check_now()?;
+            drop(staging);
+            fs::remove_dir_all(output_paths.extract_run_dir(&self.run.run_accession))?;
+            let mut claims = self
+                .resources
+                .reserve_bundle(phases.clone(), self.fence)?
+                .into_iter();
+            execution = claims.next().context("execution allowance missing")?;
+            guard = claims.next();
         };
         // Without trimmed reads the outputs are files.
         let staging =
@@ -450,6 +472,21 @@ impl Work<'_> {
         }
         Ok(generation.head().clone())
     }
+}
+
+/// How often a decoder is started again after a crash.
+///
+/// xsra can crash on aligned archives. The NCBI library loads each reference
+/// sequence in a new thread. When that thread ends before its creator runs on,
+/// the creator marks the finished sequence as still loading, and the next read
+/// of it uses a null pointer. This needs an unlucky schedule for one of some
+/// thousand short loads, so another attempt usually works.
+const DECODER_RESTARTS: usize = 3;
+
+fn decoder_crashed(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<child::GuardedToolExit>()
+        .is_some_and(child::GuardedToolExit::is_crash)
 }
 
 fn verify_tool(

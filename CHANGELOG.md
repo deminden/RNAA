@@ -18,7 +18,8 @@
 - **Archives of aligned reads work with the default settings.** RNAA fetches the reference
   sequences that SRR6129069, SRR16313925 and similar archives need, checks their
   published MD5, keeps them for later runs and records them in the extraction manifest
-  and `rnaa lineage`. `extract.fetch_references = false` turns this off, and
+  and `rnaa lineage`. When xsra crashes, which happens at times with such archives, RNAA starts
+  it again, up to three times. `extract.fetch_references = false` turns this off, and
   `extract.reference_cache` sets the directory.
   [Aligned archives](docs/sra-extraction.md#aligned-archives)
 

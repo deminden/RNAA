@@ -62,6 +62,16 @@ pub struct GuardedToolExit {
     pub stderr: String,
 }
 
+impl GuardedToolExit {
+    /// Whether an error in the tool ended it, and not a request from outside.
+    pub fn is_crash(&self) -> bool {
+        matches!(
+            self.signal,
+            Some(libc::SIGSEGV | libc::SIGBUS | libc::SIGABRT | libc::SIGILL)
+        )
+    }
+}
+
 /// Retain the supplied kernel lock descriptions in BOTH guardian and native tool.
 /// The qualified tool must preserve these descriptors. The owning reservation/pin
 /// must outlive this call; its release must respect any surviving inherited owners.
