@@ -3,7 +3,7 @@ use crate::context::ProjectCtx;
 use crate::ingest::preprocess::process_preprocess_run;
 use crate::ingest::quant::process_quant_run;
 use crate::ingest::recovery::InterruptedDependencies;
-use crate::progress::print_run_progress;
+use crate::progress::{ProgressPrinter, print_run_progress};
 use crate::quality;
 use crate::resources::SchedulerBudget;
 use anyhow::Result;
@@ -274,7 +274,7 @@ where
     }
     let started_at = std::time::Instant::now();
     let mut last_progress = started_at;
-    let mut last_progress_snapshot = None;
+    let mut printer = ProgressPrinter::new();
     let mut show_progress = || {
         print_run_progress(
             paths,
@@ -282,7 +282,7 @@ where
             config,
             scheduler,
             started_at.elapsed(),
-            &mut last_progress_snapshot,
+            &mut printer,
         )
     };
     show_progress()?;

@@ -261,3 +261,38 @@ fn archive_progress_excludes_decoded_bytes_and_reports_extraction_without_a_fals
         assert_eq!(snapshot.quant_done, 0);
     }
 }
+
+#[test]
+fn a_log_gets_the_status_once_and_then_only_what_changed() {
+    let block = |elapsed: &str, stage: &str| {
+        [
+            "Project\tp".into(),
+            format!("Elapsed\t{elapsed}"),
+            format!("Stage\t{stage}"),
+            format!("ETA\t{elapsed} total"),
+            "Paths\t/logs".into(),
+        ]
+        .to_vec()
+    };
+    let mut log = ProgressPrinter {
+        interactive: false,
+        last: Vec::new(),
+    };
+    let first = block("00:00", "download 0/2");
+    assert_eq!(log.update(first.clone()), Some(first.join("\n")));
+    assert_eq!(log.update(block("00:10", "download 0/2")), None);
+    assert_eq!(
+        log.update(block("00:20", "download 1/2")).as_deref(),
+        Some("Elapsed\t00:20\nStage\tdownload 1/2\nETA\t00:20 total")
+    );
+    assert_eq!(log.update(block("00:30", "download 1/2")), None);
+
+    let mut terminal = ProgressPrinter {
+        interactive: true,
+        last: Vec::new(),
+    };
+    terminal.update(first);
+    let later = block("00:10", "download 0/2");
+    assert_eq!(terminal.update(later.clone()), Some(later.join("\n")));
+    assert_eq!(terminal.update(later), None);
+}

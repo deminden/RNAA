@@ -62,6 +62,10 @@
 - **Extraction and trimming wait for disk space.** When another job has filled the disk,
   they now wait up to `resources.wait_seconds` before the run fails with the class
   `needs_resources`. Extraction failed at once before.
+- **Logs of batch jobs are short.** When the output is not a terminal, `quant` and `run`
+  write the status block once, and later only the lines that changed. The time and
+  the ETA alone no longer repeat it every 10 seconds. The last lines name each
+  failed run with its stage, cause and failure class.
 - `extract.fetch_references` replaces `extract.allow_remote_references`, which let xsra
   fetch sequences that RNAA neither checked nor recorded.
 - `rnaa quant` now fails when a run of the project failed earlier and was not repeated,

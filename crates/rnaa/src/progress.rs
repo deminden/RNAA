@@ -20,13 +20,51 @@ use std::{
     time::Duration,
 };
 
+/// Lines that differ at each refresh while nothing else happens.
+const CLOCKS: [&str; 3] = ["Elapsed", "ETA", "Speed"];
+
+/// Writes the status block of a running command.
+pub(crate) struct ProgressPrinter {
+    /// A person watches, so clocks are worth refreshing.
+    interactive: bool,
+    last: Vec<String>,
+}
+
+impl ProgressPrinter {
+    pub(crate) fn new() -> Self {
+        Self {
+            interactive: std::io::IsTerminal::is_terminal(&std::io::stdout()),
+            last: Vec::new(),
+        }
+    }
+
+    /// What to write for this block. A log gets the block once, and later the
+    /// lines that changed with the time, but nothing when only clocks moved.
+    fn update(&mut self, lines: Vec<String>) -> Option<String> {
+        let clock = |line: &String| CLOCKS.contains(&line.split('\t').next().unwrap_or_default());
+        let news = |line: &&String| !clock(line) && !self.last.contains(line);
+        let text = if self.interactive || self.last.is_empty() {
+            (self.last != lines).then(|| lines.join("\n"))
+        } else if lines.iter().any(|line| news(&line)) {
+            let changed = lines.iter().filter(|line| clock(line) || news(line));
+            Some(changed.cloned().collect::<Vec<_>>().join("\n"))
+        } else {
+            None
+        };
+        if text.is_some() {
+            self.last = lines;
+        }
+        text
+    }
+}
+
 pub(crate) fn print_run_progress(
     paths: &ProjectPaths,
     db: &Database,
     config: &ProjectConfig,
     scheduler: &SchedulerBudget,
     elapsed: Duration,
-    last_snapshot: &mut Option<String>,
+    printer: &mut ProgressPrinter,
 ) -> Result<()> {
     let runs = db.list_active_runs_for_progress()?;
     let stages = db.list_project_stage_states()?;
@@ -82,10 +120,8 @@ pub(crate) fn print_run_progress(
         paths.samplesheet_path().display(),
         paths.logs_dir.display()
     ));
-    let snapshot = lines.join("\n");
-    if last_snapshot.as_deref() != Some(snapshot.as_str()) {
-        println!("{snapshot}");
-        *last_snapshot = Some(snapshot);
+    if let Some(text) = printer.update(lines) {
+        println!("{text}");
     }
     Ok(())
 }

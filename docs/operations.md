@@ -856,6 +856,12 @@ Prepare the reference once and give it to each project with
 [`rnaa export --per-run DIR`](export.md#one-directory-per-run) before the node-local directory
 is removed.
 
+## Status output
+
+`quant` and `run` print a status block with the stage, the active work and the workers. On a
+terminal it is refreshed every 10 seconds. In a log file the block appears once.
+Later only its changed lines follow, with the elapsed time and the ETA at that moment.
+
 ## Failed runs
 
 `download`, `quant` and `run` end with one line on stderr for each failed run: the stage,
