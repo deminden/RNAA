@@ -334,7 +334,8 @@ fn deep_human_libraries_fit_ordinary_memory_and_keep_their_bound_visible() -> Re
     let deep = estimate(150_000_000)?;
     assert!(deep.resident_fits(32 * GIB), "{deep:?}");
     assert!(deep.exceeds_in_worst_case(32 * GIB));
-    assert!(deep.run_memory_bytes > measured.run_memory_bytes);
+    // Hardly any class is new beyond the depth that was measured.
+    assert_eq!(deep.ec_classes_expected, measured.ec_classes_expected);
     // A small library keeps its strict bound, which needs no watching.
     let small = estimate(100)?;
     assert_eq!(small.ec_classes_expected, 100);

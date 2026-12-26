@@ -53,9 +53,10 @@ pub(super) struct MemoryTerm {
 /// New classes become rare with depth. Against all 670,670 GENCODE v50
 /// transcripts, four human libraries reached 0.10-0.19 million classes at
 /// 1 million pairs, 0.6-0.7 million at 16 million and 0.8 million at 36
-/// million. This is 2-3 times as many, and the margin grows with depth.
+/// million. This is 2-3 times as many. Beyond that depth hardly any are new:
+/// counting 93 million pairs took less than 0.2 GB above the loaded index.
 fn expected_classes(fragments: u64) -> u64 {
-    fragments.min((400.0 * (fragments as f64).sqrt()) as u64)
+    fragments.min((400.0 * (fragments.min(36_000_000) as f64).sqrt()) as u64)
 }
 
 /// Memory for that many classes. The same measurements used about 340 bytes

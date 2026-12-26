@@ -66,6 +66,9 @@
   write the status block once, and later only the lines that changed. The time and
   the ETA alone no longer repeat it every 10 seconds. The last lines name each
   failed run with its stage, cause and failure class.
+- **Very deep runs need less reserved memory.** The estimate for a run with 93 million
+  pairs is now about 12.4 instead of 14 GB, so it can be counted on a computer with 16 GB.
+  The process uses less than 3 GB.
 - `extract.fetch_references` replaces `extract.allow_remote_references`, which let xsra
   fetch sequences that RNAA neither checked nor recorded.
 - `rnaa quant` now fails when a run of the project failed earlier and was not repeated,

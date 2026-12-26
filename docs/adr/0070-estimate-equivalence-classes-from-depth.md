@@ -21,6 +21,11 @@ and 1,280 bytes per class with 8 mapping threads. That is two to three times
 the measured count and about four times the measured size. The old bound still
 applies where it is smaller, which it is for small libraries and references.
 
+Since 0.9.0 the number stays at its value for 36 million fragments, 2.4 million classes,
+for deeper runs. SRR25432047 with 93 million pairs grew by 0.18 GB while it was counted.
+The previous estimate reserved 14 GB for it, so a computer with 16 GB refused the run,
+although the process never used more than 2.7 GB.
+
 The estimate for the index had a similar error with `--strand auto`, which loads
 the positions of transcripts. It assumed 256 bytes for each of 48.7 million
 position sets, as separate bitmaps. kallistors packs them, and they add 0.36 GB
