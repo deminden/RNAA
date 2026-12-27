@@ -129,6 +129,7 @@ from ENA are compared by their number before the download, and by their reads af
 | `SINGLE` | `RUN_1`, `RUN_2` and a file with reads that lost their mate | none; use the archive with `download.prefer = "sra"` |
 | `PAIRED` | One read in each spot, or one file | `SINGLE` |
 | `PAIRED` | [Joined mates](#joined-mates) | `PAIRED_JOINED` |
+| `PAIRED` | One read in each spot, in two places of the spots, but not as two equal blocks | `SINGLE`, but never used by itself |
 | `PAIRED` | One file with both mates in another order | none |
 | any | Three or more biological reads in each spot | none |
 

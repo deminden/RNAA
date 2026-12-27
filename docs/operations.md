@@ -6,7 +6,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.12.0, kallistors 0.9.1, mincorr 0.5.0,
+The current source uses rsdeseq2 0.14.0, kallistors 0.9.2, mincorr 0.5.0,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
 0.5.0 to 0.6.3 open in 0.10.0 and need `rnaa quant` first, with the original
@@ -401,6 +401,8 @@ selected counts using the sampling count recorded by their producer. Legacy
 quant manifests without the required request fields need re-quantification;
 existing output files remain available.
 
+### Trimming limits
+
 Preprocess QC is parsed into a normalized SQLite table and gated by default before quant/downstream analysis. The built-in defaults are conservative fail-fast thresholds intended to reject catastrophically bad files:
 
 ```toml
@@ -419,6 +421,15 @@ min_pass_rate = 0.8
 max_low_quality_rate = 0.2
 max_too_short_rate = 0.2
 ```
+
+At the end, `quant` and `run` print a line for each excluded run, with the limits that it
+crossed, the rates of its reads and the path of its report:
+
+```text
+excluded: RUN1 after trimming: pass_rate 0.4500 < 0.6000; low_quality_rate 0.5000 > 0.3000. Of 1000 reads, 45.0% passed; 50.0% had low quality, 5.0% were too short, 0.0% had too many N, 0.0% had low complexity [report: …/fasterp.json]
+```
+
+RNAA keeps the report of every excluded run. `rnaa export --per-run DIR` collects them.
 
 Runs that fail the configured QC gate are recorded in `preprocess_qc` with a gate
 reason and are excluded from quantification and downstream analysis. Eligibility

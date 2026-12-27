@@ -381,6 +381,27 @@ fn joined_mates_count_as_single_reads_from_both_sources() {
 }
 
 #[test]
+fn single_reads_from_two_places_of_the_spots_are_counted_one_by_one() {
+    let transcripts = reference();
+    let whole = blocks(&library(&transcripts), [0, 1]);
+    let unequal = whole[..whole.len() - 1].to_vec();
+    let mut switches = whole;
+    switches.swap(10, PAIRS + 10);
+    for reads in [unequal, switches] {
+        let [archived, file] = [archive(&reads), fastq(&reads)]
+            .into_iter()
+            .zip([Files::Archive as fn(Vec<u8>) -> Files, Files::Joined])
+            .map(|(bytes, files)| files(bytes))
+            .map(|files| Project::new(&transcripts, files, LibraryLayout::Single).counted())
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap_or_else(|_| panic!("two projects"));
+        assert_eq!(archived.results(), file.results());
+        assert!(archived.library("extract").is_null());
+    }
+}
+
+#[test]
 fn streams_that_are_not_two_equal_labelled_blocks_are_refused() {
     let transcripts = reference();
     let mates = library(&transcripts);
@@ -404,16 +425,6 @@ fn streams_that_are_not_two_equal_labelled_blocks_are_refused() {
             .refused(RunState::ExtractFailed);
         assert!(status.contains(reason), "{reason}: {status}");
     }
-    let status = Project::new(
-        &transcripts,
-        Files::Archive(archive(&switches)),
-        LibraryLayout::Single,
-    )
-    .refused(RunState::ExtractFailed);
-    assert!(
-        status.contains("biological segment identity changes between SRA spots"),
-        "{status}"
-    );
     // An archive that only looks similar keeps the general message.
     let status = Project::new(
         &transcripts,

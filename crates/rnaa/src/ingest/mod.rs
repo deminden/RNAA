@@ -136,13 +136,13 @@ fn quant_command(
     );
     let recovery_failed = recovery_failed.len();
     let failed = failures::report(db, &active_runs, &summary.failed_sources)?;
-    let blocked = quality::blocked_count(db, config, &active_runs)?;
+    let blocked = quality::report_excluded(db, config, &active_runs)?;
     let failures = |message| Err(RunFailures::new(message, &failed, retry).into());
     if !summary.did_work {
         println!("quant\tno_ready_runs");
         if !failed.is_empty() || blocked > 0 || recovery_failed > 0 {
             return failures(format!(
-                "{} requested run(s) failed earlier; {blocked} run(s) are ineligible under current QC policy; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved",
+                "{} requested run(s) failed earlier; {blocked} run(s) are excluded or lack a valid trimming report; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved",
                 failed.len()
             ));
         }
@@ -161,7 +161,7 @@ fn quant_command(
     println!("quant_ineligible\t{blocked}");
     if !failed.is_empty() || blocked > 0 || recovery_failed > 0 {
         return failures(format!(
-            "quantification failed for {} requested run(s); {blocked} run(s) are ineligible under current QC policy; {recovery_failed} dependency recoveries are blocked or failed",
+            "quantification failed for {} requested run(s); {blocked} run(s) are excluded or lack a valid trimming report; {recovery_failed} dependency recoveries are blocked or failed",
             failed.len()
         ));
     }
@@ -328,7 +328,7 @@ fn check_success(
     let runs = db.list_active_runs_for_progress()?;
     let failures = failures::report(db, &runs, &summary.failed_sources)?;
     let failed = failures.len();
-    let blocked = quality::blocked_count(db, config, &runs)?;
+    let blocked = quality::report_excluded(db, config, &runs)?;
     if failed > 0 || blocked > 0 {
         let requested = runs.len().max(1);
         let usable = requested.saturating_sub(failed + blocked);
@@ -336,7 +336,7 @@ fn check_success(
         if fraction < min_success_fraction || usable == 0 {
             return Err(RunFailures::new(
                 format!(
-                    "pipeline failed for {failed} requested run(s); {blocked} run(s) are ineligible under current QC policy ({usable} of {requested} usable, below --min-success-fraction {min_success_fraction})"
+                    "pipeline failed for {failed} requested run(s); {blocked} run(s) are excluded or lack a valid trimming report ({usable} of {requested} usable, below --min-success-fraction {min_success_fraction})"
                 ),
                 &failures,
                 false,
@@ -344,7 +344,7 @@ fn check_success(
             .into());
         }
         eprintln!(
-            "warning: continuing with {usable} of {requested} runs: {failed} failed and {blocked} are ineligible under current QC policy; see `rnaa status`"
+            "warning: continuing with {usable} of {requested} runs: {failed} failed and {blocked} are excluded or lack a valid trimming report; see `rnaa status`"
         );
     }
 

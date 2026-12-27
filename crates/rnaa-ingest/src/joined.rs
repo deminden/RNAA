@@ -232,6 +232,14 @@ pub(crate) fn warn_single(run: &str, joined: JoinedMates) {
     );
 }
 
+/// Reads of both mates that cannot be paired, used as single reads.
+pub(crate) fn warn_mixed(run: &str) {
+    tracing::warn!(
+        run,
+        "its reads are stored in two places of the spots, as mates 1 and 2 are, but not in two equal blocks. Each is counted as a fragment of its own, and strand-specific counts have no meaning"
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3,6 +3,7 @@ use super::*;
 use rnaa_stages::tximport::gene_counts;
 use rnaa_storage::{
     Fence, QuantArtifacts, RunRecord, RunState, StageManifest,
+    eligibility::EligibilityState,
     generations::GenerationHead,
     references::ReferenceSelection,
     resources::{ExecutionResources, ResourceRequest},
@@ -15,6 +16,8 @@ use std::{
 
 const DESCRIPTION: &str = "rnaa_run.json";
 const GENE_COUNTS: &str = "gene_counts.tsv";
+const EXCLUDED: &str = "excluded";
+const EXCLUDED_TABLE: &str = "excluded_runs.tsv";
 /// One decoded abundance table, the gene tables and their text.
 const MEMORY: u64 = 1024 * MIB;
 
@@ -243,6 +246,78 @@ fn export_run(
     Ok(true)
 }
 
+/// Write the trimming reports of the runs that the QC limits exclude, and a
+/// table with their rates and the limits that they crossed.
+fn export_excluded(db: &Database, directory: &Path, fence: &Fence<'_>) -> Result<usize> {
+    let rejected: Vec<_> = db
+        .current_eligibilities()?
+        .into_iter()
+        .filter(|decision| decision.descriptor.state == EligibilityState::Rejected)
+        .collect();
+    let target = directory.join(EXCLUDED);
+    let table = directory.join(EXCLUDED_TABLE);
+    let rates: HashMap<_, _> = if rejected.is_empty() {
+        HashMap::new()
+    } else {
+        let runs = db.report_runs(fence)?.into_iter();
+        runs.filter_map(|run| Some((run.run_accession, run.qc?)))
+            .collect()
+    };
+    let staging = tempfile::Builder::new()
+        .prefix(".rnaa-excluded-")
+        .tempdir_in(directory)?;
+    let reports = staging.path().join(EXCLUDED);
+    fs::create_dir(&reports)?;
+    let staged = staging.path().join(EXCLUDED_TABLE);
+    let mut output = BufWriter::new(File::create_new(&staged)?);
+    writeln!(
+        output,
+        "run\treason\treads\tpass_rate\tlow_quality\ttoo_short\ttoo_many_n\tlow_complexity\treport"
+    )?;
+    let mut written = 0;
+    for decision in &rejected {
+        fence.poll()?;
+        let run = &decision.run_accession;
+        let Some(qc) = rates.get(run) else {
+            continue;
+        };
+        let mut name = String::new();
+        if let Some(evidence) = &decision.descriptor.evidence {
+            let file = format!("{run}.fasterp.json");
+            evidence
+                .report
+                .copy_into(&mut File::create_new(reports.join(&file))?, fence)?;
+            name = format!("{EXCLUDED}/{file}");
+        }
+        writeln!(
+            output,
+            "{run}\t{}\t{}\t{:.4}\t{}\t{}\t{}\t{}\t{name}",
+            decision.descriptor.reason.as_deref().unwrap_or_default(),
+            qc.reads,
+            qc.pass_rate,
+            qc.low_quality,
+            qc.too_short,
+            qc.too_many_n,
+            qc.low_complexity,
+        )?;
+        written += 1;
+    }
+    output.flush()?;
+    drop(output);
+    fence.check_now()?;
+    // Runs that are not excluded any more must not stay in an earlier export.
+    if target.exists() {
+        fs::rename(&target, staging.path().join("old"))?;
+    }
+    if written > 0 {
+        fs::rename(&reports, &target)?;
+        fs::rename(&staged, &table)?;
+    } else if table.exists() {
+        fs::rename(&table, staging.path().join("old.tsv"))?;
+    }
+    Ok(written)
+}
+
 pub(super) fn run(
     ctx: ProjectCtx<'_>,
     resources: &ExecutionResources,
@@ -261,6 +336,12 @@ pub(super) fn run(
         .into_iter()
         .filter(|run| run.state == RunState::QuantDone)
         .collect();
+    let excluded = export_excluded(db, directory, fence)?;
+    if runs.is_empty() && excluded > 0 {
+        println!("runs_written\t0");
+        println!("runs_excluded\t{excluded}");
+        return Ok(());
+    }
     if runs.is_empty() {
         return Err(
             Condition::InvalidInput.with_message("no run has counts yet; run `rnaa quant` first")
@@ -279,5 +360,8 @@ pub(super) fn run(
     }
     println!("runs_written\t{written}");
     println!("runs_unchanged\t{}", runs.len() - written);
+    if excluded > 0 {
+        println!("runs_excluded\t{excluded}");
+    }
     Ok(())
 }

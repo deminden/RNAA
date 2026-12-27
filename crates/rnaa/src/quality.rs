@@ -136,6 +136,68 @@ pub fn blocked_count(db: &Database, config: &ProjectConfig, runs: &[RunRecord]) 
     Ok(count_blocked(runs, config, &decisions))
 }
 
+/// Print a line for each run that trimming excluded: the limit that it crossed,
+/// what became of its reads, and where the report is. Returns the number of
+/// runs that are not eligible.
+pub(crate) fn report_excluded(
+    db: &Database,
+    config: &ProjectConfig,
+    runs: &[RunRecord],
+) -> Result<usize> {
+    let blocked = blocked_count(db, config, runs)?;
+    if blocked == 0 {
+        return Ok(0);
+    }
+    let accessions = || runs.iter().map(|run| run.run_accession.as_str());
+    let mut decisions = db.eligibilities_for(accessions())?;
+    decisions.retain(|_, decision| decision.descriptor.state == EligibilityState::Rejected);
+    for run in db.report_runs(&db.job_fence())? {
+        let Some(decision) = decisions.get(&run.run_accession) else {
+            continue;
+        };
+        eprintln!(
+            "excluded: {} after trimming: {}{}{}",
+            run.run_accession,
+            decision
+                .descriptor
+                .reason
+                .as_deref()
+                .unwrap_or("no reason was recorded"),
+            run.qc
+                .as_ref()
+                .map_or_else(String::new, |qc| format!(". {}", trimming_rates(qc))),
+            decision
+                .descriptor
+                .evidence
+                .as_ref()
+                .map_or_else(String::new, |evidence| format!(
+                    " [report: {}]",
+                    evidence.report.path
+                )),
+        );
+    }
+    if !decisions.is_empty() {
+        eprintln!(
+            "note: the limits are under [quant.qc_gate] in rnaa.toml. After changing them run `rnaa qc reevaluate`, which reads the kept reports, and `rnaa quant`"
+        );
+    }
+    Ok(blocked)
+}
+
+/// What trimming did with the reads of a run.
+pub(crate) fn trimming_rates(qc: &rnaa_storage::ReportRunQc) -> String {
+    let share = |count: u64| 100.0 * count as f64 / qc.reads.max(1) as f64;
+    format!(
+        "Of {} reads, {:.1}% passed; {:.1}% had low quality, {:.1}% were too short, {:.1}% had too many N, {:.1}% had low complexity",
+        qc.reads,
+        100.0 * qc.pass_rate,
+        share(qc.low_quality),
+        share(qc.too_short),
+        share(qc.too_many_n),
+        share(qc.low_complexity),
+    )
+}
+
 pub(crate) fn count_blocked(
     runs: &[RunRecord],
     config: &ProjectConfig,

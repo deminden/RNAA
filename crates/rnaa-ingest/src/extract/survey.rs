@@ -2,7 +2,7 @@
 //! shows whether the archive has the reads of the declared layout, and how much
 //! text they give.
 use super::Fastq;
-use crate::joined::{JoinedMates, MateBlocks, Mismatch};
+use crate::joined::{JoinedMates, MateBlocks, Mismatch, warn_mixed};
 use crate::layout::{BY_HAND, not_mates};
 use anyhow::Result;
 use rnaa_storage::{
@@ -233,7 +233,8 @@ impl<'a> Surveyor<'a> {
             return Err(Condition::InvalidInput
                 .with_message("biological segment identity changes between SRA spots"));
         }
-        if !self.paired()
+        let layout = self.run.library_layout;
+        if layout == LibraryLayout::PairedJoined
             && let Some(mismatch) = self.mismatch
         {
             return Err(anyhow::Error::from(mismatch)
@@ -248,13 +249,16 @@ impl<'a> Surveyor<'a> {
                 self.longest, self.rules.max_line
             )));
         }
-        let joined = if self.run.library_layout == LibraryLayout::PairedJoined
-            || !self.paired() && self.blocks.switched()
-        {
-            Some(self.blocks.require()?)
-        } else {
-            None
+        let joined = match layout {
+            LibraryLayout::PairedJoined => Some(self.blocks.require()?),
+            LibraryLayout::Paired => None,
+            // Each spot has one read, so single reads are what the archive has,
+            // wherever they are stored in the spots.
+            _ => self.blocks.joined().filter(|_| self.mismatch.is_none()),
         };
+        if !self.paired() && joined.is_none() && self.mixed_mates() {
+            warn_mixed(&self.run.run_accession);
+        }
         Ok(Survey {
             spots: self.total,
             records: self.records,
@@ -263,6 +267,12 @@ impl<'a> Surveyor<'a> {
             text_bytes: self.text_bytes,
             longest_mean: self.means().fold(0.0, f64::max),
         })
+    }
+
+    /// Whether spots with one read have it in different places, but not as two
+    /// equal blocks. Such reads can be mates that lost each other.
+    fn mixed_mates(&self) -> bool {
+        self.mismatch.is_some() || self.blocks.switched() && self.blocks.joined().is_none()
     }
 
     fn means(&self) -> impl ExactSizeIterator<Item = f64> + '_ {
@@ -311,6 +321,9 @@ impl<'a> Surveyor<'a> {
             .collect::<Vec<_>>()
             .join(" and ");
         let advice = match reads {
+            1 if self.mixed_mates() => {
+                "The reads are stored in two places of the spots, as mates 1 and 2 are, but not in two equal blocks, so they cannot be paired by their order. As SINGLE, a fragment counts twice if both of its mates are there. "
+            }
             1 => {
                 "The bases can be one read, or two mates joined into one; check the study before deciding. "
             }
@@ -343,7 +356,8 @@ impl<'a> Surveyor<'a> {
                 evidence,
                 suggested_layout: Some(actual),
             },
-            rule,
+            // Whether to count such reads one by one is left to the user.
+            rule: rule.filter(|_| reads != 1 || !self.mixed_mates()),
         }
         .into_error())
     }
@@ -480,7 +494,26 @@ mod tests {
         }
         let uneven = survey(LibraryLayout::PairedJoined, false, &spots[..3]);
         assert!(uneven.is_err());
+    }
+
+    #[test]
+    fn single_reads_can_lie_in_blocks_of_any_size() {
+        let (first, second) = ([read(4), read(0)], [read(0), read(4)]);
+        let uneven: &[&[ReadShape]] = &[&first, &first, &second];
+        let longer: &[&[ReadShape]] = &[&first, &second, &second];
         let back: &[&[ReadShape]] = &[&first, &second, &first];
-        assert!(survey(LibraryLayout::Single, false, back).is_err());
+        for spots in [uneven, longer, back] {
+            let found = survey(LibraryLayout::Single, false, spots).unwrap();
+            assert_eq!(found.records, 3);
+            assert!(found.joined.is_none());
+            assert!(survey(LibraryLayout::PairedJoined, false, spots).is_err());
+            // Declared paired, they are not used as single reads without a word.
+            let refusal = survey(LibraryLayout::Paired, false, spots).unwrap_err();
+            let mismatch = rnaa_storage::error::find::<LayoutMismatch>(&refusal).unwrap();
+            let suggested = mismatch.advice.suggested_layout;
+            assert_eq!(suggested, Some(LibraryLayout::Single));
+            assert!(mismatch.rule.is_none());
+            assert!(mismatch.message.contains("two places"), "{refusal}");
+        }
     }
 }

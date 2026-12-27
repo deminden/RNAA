@@ -1,8 +1,8 @@
 {
-  "checked_at_utc": "2026-12-27T13:23:16.946962+00:00",
+  "checked_at_utc": "2026-12-27T15:33:07.239197+00:00",
   "scope": "Direct registry requirements and reviewed Git pins, including optional/dev dependencies; compatible transitive updates use cargo update.",
   "lockfile_sha256": {
-    "Cargo.lock": "a51312016cc560e4ec11af8c8509290062d2796fb369e542a6cacd50da5cb0b6"
+    "Cargo.lock": "f4d702046a2a840afc9f248346bf69c7a12aad5c9107feb636c9705e625a969c"
   },
   "registry_releases": {
     "anyhow": {
@@ -72,7 +72,7 @@
       "source": "https://crates.io/api/v1/crates/itoa"
     },
     "kallistors": {
-      "stable": "0.9.1",
+      "stable": "0.9.2",
       "rust_version": "1.97",
       "license": "MIT",
       "source": "https://crates.io/api/v1/crates/kallistors"
@@ -144,7 +144,7 @@
       "source": "https://crates.io/api/v1/crates/reqwest"
     },
     "rsdeseq2": {
-      "stable": "0.13.0",
+      "stable": "0.14.0",
       "rust_version": "1.96.0",
       "license": "MIT",
       "source": "https://crates.io/api/v1/crates/rsdeseq2"
@@ -352,11 +352,11 @@
     {
       "name": "kallistors",
       "manifest": "Cargo.toml",
-      "requirement": "=0.9.1",
+      "requirement": "=0.9.2",
       "locked": [
-        "0.9.1"
+        "0.9.2"
       ],
-      "latest_stable": "0.9.1",
+      "latest_stable": "0.9.2",
       "current": true
     },
     {
@@ -422,11 +422,11 @@
     {
       "name": "rsdeseq2",
       "manifest": "Cargo.toml",
-      "requirement": "=0.13.0",
+      "requirement": "=0.14.0",
       "locked": [
-        "0.13.0"
+        "0.14.0"
       ],
-      "latest_stable": "0.13.0",
+      "latest_stable": "0.14.0",
       "current": true
     },
     {

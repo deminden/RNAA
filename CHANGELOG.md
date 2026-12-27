@@ -52,16 +52,27 @@
   `quant.read_summary` or `--read-summary` can be `compact` (default), `full` or `none`. Counts do not
   change. [Mapped and dropped reads](docs/operations.md#mapped-and-dropped-reads)
 
+- **RNAA explains why trimming excluded a run.** `quant` and `run` end with one line per excluded run: the
+  limits that it crossed, the rates of its reads, and the path of its trimming report, which RNAA
+  keeps. `rnaa export --per-run` writes these reports to `excluded/` and the rates to
+  `excluded_runs.tsv`. [Trimming limits](docs/operations.md#trimming-limits)
+
 ### Changed
 
+- **`SINGLE` accepts every archive with one read in each spot.** In SRR13281118, SRR8382182 and
+  SRR8382183 the reads are stored in two blocks of different size. They cannot be paired, and
+  RNAA also refused them as single reads. It now counts them one by one, with a warning, because
+  both mates of a fragment can be among them.
 - **Rust libraries replace C ones** for TLS, for the compression of trimmed reads, and in
   kallistors 0.9.1. Trimmed files, indexes and counts are byte-identical. SQLite remains, and zlib-ng remains until
   a fasterp release makes it optional, so building RNAA still needs a C compiler.
   [Reasons](docs/adr/0076-prefer-rust-libraries.md)
 
-- rsdeseq2 0.13.0. Differential expression results are the same.
-- kallistors 0.9.1 also fixes wrong counts with indexes that Bioconda's kallisto wrote. RNAA is not
-  affected, because it builds its own indexes.
+- rsdeseq2 0.14.0. Differential expression results are the same.
+- kallistors 0.9.2. It also fixes wrong counts with indexes that Bioconda's kallisto wrote. RNAA is not
+  affected, because it builds its own indexes. Counts are the same, except for a run whose
+  abundances do not settle within the iteration limit of 10,000 rounds: it now stops exactly there,
+  as kallisto does, and earlier counts of such a run are kept.
 
 ### Removed
 

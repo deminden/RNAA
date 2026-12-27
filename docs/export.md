@@ -74,6 +74,10 @@ Repeating the command writes only new and changed runs. It works with the counts
 project has, and does not check them against the current settings. A run that was
 counted with an earlier reference is an error.
 
+Runs that the [trimming limits](operations.md#trimming-limits) exclude have no directory.
+`excluded_runs.tsv` lists them with the limits that they crossed and their reads per
+reason, and `excluded/RUN.fasterp.json` is the trimming report of each.
+
 ## Analysis tables
 
 The default selection is `all` and the default format is `tsv`. Every successful

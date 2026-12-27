@@ -3,9 +3,10 @@
 use crate::local_fastq_integration::{empty, mates, project, transcripts};
 use crate::support::catalog::generation_head;
 use crate::support::commands::{command, success};
+use crate::support::project::configure_project;
 use crate::support::tables::read_json;
-use rnaa_storage::{QuantArtifacts, generations::OutputGroup};
-use std::{fs, path::Path};
+use rnaa_storage::{QuantArtifacts, config::ProjectConfig, generations::OutputGroup};
+use std::{fs, io::Write, path::Path};
 
 fn names(directory: &Path) -> Vec<String> {
     let mut names: Vec<_> = fs::read_dir(directory)
@@ -104,4 +105,62 @@ fn each_counted_run_gets_a_directory_with_its_tables_and_manifests() {
     fs::remove_file(run.join("rnaa_run.json")).unwrap();
     assert!(!command(root.path(), &export).status.success());
     assert!(run.join("abundance.h5").exists());
+}
+
+#[test]
+fn an_excluded_run_says_which_limit_it_crossed_and_keeps_its_report() {
+    let (root, paths, db) = project(empty);
+    configure_project(&paths, &db, |config| {
+        config.quant.qc_gate.min_pass_rate = Some(0.95);
+    });
+    let reads = ["R1.fastq.gz", "R2.fastq.gz"].map(|name| root.path().join(name));
+    for (path, mut bytes) in reads.iter().zip(mates(&transcripts())) {
+        let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        for read in 0..2000 {
+            let (bases, qualities) = ("ACGTTGCA".repeat(10), "#".repeat(80));
+            writeln!(gzip, "@bad{read}\n{bases}\n+\n{qualities}").unwrap();
+        }
+        bytes.extend(gzip.finish().unwrap());
+        fs::write(path, bytes).unwrap();
+    }
+    let [first, second] = reads.each_ref().map(|path| path.to_str().unwrap());
+    let add = ["add", "--fastq", first, second, "--run", "RUN1"];
+    success(root.path(), &[&add[..], &["--sample", "S1"]].concat());
+    success(root.path(), &["resolve"]);
+    let output = command(root.path(), &["quant", "--preprocess"]);
+    assert!(!output.status.success());
+    let text = String::from_utf8(output.stderr).unwrap();
+    let line = text
+        .lines()
+        .find(|line| line.starts_with("excluded: RUN1"))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(line.contains("pass_rate 0."), "{line}");
+    assert!(line.contains("< 0.9500"), "{line}");
+    assert!(line.contains("% had low quality"), "{line}");
+    let report = line.split_once("[report: ").unwrap().1;
+    let report = fs::read(report.strip_suffix(']').unwrap()).unwrap();
+
+    let out = root.path().join("results");
+    let export = ["export", "--per-run", out.to_str().unwrap()];
+    success(root.path(), &export);
+    assert_eq!(names(&out), ["excluded", "excluded_runs.tsv"]);
+    assert_eq!(
+        fs::read(out.join("excluded/RUN1.fasterp.json")).unwrap(),
+        report
+    );
+    let table = fs::read_to_string(out.join("excluded_runs.tsv")).unwrap();
+    let row: Vec<_> = table.lines().nth(1).unwrap().split('\t').collect();
+    assert_eq!(row.len(), table.lines().next().unwrap().split('\t').count());
+    assert_eq!((row[0], row[4]), ("RUN1", "4000"));
+
+    // With a lower limit the kept report admits the run.
+    let settings = root.path().join("rnaa.toml");
+    let mut config = ProjectConfig::load(&settings).unwrap();
+    config.quant.qc_gate.min_pass_rate = Some(0.01);
+    config.quant.qc_gate.max_low_quality_rate = Some(1.0);
+    config.save(&settings).unwrap();
+    success(root.path(), &["qc", "reevaluate"]);
+    success(root.path(), &["quant", "--preprocess"]);
+    success(root.path(), &export);
+    assert_eq!(names(&out), ["RUN1"]);
 }
