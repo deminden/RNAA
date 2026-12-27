@@ -144,6 +144,25 @@ impl Database {
 
     /// Exact scoped request lookup, preferring the selected result and then the
     /// most recently committed candidate. This is discovery, not validity proof.
+    /// The requests of the committed generations of a subject.
+    pub fn generation_requests(
+        &self,
+        group: OutputGroup,
+        stage: &str,
+        subject: &str,
+    ) -> Result<Vec<String>> {
+        self.read(|connection| {
+            let mut statement = connection.prepare_cached(
+                "SELECT DISTINCT request_sha256 FROM artifact_generations
+                 WHERE project_id=?1 AND output_group=?2 AND subject=?3 AND stage=?4
+                 AND state='COMMITTED' ORDER BY request_sha256",
+            )?;
+            let selection = params![self.project_id(), group.as_str(), subject, stage];
+            let requests = statement.query_map(selection, |row| row.get(0))?;
+            Ok(requests.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
     pub fn generation_candidates(
         &self,
         group: OutputGroup,

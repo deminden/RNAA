@@ -2,7 +2,7 @@
 use anyhow::{Context, Result};
 use rnaa_ingest::{
     download::{recover_inputs, replace_incomplete_archive},
-    extract::{IncompleteSpot, ReadDemand, XsraOptions, extract_owned, selected_archive},
+    extract::{ExtractOptions, IncompleteSpot, ReadDemand, extract_owned, selected_archive},
 };
 use rnaa_storage::{
     Database, Fence, ProjectConfig, ProjectPaths, RunRecord, error,
@@ -40,7 +40,7 @@ pub(super) fn process(
             "selected archive is unavailable for source rebinding"
         };
         let (_, archive) = selected_archive(&lease.database(), run, config)?.context(missing)?;
-        let mut options = XsraOptions::from_config(&config.extract)?;
+        let mut options = ExtractOptions::from_config(&config.extract)?;
         let demand = if let Some(cpu) = decode_cpu {
             options.max_cpu_threads = cpu.max(1).try_into()?;
             ReadDemand::Physical
@@ -59,7 +59,7 @@ pub(super) fn process(
         }
     };
     if decode_cpu.is_some() {
-        // A failed archive or tool ends this run while its siblings continue.
+        // A failed archive ends this run while its siblings continue.
         let result = match result {
             Err(error) => match error::find::<IncompleteSpot>(&error) {
                 Some(problem) => fetch_fastq(&db, paths, config, run, problem)

@@ -52,7 +52,7 @@ fn ingest_metadata_plans_track_the_run_row_and_witnesses_without_sample_annotati
 {
     let (_root, db) = setup()?;
     ensure_run(&db)?;
-    let before = db.extraction_metadata_plan("RUN1", None)?;
+    let before = db.extraction_metadata_plan("RUN1", &[])?;
     let before_download = db.download_publication_metadata_plan("RUN1")?;
     let mut unrelated = db.get_run_for_ingest("RUN1")?.unwrap();
     unrelated.run_accession = "RUN2".into();
@@ -60,7 +60,7 @@ fn ingest_metadata_plans_track_the_run_row_and_witnesses_without_sample_annotati
         .metadata
         .insert("large_unrelated_field".into(), "x".repeat(1024 * 1024));
     db.upsert_run(&unrelated)?;
-    assert_eq!(db.extraction_metadata_plan("RUN1", None)?, before);
+    assert_eq!(db.extraction_metadata_plan("RUN1", &[])?, before);
     let bounded = db.with_inspection_limits(before.limits)?;
     let mut current = db.get_run_for_ingest("RUN1")?.unwrap();
     current
@@ -68,7 +68,7 @@ fn ingest_metadata_plans_track_the_run_row_and_witnesses_without_sample_annotati
         .insert("growing_subject_field".into(), "x".repeat(1024 * 1024));
     db.upsert_run(&current)?;
     assert!(bounded.selected_runs(["RUN1"].into_iter()).is_err());
-    assert_eq!(db.extraction_metadata_plan("RUN1", None)?, before);
+    assert_eq!(db.extraction_metadata_plan("RUN1", &[])?, before);
     assert_eq!(
         db.download_publication_metadata_plan("RUN1")?,
         before_download
@@ -85,7 +85,7 @@ fn ingest_metadata_plans_track_the_run_row_and_witnesses_without_sample_annotati
     let error = bounded.get_run_for_ingest("RUN1").unwrap_err();
     assert_eq!(condition(&error), Some(Condition::ResourceRefused));
     assert_eq!(bounded.run_state("RUN1")?, Some(current.state));
-    let after = db.extraction_metadata_plan("RUN1", None)?;
+    let after = db.extraction_metadata_plan("RUN1", &[])?;
     assert!(after.memory_bytes > before.memory_bytes);
     assert!(
         db.download_publication_metadata_plan("RUN1")?.memory_bytes > before_download.memory_bytes
@@ -98,7 +98,7 @@ fn ingest_metadata_plans_track_the_run_row_and_witnesses_without_sample_annotati
         current.instrument_model
     );
     publish_quant(&db, "count history")?;
-    assert!(db.extraction_metadata_plan("RUN1", None)?.memory_bytes > after.memory_bytes);
+    assert!(db.extraction_metadata_plan("RUN1", &[])?.memory_bytes > after.memory_bytes);
     Ok(())
 }
 

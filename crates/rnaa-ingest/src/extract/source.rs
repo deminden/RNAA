@@ -74,9 +74,6 @@ pub struct ExtractionSource {
     extract: GenerationHead,
     binding: Option<GenerationInputBinding>,
     streamed: bool,
-    /// Absent for a FASTQ file with joined mates, which RNAA splits itself.
-    tool: Option<ManifestArtifact>,
-    executable: String,
     registered: Vec<ManifestArtifact>,
     inspection_memory: u64,
     resources: ExecutionResources,
@@ -99,8 +96,8 @@ impl ExtractionSource {
         &self.extract
     }
 
-    /// Missing tools and stale producers are unavailable sources. An owned
-    /// extraction attempt reports the actionable error; other ready runs can run.
+    /// A stale producer is an unavailable source. An owned extraction attempt
+    /// reports the actionable error; other ready runs can run.
     pub fn capture(db: &Database, run: &RunRecord, config: &ProjectConfig) -> Result<Option<Self>> {
         let fence = db.job_fence();
         let (resources, plan, metadata) = admit_source_metadata(db, run, config, &fence)?;
@@ -130,19 +127,13 @@ impl ExtractionSource {
         if selected.inputs() != std::slice::from_ref(archive) {
             return Ok(None);
         }
-        let options = XsraOptions::from_config(&config.extract)?;
-        let tool = if download::joined_fastq_selected(run, config.download.prefer) {
-            None
-        } else {
-            let Ok(tool) = options.snapshot_tool(&fence) else {
-                fence.check_now()?;
-                return Ok(None);
-            };
-            Some(tool)
-        };
-        let request = scientific_request(run, archive, tool.as_ref(), &options);
+        let split = download::joined_fastq_selected(run, config.download.prefer);
+        let request = scientific_request(run, archive, split);
         let digest = &selected.head().request_sha256;
-        if request.digest()? != *digest || db.scientific_request(digest)?.is_none() {
+        let Some(stored) = db.scientific_request(digest)? else {
+            return Ok(None);
+        };
+        if request.digest()? != *digest && !from_xsra(&request, &stored)? {
             return Ok(None);
         }
         let Some(files) = selected.verified_output_artifacts(&db, &fence)? else {
@@ -166,8 +157,6 @@ impl ExtractionSource {
             extract,
             binding,
             streamed,
-            tool,
-            executable: config.extract.executable.clone(),
             registered,
             inspection_memory: plan.memory_bytes,
             resources: resources.clone(),
@@ -182,8 +171,6 @@ impl ExtractionSource {
                 &observed.download,
                 &observed.extract,
                 &observed.binding,
-                &observed.tool,
-                &observed.executable,
                 &observed.registered,
             ),
             64 * 1024,
@@ -205,26 +192,22 @@ impl ExtractionSource {
 
     fn verify_catalog(&self, db: &Database, run: &RunRecord, config: &ProjectConfig) -> Result<()> {
         let current: ProjectConfig = db.catalog_config()?;
-        if current.extract.executable != self.executable
-            || config.extract.executable != self.executable
-            || !download_is_current(
-                db,
-                run,
-                config.download.prefer,
-                current.download.prefer,
-                &self.download,
-            )?
-            || db
-                .selected_generation(OutputGroup::Extract, &run.run_accession)?
-                .is_none_or(|selected| {
-                    let (head, binding) = selected.into_head_and_binding();
-                    head != self.extract || binding != self.binding
-                })
+        if !download_is_current(
+            db,
+            run,
+            config.download.prefer,
+            current.download.prefer,
+            &self.download,
+        )? || db
+            .selected_generation(OutputGroup::Extract, &run.run_accession)?
+            .is_none_or(|selected| {
+                let (head, binding) = selected.into_head_and_binding();
+                head != self.extract || binding != self.binding
+            })
             || registered(db, &run.run_accession)? != self.registered
         {
-            return Err(Condition::InputChanged.with_message(
-                "current extraction producer, source selection or tool setting changed",
-            ));
+            return Err(Condition::InputChanged
+                .with_message("current extraction producer or source selection changed"));
         }
         Ok(())
     }
@@ -257,7 +240,7 @@ fn admit_source_metadata(
         fence,
     )?;
     let plan = db
-        .extraction_metadata_plan(&run.run_accession, None)?
+        .extraction_metadata_plan(&run.run_accession, &[])?
         .with_additional_metadata(64 * 1024)?
         .with_config_file(&paths.config_path)?;
     drop(inspect);

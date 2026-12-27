@@ -33,7 +33,7 @@ fn hold_metadata(f: &Fixture) -> ResourceReservation {
     )
     .unwrap();
     let metadata =
-        f.db.extraction_metadata_plan("RUN1", None)
+        f.db.extraction_metadata_plan("RUN1", &[])
             .unwrap()
             .with_additional_metadata(64 * 1024)
             .unwrap()

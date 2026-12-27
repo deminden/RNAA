@@ -48,7 +48,3 @@ pub(super) fn wait(ready: impl FnMut() -> bool, seconds: u64) {
         ready,
     );
 }
-
-pub(super) fn quote(path: &Path) -> String {
-    format!("'{}'", path.display().to_string().replace('\'', "'\\''"))
-}

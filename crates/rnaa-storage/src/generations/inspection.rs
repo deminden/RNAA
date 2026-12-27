@@ -50,7 +50,7 @@ impl GenerationMetadataPlan {
 
     /// Account for pages left resident by the preceding engine after its data drops.
     pub fn retained_process_memory(fallback_bytes: u64) -> u64 {
-        crate::subprocess::current_process_data_rss()
+        crate::process_memory::current_process_data_rss()
             .unwrap_or(fallback_bytes)
             .saturating_sub(Self::PROCESS_MEMORY_BYTES)
     }
@@ -257,19 +257,19 @@ impl Database {
         Ok(plan)
     }
 
-    /// Size the selected extraction and, for a reuse attempt, its exact
-    /// request candidates. Older download and count generations for the run
+    /// Size the selected extraction and, for a reuse attempt, the candidates
+    /// with one of these requests. Older download and count generations for the run
     /// can still supply ancestry and pruning evidence.
     pub fn extraction_metadata_plan(
         &self,
         run: &str,
-        request: Option<&str>,
+        requests: &[&str],
     ) -> Result<GenerationMetadataPlan> {
         self.ingest_metadata_plan(
             run,
             "WITH scoped(id) AS (
                 SELECT g.generation_id FROM artifact_generations g WHERE g.project_id=?1 AND g.subject=?2
-                AND (g.output_group<>'extract' OR g.request_sha256=?3
+                AND (g.output_group<>'extract' OR g.request_sha256 IN (SELECT value FROM json_each(?3))
                      OR EXISTS (SELECT 1 FROM generation_heads h WHERE h.project_id=?1
                      AND h.subject=?2 AND h.output_group='extract' AND h.generation_id=g.generation_id))
             ) SELECT
@@ -279,7 +279,7 @@ impl Database {
             COALESCE((SELECT SUM(128 + octet_length(b.binding_json)) FROM scoped s JOIN generation_input_bindings b ON b.generation_id=s.id),0) +
             COALESCE((SELECT SUM(512 + octet_length(v.descriptor_json) + COALESCE(octet_length(v.view_identity_json),0))
                 FROM generation_shared_views v JOIN scoped s ON s.id=v.generation_id WHERE v.project_id=?1),0)",
-            rusqlite::params![self.project_id(), run, request],
+            rusqlite::params![self.project_id(), run, serde_json::to_string(requests)?],
             "extraction catalog allowance overflow",
         )
     }

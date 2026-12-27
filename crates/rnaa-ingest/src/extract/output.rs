@@ -347,7 +347,7 @@ impl Output {
             .resize_when_disk_allows(proposal, self.wait, fence)?
         {
             return Err(needs(Condition::ResourceRefused.with_message(format_args!(
-                "xsra output cannot reserve its next write window after waiting {} s: {} requested {}, available {}; free capacity and retry",
+                "extraction cannot reserve its next write window after waiting {} s: {} requested {}, available {}; free capacity and retry",
                 self.wait.as_secs(),
                 wait.resource,
                 wait.requested,

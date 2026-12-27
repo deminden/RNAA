@@ -14,8 +14,7 @@ The planner chooses the earliest usable input set:
 1. Use compatible retained trimmed reads when preprocessing is enabled and current
    QC evidence admits them. Original reads can remain pruned.
 2. Use a complete original FASTQ group, preprocessing it when requested.
-3. Restore a verified trashed archive or extract a retained current SRA-only source
-   with the configured supported xsra tool.
+3. Restore a verified trashed archive or extract a retained current SRA-only source.
 4. Restage the complete selected FASTQ/SRA source through the existing downloader
    when required inputs are missing, incomplete, invalid or source selection changed.
 5. Block with an actionable error when no supported complete source is available

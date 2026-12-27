@@ -28,44 +28,6 @@ fn check<'a>(report: &'a Value, name: &str, status: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("missing {name} check with status {status}: {report}"))
 }
 
-#[cfg(unix)]
-#[test]
-fn optional_sra_diagnostics_never_execute_the_tool_or_create_a_resource_pool() {
-    use std::os::unix::fs::PermissionsExt;
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().join("project");
-    assert!(run(&root, &["init"]).status.success());
-    let config_path = root.join("rnaa.toml");
-    let mut config = rnaa_storage::ProjectConfig::load(&config_path).unwrap();
-    let pool = temp.path().join("unused-pool");
-    config.resources.pool_root = pool.display().to_string();
-    let tool = temp.path().join("xsra");
-    let marker = temp.path().join("must-not-run");
-    fs::write(
-        &tool,
-        format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display()),
-    )
-    .unwrap();
-    fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
-    for (path, status) in [
-        (temp.path().join("missing-xsra"), "optional_missing"),
-        (tool, "available"),
-        (temp.path().to_path_buf(), "optional_missing"),
-    ] {
-        config.extract.executable = path.display().to_string();
-        config.save(&config_path).unwrap();
-        let before_config = fs::read(&config_path).unwrap();
-        let before_catalog = fs::read(root.join("state.sqlite")).unwrap();
-        let report = doctor(&root, None);
-        assert_eq!(report["ok"], true);
-        check(&report, "xsra", status);
-        assert_eq!(fs::read(&config_path).unwrap(), before_config);
-        assert_eq!(fs::read(root.join("state.sqlite")).unwrap(), before_catalog);
-        assert!(!pool.exists());
-        assert!(!marker.exists());
-    }
-}
-
 #[test]
 fn doctor_is_read_only_and_reports_project_errors_as_json() {
     let temp = tempfile::tempdir().unwrap();

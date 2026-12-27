@@ -73,7 +73,7 @@ fn transient_http_body_status_and_truncation_retry_to_a_verified_descriptor() ->
             _ => unreachable!(),
         }
         let (url, worker) = server(vec![bad, Reply::json(200, &descriptor())])?;
-        let result = fetch(&Client::new(), "SRR1", &url, &Fence::never());
+        let result = fetch(&client(), "SRR1", &url, &Fence::never());
         worker.join().unwrap();
         assert_eq!(result?.unwrap().bytes, Some(123), "{case}");
     }
@@ -93,7 +93,7 @@ fn both_declared_and_streamed_oversized_descriptors_stop_at_the_response_bound()
             length: declared.then_some(MAX_BODY + 1),
             cancel_on_reply: None,
         }])?;
-        let error = fetch(&Client::new(), "SRR1", &url, &Fence::never()).unwrap_err();
+        let error = fetch(&client(), "SRR1", &url, &Fence::never()).unwrap_err();
         worker.join().unwrap();
         assert_eq!(condition(&error), Some(Condition::ResourceRefused));
     }
@@ -113,7 +113,7 @@ fn cancellation_when_response_arrives_prevents_descriptor_use_or_retry() -> Resu
         Ok(())
     };
     let fence = Fence::with_interval(&probe, Duration::ZERO);
-    let result = fetch(&Client::new(), "SRR1", &url, &fence);
+    let result = fetch(&client(), "SRR1", &url, &fence);
     worker.join().unwrap();
     assert_eq!(condition(&result.unwrap_err()), Some(Condition::Cancelled));
     Ok(())

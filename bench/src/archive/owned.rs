@@ -14,7 +14,7 @@ pub(super) fn qualify(
     paths: &ProjectPaths,
     mut run: RunRecord,
     archive: &ManifestArtifact,
-    options: &XsraOptions,
+    options: &ExtractOptions,
     history: Option<NonZeroUsize>,
 ) -> Result<()> {
     let fresh = !paths.db_path.exists();
@@ -30,9 +30,6 @@ pub(super) fn qualify(
     config.resources = archive_fixture::resources(&paths.root, 30);
     if options.fetch_references {
         config.resources.memory_mb = 20 * 1024;
-    }
-    if fresh {
-        config.extract.executable = options.executable.display().to_string();
     }
     run.remote_files = vec![RemoteFile {
         url: "https://example.invalid/qualification-seed.sra".into(),

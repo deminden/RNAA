@@ -7,17 +7,14 @@ use rnaa_storage::{
 };
 use std::fs;
 
-#[path = "../common/fork_handoff.rs"]
+#[path = "common/fork_handoff.rs"]
 mod fork_handoff;
 
 const WORKER_FLAG: &str = "RNAA_BLOB_FORK_HANDOFF_WORKER";
 
 #[test]
 fn inherited_blob_pin_is_busy_after_parent_drop_until_the_child_execs() -> Result<()> {
-    fork_handoff::run_isolated(
-        "subprocess::handoff::isolated_blob_handoff_worker",
-        WORKER_FLAG,
-    )
+    fork_handoff::run_isolated("blob_handoff::isolated_blob_handoff_worker", WORKER_FLAG)
 }
 
 #[test]

@@ -377,10 +377,9 @@ descriptor lookup against a loopback server. It checks the selected source
 and records the actual reservation and the isolated lookup process's peak
 RSS. `--quick` checks an ordinary response and two near-limit responses.
 
-`python3 bench/calibrate.py --extract --xsra PATH --sra-data DIRECTORY`
-measures owned extraction with the qualified xsra executable and the pinned
-single-end and paired-end archives. It samples RSS for the adapter, guardian,
-and decoder during execution and checks RSS against the live claims in each
+`python3 bench/calibrate.py --extract --sra-data DIRECTORY`
+measures extraction of the pinned single-end and paired-end archives. It
+samples RSS during execution and checks it against the live claims in each
 active phase. Add `--extract-retained` to check fresh extraction, reuse, and
 source verification at 1, 32, and 384 retained generations. Each run verifies
 the qualified FASTQ digests. Build `rnaa-bench` with

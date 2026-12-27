@@ -92,8 +92,4 @@ impl GenerationStorePin {
             _lock: read_lock_checked(db_path, fence)?,
         }))
     }
-    /// Retain maintenance exclusion in a supervised child across parent death.
-    pub fn child_keepalive(&self) -> Result<File> {
-        Ok(self._lock.try_clone()?)
-    }
 }

@@ -3,21 +3,20 @@ use super::*;
 use crate::support::commands::{command, json_output};
 
 /// Spot 5 is absent and spot 9 has only its first mate.
-fn incomplete() -> Vec<u8> {
-    let text = String::from_utf8(archive(true)).unwrap();
+fn incomplete() -> String {
+    let text = archive_text(true);
     let lines: Vec<_> = text.split_inclusive('\n').collect();
     lines
         .chunks(4)
         .filter(|read| !read[0].starts_with("@archive.5.") && read[0] != "@archive.9.3\n")
         .flatten()
         .copied()
-        .collect::<String>()
-        .into_bytes()
+        .collect()
 }
 
 /// The two files that ENA makes from the complete spots, and one with the rest.
 fn ena_files(f: &Fixture) -> Vec<rnaa_storage::RemoteFile> {
-    let text = String::from_utf8(incomplete()).unwrap();
+    let text = incomplete();
     let lines: Vec<_> = text.split_inclusive('\n').collect();
     let mut files = [String::new(), String::new()];
     for read in lines.chunks(4) {
@@ -51,7 +50,7 @@ fn ena_files(f: &Fixture) -> Vec<rnaa_storage::RemoteFile> {
 }
 
 fn fixture(ena: bool, read_count: &str, configure: impl FnOnce(&mut ProjectConfig)) -> Fixture {
-    let f = Fixture::archived(incomplete(), configure);
+    let f = Fixture::archived(crate::support::sra::archive(&incomplete(), 32), configure);
     let mut run = annotated_run(&f.db, "RUN1");
     if ena {
         run.remote_files.extend(ena_files(&f));
@@ -81,7 +80,7 @@ fn fastq_from_ena_replaces_an_incomplete_archive_and_equals_skipping_its_spots()
     assert!(output.status.success(), "{stderr}");
     assert!(
         stderr.contains("note: RUN1: using the FASTQ files from ENA instead of the archive")
-            && stderr.contains("spot 5 of 32 is missing"),
+            && stderr.contains("spot 5 of 32 in the archive has no read"),
         "{stderr}"
     );
     assert_eq!(run_state(&ena.db, "RUN1"), RunState::QuantDone);
@@ -91,7 +90,10 @@ fn fastq_from_ena_replaces_an_incomplete_archive_and_equals_skipping_its_spots()
             .join("manifests/download/RUN1.json"),
     )
     .unwrap();
-    assert!(manifest.contains("spot 5 of 32 is missing"), "{manifest}");
+    assert!(
+        manifest.contains("spot 5 of 32 in the archive has no read"),
+        "{manifest}"
+    );
     // The choice stays, also for later commands.
     let counts = ena.head(OutputGroup::Quant);
     success(ena.root(), &["download"]);
@@ -104,7 +106,7 @@ fn fastq_from_ena_replaces_an_incomplete_archive_and_equals_skipping_its_spots()
     let output = command(skipping.root(), &["quant"]);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
-    let note = "left out 2 of 32 spots: 1 with a read of only one mate, 1 missing";
+    let note = "left out 2 of 32 spots: 1 with a read of only one mate, 1 without a read";
     assert!(stderr.contains(note), "{stderr}");
     let manifest: serde_json::Value = crate::support::tables::read_json(
         skipping

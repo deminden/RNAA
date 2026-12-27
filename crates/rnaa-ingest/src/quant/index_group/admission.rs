@@ -203,7 +203,7 @@ impl QuantIndexGroup {
                 if Arc::strong_count(index) == 2 {
                     // Only the cache and this scan hold the index. A previous
                     // mapper can leave resident pages outside the graph claim.
-                    let retained = rnaa_storage::subprocess::current_process_rss()
+                    let retained = rnaa_storage::process_memory::current_process_rss()
                         .unwrap_or(0)
                         .saturating_sub(index.reservation.snapshot().requested.memory_bytes);
                     actual.memory_bytes = actual
@@ -313,7 +313,7 @@ impl QuantIndexGroup {
                     fence.poll()?;
                     let peak_before_load =
                         tracing::enabled!(target: "rnaa::calibration", tracing::Level::TRACE)
-                            .then(rnaa_storage::subprocess::current_process_peak_rss)
+                            .then(rnaa_storage::process_memory::current_process_peak_rss)
                             .flatten();
                     let index = self.build(estimate.threads, fence)?;
                     tracing::trace!(
@@ -321,8 +321,8 @@ impl QuantIndexGroup {
                         memory_bytes = index_guard.snapshot().requested.memory_bytes
                             + run_guard.snapshot().requested.memory_bytes,
                         peak_before_bytes = peak_before_load.unwrap_or_default(),
-                        resident_bytes = rnaa_storage::subprocess::current_process_rss().unwrap_or_default(),
-                        peak_through_bytes = rnaa_storage::subprocess::current_process_peak_rss().unwrap_or_default(),
+                        resident_bytes = rnaa_storage::process_memory::current_process_rss().unwrap_or_default(),
+                        peak_through_bytes = rnaa_storage::process_memory::current_process_peak_rss().unwrap_or_default(),
                         "quant index load RSS"
                     );
                     if index_guard

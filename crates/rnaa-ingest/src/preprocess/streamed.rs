@@ -151,8 +151,8 @@ impl Trimmer {
     }
 
     /// Whether the reads fit the memory estimate, judged by their mean length.
-    pub fn suits(mean_length: Option<f64>) -> bool {
-        mean_length.is_some_and(|length| length <= SEQUENCE_BYTES as f64 / 3.0)
+    pub fn suits(mean_length: f64) -> bool {
+        mean_length <= SEQUENCE_BYTES as f64 / 3.0
     }
 
     pub fn request(&self, root: &Path, spare_cpu: u64) -> ResourceRequest {

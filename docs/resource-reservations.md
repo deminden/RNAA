@@ -679,19 +679,17 @@ nested readers still need their separate admission/qualification work.
 
 ## Owned SRA extraction
 
-The [xsra wrapper](sra-extraction.md) sizes per-run catalog metadata before
+[Extraction](sra-extraction.md) sizes per-run catalog metadata before
 decoding it. A run with retained extraction history uses scoped metadata
 and verification claims for cache lookup, then drops decoded data before
 an execution wait. Fresh work atomically admits the metadata
-publication allowance and a three-CPU peak native/guardian/parser envelope;
+publication allowance and the CPUs and memory of the decoding threads;
 competing commands cannot each retain metadata while waiting for an execution
-claim that no longer fits. Exact frozen-input promises and bounded output windows
-account for disk separately. The executable is authenticated against the
-admitted request while copying it. Publication retains metadata ownership
-through commit.
+claim that no longer fits. Output accounts for disk separately. Publication
+retains metadata ownership through commit.
 
 Evidence-only `extract_source` selection uses the same admitted metadata/cache
-verification path, without the native three-CPU envelope or fresh output promises.
+verification path, without the claim for decoding or fresh output promises.
 It runs as an owned scheduler worker so another ready run can progress during its
 capacity wait. A cache miss releases its claims and leaves physical reconstruction
 to a later `extract` attempt. Metadata selection cannot create a generation or
@@ -701,12 +699,8 @@ joins both kinds of extraction workers before releasing their ownership.
 Current-source observation has its own bounded inspection claim. It shrinks to
 the resident witnesses while downstream work waits, then readmits inspection/CPU
 capacity for verification and retains that claim through the consumer's final
-catalog transaction. Tool selection, source bindings and complete registered read
+catalog transaction. Source bindings and complete registered read
 roles are rechecked. Growing catalog rows fail under the frozen reader limits.
-The owned extraction calibration samples combined RSS for the adapter, guardian,
-and decoder. Two pinned public archives stayed within the measured bound after
-the metadata claim was sized from the existing per-run catalog and configuration.
-Larger archives and retained histories still need coverage.
 [Extraction calibration](../review/reports/WP6.md#owned-sra-extraction)
 
 ## Project reports

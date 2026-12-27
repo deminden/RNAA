@@ -45,31 +45,25 @@ impl Fixture {
         Self::new_with_config(paired, |_| {})
     }
     fn new_with_config(paired: bool, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
-        Self::described(paired, true, archive(paired), configure)
+        Self::described(paired, archive(paired), configure)
     }
-    /// Without read lengths in the description, reads are extracted to files
-    /// before they are trimmed.
-    fn extracting_to_files(paired: bool) -> Self {
-        Self::described(paired, false, archive(paired), |_| {})
+    /// Reads are extracted to files first, and trimmed by the next command.
+    fn extracted_to_files(paired: bool) -> Self {
+        let f = Self::new_with_config(paired, |config| config.quant.preprocess = false);
+        f.quant();
+        f.configure(|config| config.quant.preprocess = true);
+        f
     }
-    /// A paired run with these reads in its archive of 32 spots.
-    fn archived(reads: Vec<u8>, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
-        Self::described(true, true, reads, configure)
+    /// A paired run with this archive.
+    fn archived(archive: Vec<u8>, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
+        Self::described(true, archive, configure)
     }
     fn described(
         paired: bool,
-        lengths: bool,
-        reads: Vec<u8>,
+        archive: Vec<u8>,
         configure: impl FnOnce(&mut ProjectConfig),
     ) -> Self {
-        use std::os::unix::fs::PermissionsExt;
         let (root, paths, db) = temporary_project(download::setup);
-        let tool = root.path().join("fake-xsra");
-        let read = r#"{"segment_type":"Biological","mean_length":100.0}"#;
-        let mates = usize::from(lengths) * (1 + usize::from(paired));
-        let stats = vec![read; mates].join(",");
-        fs::write(&tool, format!("#!/bin/sh\ncase \"$1\" in\n--version) printf 'xsra 0.2.29\\n';;\ndescribe) printf '%s' '{{\"total_spots\":32,\"stats\":[{stats}]}}';;\ndump) for last do :; done; /bin/cat \"$last\";;\nesac\n")).unwrap();
-        fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
         native::reference_sources(root.path(), &mut config);
         config.quant.preprocess = true;
@@ -83,12 +77,11 @@ impl Fixture {
         config.resources.wait_seconds = 3;
         config.download.prefer = DownloadPreference::Sra;
         config.download.retries = 0;
-        config.extract.executable = tool.display().to_string();
         config.extract.timeout_seconds = 10;
         configure(&mut config);
         save_config(&paths, &db, &config);
         let server = Server::new();
-        server.origin("/reads.sra", reads, Some("\"archive-v1\""), 200);
+        server.origin("/reads.sra", archive, Some("\"archive-v1\""), 200);
         let mut remote = server.remote(root.path(), "/reads.sra", "RUN1.sra", true);
         remote.kind = RemoteFileKind::Sra;
         download::choose(&db, vec![remote]);
@@ -159,7 +152,7 @@ impl Fixture {
             self.db.upsert_run(&run).unwrap();
         } else {
             self.configure(|config| {
-                config.extract.executable = self.root().join("changed-tool").display().to_string();
+                config.download.prefer = DownloadPreference::Fastq;
             });
         }
     }
@@ -168,13 +161,6 @@ impl Fixture {
     }
     fn configure(&self, change: impl FnOnce(&mut ProjectConfig)) {
         configure_project(&self.paths, &self.db, change);
-    }
-    fn tool(&self) -> std::path::PathBuf {
-        ProjectConfig::load(&self.paths.config_path)
-            .unwrap()
-            .extract
-            .executable
-            .into()
     }
     fn add_ready_fastq(&self) {
         let mut run = annotated_run(&self.db, "RUN1");
@@ -190,6 +176,9 @@ impl Fixture {
     }
 }
 fn archive(paired: bool) -> Vec<u8> {
+    crate::support::sra::archive(&archive_text(paired), 32)
+}
+fn archive_text(paired: bool) -> String {
     let seq = native::sequence();
     let mut body = String::new();
     for spot in 1..=32 {
@@ -202,7 +191,7 @@ fn archive(paired: bool) -> Vec<u8> {
             );
         }
     }
-    body.into_bytes()
+    body
 }
 
 #[test]
@@ -234,7 +223,7 @@ fn qc_reuses_sealed_extracted_reads_and_rechecks_after_a_same_size_edit() {
     use crate::support::commands::success_metrics;
     use rnaa_storage::eligibility::EligibilityState::PreprocessRequired;
 
-    let f = Fixture::extracting_to_files(true);
+    let f = Fixture::extracted_to_files(true);
     let [counts, extraction] = f.quantify_and_read_heads();
     let reads = f.db.generation_output_artifacts(&extraction).unwrap();
     let raw = reads.iter().find(|file| file.is_raw_fastq()).unwrap();
@@ -271,15 +260,10 @@ fn qc_reuses_sealed_extracted_reads_and_rechecks_after_a_same_size_edit() {
 }
 
 #[test]
-fn operational_caps_tool_path_alias_and_one_worker_preserve_completed_sources_and_counts() {
+fn operational_caps_and_one_worker_preserve_completed_sources_and_counts() {
     let f = Fixture::new(false);
     let [counts, extracted] = f.quantify_and_read_heads();
-    let alias = f.root().join("same-tool-bytes");
-    fs::copy(f.tool(), &alias).unwrap();
-    f.configure(|config| {
-        config.extract.executable = alias.display().to_string();
-        aliases::small_budget(config);
-    });
+    f.configure(aliases::small_budget);
     let attempts = f.db.list_job_attempts(100).unwrap().len();
     f.quant();
     f.assert_quant_sources(&counts, &extracted);
@@ -293,14 +277,12 @@ fn operational_caps_tool_path_alias_and_one_worker_preserve_completed_sources_an
 }
 
 #[test]
-fn a_missing_sra_tool_preserves_old_counts_and_allows_an_independent_fastq_run_to_complete() {
+fn an_unreadable_archive_preserves_old_counts_and_lets_an_independent_run_complete() {
     let f = Fixture::new(false);
     let [counts, extraction] = f.quantify_and_read_heads();
     let seal = read_seal(&counts);
     f.add_ready_fastq();
-    f.configure(|config| {
-        config.extract.executable = f.root().join("missing-xsra").display().to_string()
-    });
+    aliases::publish(&f, b"not an archive".to_vec());
     commands::failure(f.root(), &["quant"]);
     f.assert_failed_extraction(&counts, &extraction);
     assert_eq!(read_seal(&counts), seal);
@@ -310,24 +292,6 @@ fn a_missing_sra_tool_preserves_old_counts_and_allows_an_independent_fastq_run_t
             .unwrap()
             .is_some()
     );
-}
-
-#[test]
-fn changed_tool_with_unsupported_version_or_refused_output_cannot_replace_prior_counts() {
-    for unsupported in [false, true] {
-        let f = Fixture::extracting_to_files(false);
-        let [counts, extraction] = f.quantify_and_read_heads();
-        let mut script = fs::read_to_string(f.tool()).unwrap();
-        if unsupported {
-            script = script.replace("xsra 0.2.29", "xsra 99.0.0");
-        } else {
-            script.push_str("\n# new executable identity\n");
-            f.configure(|config| config.extract.max_output_bytes = 1);
-        }
-        fs::write(f.tool(), script).unwrap();
-        commands::failure(f.root(), &["quant"]);
-        f.assert_failed_extraction(&counts, &extraction);
-    }
 }
 
 #[test]
@@ -443,12 +407,10 @@ fn expired_archive_and_transfer_purge_uses_the_selected_download_to_recover_new_
 
 #[test]
 fn a_partial_pair_is_refused_before_preprocessing_even_when_bypass_is_enabled() {
-    let f = Fixture::new(true);
-    f.configure(|config| config.quant.preprocess_strict = false);
-    let script = fs::read_to_string(f.tool())
-        .unwrap()
-        .replace("/bin/cat \"$last\"", "/usr/bin/head -n 4 \"$last\"");
-    fs::write(f.tool(), script).unwrap();
+    let text = archive_text(true);
+    let last = text.rfind("@archive.32.3").unwrap();
+    let partial = crate::support::sra::archive(&text[..last], 32);
+    let f = Fixture::archived(partial, |config| config.quant.preprocess_strict = false);
     commands::failure(f.root(), &["quant"]);
     for group in [
         OutputGroup::Extract,
@@ -475,7 +437,6 @@ fn switching_to_direct_fastq_retires_extraction_registrations_without_deleting_h
     f.db.upsert_run(&run).unwrap();
     f.configure(|config| {
         config.download.prefer = DownloadPreference::Fastq;
-        config.extract.executable = f.root().join("not-needed").display().to_string();
     });
     success(f.root(), &["download"]);
     f.quant();
@@ -532,25 +493,23 @@ fn restoring_superseded_extracted_reads_keeps_them_out_of_the_active_registry() 
 }
 
 #[test]
-fn unsupported_layout_and_insufficient_decode_budget_fail_without_silent_skips() {
-    for unknown in [false, true] {
-        let f = Fixture::new(false);
-        if unknown {
-            let mut run = annotated_run(&f.db, "RUN1");
-            run.library_layout = LibraryLayout::Unknown;
-            f.db.upsert_run(&run).unwrap();
-        } else {
-            f.configure(|config| config.quant.worker_budget = 1);
-        }
-        commands::failure(f.root(), &["quant"]);
-        assert!(
-            f.db.generation_head(OutputGroup::Extract, "RUN1")
-                .unwrap()
-                .is_none()
-        );
-        assert!(matches!(
-            run_state(&f.db, "RUN1"),
-            RunState::ExtractFailed | RunState::DownloadFailed
-        ));
-    }
+fn one_cpu_is_enough_and_an_unknown_layout_fails_without_a_silent_skip() {
+    let f = Fixture::new(false);
+    f.configure(|config| {
+        config.quant.worker_budget = 1;
+        config.resources.cpu_threads = 1;
+    });
+    f.quant();
+    assert_eq!(run_state(&f.db, "RUN1"), RunState::QuantDone);
+
+    let f = Fixture::new(false);
+    let mut run = annotated_run(&f.db, "RUN1");
+    run.library_layout = LibraryLayout::Unknown;
+    f.db.upsert_run(&run).unwrap();
+    commands::failure(f.root(), &["quant"]);
+    assert_no_generation(&f.db, OutputGroup::Extract, "RUN1");
+    assert!(matches!(
+        run_state(&f.db, "RUN1"),
+        RunState::ExtractFailed | RunState::DownloadFailed
+    ));
 }

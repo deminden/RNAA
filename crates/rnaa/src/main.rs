@@ -42,13 +42,6 @@ fn print_json(value: &impl serde::Serialize) -> Result<()> {
 }
 
 fn main() {
-    #[cfg(unix)]
-    if let Some(result) = rnaa_storage::subprocess::dispatch_guardian() {
-        if let Err(error) = result {
-            eprintln!("guardian startup failed: {error:#}");
-        }
-        std::process::exit(1);
-    }
     if let Err(err) = run() {
         eprintln!("error: {err:#}");
         std::process::exit(failures::exit_code(&err));

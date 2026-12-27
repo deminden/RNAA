@@ -37,6 +37,7 @@ rnaa-formats.workspace = true
 
 [dev-dependencies]
 rnaa-runtime = { workspace = true, features = ["test-support"] }
+rsra = { workspace = true, features = ["fixture"] }
 rusqlite.workspace = true
 hdf5-pure.workspace = true
 kallistors.workspace = true

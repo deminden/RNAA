@@ -29,7 +29,6 @@ old limits. To use the new defaults, set these values:
 ```toml
 [extract]
 max_output_bytes = 0
-child_memory_bytes = 1073741824
 
 [quant]
 preprocess_max_input_mb = 0

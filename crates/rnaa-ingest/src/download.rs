@@ -310,7 +310,7 @@ impl SourceChoice {
         };
         let reason = (used != preferred && !files.is_empty()).then(|| match preferred {
             DownloadPreference::Fastq => format!(
-                "using the SRA archive, which needs xsra, although FASTQ is preferred: {}",
+                "using the SRA archive, although FASTQ is preferred: {}",
                 fastq_problem(run)
             ),
             DownloadPreference::Sra => "using FASTQ files, although the SRA archive is preferred: no public archive with full base qualities is listed".into(),

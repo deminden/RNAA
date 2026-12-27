@@ -143,6 +143,12 @@ fn main() {
                 "{engine} {version} without a lockfile"
             )))
         });
+        // Dependencies that were checked to give the same results as earlier ones
+        // take the digest of those, so that references and counts stay valid.
+        let digest = table
+            .get("same-results")
+            .and_then(|known| known.get(&digest)?.as_str())
+            .map_or(digest.as_str(), |earlier| earlier);
         println!("cargo:rustc-env={variable}={digest}");
     }
     println!("cargo:rustc-env=RNAA_MINCORR_REVISION={mincorr_revision}");

@@ -15,6 +15,7 @@ pub mod manifest;
 pub use rnaa_analysis::metadata;
 pub mod model;
 pub mod paths;
+pub mod process_memory;
 pub mod references;
 pub mod resources;
 pub mod samplesheet;
@@ -46,5 +47,3 @@ pub use model::{
 pub use paths::ProjectPaths;
 pub use rnaa_runtime::Fence;
 pub use state::{ProjectStageState, RunState};
-
-pub mod subprocess;

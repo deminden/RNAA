@@ -1,38 +1,24 @@
-# SRA extraction implementation status
+# Reads from SRA archives
 
-The normal `rnaa quant` workflow and `run`'s shared ingest scheduler now route a
-selected SRA-only download through the owned `xsra` extraction producer. Archives
-and decoded reads have separate sealed generations, source checks and durable
-attempts. Offline whole-command tests exercise native preprocessing/counts,
-retention/recovery, concurrent commands and real-lease restart. Release-profile
-real-xsra CLI checks now pass on macOS/Linux ARM64 for single/paired inputs,
-native counts/preprocessing, aliases and reconstruction. That probe seeds resolved
-descriptors and uses a synthetic reference. A separate [public SRA cohort
-qualification](../validation/cli/sra-cohort-qualification.json) now passes a fresh
-four-sample `run`, native analysis, explicit contrast, strict export/survey and
-unchanged reuse of all 15 heads on both platforms, without seeded descriptors or
-scientific outputs. Larger archives/histories and combined scale remain open. The optional native VDB skeleton remains deferred until
-the wrapper is stable, as specified in the development plan.
+`rnaa download` can choose the SRA archive of a run instead of FASTQ files. `rnaa quant` and
+`rnaa run` then decode the archive before they trim and count its reads. RNAA does this
+itself with [rsra](https://github.com/deminden/rsra), a reader in pure Rust. There is nothing
+to install, and one CPU is enough.
 
-Default FASTQ workflows retain their linked-library requirements. The adapter
-requires an explicitly installed `xsra 0.2.29` executable; RNAA does not install or
-bundle it. Building that tool can require its own C/C++/CMake prerequisites.
+RNAA 0.9 and earlier called the separate program xsra 0.2.29. Both give the same bytes, so
+finished extractions and counts of older projects stay valid.
 
 ## Commands and configuration
 
-`download` publishes a selected single SRA file as `EXTRACT_PENDING`, never as
-ready FASTQ. `quant` extracts it before preprocessing or quantification. `run`
-uses the same producer after its resolution/download steps. A complete direct
-FASTQ selection continues to use its download producer and needs no xsra tool.
-Unsupported layouts and incomplete paired output fail with prior results intact.
+`download` publishes a selected SRA file as `EXTRACT_PENDING`, never as ready FASTQ. `quant`
+extracts it before preprocessing or quantification. A complete FASTQ selection is used
+directly. Unsupported layouts and incomplete pairs fail, and earlier results stay.
 
-The optional `[extract]` settings default to:
+The `[extract]` settings default to:
 
 ```toml
 [extract]
-executable = "xsra"
 max_output_bytes = 0
-child_memory_bytes = 1073741824
 fetch_references = true
 reference_cache = ""
 incomplete_spots = "fail"
@@ -40,16 +26,21 @@ max_line_bytes = 1048576
 timeout_seconds = 86400
 ```
 
-The executable can be an explicit path or a name resolved from absolute PATH
-entries. Other limits must be positive and fit checked memory/deadline arithmetic.
-`max_output_bytes = 0` derives the size of extracted files from the archive. RNAA then
+`max_output_bytes = 0` takes the size of the extracted files from the archive. RNAA then
 requires that much free disk space before it writes them. Projects made before 0.7.0
 have a 64 GiB limit in their `rnaa.toml`, which stops runs above about 145 million
 read pairs. Set it to 0 there.
-Fresh decoding requires a local worker budget and shared capacity of at least
-three nominal CPUs, and uses up to four more to trim the reads meanwhile; a verified cache selection can use one. `doctor --json`
-reports tool availability without executing it, installing it or opening a
-resource pool. A missing optional tool does not make a FASTQ-only project invalid.
+
+`executable`, `child_memory_bytes` and `allow_remote_references` belonged to xsra. RNAA accepts
+them in existing files and ignores them.
+
+## Supported archives
+
+RNAA reads ordinary archives, archives of [aligned reads](#aligned-archives) and SRA Lite
+archives. This includes log-odds and four-channel qualities of early Illumina runs, and the
+colours of ABI SOLiD, which become bases. An archive in another form fails with a message that
+names it, and with the class `permanent_data`. Every block of an archive is checked against
+its stored checksum.
 
 ## Disk space
 
@@ -88,40 +79,28 @@ free. After that the run fails with the class `needs_resources` and the resource
 ## Aligned archives
 
 Some archives store reads as alignments and leave the sequence to a reference at
-NCBI, for example SRR6129069. RNAA recognises them from their list of tables. While
-xsra decodes such an archive, it asks RNAA for each reference sequence on a local
-address. RNAA fetches the sequence from NCBI, checks its published size and MD5, and
-passes it on. xsra itself has no access to the network. The bases are also checked
-against the checksums in the archive.
+NCBI, for example SRR6129069. RNAA lists the sequences that such an archive needs, fetches
+them from NCBI before it decodes any read, and checks their published size and MD5. NCBI
+publishes no MD5 for whole-genome shotgun projects, such as JTFH01 with the decoys of GRCh38.
+Their blocks have checksums of their own.
 
 The sequences stay in `extract.reference_cache`, by default
 `$HOME/.cache/rnaa/refseq/v1`, and are checked again before each use. A human
 assembly takes about 0.7 GB. On a cluster, point the setting to a directory that the
 nodes share. The extraction manifest and `rnaa lineage` list the accession, address,
-size and MD5 of each sequence that was used.
+size and MD5 of each sequence.
 
-These archives need more memory: RNAA allows xsra at least 6 GiB. A run of 68 million
-pairs, SRR10215494, reached 2.1 GB, and one of 61 million single reads, SRR19378991,
-4.3 GB. With `fetch_references = false` such a run fails with the class
-`needs_setting`.
-
-xsra can crash with a segmentation fault on these archives, mostly with GRCh38 and its many
-short sequences. The NCBI library in xsra loads each sequence in a new thread, and goes wrong
-when that thread ends before the one that started it runs on. With SRR16313925 this stopped one of
-four decodings on an idle computer, and more on a busy one. RNAA starts a crashed decoder again, up
-to three times, and then fails the run with the class `temporary`. The complete output of an
-attempt is unaffected.
-
-The setting does not change the identity of an extraction. Projects of RNAA 0.8.1 and
-earlier can have `allow_remote_references`. It only keeps their finished extractions
-valid.
+These archives need more memory: a quarter of a byte for each base of the references, and 1 GiB
+for alignments whose mates lie far apart. That is about 2 GB for human reads. With
+`fetch_references = false` such a run fails with the class `needs_setting`.
 
 ## Incomplete spots
 
 A paired archive can hold spots with a read of only one mate, for example when reads were
 filtered before submission. In SRR25432047 the first 96,276,332 spots have both mates, and
-the other 33,099,909 have one. A spot number can also be missing altogether. RNAA stops
-at the first such spot and says which one it is. Then:
+the other 33,099,909 have one. A spot can also have no read at all. RNAA looks at
+the read lengths of all spots before it decodes any, which takes seconds, and names the first
+such spot. Then:
 
 - If ENA lists FASTQ files with the complete reads, and ENA counted as many spots as the archive
   has, RNAA downloads and uses them. It prints a note, and the download manifest records
@@ -134,16 +113,13 @@ at the first such spot and says which one it is. Then:
 and needs no second download. RNAA prints how many spots it left out, and the
 extraction manifest lists them as `skipped_spots`. The setting changes nothing for
 archives with complete spots, so results of other runs in the project stay valid.
-Spots that are out of order, or an archive that ends before its described number of
-spots, are errors with either setting (`permanent_data`).
 
 ## Layout conflicts
 
 RNAA compares the declared layout with the archive before decoding. A run that is
 declared `PAIRED` but has one biological read per spot is refused, because the bases
-can be one read or two mates. RNAA reads such an archive once more to look for
-[joined mates](#joined-mates), which takes as long as extracting it. To correct the
-layout, add a metadata table and resolve again:
+can be one read or two mates. The message says whether the archive has
+[joined mates](#joined-mates). To correct the layout, add a metadata table and resolve again:
 
 ```text
 run_accession	library_layout
@@ -198,7 +174,7 @@ without a mate label. The manifests of extraction and counts record the declared
 pattern, the block order, the layout used and the check. `rnaa lineage` shows them as `library`.
 
 With `download.prefer = "fastq"`, the default, `PAIRED_JOINED` uses the FASTQ file and
-splits it without `xsra`. The separated reads are stored uncompressed, about 28 GB for
+splits it. The separated reads are stored uncompressed, about 28 GB for
 SRR12513944.
 
 ## Archive discovery
@@ -224,7 +200,7 @@ transient attempts, with cancellation checks during reads and retry waits. This
 bounds this optional metadata phase; initial ENA/cohort objects and broader
 combined resource estimates still have separate work in the roadmap.
 
-## Adapter contract
+## Extraction contract
 
 The caller supplies an extraction job lease, a run with a declared
 single-end or paired-end layout, and a local SRA file verified against the
@@ -232,32 +208,16 @@ selected download. RNAA decodes into the unpublished extraction generation
 and seals and commits the complete result. Existing attempt directories are
 refused.
 
-Embedding programs dispatch the internal guardian before normal startup.
-The RNAA binary and qualification example both dispatch it. A library
-caller can supply a `GuardianLaunch`. The extraction job passes its writer
-lock and generation-store pin to the guardian and native tool. The inherited
-locks protect the run and its files after parent death.
-
-The executable is copied through a verified reader into a temporary private file.
-The archive is verified and read in place through a private name, and must have the
-same file identity after decoding. VDB settings disable remote/site/user repositories, except for RNAA's own local address
-for the references of [aligned archives](#aligned-archives);
-the command receives an existing local archive, not an accession. This is tool
-configuration, not an operating-system network isolation boundary. Frozen input and
-executable digests are recorded, and their original sources are checked again before
-success. Temporary tool and settings copies are removed on normal completion.
-
-Extraction uses one xsra worker, uncompressed FASTQ on a supervised stdout pipe,
-`--skip-technical`, `--min-read-len 0`, and no sampling or spot limit. Every spot
-reported by xsra's archive description must yield exactly one or two complete
-biological reads for the declared layout. IDs must be consecutive and segments
-consistent. Missing mates, reordered/extra/missing spots, empty reads and invalid
-Phred+33 qualities fail. RNAA does not invent or repair missing qualities.
+The archive is verified against its recorded SHA-256 and read in place. It must have the
+same file identity after decoding. Every spot must give one or two complete biological reads
+for the declared layout, and the mates must have the same places in all spots. Invalid
+Phred+33 qualities fail. RNAA does not invent or repair missing qualities. The size of the
+output must equal the size that the read lengths give.
 
 Run IDs contain 1–240 ASCII letters/digits or `_.-`, with one safe path component.
 Headers become `@RUN.SPOT` for single-end reads and `@RUN.SPOT/1` / `/2` for pairs.
-The request includes this prefix, layout, decoder revision, tool version and
-executable digest. Archive filename aliases and operational caps are excluded from
+The request includes this prefix, the layout and the version of the reader's output. That
+version changes only when the same archive gives other reads. Archive filename aliases and operational caps are excluded from
 scientific identity. The final files also pass RNAA's normal complete FASTQ validator.
 
 ## Owned publication and reuse
@@ -270,8 +230,7 @@ policy before work and before publication. Unsealed files, copied aliases outsid
 the selected producer, and another stage's lease grant no extraction authority.
 
 Extraction has a distinct output group and `payload/extract/RUN` directory. Project
-root and download/raw mappings remain unchanged. The frozen scratch copies also
-stay inside the attempt payload. Complete validated FASTQ and manifest witnesses
+root and download/raw mappings remain unchanged. Complete validated FASTQ and manifest witnesses
 are sealed with the full scientific request and archive dependency. Output rewrites
 after validation cannot acquire new trusted digests during publication. The head,
 registrations, event, job success and `VERIFIED` run state change in one transaction.
@@ -286,9 +245,7 @@ combined memory request fails before creating a generation. Growing metadata/tre
 reads are refused under the admitted limits. These cooperative estimates still
 need large-history qualification.
 
-Cache lookup requires the currently installed executable's exact SHA-256, even
-when decoding can be skipped. Missing tools are an error; a changed executable
-cannot reuse a previous executable's request. Exact archive-byte aliases can reuse
+Exact archive-byte aliases can reuse
 the original immutable result through a verified use-time binding to the current
 archive producer. Execution caps, line limits and timeouts are operational settings:
 they do not invalidate completed identical output or cap a cache hit. Pruned or
@@ -302,8 +259,7 @@ boundary. The CLI follows selection with protected count/QC reconciliation befor
 scheduling consumers. An unchanged count request can reuse pruned reads as evidence;
 a new request must restore or reconstruct physical inputs. Selection verifies the
 selected archive, extraction request, complete
-read roles, current registrations and currently selected executable bytes.
-Retargeting a tool symlink cannot silently preserve an older tool identity.
+read roles and current registrations.
 Consumers retain the witnessed source through their final catalog checks; large
 inspection claims shrink to resident witnesses between validation phases.
 
@@ -334,73 +290,20 @@ Existing projects reopen without data migration. Older binaries that do not know
 these labels cannot safely manage projects containing them; do not downgrade an
 active extraction project. `lineage --group extract` can inspect its provenance.
 
-The developer example seeds a witnessed archive into a synthetic
-download generation and exercises this library workflow. It is separate from
-normal CLI scheduling and is not evidence of whole-command SRA recovery.
-
 ## Execution and capacity
 
-Defaults are a 24-hour whole-adapter deadline, 1 MiB line limit, no fixed output cap
-and a 1 GiB child-memory allowance. Execution keeps one peak CPU and
-memory claim across freezing, probing, and streaming, and resizes its disk
-promises. Probing and streaming use three nominal CPUs (extractor, guardian and
-parent), child memory plus a separate 32 MiB guardian allowance. Probing adds
-1 MiB for control parsing; streaming adds `16 × line_limit + 16 MiB` for parent
-parsing and 8 MiB for output blocks. Disk space for the expected output is reserved
-before decoding, and at least a 64 MiB window when the archive does not describe its
-reads. Promised bytes shrink only after visible writes. A refused growth stops the
-child and leaves no success manifest.
-
-Linux/macOS supervision uses a fresh guardian in a private session/process group.
-Native data has a separate bounded nonblocking socket; control requests are capped
-at 64 KiB, private replies at 4 KiB and diagnostics at 64 KiB. The guardian checks
-its kernel parent relationship as well as its lifeline, so a concurrent fork cannot
-hide parent death by retaining a copied socket. Parent death, deadline, memory
-refusal or cooperative cancellation stops the native process group. An exited
-guardian's PID stays reserved until group shutdown to avoid signaling a reused ID.
-Stopped child events are distinct from terminal exit events.
-
-Supervision refuses nondefault `SIGCHLD` handlers, ignored `SIGCHLD` and
-`SA_NOCLDWAIT` before spawning a child. Embedding applications must also refrain
-from changing that disposition or independently reaping supervised children with
-`waitpid(-1)` while work is alive; this unsupported concurrent policy cannot be
-detected from a one-time disposition check.
-
-Sampled RSS refusal is not an operating-system hard memory ceiling. On platforms
-where task inspection disappears before the exit becomes waitable, a bounded
-100 ms retry continues parent/deadline/exit checks; persistent inspection failure
-still refuses the operation. Fast native exits have a repeated regression check.
-
-Resource owner descriptions are intentionally inherited by both guardian and
-qualified native tool. Releasing an exported reservation probes a fresh lock description
-before removing capacity; surviving inherited owners keep its catalog row held.
-Generation pins use the same explicit inheritance. No global parent descriptor
-flags are changed. If **both** supervisors are killed, a surviving native process
-can retain capacity and cleanup exclusion until it is terminated. The qualification
-probe exercises that case with explicit native termination; it does not claim that
-a killed guardian can continue supervising.
-
-Transport endpoints and ownership handles are privately duplicated away from
-standard descriptor slots before launch. Tests include closed stdin/stdout and a
-real inherited lock originally opened at descriptor zero, so child stdio setup
-cannot silently overwrite maintenance ownership.
-
-The real single-parent SIGKILL and native-only lock-retention boundaries are
-qualified for the recorded xsra binaries on both platforms. Controlled CLI tests
-cover synthetic archives/failure tools with real downstream native engines;
-the separate [public CLI record](../validation/cli/README.md) covers real-xsra
-release binaries. Neither qualifies every archive layout or large workloads. Abrupt parent
-death can also leave frozen copies in its private attempt for later owned cleanup.
-Archive types needing unavailable auxiliary data, irregular biological layouts,
-missing qualities and other xsra limitations are not silently approximated.
+Threads decode blocks of the archive, and one thread puts them in order, hashes them and
+writes them. RNAA uses up to four threads, or two beside trimming, and fewer when
+`resources.memory_mb` or the CPUs are short. Each thread takes 128 MiB. Aligned archives
+[need more](#aligned-archives). Disk space for the exact size of the output is reserved before
+decoding. Cancellation and the deadline (`timeout_seconds`, 24 hours) stop the threads at the
+next block.
 
 ## Evidence
 
-[Adapter qualification](../validation/sra-adapter/README.md) records real single-end
-and paired archives compared record for record against publisher-checked ENA FASTQ.
-Offline tests additionally exercise malformed/incomplete records, source mutation,
-output/capacity refusal, cancellation after child startup, diagnostic flooding and
-inherited pipe writers. Separate CLI tests cover single/paired count production,
-tool/output refusals, scientific invalidation, cache aliases, pruning/trash/purge
-recovery, cancellation, competing capacity and real 45-second lease restart.
-These synthetic cases do not qualify every SRA layout or large biological workloads.
+The reads of rsra were compared byte by byte with those of NCBI's own library, for more than 100
+public archives of different years, instruments and layouts. The
+[list](https://github.com/deminden/rsra/blob/main/docs/comparison.md) is in its repository. RNAA's
+tests decode small archives through complete commands. They cover damaged archives, changed
+sources, pruning and recovery of reads, cancellation, competing capacity, restarts and the reuse
+of extractions from RNAA 0.9.

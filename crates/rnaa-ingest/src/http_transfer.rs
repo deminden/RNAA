@@ -809,7 +809,7 @@ fn identity_request(
             .as_ref()
             .is_none_or(|(current, _)| *current != settings)
         {
-            let client = Client::builder()
+            let client = crate::http::client()?
                 .connect_timeout(settings.connect)
                 .timeout(settings.read)
                 .pool_max_idle_per_host(1)

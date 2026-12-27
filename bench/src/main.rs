@@ -93,9 +93,6 @@ enum Command {
 }
 
 fn main() -> Result<()> {
-    if let Some(result) = rnaa_storage::subprocess::dispatch_guardian() {
-        return result;
-    }
     match Cli::parse().command {
         Command::Analysis(probe) => probe.run()?,
         Command::Archive(probe) => probe.run()?,

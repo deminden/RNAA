@@ -1,24 +1,9 @@
 //! Reads that go from the decoder to trimming without being stored.
 use super::*;
-use rnaa_ingest::extract::{ReadDemand, XsraOptions, extract_owned, selected_archive};
-use rnaa_storage::{
-    ManifestArtifact, jobs::JobLease, manifest::file_checksum, subprocess::GuardianLaunch,
-};
+use crate::support::sra::plain_fastqs;
+use rnaa_ingest::extract::{ExtractOptions, ReadDemand, extract_owned, selected_archive};
+use rnaa_storage::{ManifestArtifact, jobs::JobLease, manifest::file_checksum};
 use sha2::Sha256;
-
-fn plain_fastqs(directory: &Path) -> usize {
-    fs::read_dir(directory)
-        .unwrap()
-        .map(|entry| {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                plain_fastqs(&path)
-            } else {
-                usize::from(path.extension().is_some_and(|name| name == "fastq"))
-            }
-        })
-        .sum()
-}
 
 fn content(mut files: Vec<ManifestArtifact>) -> Vec<(String, String)> {
     files.retain(|file| file.is_raw_fastq() || file.is_trimmed_fastq());
@@ -58,11 +43,7 @@ impl Fixture {
             .unwrap()
             .unwrap();
         let (_, archive) = selected_archive(&self.db, &run, &config).unwrap().unwrap();
-        let mut options = XsraOptions::from_config(&config.extract).unwrap();
-        options.guardian = Some(GuardianLaunch {
-            executable: env!("CARGO_BIN_EXE_rnaa").into(),
-            arguments: vec![],
-        });
+        let options = ExtractOptions::from_config(&config.extract).unwrap();
         extract_owned(
             lease,
             &self.paths,
@@ -79,7 +60,7 @@ impl Fixture {
 #[test]
 fn trimming_while_decoding_gives_the_same_reads_and_counts_without_storing_the_original() {
     for paired in [false, true] {
-        let files = Fixture::extracting_to_files(paired);
+        let files = Fixture::extracted_to_files(paired);
         files.quant();
         assert_eq!(plain_fastqs(files.root()), 1 + usize::from(paired));
 
@@ -136,59 +117,16 @@ fn counting_untrimmed_reads_later_extracts_them_to_files() {
 
 #[test]
 fn a_read_longer_than_the_reserved_memory_allows_is_extracted_to_files_first() {
-    let f = Fixture::new(false);
-    // The description still says 100 bases.
-    let tool = fs::read_to_string(f.tool()).unwrap();
-    let long = format!(
-        "@archive.33.0\\n{}\\n+\\n{}\\n",
+    // The mean length stays near 100 bases.
+    let mut text = archive_text(false);
+    text += &format!(
+        "@archive.33.0\n{}\n+\n{}\n",
         "ACGT".repeat(500),
         "I".repeat(2000)
     );
-    let tool = tool
-        .replace("\"total_spots\":32", "\"total_spots\":33")
-        .replace(
-            "/bin/cat \"$last\"",
-            &format!("/bin/cat \"$last\"; printf '{long}'"),
-        );
-    fs::write(f.tool(), tool).unwrap();
+    let archive = crate::support::sra::archive(&text, 33);
+    let f = Fixture::described(false, archive, |_| {});
     f.quant();
     assert_eq!(run_state(&f.db, "RUN1"), RunState::QuantDone);
     assert_eq!(plain_fastqs(f.root()), 1);
-}
-
-#[test]
-fn a_decoder_that_crashes_is_started_again() {
-    let whole = Fixture::new(true);
-    whole.quant();
-    for (crashes, stored) in [(1, 0), (3, 2), (4, 0)] {
-        let f = if stored == 0 {
-            Fixture::new(true)
-        } else {
-            Fixture::extracting_to_files(true)
-        };
-        let marks = f.root().join("crashes");
-        let tool = fs::read_to_string(f.tool()).unwrap().replace(
-            "/bin/cat \"$last\"",
-            &format!(
-                "if [ \"$(/bin/cat '{0}' 2>/dev/null)\" != \"{1}\" ]; then printf x >> '{0}'; /usr/bin/head -c 3000 \"$last\"; kill -s SEGV $$; fi; /bin/cat \"$last\"",
-                marks.display(),
-                "x".repeat(crashes),
-            ),
-        );
-        fs::write(f.tool(), tool).unwrap();
-        if crashes < 4 {
-            f.quant();
-            for group in [OutputGroup::Extract, OutputGroup::Preprocess] {
-                assert_eq!(f.reads(group), whole.reads(group));
-            }
-            assert_eq!(f.counts(), whole.counts());
-        } else {
-            let output = commands::command(f.root(), &["quant"]);
-            assert_eq!(output.status.code(), Some(4));
-            assert_eq!(run_state(&f.db, "RUN1"), RunState::ExtractFailed);
-        }
-        assert_eq!(plain_fastqs(f.root()), stored);
-        assert_eq!(fs::read(&marks).unwrap().len(), crashes);
-        assert!(!f.waiting_reads().exists());
-    }
 }

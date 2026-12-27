@@ -164,7 +164,7 @@ With --archive-lookup PATH it gives the rnaa-ingest test executable a
 loopback archive descriptor and checks its memory reservation and result.
 
 With --extract it measures the owned extraction adapter and its child
-processes on the two pinned public SRA archives. Supply --xsra and --sra-data.
+processes on the two pinned public SRA archives. Supply --sra-data.
 Add --extract-retained to measure fresh extraction, reuse, and downstream
 source validation with retained generations for each run.
 """
@@ -2897,7 +2897,7 @@ class ProcessTreePeak:
 
     def sample(self, root):
         # RSS in ps is reported in KiB on both macOS and Linux. The command
-        # snapshots the guardian and extractor even when they own a new group.
+        # also finds child processes that own a new group.
         rss, children = {}, {}
         rows = runner.run(["ps", "-axo", "pid=,ppid=,rss="], timeout=5).stdout.splitlines()
         for row in rows:
@@ -2959,12 +2959,11 @@ def measure_extract(command, pool, expected, spots, reuse, retained):
         "extract.inspection": 2 if retained and not reuse else 1,
     })
     decoded = "extract.execution" in claims
-    if decoded == reuse or (decoded and tree.max_processes < 3):
+    if decoded == reuse or tree.max_processes > 1:
         raise RuntimeError("extraction calibration observed the wrong computation or reuse path")
-    native_peak = execution["process"]["peak_observed_rss"] if decoded else 0
-    peak = max(wait4_peak, native_peak, tree.peak_bytes)
+    peak = max(wait4_peak, tree.peak_bytes)
     return owned["generation"]["generation_id"], samplers, max(claims.values()), peak, {
-        "spots": spots, "wait4_peak_bytes": wait4_peak, "xsra_peak_observed_bytes": native_peak,
+        "spots": spots, "wait4_peak_bytes": wait4_peak,
         "sampled_tree_peak_bytes": tree.peak_bytes, "phase_max_admitted_bytes": claims,
         "release_rss_samples": releases,
         "fastq_sha256": fastq, "seconds": round(wall, 3),
@@ -2986,9 +2985,8 @@ def measure_extract_source(bench, project, pool, expected):
     }
 
 
-def extract_runs(bench, xsra, data, quick, retained):
+def extract_runs(bench, data, quick, retained):
     qualification = json.loads((runner.ROOT / "validation/sra-adapter/qualification.json").read_text())
-    xsra_digest = digest_file(xsra, sha256())
     layouts = ("paired",) if quick else ("paired", "single")
     depths = ((1,) if quick else (1, 32, 384)) if retained else (0,)
     for layout, count in product(layouts, depths):
@@ -3003,7 +3001,7 @@ def extract_runs(bench, xsra, data, quick, retained):
             project.mkdir()
             pool = project / "pool" / "reservations.sqlite"
             instrument_memory(pool)
-            command = [bench, "archive", "extract", xsra, archive, project, layout]
+            command = [bench, "archive", "extract", archive, project, layout]
             if count:
                 runner.run([*command, "--seed-history", str(count)])
                 history = extract_history(project)
@@ -3011,8 +3009,7 @@ def extract_runs(bench, xsra, data, quick, retained):
                     raise RuntimeError("extraction calibration did not seed the requested history")
             expected = {file["kind"]: file["sha256"] for file in qualified["outputs"]}
             spots = qualified["execution"]["spots"]
-            identity = {"archive_sha256": source["sha256"], "archive_bytes": source["bytes"],
-                        "xsra_sha256": xsra_digest}
+            identity = {"archive_sha256": source["sha256"], "archive_bytes": source["bytes"]}
             selected, samplers, estimate, peak, evidence = measure_extract(
                 command, pool, expected, spots, False, bool(count))
             label = f"extract {case['accession']} {layout}"
@@ -3107,7 +3104,7 @@ def selected_runs(args):
         "download_storage": cli(download_storage_runs),
         "archive_lookup": lambda _: archive_lookup_runs(args.archive_lookup.resolve(strict=True), quick),
         "extract": lambda directory: extract_runs(
-            directory / "rnaa-bench", args.xsra.resolve(),
+            directory / "rnaa-bench",
             args.sra_data.resolve(), quick, args.extract_retained),
     }
     for name, run in modes.items():
@@ -3184,10 +3181,9 @@ def main() -> int:
     profile_option("--download-storage", "calibrate the download active-size gate on scaled inventories")
     parser.add_argument("--archive-lookup", type=Path,
                         help="calibrate admitted archive lookup with the rnaa-ingest test executable")
-    profile_option("--extract", "calibrate owned xsra extraction against pinned public archives")
+    profile_option("--extract", "calibrate extraction against pinned public archives")
     parser.add_argument("--extract-retained", action="store_true",
                         help="measure fresh extraction and reuse with retained generations")
-    parser.add_argument("--xsra", type=Path)
     parser.add_argument("--sra-data", type=Path)
     args = parser.parse_args()
     if args.refs_human and not args.refs:
@@ -3200,10 +3196,10 @@ def main() -> int:
         parser.error("choose --quant-dataset or --quick")
     if args.quant_concurrent_mb is not None and (not args.quant_concurrent or args.quant_concurrent_mb < 1):
         parser.error("--quant-concurrent-mb requires a positive capacity and --quant-concurrent")
-    if args.extract and not (args.xsra and args.sra_data):
-        parser.error("--extract requires --xsra and --sra-data")
-    if not args.extract and (args.xsra or args.sra_data or args.extract_retained):
-        parser.error("--xsra, --sra-data and --extract-retained require --extract")
+    if args.extract and not args.sra_data:
+        parser.error("--extract requires --sra-data")
+    if not args.extract and (args.sra_data or args.extract_retained):
+        parser.error("--sra-data and --extract-retained require --extract")
     runs, profile = selected_runs(args)
     results, failed = [], False
     for label, estimate, peak, extra in runs:

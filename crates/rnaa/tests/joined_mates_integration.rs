@@ -10,7 +10,7 @@ use rnaa_storage::{
     generations::OutputGroup,
     util::{Sha256, file_checksum},
 };
-use std::{fs, path::Path};
+use std::path::Path;
 
 const PAIRS: usize = 400;
 const GENES: usize = 12;
@@ -66,7 +66,7 @@ fn fastq(stream: &Stream) -> Vec<u8> {
     records.collect::<String>().into_bytes()
 }
 
-/// What xsra writes for an archive with one read per spot.
+/// One read per spot, at the place of its mate.
 fn archive(stream: &Stream) -> Vec<u8> {
     let records = stream.iter().enumerate().map(|(index, (mate, read))| {
         format!(
@@ -75,13 +75,13 @@ fn archive(stream: &Stream) -> Vec<u8> {
             "I".repeat(read.len())
         )
     });
-    records.collect::<String>().into_bytes()
+    crate::support::sra::archive(&records.collect::<String>(), stream.len())
 }
 
 enum Files {
     Pair(Vec<u8>, Vec<u8>),
     Joined(Vec<u8>),
-    Archive(Vec<u8>, usize),
+    Archive(Vec<u8>),
 }
 
 struct Project {
@@ -133,9 +133,8 @@ impl Project {
                 };
                 add("RUN1.fastq", kind, reads);
             }
-            Files::Archive(reads, spots) => {
+            Files::Archive(reads) => {
                 add("RUN1.sra", RemoteFileKind::Sra, reads);
-                config.extract.executable = fake_xsra(root.path(), spots);
             }
         }
         crate::support::project::save_config(&paths, &db, &config);
@@ -189,18 +188,6 @@ impl Project {
     }
 }
 
-/// Copies its input and describes one biological and one empty segment.
-fn fake_xsra(root: &Path, spots: usize) -> String {
-    use std::os::unix::fs::PermissionsExt;
-    let tool = root.join("fake-xsra");
-    let describe = format!(
-        r#"{{"total_spots":{spots},"stats":[{{"segment_type":"Biological","mean_length":80}},{{"segment_type":"Technical","mean_length":0}}]}}"#
-    );
-    fs::write(&tool, format!("#!/bin/sh\ncase \"$1\" in\n--version) printf 'xsra 0.2.29\\n';;\ndescribe) printf '{describe}';;\ndump) for last do :; done; /bin/cat \"$last\";;\nesac\n")).unwrap();
-    fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
-    tool.display().to_string()
-}
-
 fn reference() -> Vec<String> {
     let mut random = 4242;
     (0..GENES)
@@ -231,7 +218,7 @@ fn joined_mates_give_the_results_of_the_same_reads_as_two_files() {
         let stream = blocks(&mates, order);
         for (files, group) in [
             (Files::Joined(fastq(&stream)), "FASTQ"),
-            (Files::Archive(archive(&stream), stream.len()), "SRA"),
+            (Files::Archive(archive(&stream)), "SRA"),
         ] {
             let joined = Project::new(&transcripts, files, LibraryLayout::PairedJoined).counted();
             assert_eq!(joined.results(), split.results(), "{group} {order:?}");
@@ -315,7 +302,7 @@ fn a_shuffled_second_block_fails_the_pairing_check() {
     mates[1].rotate_left(PAIRS / 3);
     for files in [
         Files::Joined(fastq(&blocks(&mates, [0, 1]))),
-        Files::Archive(archive(&blocks(&mates, [0, 1])), 2 * PAIRS),
+        Files::Archive(archive(&blocks(&mates, [0, 1]))),
     ] {
         let status = Project::new(&transcripts, files, LibraryLayout::PairedJoined)
             .refused(RunState::QuantFailed);
@@ -333,7 +320,7 @@ fn a_paired_run_with_joined_mates_is_named_and_never_paired_silently() {
     let stream = blocks(&mates, [1, 0]);
     let status = Project::new(
         &transcripts,
-        Files::Archive(archive(&stream), stream.len()),
+        Files::Archive(archive(&stream)),
         LibraryLayout::Paired,
     )
     .refused(RunState::ExtractFailed);
@@ -366,7 +353,7 @@ fn joined_mates_count_as_single_reads_from_both_sources() {
     let stream = blocks(&mates, [0, 1]);
     let results = [
         (Files::Joined(fastq(&stream)), "download"),
-        (Files::Archive(archive(&stream), stream.len()), "extract"),
+        (Files::Archive(archive(&stream)), "extract"),
     ]
     .map(|(files, group)| {
         let project = Project::new(&transcripts, files, LibraryLayout::Single).counted();
@@ -398,14 +385,8 @@ fn streams_that_are_not_two_equal_labelled_blocks_are_refused() {
             Files::Joined(unlabelled.into_bytes()),
             "read 5 has no mate label",
         ),
-        (
-            Files::Archive(archive(&unequal), unequal.len()),
-            "400 and 399 reads",
-        ),
-        (
-            Files::Archive(archive(&switches), switches.len()),
-            "changes more than once",
-        ),
+        (Files::Archive(archive(&unequal)), "400 and 399 reads"),
+        (Files::Archive(archive(&switches)), "changes more than once"),
     ] {
         let status = Project::new(&transcripts, files, LibraryLayout::PairedJoined)
             .refused(RunState::ExtractFailed);
@@ -413,7 +394,7 @@ fn streams_that_are_not_two_equal_labelled_blocks_are_refused() {
     }
     let status = Project::new(
         &transcripts,
-        Files::Archive(archive(&switches), switches.len()),
+        Files::Archive(archive(&switches)),
         LibraryLayout::Single,
     )
     .refused(RunState::ExtractFailed);
@@ -424,7 +405,7 @@ fn streams_that_are_not_two_equal_labelled_blocks_are_refused() {
     // An archive that only looks similar keeps the general message.
     let status = Project::new(
         &transcripts,
-        Files::Archive(archive(&unequal), unequal.len()),
+        Files::Archive(archive(&unequal)),
         LibraryLayout::Paired,
     )
     .refused(RunState::ExtractFailed);

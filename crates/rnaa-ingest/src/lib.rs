@@ -21,6 +21,7 @@ pub mod download;
 mod engines;
 pub mod extract;
 pub mod fastq;
+mod http;
 pub mod local;
 pub mod payload_publication;
 pub mod preprocess;
@@ -31,7 +32,7 @@ pub mod resolver;
 fn metadata_http_client() -> anyhow::Result<reqwest::blocking::Client> {
     use anyhow::Context;
 
-    reqwest::blocking::Client::builder()
+    http::client()?
         // Fail soon when a server or a local firewall never answers.
         .connect_timeout(std::time::Duration::from_secs(15))
         .timeout(std::time::Duration::from_secs(90))

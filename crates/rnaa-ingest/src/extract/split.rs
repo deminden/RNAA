@@ -14,11 +14,11 @@ pub(super) fn engines() -> BTreeMap<String, String> {
     BTreeMap::from([("rnaa_mate_split".into(), VERSION.into())])
 }
 
-pub(super) fn cpu_threads(options: &XsraOptions) -> u64 {
+pub(super) fn cpu_threads(options: &ExtractOptions) -> u64 {
     options.max_cpu_threads.clamp(1, 2)
 }
 
-pub(super) fn memory_bytes(options: &XsraOptions) -> Result<u64> {
+pub(super) fn memory_bytes(options: &ExtractOptions) -> Result<u64> {
     u64::try_from(options.max_line_bytes)?
         .checked_mul(16)
         .and_then(|lines| lines.checked_add(MEMORY))
@@ -33,7 +33,7 @@ pub(super) struct Split {
 pub(super) fn run(
     run: &RunRecord,
     file: &ManifestArtifact,
-    options: &XsraOptions,
+    options: &ExtractOptions,
     directory: &Path,
     claim: ResourceReservation,
     fence: &Fence<'_>,

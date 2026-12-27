@@ -6,6 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 mod transport;
 
+fn client() -> Client {
+    crate::http::client().unwrap().build().unwrap()
+}
+
 fn descriptor() -> Value {
     json!({"version":"2","result":[{"bundle":"SRR1","status":200,"files":[{
         "accession":"SRR1","type":"sra","name":"SRR1","size":123,
@@ -210,14 +214,7 @@ fn lookup_resources(root: &std::path::Path, memory_mb: u64) -> Result<ExecutionR
 fn insufficient_lookup_capacity_fails_before_network_and_releases_claims() -> Result<()> {
     let root = tempfile::tempdir()?;
     let resources = lookup_resources(root.path(), 32)?;
-    let error = lookup(
-        &Client::new(),
-        &resources,
-        "SRR1",
-        ENDPOINT,
-        &Fence::never(),
-    )
-    .unwrap_err();
+    let error = lookup(&client(), &resources, "SRR1", ENDPOINT, &Fence::never()).unwrap_err();
     assert_eq!(condition(&error), Some(Condition::ResourceRefused));
     assert!(resources.pool().snapshot()?.reservations.is_empty());
     Ok(())
@@ -240,7 +237,7 @@ fn cancelled_lookup_wait_retains_no_metadata_prefix_or_network_work() -> Result<
         Ok(())
     };
     let fence = Fence::with_interval(&probe, Duration::ZERO);
-    let error = lookup(&Client::new(), &resources, "SRR1", ENDPOINT, &fence).unwrap_err();
+    let error = lookup(&client(), &resources, "SRR1", ENDPOINT, &fence).unwrap_err();
     assert_eq!(condition(&error), Some(Condition::Cancelled));
     let waiting = resources.pool().snapshot()?;
     assert_eq!(waiting.reservations.len(), 1);
@@ -257,7 +254,7 @@ fn calibrate_archive_lookup() -> Result<()> {
     let root = std::env::var("RNAA_CALIBRATION_ROOT")?;
     let endpoint = std::env::var("RNAA_CALIBRATION_ENDPOINT")?;
     let resources = lookup_resources(root.as_ref(), 128)?;
-    let client = Client::builder().no_proxy().build()?;
+    let client = crate::http::client()?.no_proxy().build()?;
     let actual = lookup(&client, &resources, "SRR1", &endpoint, &Fence::never())?;
     assert_eq!(
         actual,

@@ -40,7 +40,7 @@ fn a_lock_copy_in_a_child_being_started_does_not_make_the_run_look_busy() -> Res
     let (_root, db) = setup()?;
     let mut lease = try_fixture_lease(&db, JobStage::Extract, RunState::Verified)?.unwrap();
     // A forked child shares the lock in the same way until it closes its copy.
-    let copy = lease.child_keepalives()?;
+    let copy = lease._writer_lock.try_clone()?;
     lease.finish(JobOutcome::Failed, None)?;
     drop(lease);
     let child = std::thread::spawn(move || {
@@ -63,7 +63,7 @@ fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_othe
 -> Result<()> {
     let (_root, db) = setup()?;
     let lease = try_fixture_lease(&db, JobStage::Extract, RunState::Verified)?.unwrap();
-    let proofs = lease.child_keepalives()?;
+    let proofs = lease._writer_lock.try_clone()?;
     let stale = lease.database();
     assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::ExtractRunning);
     assert!(

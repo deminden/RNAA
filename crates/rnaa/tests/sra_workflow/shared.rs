@@ -59,9 +59,6 @@ fn sra_shared_count_publication_composes_with_current_source_recheck_on_one_cpu(
     }
 }
 
-/// The extractor is the fixture's explicit protocol tool. FASTQ trimming and
-/// quantification execute the actual native engines; real archive decoding is
-/// qualified separately from shared ownership and the one-CPU handoff here.
 #[test]
 fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge() {
     use crate::support::commands::json_output;
@@ -75,8 +72,8 @@ fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge
         });
         f.quant();
         let extraction = f.head(OutputGroup::Extract);
-        // Decode needed three CPUs; final preprocessing of its verified shared
-        // reads must work with exactly one, without nesting another CPU wait.
+        // Final preprocessing of the verified shared reads must work with exactly
+        // one CPU, without nesting another CPU wait.
         f.configure(|config| {
             config.resources.cpu_threads = 1;
             config.quant.worker_budget = 1;

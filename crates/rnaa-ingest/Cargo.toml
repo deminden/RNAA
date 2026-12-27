@@ -18,8 +18,8 @@ csv.workspace = true
 fasterp.workspace = true
 flate2.workspace = true
 hex.workspace = true
+itoa.workspace = true
 kallistors.workspace = true
-libdeflater.workspace = true
 md-5.workspace = true
 memchr.workspace = true
 regex.workspace = true
@@ -27,6 +27,9 @@ reqwest.workspace = true
 rnaa-storage.workspace = true
 rnaa-formats.workspace = true
 rnaa-runtime.workspace = true
+rsra.workspace = true
+rustls.workspace = true
+rustls-graviola.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -35,11 +38,13 @@ uuid.workspace = true
 toml.workspace = true
 tracing.workspace = true
 walkdir.workspace = true
+zenflate.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
 [dev-dependencies]
+rsra = { workspace = true, features = ["fixture"] }
 rnaa-runtime = { workspace = true, features = ["test-support"] }
 libc.workspace = true
 

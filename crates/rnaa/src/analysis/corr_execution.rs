@@ -118,7 +118,7 @@ fn run_stages(
     let input_admission = rnaa_stages::matrix_io::MatrixReadAdmission::capture(adjusted)?;
     // Residualization can leave pages resident. Keep headroom for decoder
     // buffers and catalog reads even when those pages fill the process allowance.
-    let resident = rnaa_storage::subprocess::current_process_rss().unwrap_or_default();
+    let resident = rnaa_storage::process_memory::current_process_rss().unwrap_or_default();
     let retained = resident
         .saturating_add(4 * 1024 * 1024)
         .saturating_sub(GenerationMetadataPlan::PROCESS_MEMORY_BYTES);

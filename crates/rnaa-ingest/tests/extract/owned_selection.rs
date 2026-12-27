@@ -36,22 +36,12 @@ fn assert_cache_miss(f: &Fixture, head: &GenerationHead, state: RunState) -> Res
 
 #[test]
 fn source_selection_binds_archive_aliases_without_execution_or_ready_state_changes() -> Result<()> {
-    if !isolated_extraction_case(
-        "owned::selection::source_selection_binds_archive_aliases_without_execution_or_ready_state_changes",
-    )? {
-        return Ok(());
-    }
-    let (mut f, original) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
-    f.publish_archive(SINGLE, "alias.sra")?;
+    let (mut f, original) = Fixture::extracted(&single(), LibraryLayout::Single)?;
+    f.publish_archive(&single(), "alias.sra")?;
     f.options.max_cpu_threads = 1;
     f.options.max_output_bytes = 1;
-    f.options.child_memory_bytes = 1;
     f.options.max_line_bytes = 1;
     f.options.timeout = Duration::from_millis(1);
-    f.options.guardian = Some(child::GuardianLaunch {
-        executable: f.paths.root.join("must-not-launch"),
-        arguments: vec![],
-    });
     assert_eq!(select(&f)?.as_ref(), Some(&original));
     assert_eq!(f.db.run_state("RUN1")?.unwrap(), RunState::ExtractPending);
     assert_eq!(
@@ -63,12 +53,7 @@ fn source_selection_binds_archive_aliases_without_execution_or_ready_state_chang
 
 #[test]
 fn a_source_cache_miss_preserves_progress_head_and_binding() -> Result<()> {
-    if !isolated_extraction_case(
-        "owned::selection::a_source_cache_miss_preserves_progress_head_and_binding",
-    )? {
-        return Ok(());
-    }
-    let (mut f, original) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
+    let (mut f, original) = Fixture::extracted(&single(), LibraryLayout::Single)?;
     f.publish_archive(b"different archive bytes", "different.sra")?;
     f.db.set_run_state("RUN1", RunState::QuantDone, None)?;
     assert_cache_miss(&f, &original, RunState::QuantDone)
@@ -78,13 +63,8 @@ fn a_source_cache_miss_preserves_progress_head_and_binding() -> Result<()> {
 fn missing_or_corrupt_reads_without_pruning_proof_cannot_supply_source_evidence() -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
 
-    if !isolated_extraction_case(
-        "owned::selection::missing_or_corrupt_reads_without_pruning_proof_cannot_supply_source_evidence",
-    )? {
-        return Ok(());
-    }
     for missing in [false, true] {
-        let (mut f, head) = Fixture::extracted(PAIRED, LibraryLayout::Paired)?;
+        let (mut f, head) = Fixture::extracted(&paired(), LibraryLayout::Paired)?;
         let read =
             f.db.generation_output_artifacts(&head)?
                 .into_iter()
@@ -101,7 +81,7 @@ fn missing_or_corrupt_reads_without_pruning_proof_cannot_supply_source_evidence(
             fs::write(&read.path, b"corrupt read payload")?;
             fs::set_permissions(&read.path, sealed)?;
         }
-        f.publish_archive(PAIRED, "alias.sra")?;
+        f.publish_archive(&paired(), "alias.sra")?;
         assert_cache_miss(&f, &head, RunState::ExtractPending)?;
     }
     Ok(())
@@ -109,12 +89,7 @@ fn missing_or_corrupt_reads_without_pruning_proof_cannot_supply_source_evidence(
 
 #[test]
 fn source_selection_authority_does_not_allow_unbound_generation_reattachment() -> Result<()> {
-    if !isolated_extraction_case(
-        "owned::selection::source_selection_authority_does_not_allow_unbound_generation_reattachment",
-    )? {
-        return Ok(());
-    }
-    let (f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
+    let (f, head) = Fixture::extracted(&single(), LibraryLayout::Single)?;
     let lease = selection_lease(&f, RunState::Verified)?;
     let db = lease.database();
     db.set_job_request(&head.request_sha256)?;

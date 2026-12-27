@@ -36,7 +36,7 @@ pub fn extract_owned(
     config: &ProjectConfig,
     run: &RunRecord,
     archive: &ManifestArtifact,
-    options: &XsraOptions,
+    options: &ExtractOptions,
     demand: ReadDemand,
 ) -> Result<Option<GenerationHead>> {
     let result = execute(&lease, paths, config, run, archive, options, demand);
@@ -69,7 +69,7 @@ fn execute(
     config: &ProjectConfig,
     run: &RunRecord,
     archive: &ManifestArtifact,
-    options: &XsraOptions,
+    options: &ExtractOptions,
     demand: ReadDemand,
 ) -> Result<Option<GenerationHead>> {
     let split = download::joined_fastq_selected(run, config.download.prefer);
@@ -77,11 +77,7 @@ fn execute(
         options.validate()?;
     }
     validate_inputs(run, archive)?;
-    let mut options = if split {
-        options.clone()
-    } else {
-        options.for_archive(archive)?
-    };
+    let mut options = options.clone();
     options.disk_wait = std::time::Duration::from_secs(config.resources.wait_seconds);
     let options = &options;
     let owned = lease.database();
@@ -123,11 +119,6 @@ fn execute(
     if demand == ReadDemand::Evidence {
         return Ok(None);
     }
-    if !split && options.max_cpu_threads < 3 {
-        return Err(needs(Condition::ResourceRefused.with_message(
-            "SRA decoding needs a worker budget of at least 3 (native tool, guardian and parent)",
-        ), Need::Resource("cpu")));
-    }
     download::wait_for_active_storage(
         &owned,
         paths,
@@ -136,16 +127,29 @@ fn execute(
         &run.run_accession,
         &fence,
     )?;
-    // The decoder needs three. One stays free for downloads, so that trimming
-    // never makes a run wait that could be decoded.
-    let spare_cpu = options.max_cpu_threads.saturating_sub(4);
-    let trimmer = if split {
+    let trims = config.quant.preprocess && run.library_layout != LibraryLayout::PairedJoined;
+    let decoding = if split {
         None
     } else {
-        Trimmer::new(run, config, spare_cpu)?
+        let limits = config.resources.limits()?;
+        Some(Decoding::new(
+            Path::new(&archive.path),
+            options,
+            limits,
+            trims,
+        )?)
     };
-    work.produce(lease, trimmer.as_ref().map(|trimmer| (trimmer, spare_cpu)))
-        .map(Some)
+    let trimming = match decoding {
+        Some(decoding) => {
+            // One CPU stays free for downloads, so that trimming never makes a
+            // run wait that could be decoded.
+            let spare_cpu = options.max_cpu_threads.saturating_sub(decoding.threads + 1);
+            Trimmer::new(run, config, spare_cpu)?.map(|trimmer| (trimmer, spare_cpu))
+        }
+        None => None,
+    };
+    let trimming = trimming.as_ref().map(|(trimmer, cpu)| (trimmer, *cpu));
+    work.produce(decoding, trimming).map(Some)
 }
 
 struct Work<'a> {
@@ -155,7 +159,7 @@ struct Work<'a> {
     config: &'a ProjectConfig,
     run: &'a RunRecord,
     archive: &'a ManifestArtifact,
-    options: &'a XsraOptions,
+    options: &'a ExtractOptions,
     resources: &'a ExecutionResources,
     /// The archive is a FASTQ file with joined mates, which needs no tool.
     split: bool,
@@ -163,9 +167,10 @@ struct Work<'a> {
 
 struct Plan {
     metadata: GenerationMetadataPlan,
-    tool: Option<ManifestArtifact>,
     request: StageRequest<ExtractSettings>,
     digest: String,
+    /// Requests of the run that xsra answered with the same reads.
+    earlier: Vec<String>,
 }
 
 impl Work<'_> {
@@ -173,15 +178,16 @@ impl Work<'_> {
     /// memory allows it.
     fn produce(
         &self,
-        lease: &JobLease,
+        decoding: Option<Decoding>,
         trimming: Option<(&Trimmer, u64)>,
     ) -> Result<GenerationHead> {
-        let options = self.options;
         let plan = self.plan()?;
-        let (cpu, memory) = if self.split {
-            (split::cpu_threads(options), split::memory_bytes(options)?)
-        } else {
-            (3, options.memory_bytes()?)
+        let (cpu, memory) = match decoding {
+            Some(decoding) => (decoding.threads, decoding.memory),
+            None => (
+                split::cpu_threads(self.options),
+                split::memory_bytes(self.options)?,
+            ),
         };
         let peak = memory.max(64 * 1024 * 1024);
         let needed = plan
@@ -192,18 +198,12 @@ impl Work<'_> {
         let capacity = self.resources.limits().memory_bytes;
         if needed > capacity {
             return Err(Condition::ResourceRefused.with_message(
-                "extraction metadata and execution cannot fit the declared shared memory capacity; increase resources.memory_mb or reduce extractor limits",
+                "extraction metadata and execution cannot fit the declared shared memory capacity; increase resources.memory_mb",
             ));
         }
         let trimming = trimming
             .map(|(trimmer, cpu)| (trimmer, trimmer.request(&self.paths.root, cpu)))
             .filter(|(_, request)| request.memory_bytes <= capacity - needed);
-        let freeze = plan
-            .tool
-            .as_ref()
-            .map_or(0, |tool| tool.bytes)
-            .checked_add(META)
-            .context("extractor freeze bytes overflow")?;
         let mut phases = vec![
             (
                 "metadata",
@@ -211,7 +211,7 @@ impl Work<'_> {
             ),
             (
                 "execution",
-                request(cpu, peak, &self.paths.root, freeze.max(WINDOW + META)),
+                request(cpu, peak, &self.paths.root, WINDOW + META),
             ),
         ];
         phases.extend(
@@ -230,7 +230,7 @@ impl Work<'_> {
             .transpose()?;
         let execution = claims.pop().context("execution allowance missing")?;
         let metadata = claims.pop().context("metadata allowance missing")?;
-        self.publish(plan, metadata, execution, trimming, lease)
+        self.publish(plan, decoding, metadata, execution, trimming)
     }
 
     fn plan(&self) -> Result<Plan> {
@@ -239,22 +239,33 @@ impl Work<'_> {
             request(1, 64 * 1024 * 1024, &self.paths.root, META),
             self.fence,
         )?;
-        let tool = if self.split {
-            None
-        } else {
-            Some(self.options.snapshot_tool(self.fence)?)
-        };
-        let request = scientific_request(self.run, self.archive, tool.as_ref(), self.options);
+        let request = scientific_request(self.run, self.archive, self.split);
         let digest = request.digest()?;
+        let subject = &self.run.run_accession;
+        let mut earlier = Vec::new();
+        for known in self
+            .db
+            .generation_requests(OutputGroup::Extract, "extract", subject)?
+        {
+            if let Some(stored) = self.db.scientific_request(&known)?
+                && from_xsra(&request, &stored)?
+            {
+                earlier.push(known);
+            }
+        }
+        let requests: Vec<&str> = std::iter::once(&digest)
+            .chain(&earlier)
+            .map(String::as_str)
+            .collect();
         let metadata = self
             .db
-            .extraction_metadata_plan(&self.run.run_accession, Some(&digest))?
+            .extraction_metadata_plan(subject, &requests)?
             .with_config_file(&self.paths.config_path)?;
         Ok(Plan {
             metadata,
-            tool,
             request,
             digest,
+            earlier,
         })
     }
     fn try_reuse(&self, plan: &Plan, demand: ReadDemand) -> Result<Option<GenerationHead>> {
@@ -268,12 +279,15 @@ impl Work<'_> {
             self.resources
                 .reserve("cache-verify", ResourceRequest::compute(1, 0), self.fence)?;
         let source = ArchiveSource::capture(&db, self)?;
-        db.set_job_request(&plan.digest)?;
+        let requests: Vec<&str> = std::iter::once(&plan.digest)
+            .chain(&plan.earlier)
+            .map(String::as_str)
+            .collect();
         for head in db.generation_candidates(
             OutputGroup::Extract,
             "extract",
             &self.run.run_accession,
-            &[&plan.digest],
+            &requests,
         )? {
             self.fence.poll()?;
             let Some((reuse, read_count)) = db.prepare_matching_reuse(
@@ -295,7 +309,7 @@ impl Work<'_> {
             let reuse =
                 db.bind_generation_reuse(reuse, std::slice::from_ref(self.archive), self.fence)?;
             source.verify_current(&db, self)?;
-            verify_tool(self.fence, self.options, plan.tool.as_ref())?;
+            db.set_job_request(&head.request_sha256)?;
             db.reattach_generation(reuse, self.fence, |db| {
                 source.verify_catalog(db, self.config, self.run)?;
                 if demand == ReadDemand::Physical {
@@ -318,16 +332,16 @@ impl Work<'_> {
     fn publish(
         &self,
         plan: Plan,
+        decoding: Option<Decoding>,
         metadata: ResourceReservation,
         execution: ResourceReservation,
         trimming: Option<(&Trimmer, ResourceReservation)>,
-        lease: &JobLease,
     ) -> Result<GenerationHead> {
         let Plan {
             metadata: planned,
-            tool,
             request,
             digest,
+            earlier: _,
         } = plan;
         let mut generation = Generation::begin(self.db, OutputGroup::Extract)?;
         let db = self.db.with_inspection_limits(planned.limits)?;
@@ -338,20 +352,18 @@ impl Work<'_> {
         let output_paths = generation.paths(self.paths)?;
         let trimmer = trimming.as_ref().map(|(trimmer, _)| *trimmer);
         let decode = |execution, trimming| {
-            let [writer, maintenance] = lease.child_keepalives()?;
-            XsraExtractor {
+            Extractor {
                 trims: self.config.quant.preprocess,
                 db: self.db,
                 archive: self.archive,
                 options: self.options,
+                decoding,
                 fence: self.fence,
-                keepalives: [&maintenance, &writer],
             }
             .execute_admitted(
                 self.run,
                 &output_paths,
                 execution,
-                tool.as_ref(),
                 (&request, &digest),
                 trimming,
             )
@@ -363,7 +375,6 @@ impl Work<'_> {
                 .map(|(_, guard)| ("trimming", guard.snapshot().requested.clone())),
         );
         let (mut execution, mut guard) = (execution, trimming.map(|(_, guard)| guard));
-        let mut restarts = 0;
         let (outputs, trimmed, staging) = loop {
             let staging = guard
                 .is_some()
@@ -383,15 +394,11 @@ impl Work<'_> {
                 Ok((outputs, trimmed)) => break (outputs, trimmed, staging),
                 Err(error) => error,
             };
-            if error.is::<TrimmingFailed>() {
-                tracing::warn!(run = %self.run.run_accession, %error, "extracting to files instead");
-                phases.truncate(1);
-            } else if restarts < DECODER_RESTARTS && decoder_crashed(&error) {
-                restarts += 1;
-                tracing::warn!(run = %self.run.run_accession, restarts, %error, "the decoder crashed; starting it again");
-            } else {
+            if !error.is::<TrimmingFailed>() {
                 return Err(error);
             }
+            tracing::warn!(run = %self.run.run_accession, %error, "extracting to files instead");
+            phases.truncate(1);
             self.fence.check_now()?;
             drop(staging);
             fs::remove_dir_all(output_paths.extract_run_dir(&self.run.run_accession))?;
@@ -422,21 +429,16 @@ impl Work<'_> {
         let control = crate::payload_publication::control_bytes(
             &(
                 &request,
-                &tool,
                 &source.head,
                 self.run,
                 self.config,
                 self.archive,
-                &self.options.executable,
                 &outputs,
             ),
             128 * 1024,
             self.fence,
         )?;
-        let verify_current = |db: &Database| {
-            source.verify_current(db, self)?;
-            verify_tool(self.fence, self.options, tool.as_ref())
-        };
+        let verify_current = |db: &Database| source.verify_current(db, self);
         let prepared = crate::payload_publication::prepare(
             &db,
             &mut generation,
@@ -472,35 +474,6 @@ impl Work<'_> {
         }
         Ok(generation.head().clone())
     }
-}
-
-/// How often a decoder is started again after a crash.
-///
-/// xsra can crash on aligned archives. The NCBI library loads each reference
-/// sequence in a new thread. When that thread ends before its creator runs on,
-/// the creator marks the finished sequence as still loading, and the next read
-/// of it uses a null pointer. This needs an unlucky schedule for one of some
-/// thousand short loads, so another attempt usually works.
-const DECODER_RESTARTS: usize = 3;
-
-fn decoder_crashed(error: &anyhow::Error) -> bool {
-    error
-        .downcast_ref::<child::GuardedToolExit>()
-        .is_some_and(child::GuardedToolExit::is_crash)
-}
-
-fn verify_tool(
-    fence: &Fence<'_>,
-    options: &XsraOptions,
-    tool: Option<&ManifestArtifact>,
-) -> Result<()> {
-    if let Some(tool) = tool
-        && !tool_current(options, tool, fence)?
-    {
-        return Err(Condition::InputChanged
-            .with_message("xsra executable changed before extraction publication"));
-    }
-    Ok(())
 }
 
 fn complete(db: &Database, run: &RunRecord, reused: bool) -> Result<()> {

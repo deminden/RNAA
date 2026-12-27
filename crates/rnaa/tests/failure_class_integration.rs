@@ -53,7 +53,7 @@ fn too_little_memory_needs_resources() {
 }
 
 #[test]
-fn a_missing_tool_needs_a_setting() {
+fn an_unreadable_archive_is_permanent() {
     let (root, paths, db) = temporary_project(download::setup);
     let server = Server::new();
     server.origin("/RUN1.sra", b"archive".to_vec(), Some("\"v1\""), 200);
@@ -64,7 +64,6 @@ fn a_missing_tool_needs_a_setting() {
         let sequence = "ACGTTGCA".repeat(40);
         let gtf = "chr1\tx\ttranscript\t1\t320\t.\t+\t.\tgene_id \"G\"; transcript_id \"tx\";\n";
         write_reference_sources(root.path(), config, &format!(">tx\n{sequence}\n"), gtf);
-        config.extract.executable = "/no/such/xsra".into();
         config.resources.cpu_threads = 3;
     });
     let download = command(root.path(), &["download"]);
@@ -86,9 +85,7 @@ fn a_missing_tool_needs_a_setting() {
         (&"fastq".into(), &"sra".into())
     );
     assert!(source["reason"].as_str().unwrap().contains("no FASTQ file"));
-    let need = Some(("failure_setting", "extract.executable"));
-    let quant = &["quant", "--worker-budget", "3"];
-    assert_failure(root.path(), quant, NO_RETRY, "needs_setting", need);
+    assert_failure(root.path(), QUANT, NO_RETRY, "permanent_data", None);
 }
 
 #[test]

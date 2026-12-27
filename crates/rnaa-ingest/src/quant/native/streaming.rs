@@ -451,7 +451,7 @@ impl MemoryWatch {
 impl rnaa_runtime::FenceProbe for MemoryWatch {
     fn probe(&self, _force: bool) -> Result<()> {
         self.throttle
-            .check(|| self.check(rnaa_storage::subprocess::current_process_rss()))
+            .check(|| self.check(rnaa_storage::process_memory::current_process_rss()))
     }
 
     fn has_current_success(&self) -> bool {

@@ -93,12 +93,6 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
     if let Some((source, config)) = config {
         match config {
             Ok(config) => {
-                let tool = rnaa_ingest::extract::XsraOptions::from_config(&config.extract)?
-                    .executable_path();
-                checks.push(match tool {
-                    Ok(path)=>Check::new("xsra", "available", format!("Optional SRA tool at {}; version 0.2.29 is verified before extraction",path.display())),
-                    Err(error)=>Check::new("xsra", "optional_missing", format!("SRA-only processing requires separately installed xsra 0.2.29: {error:#}")),
-                });
                 checks.push(Check::new(
                     "configuration",
                     "ok",

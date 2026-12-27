@@ -325,7 +325,9 @@ mod tests {
                     stream.write_all(body.as_bytes()).unwrap();
                 }
             })?;
-            let client = Client::builder().timeout(Duration::from_secs(5)).build()?;
+            let client = crate::http::client()?
+                .timeout(Duration::from_secs(5))
+                .build()?;
             let mut calls = 0;
             let result = resolve(
                 &input(),

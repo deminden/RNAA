@@ -1,7 +1,7 @@
-//! Owned xsra adapter qualification with a seeded download generation.
+//! Extraction qualification with a seeded download generation.
 use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
-use rnaa_ingest::extract::XsraOptions;
+use rnaa_ingest::extract::ExtractOptions;
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord, RunState,
     resources::{ExecutionResources, ReservationOwner, ResourceConfig, ResourceRequest},
@@ -25,7 +25,6 @@ pub(super) enum Layout {
 pub(super) enum Probe {
     /// Run owned extraction, or seed its retained history.
     Extract {
-        xsra: PathBuf,
         archive: PathBuf,
         project: PathBuf,
         layout: Layout,
@@ -50,27 +49,18 @@ impl Probe {
         }
         match self {
             Self::Extract {
-                xsra,
                 archive,
                 project,
                 layout,
                 seed_history,
                 remote_references,
-            } => extract(
-                &xsra,
-                &archive,
-                &project,
-                layout,
-                seed_history,
-                remote_references,
-            ),
+            } => extract(&archive, &project, layout, seed_history, remote_references),
             Self::Observe { project } => owned::observe_source(&ProjectPaths::new(&project)),
         }
     }
 }
 
 fn extract(
-    xsra: &Path,
     archive: &Path,
     project: &Path,
     layout: Layout,
@@ -112,12 +102,9 @@ fn extract(
         layout,
         RunState::Verified,
     );
-    let options = XsraOptions {
-        executable: xsra.canonicalize()?,
-        ..XsraOptions::from_config(&rnaa_storage::ExtractionConfig {
-            fetch_references: allow_remote_references,
-            ..Default::default()
-        })?
-    };
+    let options = ExtractOptions::from_config(&rnaa_storage::ExtractionConfig {
+        fetch_references: allow_remote_references,
+        ..Default::default()
+    })?;
     owned::qualify(&paths, run, &archive, &options, history)
 }

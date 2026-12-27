@@ -56,7 +56,7 @@ on macOS and Linux ARM64.
 ## Limitations
 
 - shared blobs, unreachable project generations and count-backed FASTQ/SRA inputs support preview, trash, restore and expired purge
-- selected single-file `.sra` sources use an [owned extraction fallback](sra-extraction.md) with separately installed xsra; CLI real-data and broader platform/scale qualification remain open
+- selected single-file `.sra` sources are [decoded by RNAA](sra-extraction.md)
 
 ## Requirements
 

@@ -3,18 +3,18 @@
 //! Members are compressed on worker threads in rotation and written by the
 //! caller in order. Their boundaries do not depend on the worker count, so
 //! neither do the output bytes. `members` decodes such files in parallel.
-use libdeflater::{CompressionLvl, Compressor, Crc};
 use std::{
     collections::VecDeque,
     io::{self, Write},
     sync::mpsc::{Receiver, SyncSender, sync_channel},
     thread::JoinHandle,
 };
+use zenflate::{CompressionLevel, Compressor, Unstoppable, crc32};
 
 const MEMBER_BYTES: usize = 256 * 1024;
 const QUEUED_PER_WORKER: usize = 2;
 /// Trimmed reads are read back once or twice, so speed matters more than size.
-const LEVEL: i32 = 1;
+const LEVEL: u32 = 1;
 /// A gzip header whose extra field holds one `FP` entry for the member size.
 const HEADER: [u8; 16] = [
     0x1f, 0x8b, 8, 4, 0, 0, 0, 0, 0, 0xff, 8, 0, b'F', b'P', 4, 0,
@@ -23,14 +23,13 @@ const TRAILER_BYTES: usize = 8;
 
 fn encode(compressor: &mut Compressor, block: &[u8]) -> io::Result<Vec<u8>> {
     let body = HEADER.len() + 4;
-    let mut member = vec![0; body + compressor.deflate_compress_bound(block.len()) + TRAILER_BYTES];
+    let mut member =
+        vec![0; body + Compressor::deflate_compress_bound(block.len()) + TRAILER_BYTES];
     let written = compressor
-        .deflate_compress(block, &mut member[body..])
+        .deflate_compress(block, &mut member[body..], Unstoppable)
         .map_err(|error| io::Error::other(format!("gzip compression failed: {error}")))?;
-    let mut crc = Crc::new();
-    crc.update(block);
     member.truncate(body + written);
-    member.extend_from_slice(&crc.sum().to_le_bytes());
+    member.extend_from_slice(&crc32(0, block).to_le_bytes());
     member.extend_from_slice(&(block.len() as u32).to_le_bytes());
     let size = member.len() as u32;
     member[..HEADER.len()].copy_from_slice(&HEADER);
@@ -39,7 +38,7 @@ fn encode(compressor: &mut Compressor, block: &[u8]) -> io::Result<Vec<u8>> {
 }
 
 fn compressor() -> Compressor {
-    Compressor::new(CompressionLvl::new(LEVEL).expect("a libdeflate level"))
+    Compressor::new(CompressionLevel::libdeflate(LEVEL))
 }
 
 struct Worker {

@@ -2,7 +2,7 @@
 use anyhow::{Context, Result};
 use rnaa_ingest::{
     download::source_request_digest,
-    extract::{ReadDemand, XsraOptions, extract_owned},
+    extract::{ExtractOptions, ReadDemand, extract_owned},
 };
 use rnaa_storage::{
     ArtifactKind, ArtifactRecord, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths,
@@ -55,7 +55,7 @@ pub fn extract(
     config: &ProjectConfig,
     run: &RunRecord,
     archive: &ManifestArtifact,
-    options: &XsraOptions,
+    options: &ExtractOptions,
 ) -> Result<GenerationHead> {
     extract_owned(
         lease,

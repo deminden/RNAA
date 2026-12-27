@@ -657,14 +657,12 @@ impl<'a> Dispatch<'a> {
         let budget = self.budget.cpu_budget;
         let extraction_needed = self.extraction_needed;
         // Reads are trimmed while they are decoded, except for joined mates.
-        let trimming = self
-            .budget
-            .preprocess_threads
-            .min(rnaa_ingest::preprocess::MAX_STREAM_THREADS);
-        let threads_for = |run: &RunRecord| {
-            let joined = run.library_layout == rnaa_storage::LibraryLayout::PairedJoined;
-            (3 + if joined { 0 } else { trimming }).min(budget).max(1)
-        };
+        let trimming = config
+            .quant
+            .preprocess
+            .then_some(self.budget.preprocess_threads);
+        let threads_for =
+            |run: &RunRecord| rnaa_ingest::extract::cpu_threads(run, trimming, budget);
         let candidates = self
             .runs
             .iter()

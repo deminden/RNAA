@@ -3,8 +3,12 @@ use super::*;
 use crate::support::catalog::{annotated_run, run_state, seal_path};
 
 pub(super) fn alias(f: &Fixture, paired: bool) {
+    publish(f, archive(paired));
+}
+
+pub(super) fn publish(f: &Fixture, archive: Vec<u8>) {
     f.server
-        .origin("/alias.sra", archive(paired), Some("\"same-archive\""), 200);
+        .origin("/alias.sra", archive, Some("\"alias\""), 200);
     let mut remote = f.server.remote(f.root(), "/alias.sra", "renamed.sra", true);
     remote.kind = RemoteFileKind::Sra;
     let mut run = annotated_run(&f.db, "RUN1");
@@ -17,7 +21,6 @@ pub(super) fn small_budget(config: &mut ProjectConfig) {
     config.quant.worker_budget = 1;
     config.extract.max_output_bytes = 1;
     config.extract.max_line_bytes = 1;
-    config.extract.child_memory_bytes = 1;
     config.extract.timeout_seconds = 1;
 }
 
@@ -78,10 +81,7 @@ fn a_new_count_request_reconstructs_reads_instead_of_using_source_evidence_as_in
     );
     f.configure(|config| {
         config.quant.worker_budget = 3;
-        config.extract = rnaa_storage::ExtractionConfig {
-            executable: config.extract.executable.clone(),
-            ..Default::default()
-        };
+        config.extract = rnaa_storage::ExtractionConfig::default();
     });
     f.quant();
     assert_ne!(f.head(OutputGroup::Quant), counts);
