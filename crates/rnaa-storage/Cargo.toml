@@ -53,16 +53,16 @@ kallistors-results = "0.8.1"
 kallistors-results-checksum = "b183534bf329c7912189686edecb293ac2ee90f3b2d4b1f40aa9e03d24b17bcd"
 # Releases between those two, with the same results.
 kallistors-between = "0.9.0 0.9.1"
-rsdeseq2 = "0.14.0"
+rsdeseq2 = "0.14.1"
 rsfgsea = "0.5.1"
-mincorr = "0.5.0"
-mincorr-revision = "4f29b73d18ee83e4c39c61eec4317eb969f15f2c"
+mincorr = "0.5.1"
+mincorr-revision = "921ee5a43bfc92dca332a1b71d64921f0e118670"
 
 # Locked dependencies of an engine whose results were checked to be the same as
 # with earlier ones, and those. kallistors 0.9.1 only replaced C libraries.
 # 0.9.2 differs only for runs that reach the iteration limit.
 [package.metadata.rnaa.engines.same-results]
-3e3196b473546b43f3edcea486a4cfe7823f441c18b2752a79100bcfef04618d = "91f12f7746750b9a2e941cab8e7c769cbd06a143394a196cbafaefa5e18dc212"
+36deb1f6b3bfbb6d511cb70e49130213469f15cbaba309fe047609035e6cd504 = "91f12f7746750b9a2e941cab8e7c769cbd06a143394a196cbafaefa5e18dc212"
 
 [lints]
 workspace = true

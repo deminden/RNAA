@@ -1,8 +1,8 @@
 {
-  "checked_at_utc": "2026-12-27T15:33:07.239197+00:00",
+  "checked_at_utc": "2026-12-27T17:02:22.721153+00:00",
   "scope": "Direct registry requirements and reviewed Git pins, including optional/dev dependencies; compatible transitive updates use cargo update.",
   "lockfile_sha256": {
-    "Cargo.lock": "f4d702046a2a840afc9f248346bf69c7a12aad5c9107feb636c9705e625a969c"
+    "Cargo.lock": "ad93e6f0d7d47e715823b6cf87e510b12b714efb7bd0fae277fd2b802f71bc5c"
   },
   "registry_releases": {
     "anyhow": {
@@ -102,7 +102,7 @@
       "source": "https://crates.io/api/v1/crates/memchr"
     },
     "mincorr": {
-      "stable": "0.5.0",
+      "stable": "0.5.1",
       "rust_version": "1.85",
       "license": "MIT",
       "source": "https://crates.io/api/v1/crates/mincorr"
@@ -144,7 +144,7 @@
       "source": "https://crates.io/api/v1/crates/reqwest"
     },
     "rsdeseq2": {
-      "stable": "0.14.0",
+      "stable": "0.14.1",
       "rust_version": "1.96.0",
       "license": "MIT",
       "source": "https://crates.io/api/v1/crates/rsdeseq2"
@@ -412,21 +412,21 @@
     {
       "name": "mincorr",
       "manifest": "Cargo.toml",
-      "requirement": "=0.5.0",
+      "requirement": "=0.5.1",
       "locked": [
-        "0.5.0"
+        "0.5.1"
       ],
-      "latest_stable": "0.5.0",
+      "latest_stable": "0.5.1",
       "current": true
     },
     {
       "name": "rsdeseq2",
       "manifest": "Cargo.toml",
-      "requirement": "=0.14.0",
+      "requirement": "=0.14.1",
       "locked": [
-        "0.14.0"
+        "0.14.1"
       ],
-      "latest_stable": "0.14.0",
+      "latest_stable": "0.14.1",
       "current": true
     },
     {

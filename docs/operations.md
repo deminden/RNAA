@@ -6,7 +6,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.14.0, kallistors 0.9.2, mincorr 0.5.0,
+The current source uses rsdeseq2 0.14.1, kallistors 0.9.2, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
 0.5.0 to 0.6.3 open in 0.10.0 and need `rnaa quant` first, with the original
@@ -875,7 +875,7 @@ constraints. Dependabot is configured to propose weekly Cargo updates.
 `mincorr` comes from its crates.io 0.4.0 release, published from the commit
 tagged `v0.4.0`. The workspace uses its MIT-licensed library with the standalone
 command-line feature disabled.
-[mincorr 0.5.0 source](https://github.com/deminden/min-rust-corr/commit/4f29b73d18ee83e4c39c61eec4317eb969f15f2c)
+[mincorr 0.5.1 source](https://github.com/deminden/min-rust-corr/commit/921ee5a43bfc92dca332a1b71d64921f0e118670)
 Engine versions are generated from Cargo.lock at build time. Scientific cache
 requests include its digest, so dependency changes conservatively require fresh
 quantification and analysis rather than reusing outputs from an older build.

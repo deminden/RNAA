@@ -68,7 +68,10 @@
   a fasterp release makes it optional, so building RNAA still needs a C compiler.
   [Reasons](docs/adr/0076-prefer-rust-libraries.md)
 
-- rsdeseq2 0.14.0. Differential expression results are the same.
+- rsdeseq2 0.14.1. Differential expression results are the same, and direct predictions of its local
+  dispersion trend are faster.
+- mincorr 0.5.1. Pearson correlation keeps its precision for values with a very large common offset.
+  Correlations of expression values can differ in the last digits, and are computed again.
 - kallistors 0.9.2. It also fixes wrong counts with indexes that Bioconda's kallisto wrote. RNAA is not
   affected, because it builds its own indexes. Counts are the same, except for a run whose
   abundances do not settle within the iteration limit of 10,000 rounds: it now stops exactly there,
