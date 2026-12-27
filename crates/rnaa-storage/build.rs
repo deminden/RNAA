@@ -129,6 +129,8 @@ fn main() {
         }
     }
     println!("cargo:rustc-env=RNAA_KALLISTORS_RESULTS_VERSION={results}");
+    let between = recorded("kallistors-between");
+    println!("cargo:rustc-env=RNAA_KALLISTORS_EQUAL_VERSIONS={results} {between} {kallistors}");
     for (engine, variable) in INGEST_ENGINES {
         let version = if engine == "kallistors" {
             results.clone()

@@ -51,6 +51,8 @@ kallistors = "0.9.1"
 # Set both to the pinned release when its results change.
 kallistors-results = "0.8.1"
 kallistors-results-checksum = "b183534bf329c7912189686edecb293ac2ee90f3b2d4b1f40aa9e03d24b17bcd"
+# Releases between those two, with the same results.
+kallistors-between = "0.9.0"
 rsdeseq2 = "0.12.0"
 rsfgsea = "0.5.1"
 mincorr = "0.5.0"

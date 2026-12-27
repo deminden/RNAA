@@ -3,7 +3,7 @@ use super::{QuantReference, QuantSettings, SamplingThreads, quant_request};
 use anyhow::Result;
 use rnaa_storage::{
     ArtifactKind, Fence, ManifestArtifact, ProjectConfig, QuantArtifacts, RunRecord, StageManifest,
-    engines::{KALLISTORS, KALLISTORS_RESULTS},
+    engines::{KALLISTORS_RESULTS, has_kallistors_results},
     fingerprint::{InputIdentity, RetainedInput},
     shared_store::SharedResult,
 };
@@ -104,7 +104,7 @@ fn verified_manifest_settings(
                     .get("kallistors")
                     .is_some_and(|used| {
                         Some(used) == request.engines.get("kallistors")
-                            || (used == KALLISTORS
+                            || (has_kallistors_results(used)
                                 && request
                                     .engines
                                     .get("kallistors")

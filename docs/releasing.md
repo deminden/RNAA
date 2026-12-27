@@ -115,7 +115,8 @@ its pin and `[package.metadata.rnaa.engines]` in `crates/rnaa-storage/Cargo.toml
 together; the storage build script refuses a lockfile that disagrees.
 `kallistors-results` and its checksum there name the oldest kallistors release with
 the same references and counts. Leave them when a new kallistors does not change
-those, so that projects keep their counts; otherwise set them to the new release.
+those, so that projects keep their counts, and add the previous release to `kallistors-between`;
+otherwise set them to the new release and empty that list.
 The identity also covers the engine's locked dependencies. If those change and the results were
 checked to be the same, add the new digest and the earlier one under `same-results`
 there.

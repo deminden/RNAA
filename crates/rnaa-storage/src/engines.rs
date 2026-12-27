@@ -8,6 +8,12 @@ pub const MINCORR_REVISION: &str = env!("RNAA_MINCORR_REVISION");
 pub const DEPENDENCY_LOCK_SHA256: &str = env!("RNAA_DEPENDENCY_LOCK_SHA256");
 /// The oldest kallistors whose indexes and counts equal those of `KALLISTORS`.
 pub const KALLISTORS_RESULTS: &str = env!("RNAA_KALLISTORS_RESULTS_VERSION");
+/// Whether this kallistors gives the results of `KALLISTORS_RESULTS`.
+pub fn has_kallistors_results(version: &str) -> bool {
+    env!("RNAA_KALLISTORS_EQUAL_VERSIONS")
+        .split_whitespace()
+        .any(|equal| equal == version)
+}
 /// `KALLISTORS_RESULTS` with the locked dependencies; identifies references and
 /// counts.
 pub const KALLISTORS_DEPENDENCIES_SHA256: &str = env!("RNAA_KALLISTORS_DEPENDENCIES_SHA256");
@@ -21,6 +27,19 @@ mod lock;
 #[cfg(test)]
 mod tests {
     use super::lock::{dependency_digest, locked_packages};
+
+    #[test]
+    fn counts_of_every_release_with_equal_results_stay_valid() {
+        for version in [
+            "0.8.1",
+            "0.9.0",
+            super::KALLISTORS,
+            super::KALLISTORS_RESULTS,
+        ] {
+            assert!(super::has_kallistors_results(version), "{version}");
+        }
+        assert!(!super::has_kallistors_results("0.7.1"));
+    }
 
     const LOCK: &str = r#"
 [[package]]
