@@ -19,13 +19,16 @@ create a fresh one.
 
 ## Capabilities
 
-- project init, add, resolve, status, doctor
-- ENA resolution for run, study, project, and sample accessions
-- sample include/exclude selectors and metadata include/exclude predicates
+- project init, add, remove, resolve, status, doctor
+- ENA resolution for run, experiment, sample, study, project and submission accessions of ENA, NCBI and DDBJ
+- filters by sample (`--include-sample`, `--exclude-sample`) and by any ENA field or metadata column (`--where`,
+  `--exclude-where`), which can be [removed again](metadata-refresh.md#filters)
+- local FASTQ files beside or instead of accessions
 - restart-safe download worker with verification and manifests
 - cached GENCODE preset references for human and mouse
   default presets use the transcripts of `transcripts.fa.gz` that the matching
   `annotation.gtf.gz` contains; `refs.include_alt = true` adds patches and haplotypes
+- decoding of SRA archives with `rsra`, without another program
 - optional in-process `fasterp` preprocessing before quantification
 - FASTQ retention after successful quantification: `both`, `original`, `trimmed`, or `none`
 - threaded `fasterp` preprocessing with configurable per-run thread count
@@ -40,7 +43,7 @@ create a fresh one.
 - restart-safe DE/corr reconciliation from request manifests and existing outputs
 - complete download, preprocessing, quantification, normalization/DE and correlation output generations with atomic database publication
 - optional module-level enrichment from Spearman modules via Rust `rsfgsea`
-- orchestration via `rnaa run` with download plus quant overlap
+- orchestration via `rnaa run` with download plus quant overlap; `--no-corr` stops before correlation
 - quant run-level parallelism via `[quant].workers` or `rnaa quant --workers`
 
 See [exporting analysis tables](export.md) and [survey bundles](survey.md)
@@ -644,7 +647,26 @@ trying a download. Automatic FASTQ trash takes precedence over permanent FASTQ
 retention when enabled. See [input cleanup](input-cleanup.md) for ownership,
 scheduling, expiration and recovery contracts.
 
-Project configuration currently uses the `[refs].ensembl` key for the preset release selector. In the current implementation this selects the matching GENCODE preset release, with `"latest"` mapping to the latest supported preset for the chosen organism.
+### Choosing a reference
+
+`[refs]` in `rnaa.toml` selects the reference of all commands. By default it is the newest human GENCODE
+release. `organism` can be `human` or `mouse`, and `ensembl` a release or `"latest"`. For
+your own transcripts, set both files:
+
+```toml
+[refs]
+organism = "saccharomyces_cerevisiae"
+custom_cdna = "/data/refs/yeast.fa.gz"
+custom_gtf = "/data/refs/yeast.gtf.gz"
+```
+
+In general `rnaa.toml` holds the lasting settings and an option holds for one command. That matters for models too:
+`corr` checks the matrix of `deseq2` against `[deseq2]` in the file, and `export --require-current` checks all
+results against it. Put a design or correlation model there if several commands should use it.
+
+The options of `rnaa refs prepare` (`--organism`, `--ensembl`, `--cdna`, `--gtf`, `--include-alt`) hold for that command
+only. If they differ from `rnaa.toml`, it warns that `quant` and `run` will use the reference of `rnaa.toml`.
+`rnaa refs import` does write its settings there. [One reference for many projects](shared-references.md)
 
 The first time `"latest"` is resolved, RNAA pins the concrete release in the
 machine-owned `rnaa.lock.toml` beside `rnaa.toml`. If `"latest"` later resolves to
@@ -722,8 +744,8 @@ fingerprints. Annotation changes refresh DE/correlation while counts remain reus
 when the index identity matches. A changed index or scientific quantification request
 blocks incompatible counts from analysis. Original count files remain available.
 If required reads were pruned, RNAA fails rather than declaring incompatible counts
-current; recover the matching input reads before requantifying them. Automatic
-reacquisition of pruned inputs remains planned.
+current. `rnaa quant` [recovers the reads](dependency-recovery.md), downloading the selected source again if
+no compatible copy is left.
 
 Analysis publication and cache reuse recheck the selected reference and settings.
 Default correlation refuses a DE matrix bound to a different reference. `status`
@@ -858,8 +880,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-Direct dependency versions were checked against stable crates.io releases on 2026-12-26.
-See the [dependency audit](../validation/dependencies/2026-12-26-0.9.0.json).
+Direct dependency versions were checked against stable crates.io releases on 2026-12-27.
+0.10.1 has the same dependencies as 0.10.0. See the [dependency audit](../validation/dependencies/2026-12-27-0.10.0.json).
 Run it again with Python 3.11+:
 
 ```sh
@@ -872,13 +894,14 @@ Upstream requirements can retain older transitive versions: `crypto-common 0.1.7
 for example, requires `generic-array =0.14.7`. These are not forced across incompatible
 constraints. Dependabot is configured to propose weekly Cargo updates.
 
-`mincorr` comes from its crates.io 0.4.0 release, published from the commit
-tagged `v0.4.0`. The workspace uses its MIT-licensed library with the standalone
+`mincorr` comes from its crates.io 0.5.1 release, published from the commit
+tagged `v0.5.1`. The workspace uses its MIT-licensed library with the standalone
 command-line feature disabled.
 [mincorr 0.5.1 source](https://github.com/deminden/min-rust-corr/commit/921ee5a43bfc92dca332a1b71d64921f0e118670)
-Engine versions are generated from Cargo.lock at build time. Scientific cache
-requests include its digest, so dependency changes conservatively require fresh
-quantification and analysis rather than reusing outputs from an older build.
+Engine versions are generated from Cargo.lock at build time. The identity of a result includes its engine and the
+locked dependencies of that engine, so other dependencies can change without a new quantification. A digest of dependencies
+that were checked to give the same results is listed with the earlier one in `crates/rnaa-storage/Cargo.toml`.
+[Count identity](adr/0068-keep-counts-across-releases.md)
 fasterp selects the system zlib on macOS and zlib-ng on Linux for every gzip
 decoder in the executable. Compressed bytes from RNAA's other gzip outputs can
 therefore differ between platforms. Their decoded contents do not.

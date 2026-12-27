@@ -9,7 +9,8 @@ genes like tximport, normalises and tests with DESeq2's method
 ([rsdeseq2](https://crates.io/crates/rsdeseq2)), computes covariate-adjusted
 co-expression (mincorr) and annotates co-expression modules
 ([rsfgsea](https://crates.io/crates/rsfgsea)). No R, Python or external
-bioinformatics tools are needed at run time. Every result is stored as an
+bioinformatics tools are needed at run time, and SRA archives are read by RNAA itself
+([rsra](https://crates.io/crates/rsra)). Every result is stored as an
 immutable, checksummed generation and is reused when its inputs and settings
 are unchanged.
 
@@ -37,7 +38,7 @@ Release binaries for macOS ARM64 and Linux x86-64/ARM64 are on the
 
 ```sh
 rnaa --root project init
-rnaa --root project add SRP000001 --metadata samples.tsv        # run, study, sample or submission accessions
+rnaa --root project add SRP000001 --metadata samples.tsv        # run, experiment, sample, study or submission
 rnaa --root project refs prepare                               # Human GENCODE preset by default
 rnaa --root project run                                         # resolve, download, quantify, normalise, correlate
 rnaa --root project deseq2 --contrast condition treated control
@@ -45,7 +46,23 @@ rnaa --root project export --what all --format tsv
 rnaa --root project report                                      # Markdown summary of the newest export
 ```
 
-Your metadata needs the columns your model uses; see [model designs](docs/model-designs.md).
+The metadata table needs a `run_accession` or `sample_accession` column and the columns
+that your model uses; see [model designs](docs/model-designs.md). For your own transcripts, set `custom_cdna` and `custom_gtf`
+under `[refs]` in `project/rnaa.toml`. [References](docs/operations.md#choosing-a-reference)
+
+Some things that public data often needs:
+
+- **Choose runs:** `rnaa add --where library_strategy=RNA-Seq` filters by any field of ENA or column of your table,
+  and `rnaa remove` takes back anything that was added. [Filters](docs/metadata-refresh.md#filters)
+- **Your own FASTQ files:** `rnaa add --fastq R1 R2 --run NAME`. [Local files](docs/operations.md#local-fastq-files)
+- **Wrong library layouts:** `--layout-mismatch archive` uses the layout that the reads show.
+  [Layout conflicts](docs/sra-extraction.md#layout-conflicts)
+- **Where the reads went:** `rnaa status --reads` lists dropped, unmapped and ambiguous reads per run.
+  [Mapped and dropped reads](docs/operations.md#mapped-and-dropped-reads)
+- **Strand-specific counts of single genes:** `rnaa quant --unique-counts`.
+  [Unique counts](docs/operations.md#unique-counts-by-orientation)
+- **Files with fixed names for each run:** `rnaa export --per-run DIR`. [Export](docs/export.md)
+
 A complete public walkthrough with pinned checksums is [the yeast example](examples/public_yeast.md).
 
 Edit `project/rnaa.toml` to set project defaults, including references used by
@@ -60,10 +77,10 @@ reference releases in `rnaa.lock.toml`. [Configuration precedence](docs/adr/0023
 | `init`, `add`, `remove`, `resolve`, `metadata` | create a project, select runs and their metadata; `remove` alone lists the selection |
 | `refs prepare` | build or reuse a transcriptome reference and index |
 | `refs export`, `refs import` | use a prepared reference in other projects |
-| `download`, `quant` | fetch, (trim) and quantify runs; `--workers`, `--threads` |
+| `download`, `quant` | fetch, extract, optionally trim (`--preprocess`) and quantify runs |
 | `normalize`, `deseq2` | gene import, size factors, VST, Wald contrasts |
 | `corr` | [adjusted correlation](docs/correlation-resources.md) including Gaussian-rank, distance correlation and Chatterjee's ξ, with optional modules and enrichment |
-| `run` | everything above, overlapping downloads with quantification |
+| `run` | resolve to correlation in one command, overlapping downloads with quantification |
 | `qc`, `status`, `doctor`, `jobs` | quality gates, progress, diagnostics, running jobs |
 | `export`, `survey` | tables with provenance; frozen survey bundles |
 | `report` | one Markdown summary of an export: samples, PCA, contrasts, edges, modules |
@@ -99,6 +116,8 @@ The validation README records agreement and remaining limits for each dataset.
 ## Documentation
 
 - [Operations reference](docs/operations.md): runtime behaviour, configuration, recovery, outputs
+- [Example configuration](configs/rnaa.example.toml) with every setting
+- [Filters and sample metadata](docs/metadata-refresh.md), [reads from SRA archives](docs/sra-extraction.md)
 - [Glossary](docs/glossary.md) of storage and scheduling terms
 - [One reference for many projects](docs/shared-references.md)
 - [Export](docs/export.md), [survey](docs/survey.md), [model designs](docs/model-designs.md), [technical runs](docs/technical-runs.md)

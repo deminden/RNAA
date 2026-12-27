@@ -38,7 +38,7 @@ invalidate every project at once, and mapping would depend on the shared disk.
 The import uses copy-on-write where the file system has it (APFS, Btrfs, XFS), which
 takes no space. Elsewhere it reads the 2.2 GB twice, to check and to copy them.
 
-**Your own transcripts.** A reference from `--cdna` and `--gtf` can be exported too. RNAA
+**Your own transcripts.** A reference from `custom_cdna` and `custom_gtf` can be exported too. RNAA
 checks such source files before each use, so the project's settings then point to the files in
 the exported directory. It must stay available.
 

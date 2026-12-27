@@ -1,5 +1,10 @@
 # RNAA roadmap
 
+## Next
+
+- Test transcripts and their usage between conditions with rsdeseq2, as an option. This needs
+  the uncertainty of each transcript estimate from resampled counts.
+
 ## RNAA 0.10.1
 
 - Report filters without effect, remove inputs that were added by mistake, and check metadata tables when they are added.

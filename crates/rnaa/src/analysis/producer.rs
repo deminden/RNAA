@@ -113,7 +113,7 @@ pub(super) fn prepare(
         (budget.output_bytes, budget.table_memory_bytes),
         fence,
     )?;
-    let stale = "DE metadata is stale; DE model settings or metadata schema are stale or invalid; rerun normalize or deseq2 before correlation";
+    let stale = "DE metadata is stale; DE model settings or metadata schema are stale or invalid; rerun normalize or deseq2 before correlation. If you ran it with --design, set the same design under [deseq2] in rnaa.toml first";
     match descriptor.matches_metadata_checked(&filtered, config, fence) {
         Ok(true) => {}
         Ok(false) => return Err(changed(anyhow!("{stale}"))),

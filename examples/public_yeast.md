@@ -45,18 +45,33 @@ SRR12999711	Cordycepin
 SRR12999712	Cordycepin
 TSV
 "$rnaa_bin" --root "$project_dir" init
+python3 - "$project_dir/rnaa.toml" "$work_dir/reference" <<'PY'
+import pathlib, sys
+settings, reference = pathlib.Path(sys.argv[1]), sys.argv[2]
+text = settings.read_text()
+for old, new in {
+    'organism = "human"': 'organism = "saccharomyces_cerevisiae"',
+    'custom_cdna = ""': f'custom_cdna = "{reference}/yeast.fa.gz"',
+    'custom_gtf = ""': f'custom_gtf = "{reference}/yeast.gtf.gz"',
+    'design = "~ batch + condition"': 'design = "~ condition"',
+    '\nmodel = "~ batch + condition"': '\nmodel = "~ condition"',
+    'method = "pearson"': 'method = "spearman"',
+    'geneset = "topvar:5000"': 'geneset = "topvar:1000"',
+    'output = "edges:topk=50"': 'output = "edges:topk=10"',
+}.items():
+    assert text.count(old) == 1, old
+    text = text.replace(old, new)
+settings.write_text(text)
+PY
 "$rnaa_bin" --root "$project_dir" add \
-  --id SRR12999707 --id SRR12999708 --id SRR12999711 --id SRR12999712 \
+  SRR12999707 SRR12999708 SRR12999711 SRR12999712 \
   --metadata "$work_dir/metadata.tsv"
 "$rnaa_bin" --root "$project_dir" resolve
-"$rnaa_bin" --root "$project_dir" refs prepare \
-  --organism saccharomyces_cerevisiae --ensembl 63 \
-  --cdna "$work_dir/reference/yeast.fa.gz" --gtf "$work_dir/reference/yeast.gtf.gz"
+"$rnaa_bin" --root "$project_dir" refs prepare
 "$rnaa_bin" --root "$project_dir" download --concurrency 2
 "$rnaa_bin" --root "$project_dir" quant --worker-budget 2 --threads 2 --workers 1 --no-preprocess
-"$rnaa_bin" --root "$project_dir" deseq2 --design '~ condition' --contrast condition DMSO Cordycepin
-"$rnaa_bin" --root "$project_dir" corr --method spearman --adjust residualize \
-  --model '~ condition' --geneset topvar:1000 --out edges:topk=10
+"$rnaa_bin" --root "$project_dir" deseq2 --contrast condition DMSO Cordycepin
+"$rnaa_bin" --root "$project_dir" corr
 "$rnaa_bin" --root "$project_dir" export --what all --format tsv --require-current
 "$rnaa_bin" --root "$project_dir" survey --stratify condition --require-current
 "$rnaa_bin" --root "$project_dir" status --json
@@ -64,7 +79,8 @@ TSV
 printf 'Project: %s\n' "$project_dir"
 ```
 
-The survey summary should report four biological samples, with two in each
+The reference and the models are set in `rnaa.toml`, because command-line options hold for one command only, and
+`corr` and `export --require-current` compare earlier results with the file. The survey summary should report four biological samples, with two in each
 condition. Repeating the quantification, DE and correlation commands should reuse
 their current generations when inputs and settings are unchanged. Input checksums
 and the observed run are recorded in the [validation report](../validation/real-data-smoke/2026-10-31-yeast-release.md).

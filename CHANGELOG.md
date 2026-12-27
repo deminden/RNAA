@@ -29,6 +29,9 @@ Projects of 0.10.0 open unchanged and keep all results.
 - `--where Condition=A` never matched a column with a capital letter.
 - `RNAA_METRICS=1` stopped every command. Every value now works; `0`, `false`, `no`, `off` and an empty one turn metrics off.
 - The error for a lost metadata table names the table and how to forget it.
+- `corr` says what to set in `rnaa.toml` if `deseq2` was run with another `--design`.
+- The documentation is up to date with 0.10. The yeast example used the human reference for its counts, because its
+  reference was given to `refs prepare` only.
 
 ## 0.10.0
 

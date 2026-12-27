@@ -20,6 +20,9 @@ fields = [
   "submitted_ftp",
   "submitted_md5",
   "submitted_bytes",
+  "sra_ftp",
+  "sra_md5",
+  "sra_bytes",
 ]
 merge_strategy = "prefer_local"
 
@@ -37,6 +40,8 @@ prefer = "fastq"
 max_output_bytes = 0 # 0 = size from the archive, checked against free disk space
 fetch_references = true # reference sequences from NCBI for archives of aligned reads
 reference_cache = "" # where they stay; empty = $HOME/.cache/rnaa/refseq/v1
+incomplete_spots = "fail" # fail | skip spots of paired archives that lack a mate
+layout_mismatch = "fail" # fail | archive | archive+joined: use the layout that the reads show
 max_line_bytes = 1048576
 timeout_seconds = 86400
 
@@ -70,6 +75,7 @@ wait_seconds = 300
 # Library strandedness and single-end fragment distribution assumptions.
 strand = "unstranded" # unstranded | forward | reverse | auto
 unique_counts = false # also count fragments of a single gene, by orientation
+read_summary = "compact" # what became of the reads: none | compact | full
 single_fragment_length = 200.0
 single_fragment_sd = 20.0
 worker_budget = 0 # 0 = auto (all available minus reserve), otherwise total CPU budget for preprocess+quant
