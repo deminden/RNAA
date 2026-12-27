@@ -13,7 +13,7 @@ existing manifests. Those generations need no migration or recomputation.
 Outputs consist of independent 256 KiB gzip members that record their size.
 Workers compress them in parallel, and quantification decodes them in parallel
 when it maps with two or more threads. Any gzip reader accepts the files.
-RNAA encodes them with libdeflate at its fastest level, because the files are
+RNAA encodes them as libdeflate does at its fastest level, because the files are
 usually read once and then removed.
 
 An all-rejected run has a valid empty gzip stream. Its report and manifest

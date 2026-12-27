@@ -2,8 +2,26 @@
 
 ## 0.10.0
 
+### Upgrade
+
+- Projects from 0.8.0 to 0.9.0 open unchanged. They keep their extracted and trimmed
+  reads and their finished counts.
+- `xsra` is not needed any more.
+- **Downloads need a processor from about 2015 or later**, with AVX2, ADX and BMI2 on x86-64.
+  RNAA names the missing instruction on others. [Linux support](docs/linux-support.md)
+
 ### Added
 
+- **RNAA reads SRA archives itself.** Earlier releases started the program `xsra`, which had to be
+  installed and crashed on some archives of aligned reads. The new reader is the crate
+  [rsra](https://crates.io/crates/rsra), written in Rust from NCBI's public-domain sources.
+  It gave the same reads as xsra for 141 archives of 72 runs from all kinds of instruments, uses several threads, and works with one
+  CPU. RNAA starts no other programs now.
+  [SRA archives](docs/sra-extraction.md)
+- **Problems of an archive show up before it is decoded.** RNAA reads the lengths of all reads first, which takes
+  about a second for 60 million spots. A wrong layout, incomplete spots, joined mates and
+  too little disk space are reported then, and the disk space is exact.
+- **Archives aligned to contigs of whole-genome projects work**, such as those aligned to a human reference with decoy sequences.
 - **Failed layouts say what the reads look like.** `rnaa status --json` gives a run whose
   declared layout does not fit its reads `declared_layout`, `reads_per_spot`,
   `mean_read_lengths` and `suggested_layout`, so a script no longer has to read the error
@@ -24,8 +42,21 @@
   layout before the download, and the reads after it. **A run that is declared `SINGLE`, but has the
   files `RUN_1` and `RUN_2` at ENA, is now refused.** With `download.prefer = "fastq"`, the
   default, earlier releases counted both files as single reads, so each fragment counted twice.
-  SRR10969229 is an example. Finished counts of such runs stay as they are. To find them, look
-  for `SINGLE` runs with two files in `rnaa lineage --group download`, or set the layout in a metadata table.
+  SRR10969229 is an example. Finished counts of such runs stay as they are. They have two
+  `FASTQ_SINGLE` files in `rnaa lineage --group download`. Set their layout in a metadata table and
+  run `rnaa resolve` and `rnaa quant`.
+
+### Changed
+
+- **Rust libraries replace C ones** for TLS, for the compression of trimmed reads, and in
+  kallistors 0.9.1. Trimmed files, indexes and counts are byte-identical. SQLite remains, and zlib-ng remains until
+  a fasterp release makes it optional, so building RNAA still needs a C compiler.
+  [Reasons](docs/adr/0076-prefer-rust-libraries.md)
+
+### Removed
+
+- The settings `executable`, `child_memory_bytes` and `allow_remote_references` of
+  `[extract]` have no effect. `rnaa.toml` may keep them.
 
 ## 0.9.0
 

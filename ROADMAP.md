@@ -1,5 +1,12 @@
 # RNAA roadmap
 
+## RNAA 0.10.0
+
+- Read SRA archives without another program, on several threads, and use Rust libraries in place of C
+  ones. SQLite stays. [Archives](docs/sra-extraction.md)
+- Correct library layouts that disagree with the reads, if a setting allows it.
+  [Layout conflicts](docs/sra-extraction.md#layout-conflicts)
+
 ## RNAA 0.9.0
 
 - Run many projects on a cluster: failure classes and exit codes for scripts, one

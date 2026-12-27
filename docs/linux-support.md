@@ -20,8 +20,13 @@ python3 examples/offline_reference.py --binary target/install/bin/rnaa
 ```
 
 Python 3.12 is used on Ubuntu 24.04. The executable itself does not require Python,
-R or external bioinformatics tools. Building needs a C toolchain for native
-dependencies, including bundled SQLite and compression/cryptography libraries.
+R or external bioinformatics tools. Building needs a C toolchain for bundled
+SQLite and for zlib-ng, which fasterp 0.4.0 brings. RNAA itself, its engines and TLS are Rust.
+
+Downloads over HTTPS need a processor with AVX2, ADX, BMI2 and AES instructions (Intel Broadwell of 2014
+or AMD Zen of 2017, and later), or an ARM64 processor with AES and SHA-2 instructions. Older ones get an error that
+names the missing instruction. They can quantify reads that are already on disk with an
+[imported reference](shared-references.md).
 The release report records the executable's actual dynamic dependencies; no
 static-linking claim is made.
 On a memory- or disk-limited build host, setting `CARGO_BUILD_JOBS=1` and
@@ -40,8 +45,8 @@ does not describe the workload's assigned capacity.
 
 ```bash
 mkdir -p target/release-evidence
-python3 scripts/package_candidate.py --label 0.9.0
-python3 scripts/verify_candidate.py target/release-candidates/0.9.0 --report target/release-evidence/linux-install.json
+python3 scripts/package_candidate.py --label 0.10.0
+python3 scripts/verify_candidate.py target/release-candidates/0.10.0 --report target/release-evidence/linux-install.json
 ```
 
 The verifier checks archive checksums, exact file inventories, source/executable
