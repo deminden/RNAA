@@ -373,7 +373,7 @@ fn local_bitcontainers_and_special_entries_keep_counting_loader_compatibility() 
         (1_u64 | (1 << 3) | (1 << 63), Vec::new(), 2_u64),
         ((123_u64 << 3) | 2, Vec::new(), 1),
         (0, vec![((6_u16 << 3) | 2), 3, 0, 7, 11, 20], 3),
-        (0, vec![((7_u16 << 3) | 4), 5, 0, 5, 9, 0, 0], 5),
+        (0, vec![((5_u16 << 3) | 4), 2, 0, 5, 9], 5),
         (0, vec![(4_u16 << 3), 3, 0, 0b101010], 3),
     ] {
         let mut bytes = tag.to_le_bytes().to_vec();

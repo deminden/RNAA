@@ -53,6 +53,10 @@
   a fasterp release makes it optional, so building RNAA still needs a C compiler.
   [Reasons](docs/adr/0076-prefer-rust-libraries.md)
 
+- rsdeseq2 0.13.0. Differential expression results are the same.
+- kallistors 0.9.1 also fixes wrong counts with indexes that Bioconda's kallisto wrote. RNAA is not
+  affected, because it builds its own indexes.
+
 ### Removed
 
 - The settings `executable`, `child_memory_bytes` and `allow_remote_references` of

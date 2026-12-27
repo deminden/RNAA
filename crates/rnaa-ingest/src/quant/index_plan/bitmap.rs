@@ -3,7 +3,7 @@ use super::{
     intersections::MAX_CLASS_MEMBERS,
     reader::{Reader, add},
 };
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 
 #[derive(Default, Clone, Copy)]
 pub(super) struct Bitmap {
@@ -192,60 +192,34 @@ pub(super) fn bitcontainer(r: &mut Reader<'_>) -> Result<Bitmap> {
                 *value = r.u16()?;
             }
             let card = usize::from(data[1]);
-            match header & 6 {
+            let values = match header & 6 {
                 0 if data[3..words]
                     .iter()
                     .map(|v| v.count_ones() as usize)
                     .sum::<usize>()
-                    >= card => {}
-                2 if card + 3 <= words => {}
-                4 => {
-                    let mut actual = 0_usize;
-                    for pair in data[3..words].as_chunks::<2>().0 {
+                    >= card =>
+                {
+                    card
+                }
+                2 if card + 3 <= words => card,
+                // The number is that of the words here, two for each run.
+                4 if card + 3 <= words => {
+                    let mut values = 0_usize;
+                    for pair in data[3..card + 3].as_chunks::<2>().0 {
                         if pair[0] > pair[1] {
                             bail!("invalid tiny bitmap run");
                         }
-                        actual += usize::from(pair[1] - pair[0]) + 1;
+                        values += usize::from(pair[1] - pair[0]) + 1;
                     }
-                    if actual < card {
-                        bail!("tiny bitmap run cardinality exceeds its payload");
-                    }
-                    validate_tiny_runs(&data[..words], card)?;
+                    values
                 }
                 _ => bail!("invalid tiny bitmap mode or cardinality"),
-            }
+            };
             Ok(Bitmap {
-                values: card as u64,
+                values: values as u64,
                 maximum: None,
             })
         }
         _ => bail!("invalid Bifrost bitcontainer tag"),
     }
-}
-
-// Match the current engine's RLE cursor advances, including its look-ahead after
-// the final emitted run. A superficially plausible but short payload can otherwise
-// panic in that decoder. Inspect bounded words without allocating decoded values.
-fn validate_tiny_runs(data: &[u16], card: usize) -> Result<()> {
-    if card == 0 {
-        return Ok(());
-    }
-    let offset = u32::from(data[2]) << 16;
-    let (mut i, mut j, mut emitted) = (3, 4, 0);
-    let mut value = offset | u32::from(*data.get(i).context("truncated tiny RLE start")?);
-    while i < card + 3 && emitted < card {
-        emitted += 1;
-        value = value
-            .checked_add(1)
-            .context("tiny RLE cursor overflows the engine's u32 representation")?;
-        if value & 0xffff > u32::from(*data.get(j).context("truncated tiny RLE end")?) {
-            i += 2;
-            j += 2;
-            if i >= card + 3 {
-                break;
-            }
-            value = offset | u32::from(*data.get(i).context("truncated tiny RLE look-ahead")?);
-        }
-    }
-    Ok(())
 }
