@@ -94,6 +94,7 @@ fn setting_observations_ignore_execution_but_detect_source_layout_and_active_pol
         bytes: None,
         kind: RemoteFileKind::Fastq,
         basename: "RUN1.fastq".into(),
+        layout_change: None,
     }];
     db.upsert_run(&changed)?;
     reject_catalog();

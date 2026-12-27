@@ -495,11 +495,11 @@ pub(super) fn map(
     let guarded = Fence::join(fence, &watch);
     let fence = if watch_memory { &guarded } else { fence };
     let pairing_check = plan
-        .joined
-        .as_deref()
-        .map(|run| {
+        .assumed_pairs
+        .as_ref()
+        .map(|assumed| {
             let check = pairing::check(
-                run,
+                assumed,
                 &index.index,
                 &plan.inputs,
                 PseudoalignOptions {
@@ -608,7 +608,7 @@ mod tests {
                     .allocation(threads)?,
                 inputs,
                 index_plan: QuantIndexPlan::inspect(&reference, false, &fence)?,
-                joined: None,
+                assumed_pairs: None,
             };
             let resources = test_context(root.path(), "streaming", 512)?;
             Ok(Self {

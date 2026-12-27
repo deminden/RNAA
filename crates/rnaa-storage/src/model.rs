@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::catalog_enum::catalog_enum;
 use crate::config::MetadataMergeStrategy;
+use crate::layout::LayoutChange;
 use crate::manifest::ManifestArtifact;
 use crate::state::{ProjectStageState, RunState};
 
@@ -172,6 +173,9 @@ pub struct RemoteFile {
     pub bytes: Option<u64>,
     pub kind: RemoteFileKind,
     pub basename: String,
+    /// Set if the layout of the run was taken from the reads of this file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_change: Option<LayoutChange>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,8 +212,15 @@ pub struct ReportRunQc {
 }
 
 impl RunRecord {
-    /// Metadata field with the layout that a metadata table replaced.
+    /// Metadata field with the layout that a metadata table or the reads replaced.
     pub const DECLARED_LAYOUT: &str = "declared_library_layout";
+
+    /// Why the layout is not the declared one, if RNAA took it from the reads.
+    pub fn layout_change(&self) -> Option<&LayoutChange> {
+        self.remote_files
+            .iter()
+            .find_map(|file| file.layout_change.as_ref())
+    }
 
     /// Create a run with no recorded metadata, sources or errors.
     pub fn new(

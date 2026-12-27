@@ -39,6 +39,7 @@ fn setup(root: &std::path::Path, source: &Source) -> (ProjectPaths, Database, Pr
             bytes: Some(reads().len() as u64),
             kind: RemoteFileKind::Fastq,
             basename: "reads.fastq".into(),
+            layout_change: None,
         }],
     );
     (paths, db, config)

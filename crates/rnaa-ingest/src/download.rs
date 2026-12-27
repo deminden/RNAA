@@ -19,6 +19,7 @@ use rnaa_storage::resources::{ExecutionResources, ReservationOwner};
 use rnaa_storage::state::RunState;
 use rnaa_storage::util::{now_rfc3339, sanitize_basename, write_json_pretty_fenced};
 use serde_json::json;
+use std::borrow::Cow;
 use tracing::warn;
 mod files;
 mod incomplete;
@@ -518,7 +519,7 @@ impl<'a> Attempt<'a> {
 struct DownloadOptions<'a> {
     layout: rnaa_storage::LibraryLayout,
     preference: DownloadPreference,
-    files: Vec<&'a RemoteFile>,
+    files: Vec<Cow<'a, RemoteFile>>,
 }
 
 type DownloadRequest<'a> = StageRequest<DownloadOptions<'a>>;
@@ -535,8 +536,29 @@ impl<'a> DownloadOptions<'a> {
     fn request(
         layout: rnaa_storage::LibraryLayout,
         preference: DownloadPreference,
-        mut files: Vec<&'a RemoteFile>,
+        files: Vec<&'a RemoteFile>,
     ) -> DownloadRequest<'a> {
+        // An archive is the same download for each layout. The request of a run
+        // whose archive gave another layout stays that of the declared one, so
+        // the archive is not downloaded again.
+        let declared = files.iter().find_map(|file| {
+            let change = file.layout_change.as_ref()?;
+            (file.kind == RemoteFileKind::Sra).then_some(change.evidence.declared_layout)
+        });
+        let layout = declared.unwrap_or(layout);
+        let mut files: Vec<Cow<'a, RemoteFile>> = files
+            .into_iter()
+            .map(|file| {
+                if file.layout_change.is_none() {
+                    Cow::Borrowed(file)
+                } else {
+                    Cow::Owned(RemoteFile {
+                        layout_change: None,
+                        ..file.clone()
+                    })
+                }
+            })
+            .collect();
         files.sort_by(|a, b| a.basename.cmp(&b.basename).then(a.url.cmp(&b.url)));
         StageRequest::new(
             "download",

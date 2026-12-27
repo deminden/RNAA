@@ -135,6 +135,7 @@ fn a_replaced_archive_stays_replaced_until_another_one_is_listed() -> Result<()>
         bytes: None,
         kind,
         basename: name.into(),
+        layout_change: None,
     };
     let mut run = crate::test_support::run_record(
         db.project_id(),

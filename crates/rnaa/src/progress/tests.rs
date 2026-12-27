@@ -219,6 +219,7 @@ fn archive_progress_excludes_decoded_bytes_and_reports_extraction_without_a_fals
         bytes: Some(100),
         kind: RemoteFileKind::Sra,
         basename: "archive.sra".into(),
+        layout_change: None,
     });
     sra.remote_files.push(RemoteFile {
         url: "https://example.invalid/reads_1.fastq.gz".into(),
@@ -226,6 +227,7 @@ fn archive_progress_excludes_decoded_bytes_and_reports_extraction_without_a_fals
         bytes: Some(10),
         kind: RemoteFileKind::FastqR1,
         basename: "reads_1.fastq.gz".into(),
+        layout_change: None,
     });
     let artifacts = [
         artifact(Some("SRA1"), ArtifactKind::Sra, 100),

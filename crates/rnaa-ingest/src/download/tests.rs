@@ -30,6 +30,7 @@ fn remote_selection_prefers_fastq() {
                 bytes: None,
                 kind: RemoteFileKind::FastqR1,
                 basename: "a_1.fastq.gz".to_string(),
+                layout_change: None,
             },
             RemoteFile {
                 url: "https://example.com/a_2.fastq.gz".to_string(),
@@ -37,6 +38,7 @@ fn remote_selection_prefers_fastq() {
                 bytes: None,
                 kind: RemoteFileKind::FastqR2,
                 basename: "a_2.fastq.gz".to_string(),
+                layout_change: None,
             },
             RemoteFile {
                 url: "https://example.com/a.sra".to_string(),
@@ -44,6 +46,7 @@ fn remote_selection_prefers_fastq() {
                 bytes: None,
                 kind: RemoteFileKind::Sra,
                 basename: "a.sra".to_string(),
+                layout_change: None,
             },
         ],
         ..crate::test_support::run_record("p", "SRR1", LibraryLayout::Paired, RunState::Resolved)
@@ -118,6 +121,7 @@ fn a_source_that_is_not_the_preferred_one_has_a_reason() {
                 bytes: None,
                 kind,
                 basename: index.to_string(),
+                layout_change: None,
             })
             .collect();
         SourceChoice::of(&run, preferred)

@@ -97,6 +97,7 @@ fn upsert_run_preserves_existing_state_for_resolve_refresh() {
         bytes: Some(1024),
         kind: RemoteFileKind::FastqR1,
         basename: "SRR1_1.fastq.gz".into(),
+        layout_change: None,
     }];
     run.state = RunState::Resolved;
     run.updated_at = now_rfc3339();

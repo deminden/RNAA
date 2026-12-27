@@ -148,6 +148,7 @@ fn reject_archive_change(tamper_receipt: bool) -> Result<()> {
         md5: None,
         bytes: Some(8),
         kind: RemoteFileKind::Sra,
+        layout_change: None,
     };
     run.remote_files = vec![remote.clone()];
     db.upsert_run(&run)?;
@@ -246,6 +247,7 @@ fn forever_service_retries_storage_refusal_after_its_idle_wait() -> Result<()> {
         md5: None,
         bytes: Some(body.len() as u64),
         kind: RemoteFileKind::Fastq,
+        layout_change: None,
     }];
     db.upsert_run(&run)?;
 

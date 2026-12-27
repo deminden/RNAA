@@ -49,6 +49,7 @@ impl Fixture {
             bytes: None,
             kind: RemoteFileKind::Sra,
             basename: "RUN1.sra".into(),
+            layout_change: None,
         }];
         let db = archive_fixture::create_project(&paths, &config, &mut run)?;
         let archive = seed_archive(&db, &paths, &config, &run, body)?;

@@ -1,4 +1,4 @@
-//! Library layouts that disagree with the reads.
+//! Library layouts that disagree with the reads, and layouts taken from the reads.
 use crate::LibraryLayout;
 use serde::{Deserialize, Serialize};
 
@@ -110,6 +110,14 @@ impl std::fmt::Display for LayoutRule {
             Self::OneFastqFile => "one FASTQ file without joined mates",
         })
     }
+}
+
+/// A layout that RNAA took from the reads, because `extract.layout_mismatch` allows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LayoutChange {
+    pub rule: LayoutRule,
+    #[serde(flatten)]
+    pub evidence: LayoutEvidence,
 }
 
 /// What a run needs that failed because of its layout.

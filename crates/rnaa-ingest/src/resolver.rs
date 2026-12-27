@@ -5,9 +5,11 @@ mod runinfo;
 mod selectors;
 mod sra;
 
+pub(crate) use overrides::layout_is_set;
 pub use overrides::merge_metadata;
 use overrides::{OverrideRow, apply_overrides, load_override_tables};
 use rows::parse_row_map;
+pub(crate) use rows::remote_file_kind;
 use selectors::{
     FieldPredicate, InputSelectors, filter_runs_by_selectors, parse_filter_predicates, split_inputs,
 };
@@ -213,6 +215,7 @@ impl EnaResolver {
         })?;
         sra::extend(&mut runs, config.download.prefer, &resolve_archive, fence)?;
         crate::download::keep_replacements(db, &mut runs)?;
+        crate::layout::keep_changes(db, &mut runs, fence)?;
         let metadata_columns = metadata_columns(&runs);
 
         for input in &override_inputs {

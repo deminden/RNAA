@@ -170,6 +170,7 @@ pub(super) fn parse(body: &[u8], run: &str) -> Result<Option<RemoteFile>> {
             bytes: Some(size),
             kind: RemoteFileKind::Sra,
             basename: format!("{run}.sra"),
+            layout_change: None,
         };
         if let Some(previous) = &selected {
             if previous.md5 != candidate.md5 || previous.bytes != candidate.bytes {

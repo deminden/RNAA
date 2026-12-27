@@ -126,6 +126,7 @@ impl Server {
             bytes: Some(value.body.len() as u64),
             kind: RemoteFileKind::Fastq,
             basename: name.into(),
+            layout_change: None,
         }
     }
 }

@@ -141,6 +141,10 @@ fn worker_stack_bytes() -> u64 {
 #[serde(deny_unknown_fields)]
 pub struct QuantSettings {
     layout: rnaa_storage::LibraryLayout,
+    /// The layout is not the declared one, but was taken from the reads. Counts
+    /// that were made without a check of the pairs do not answer such a request.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    layout_from_reads: bool,
     strand: rnaa_storage::config::QuantStrand,
     /// How a strand given by the user is applied. RNAA 0.7.1 and earlier did
     /// not filter by library orientation then, and recorded nothing here.
@@ -243,6 +247,7 @@ pub fn quant_request<'a>(
         QUANT_ALGORITHM_VERSION,
         QuantSettings {
             layout: run.library_layout,
+            layout_from_reads: run.layout_change().is_some(),
             strand: config.quant.strand,
             strand_filter: matches!(
                 config.quant.strand,

@@ -12,10 +12,10 @@ use rnaa_storage::{
 };
 use std::path::Path;
 
-const PAIRS: usize = 400;
-const GENES: usize = 12;
+pub(crate) const PAIRS: usize = 400;
+pub(crate) const GENES: usize = 12;
 
-fn reverse_complement(sequence: &str) -> String {
+pub(crate) fn reverse_complement(sequence: &str) -> String {
     let complement = |base| match base {
         'A' => 'T',
         'C' => 'G',
@@ -26,11 +26,11 @@ fn reverse_complement(sequence: &str) -> String {
 }
 
 /// Fragments of 230 to 269 bases from genes of different abundance.
-fn library(transcripts: &[String]) -> [Vec<String>; 2] {
+pub(crate) fn library(transcripts: &[String]) -> [Vec<String>; 2] {
     library_of(transcripts, PAIRS)
 }
 
-fn library_of(transcripts: &[String], pairs: usize) -> [Vec<String>; 2] {
+pub(crate) fn library_of(transcripts: &[String], pairs: usize) -> [Vec<String>; 2] {
     let fragment = |pair: usize| {
         let transcript = &transcripts[pair * pair % GENES];
         let length = 230 + pair % 40;
@@ -46,15 +46,15 @@ fn library_of(transcripts: &[String], pairs: usize) -> [Vec<String>; 2] {
 }
 
 /// Reads with their mate, in the order of the stream.
-type Stream = Vec<(usize, String)>;
+pub(crate) type Stream = Vec<(usize, String)>;
 
-fn blocks(mates: &[Vec<String>; 2], order: [usize; 2]) -> Stream {
+pub(crate) fn blocks(mates: &[Vec<String>; 2], order: [usize; 2]) -> Stream {
     let block = |mate: usize| mates[mate].iter().map(move |read| (mate, read.clone()));
     block(order[0]).chain(block(order[1])).collect()
 }
 
 /// The records of ENA: a running number and the label of the mate.
-fn fastq(stream: &Stream) -> Vec<u8> {
+pub(crate) fn fastq(stream: &Stream) -> Vec<u8> {
     let records = stream.iter().enumerate().map(|(index, (mate, read))| {
         let number = index + 1;
         format!(
@@ -67,7 +67,7 @@ fn fastq(stream: &Stream) -> Vec<u8> {
 }
 
 /// One read per spot, at the place of its mate.
-fn archive(stream: &Stream) -> Vec<u8> {
+pub(crate) fn archive(stream: &Stream) -> Vec<u8> {
     let records = stream.iter().enumerate().map(|(index, (mate, read))| {
         format!(
             "@archive.{}.{mate}\n{read}\n+\n{}\n",
@@ -78,21 +78,21 @@ fn archive(stream: &Stream) -> Vec<u8> {
     crate::support::sra::archive(&records.collect::<String>(), stream.len())
 }
 
-enum Files {
+pub(crate) enum Files {
     Pair(Vec<u8>, Vec<u8>),
     Joined(Vec<u8>),
     Archive(Vec<u8>),
 }
 
-struct Project {
+pub(crate) struct Project {
     _root: tempfile::TempDir,
-    _server: Server,
-    paths: ProjectPaths,
-    db: Database,
+    pub(crate) server: Server,
+    pub(crate) paths: ProjectPaths,
+    pub(crate) db: Database,
 }
 
 impl Project {
-    fn new(transcripts: &[String], files: Files, layout: LibraryLayout) -> Self {
+    pub(crate) fn new(transcripts: &[String], files: Files, layout: LibraryLayout) -> Self {
         let (root, paths, db) = temporary_project(download::setup);
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
         let fasta = transcripts
@@ -120,10 +120,15 @@ impl Project {
             remote.kind = kind;
             remotes.push(remote);
         };
+        let mate_kinds = if layout == LibraryLayout::Single {
+            [RemoteFileKind::Fastq; 2]
+        } else {
+            [RemoteFileKind::FastqR1, RemoteFileKind::FastqR2]
+        };
         match files {
             Files::Pair(first, second) => {
-                add("RUN1_1.fastq", RemoteFileKind::FastqR1, first);
-                add("RUN1_2.fastq", RemoteFileKind::FastqR2, second);
+                add("RUN1_1.fastq", mate_kinds[0], first);
+                add("RUN1_2.fastq", mate_kinds[1], second);
             }
             Files::Joined(reads) => {
                 let kind = if layout == LibraryLayout::PairedJoined {
@@ -144,17 +149,17 @@ impl Project {
         db.upsert_run(&run).unwrap();
         Self {
             _root: root,
-            _server: server,
+            server,
             paths,
             db,
         }
     }
 
-    fn root(&self) -> &Path {
+    pub(crate) fn root(&self) -> &Path {
         &self.paths.root
     }
 
-    fn counted(self) -> Self {
+    pub(crate) fn counted(self) -> Self {
         success(self.root(), &["download"]);
         success(self.root(), &["quant"]);
         assert_eq!(run_state(&self.db, "RUN1"), RunState::QuantDone);
@@ -162,7 +167,7 @@ impl Project {
     }
 
     /// The message that the failed run shows in `rnaa status`.
-    fn refused(self, state: RunState) -> String {
+    pub(crate) fn refused(self, state: RunState) -> String {
         success(self.root(), &["download"]);
         assert!(!command(self.root(), &["quant"]).status.success());
         assert_eq!(run_state(&self.db, "RUN1"), state);
@@ -171,24 +176,24 @@ impl Project {
         String::from_utf8(status.stdout).unwrap()
     }
 
-    fn files(&self) -> QuantArtifacts {
+    pub(crate) fn files(&self) -> QuantArtifacts {
         let paths = self.paths.with_generation_heads(&self.db).unwrap();
         QuantArtifacts::for_run(&paths, "RUN1")
     }
 
-    fn results(&self) -> [String; 2] {
+    pub(crate) fn results(&self) -> [String; 2] {
         let files = self.files();
         [&files.abundance_h5, &files.unique_counts]
             .map(|path| file_checksum::<Sha256>(path).unwrap())
     }
 
-    fn library(&self, group: &str) -> serde_json::Value {
+    pub(crate) fn library(&self, group: &str) -> serde_json::Value {
         let lineage = json_output(self.root(), &["lineage", "--group", group, "--verify"]);
         lineage["generations"][0]["library"].clone()
     }
 }
 
-fn reference() -> Vec<String> {
+pub(crate) fn reference() -> Vec<String> {
     let mut random = 4242;
     (0..GENES)
         .map(|_| fixture_sequence(900, &mut random))

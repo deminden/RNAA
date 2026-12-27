@@ -37,6 +37,7 @@ pub(super) fn qualify(
         bytes: Some(archive.bytes),
         kind: RemoteFileKind::Sra,
         basename: "archive.sra".into(),
+        layout_change: None,
     }];
     let db = if fresh {
         let db = archive_fixture::create_project(paths, &config, &mut run)?;

@@ -505,6 +505,7 @@ impl<'a> Dispatch<'a> {
         let reconcile = stage == JobStage::ExtractSource
             || (stage == JobStage::Extract && self.quant_heads.contains_key(&run.run_accession));
         let run = run.clone();
+        let db = self.ctx.db.clone();
         let attempt_id = lease.attempt_id().into();
         let reconcile_run = reconcile.then(|| run.run_accession.clone());
         let handle = self.state.workers.spawn(move || match stage {
@@ -518,9 +519,11 @@ impl<'a> Dispatch<'a> {
                 let group = index.get().expect("initialized index group");
                 process_quant_run(lease, &paths, &config, &reference, group, run).map(|_| ())
             }
-            JobStage::Extract => super::extraction::process(lease, &paths, &config, &run, Some(threads)),
+            JobStage::Extract => {
+                super::extraction::process(lease, ProjectCtx::new(&paths, &db, &config), &run, Some(threads))
+            }
             JobStage::ExtractSource => {
-                if let Err(error) = super::extraction::process(lease, &paths, &config, &run, None) {
+                if let Err(error) = super::extraction::process(lease, ProjectCtx::new(&paths, &db, &config), &run, None) {
                     tracing::warn!(%error, "archive source selection failed; prior outputs preserved");
                 }
                 Ok(())

@@ -179,12 +179,13 @@ fn expand_remote_files(
                 bytes,
                 kind: remote_file_kind(&basename, layout, submitted),
                 basename,
+                layout_change: None,
             })
         })
         .collect()
 }
 
-pub(super) fn remote_file_kind(
+pub(crate) fn remote_file_kind(
     basename: &str,
     layout: LibraryLayout,
     submitted: bool,

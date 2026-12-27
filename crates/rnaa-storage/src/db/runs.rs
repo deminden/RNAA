@@ -132,6 +132,51 @@ impl Database {
         self.upsert_runs(std::slice::from_ref(run))
     }
 
+    /// Use another layout for a run than the declared one. `files` record why.
+    pub fn change_layout(
+        &self,
+        run: &RunRecord,
+        layout: crate::LibraryLayout,
+        files: &[crate::RemoteFile],
+    ) -> Result<()> {
+        self.write(|conn| {
+            let now = now_rfc3339();
+            let changed = conn.execute(
+                "UPDATE runs SET library_layout=?1, updated_at=?2
+                 WHERE project_id=?3 AND run_accession=?4 AND library_layout=?5",
+                params![
+                    layout.as_str(),
+                    now,
+                    self.project_id(),
+                    run.run_accession,
+                    run.library_layout.as_str()
+                ],
+            )?;
+            if changed != 1 {
+                return Err(
+                    crate::error::Condition::InputChanged.with_message(format_args!(
+                        "the layout of {} changed during the attempt",
+                        run.run_accession
+                    )),
+                );
+            }
+            conn.execute(
+                "INSERT OR IGNORE INTO run_metadata
+                     (project_id,run_accession,updated_at,field_name,field_value)
+                 VALUES (?1,?2,?3,?4,?5)",
+                params![
+                    self.project_id(),
+                    run.run_accession,
+                    now,
+                    RunRecord::DECLARED_LAYOUT,
+                    run.library_layout.as_str()
+                ],
+            )?;
+            Ok(())
+        })?;
+        self.set_remote_files(&run.run_accession, files)
+    }
+
     /// Replace the source files of a resolved run.
     pub fn set_remote_files(&self, run: &str, files: &[crate::RemoteFile]) -> Result<()> {
         self.write(|conn| {

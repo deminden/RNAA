@@ -25,6 +25,8 @@ pub(super) fn quant(mut config: ProjectConfig, args: QuantArgs) -> Result<Projec
         .unwrap_or(quant.preprocess_max_input_mb);
     quant.threads = positive_override(args.threads, "--threads")?.unwrap_or(quant.threads);
     apply_overrides(quant, &args.overrides)?;
+    set_layout_policy(&mut config, &args.overrides);
+    let quant = &mut config.quant;
     if args.preprocess {
         quant.preprocess = true;
     }
@@ -48,7 +50,13 @@ pub(super) fn run(mut config: ProjectConfig, args: &RunArgs) -> Result<ProjectCo
             .with_message("--min-success-fraction must be between 0 and 1"));
     }
     apply_overrides(&mut config.quant, &args.overrides)?;
+    set_layout_policy(&mut config, &args.overrides);
     with_storage_limit(config, args.storage_limit.as_deref())
+}
+
+fn set_layout_policy(config: &mut ProjectConfig, args: &QuantOverrides) {
+    let policy = &mut config.extract.layout_mismatch;
+    *policy = args.layout_mismatch.unwrap_or(*policy);
 }
 
 fn apply_overrides(quant: &mut QuantConfig, args: &QuantOverrides) -> Result<()> {

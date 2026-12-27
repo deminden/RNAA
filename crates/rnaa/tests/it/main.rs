@@ -52,6 +52,8 @@ mod ingest_options_integration;
 mod job_ownership_integration;
 #[path = "../joined_mates_integration.rs"]
 mod joined_mates_integration;
+#[path = "../layout_mismatch_integration.rs"]
+mod layout_mismatch_integration;
 #[path = "../local_fastq_integration.rs"]
 mod local_fastq_integration;
 #[path = "../metadata_refresh_integration.rs"]

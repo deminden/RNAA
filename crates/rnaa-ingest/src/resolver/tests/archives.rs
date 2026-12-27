@@ -60,6 +60,7 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
                 bytes: Some(123),
                 kind: RemoteFileKind::Sra,
                 basename: format!("{run}.sra"),
+                layout_change: None,
             }))
         },
     )?;

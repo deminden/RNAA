@@ -36,7 +36,7 @@ struct QuantParameters<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     unique_counts: Option<unique::Summary>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    library: Option<JoinedLibrary>,
+    library: Option<UsedLibrary>,
     threads: usize,
     match_cache: MatchCacheParameters,
     layout: &'static str,
@@ -52,9 +52,9 @@ struct QuantParameters<'a> {
     input_lineage: Vec<ManifestArtifact>,
 }
 
-/// The mates of the run came joined in one stream and were paired by order.
+/// Reads that were paired on an assumption, which their mapping supports.
 #[derive(serde::Serialize)]
-struct JoinedLibrary {
+struct UsedLibrary {
     layout_used: &'static str,
     pairing_check: pairing::PairingCheck,
 }
@@ -177,7 +177,7 @@ impl QuantIndexGroup {
                 strand: config.quant.strand,
                 library_orientation,
                 unique_counts: unique,
-                library: pairing_check.map(|pairing_check| JoinedLibrary {
+                library: pairing_check.map(|pairing_check| UsedLibrary {
                     layout_used: run.library_layout.as_str(),
                     pairing_check,
                 }),
@@ -265,8 +265,7 @@ impl QuantIndexGroup {
             cache_allocation,
             inputs,
             index_plan,
-            joined: (run.library_layout == rnaa_storage::LibraryLayout::PairedJoined)
-                .then(|| run.run_accession.clone()),
+            assumed_pairs: pairing::AssumedPairs::of(run),
         })
     }
 
@@ -734,8 +733,8 @@ struct RunPlan {
     cache_allocation: kallistors::pseudoalign::MatchCacheAllocation,
     inputs: FastqInputs,
     index_plan: QuantIndexPlan,
-    /// The run accession, if the pairing of its mates has to be checked.
-    joined: Option<String>,
+    /// Mates that are paired although the run was not declared or stored so.
+    assumed_pairs: Option<pairing::AssumedPairs>,
 }
 
 struct MappedRun {

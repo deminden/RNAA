@@ -15,6 +15,8 @@ pub struct ExtractionConfig {
     pub reference_cache: String,
     /// What to do with spots that lack a read of the declared layout.
     pub incomplete_spots: IncompleteSpots,
+    /// What to do with a run whose declared layout does not fit its reads.
+    pub layout_mismatch: LayoutPolicy,
     pub max_line_bytes: u64,
     pub timeout_seconds: u64,
     // Settings of the xsra program, which RNAA 0.9 and earlier used.
@@ -50,6 +52,32 @@ pub enum IncompleteSpots {
     Skip,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum LayoutPolicy {
+    /// Refuse the run and say what its reads look like.
+    #[default]
+    Fail,
+    /// Use PAIRED or SINGLE as the reads show. Joined mates are refused.
+    Archive,
+    /// Also pair joined mates by their order.
+    #[serde(rename = "archive+joined")]
+    #[value(name = "archive+joined")]
+    ArchiveAndJoined,
+}
+
+impl LayoutPolicy {
+    /// Whether a run may get this layout from its reads.
+    pub fn allows(self, layout: crate::LibraryLayout) -> bool {
+        use crate::LibraryLayout::{Paired, PairedJoined, Single};
+        match self {
+            Self::Fail => false,
+            Self::Archive => matches!(layout, Single | Paired),
+            Self::ArchiveAndJoined => matches!(layout, Single | Paired | PairedJoined),
+        }
+    }
+}
+
 impl Default for ExtractionConfig {
     fn default() -> Self {
         Self {
@@ -57,6 +85,7 @@ impl Default for ExtractionConfig {
             fetch_references: true,
             reference_cache: String::new(),
             incomplete_spots: IncompleteSpots::default(),
+            layout_mismatch: LayoutPolicy::default(),
             max_line_bytes: 1024 * 1024,
             timeout_seconds: 86400,
             executable: Retired,

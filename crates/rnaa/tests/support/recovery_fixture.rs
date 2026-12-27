@@ -310,6 +310,7 @@ fn setup_configured(
                     bytes: Some(reads.len() as u64),
                     kind: RemoteFileKind::Fastq,
                     basename: "RUN1.fastq".into(),
+                    layout_change: None,
                 },
                 RemoteFile {
                     url: source.url.replace("RUN1.fastq", "RUN1.sra"),
@@ -317,6 +318,7 @@ fn setup_configured(
                     bytes: None,
                     kind: RemoteFileKind::Sra,
                     basename: "RUN1.sra".into(),
+                    layout_change: None,
                 },
             ]
         })

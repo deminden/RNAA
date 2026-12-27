@@ -198,6 +198,7 @@ mod tests {
             url: "http://fixture.invalid/reads.fastq".into(),
             md5: Some(md5.clone()),
             bytes: Some(snapshot.bytes),
+            layout_change: None,
         };
         let records = [ArtifactRecord::local(
             "project",

@@ -111,6 +111,7 @@ mod tests {
             bytes: Some(4),
             kind: rnaa_storage::RemoteFileKind::Fastq,
             basename: "reads.fastq".into(),
+            layout_change: None,
         };
         let artifact = ManifestArtifact::from_sha256(
             "FASTQ_SINGLE",

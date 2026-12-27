@@ -1,12 +1,14 @@
 //! SRA producer selection and finite owned worker outcomes.
+use crate::context::ProjectCtx;
 use anyhow::{Context, Result};
+use rnaa_ingest::layout::adopt;
 use rnaa_ingest::{
     download::{recover_inputs, replace_incomplete_archive},
     extract::{ExtractOptions, IncompleteSpot, ReadDemand, extract_owned, selected_archive},
 };
 use rnaa_storage::{
-    Database, Fence, ProjectConfig, ProjectPaths, RunRecord, error,
-    jobs::{JobLease, JobOutcome},
+    Database, Fence, ProjectConfig, ProjectPaths, RunRecord, RunState, error,
+    jobs::{JobLease, JobOutcome, JobStage},
 };
 
 /// Recovery chooses between decoding, restoration and a new download using
@@ -25,14 +27,45 @@ pub(super) fn archive_available(
 
 /// Without a decoding budget, reuse source evidence and preserve run progress.
 pub(super) fn process(
+    lease: JobLease,
+    ProjectCtx { db, paths, config }: ProjectCtx<'_>,
+    run: &RunRecord,
+    decode_cpu: Option<usize>,
+) -> Result<()> {
+    let Err(error) = attempt(lease, db, paths, config, run, decode_cpu) else {
+        return Ok(());
+    };
+    if decode_cpu.is_none() {
+        return Err(error);
+    }
+    // A failed archive ends this run while its siblings continue.
+    let mut failed = Some(error);
+    if let Some(error) = &failed
+        && adopt(db, config, run, error)?
+        && let Some(run) = db.get_run_for_ingest(&run.run_accession)?
+        && let Some(lease) = JobLease::try_acquire(
+            db,
+            JobStage::Extract,
+            Some(&run.run_accession),
+            &[RunState::ExtractPending],
+        )?
+    {
+        failed = attempt(lease, db, paths, config, &run, decode_cpu).err();
+    }
+    if let Some(error) = failed {
+        tracing::warn!(run=%run.run_accession,%error,"SRA extraction failed; prior outputs preserved");
+    }
+    Ok(())
+}
+
+fn attempt(
     mut lease: JobLease,
+    db: &Database,
     paths: &ProjectPaths,
     config: &ProjectConfig,
     run: &RunRecord,
     decode_cpu: Option<usize>,
 ) -> Result<()> {
-    // The lease ends with the extraction, and a replacement needs the catalog.
-    let db = Database::open(&paths.root)?;
     let prepared = (|| {
         let missing = if decode_cpu.is_some() {
             "current SRA archive is unavailable or unverified; recover the selected download"
@@ -58,22 +91,12 @@ pub(super) fn process(
             Err(error)
         }
     };
-    if decode_cpu.is_some() {
-        // A failed archive ends this run while its siblings continue.
-        let result = match result {
-            Err(error) => match error::find::<IncompleteSpot>(&error) {
-                Some(problem) => fetch_fastq(&db, paths, config, run, problem)
-                    .and_then(|done| if done { Ok(()) } else { Err(error) }),
-                None => Err(error),
-            },
-            done => done,
-        };
-        if let Err(error) = result {
-            tracing::warn!(run=%run.run_accession,%error,"SRA extraction failed; prior outputs preserved");
-        }
-        Ok(())
-    } else {
-        result
+    match result {
+        Err(error) if decode_cpu.is_some() => match error::find::<IncompleteSpot>(&error) {
+            Some(problem) if fetch_fastq(db, paths, config, run, problem)? => Ok(()),
+            _ => Err(error),
+        },
+        result => result,
     }
 }
 

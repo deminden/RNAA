@@ -1,12 +1,14 @@
-//! Check that the mates of a joined run pair up in the order they are stored.
+//! Check that reads are mates of the same fragments, where only their order or
+//! their number says so.
 use super::orientation::complete_sequences;
 use crate::fastq::{CheckedFastq, DecodeBudget, FastqInputs, StreamingBounds};
+use crate::layout::not_mates;
 use anyhow::Result;
 use kallistors::pseudoalign::{
     BifrostIndex, PseudoalignOptions, Strand, ec_for_pair_bifrost_counting,
     ec_for_sequence_bifrost_counting,
 };
-use rnaa_storage::{Fence, error::Condition};
+use rnaa_storage::{Fence, LibraryLayout, RunRecord, error::Condition, layout::LayoutEvidence};
 use std::{collections::BTreeMap, io::Read};
 
 /// Pairs from the start of the run that are checked.
@@ -21,6 +23,47 @@ const MIN_AGREEMENT: f64 = 0.8;
 const MIN_RATE_RATIO: f64 = 0.9;
 /// Longest plausible median fragment, in bases.
 const MAX_MEDIAN_FRAGMENT: i64 = 700;
+
+/// Reads that RNAA pairs on an assumption that their mapping has to support.
+pub(super) struct AssumedPairs {
+    run: String,
+    reason: Reason,
+}
+
+enum Reason {
+    /// The mates of a joined run are paired by their order.
+    Order,
+    /// The run was declared SINGLE, but has two reads for each fragment.
+    TwoReads(LayoutEvidence),
+}
+
+impl AssumedPairs {
+    pub fn of(run: &RunRecord) -> Option<Self> {
+        let reason = match (run.library_layout, run.layout_change()) {
+            (LibraryLayout::PairedJoined, _) => Reason::Order,
+            (LibraryLayout::Paired, Some(change)) => Reason::TwoReads(change.evidence.clone()),
+            _ => return None,
+        };
+        Some(Self {
+            run: run.run_accession.clone(),
+            reason,
+        })
+    }
+
+    fn refuse(&self, reason: &str) -> anyhow::Error {
+        let run = &self.run;
+        match &self.reason {
+            Reason::Order => Condition::InvalidInput.with_message(format_args!(
+                "pairing check failed for the joined mates of {run}: {reason}. The reads are probably not stored in the same order for both mates, so PAIRED_JOINED cannot be used. library_layout = SINGLE counts each mate as a fragment of its own"
+            )),
+            Reason::TwoReads(evidence) => not_mates(
+                run,
+                evidence.clone(),
+                &format!("its two reads failed the pairing check: {reason}"),
+            ),
+        }
+    }
+}
 
 /// Mapping of the first pairs, as pairs and as single reads.
 #[derive(Debug, Clone, Default, serde::Serialize)]
@@ -124,7 +167,7 @@ impl Counts {
 
 impl PairingCheck {
     /// Refuse a run whose reads do not behave like pairs.
-    fn require(self, run: &str) -> Result<Self> {
+    fn require(self, assumed: &AssumedPairs) -> Result<Self> {
         let percent = |share: f64| format!("{:.1}%", 100.0 * share);
         let reason = if self.both_mates_mapped < MIN_BOTH_MAPPED {
             format!(
@@ -154,15 +197,13 @@ impl PairingCheck {
                 None => "no pair gives a fragment length".into(),
             }
         };
-        Err(Condition::InvalidInput.with_message(format_args!(
-            "pairing check failed for the joined mates of {run}: {reason}. The reads are probably not stored in the same order for both mates, so PAIRED_JOINED cannot be used. library_layout = SINGLE counts each mate as a fragment of its own"
-        )))
+        Err(assumed.refuse(&reason))
     }
 }
 
 /// Map the first pairs of the run before it is quantified as a paired run.
 pub(super) fn check(
-    run: &str,
+    assumed: &AssumedPairs,
     index: &BifrostIndex,
     sources: &FastqInputs,
     options: PseudoalignOptions,
@@ -213,15 +254,15 @@ pub(super) fn check(
     }
     let check = counts.summary();
     tracing::info!(
-        run,
+        run = assumed.run,
         pairs = check.pairs,
         paired_rate = check.paired_rate,
         single_rate = check.single_rate,
         agreement = check.agreement,
         fragment_lengths = ?check.fragment_length_percentiles,
-        "checked the pairing of joined mates"
+        "checked the pairing of the reads"
     );
-    check.require(run)
+    check.require(assumed)
 }
 
 #[cfg(test)]
@@ -241,9 +282,16 @@ mod tests {
         .summary()
     }
 
+    fn joined() -> AssumedPairs {
+        AssumedPairs {
+            run: "RUN1".into(),
+            reason: Reason::Order,
+        }
+    }
+
     #[test]
     fn pairs_need_agreeing_mates_and_plausible_fragments() {
-        assert!(sample(780, [900, 880], 800, 250).require("RUN1").is_ok());
+        assert!(sample(780, [900, 880], 800, 250).require(&joined()).is_ok());
         // With few mapped reads, the paired rate alone cannot reveal wrong pairs.
         let wrong = sample(5, [500, 500], 250, 250);
         assert!(wrong.paired_rate >= MIN_RATE_RATIO * wrong.single_rate);
@@ -255,7 +303,7 @@ mod tests {
                 "900 bases is not plausible",
             ),
         ] {
-            let error = check.require("RUN1").unwrap_err().to_string();
+            let error = check.require(&joined()).unwrap_err().to_string();
             assert!(error.contains(reason), "{error}");
             assert!(error.contains("pairing check failed"), "{error}");
         }

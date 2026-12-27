@@ -156,6 +156,7 @@ fn remote(base: &str, path: &str, body: &[u8]) -> RemoteFile {
         bytes: Some(body.len() as u64),
         md5: None,
         kind: RemoteFileKind::Fastq,
+        layout_change: None,
     }
 }
 

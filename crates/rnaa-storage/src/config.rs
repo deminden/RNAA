@@ -11,7 +11,7 @@ mod edit;
 mod extract;
 mod options;
 pub use edit::save_refs;
-pub use extract::{ExtractionConfig, IncompleteSpots};
+pub use extract::{ExtractionConfig, IncompleteSpots, LayoutPolicy};
 pub use options::{Adjustment, LfcAlternative, LfcShrinkage, ParsedSpec, Transform, WaldThreshold};
 pub use rnaa_analysis::tximport::CountMode;
 

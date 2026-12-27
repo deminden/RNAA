@@ -84,6 +84,21 @@ fn load_override_table(
     Ok(overrides)
 }
 
+impl OverrideRow {
+    fn applies_to(&self, run: &RunRecord) -> bool {
+        self.run_accession.as_deref() == Some(run.run_accession.as_str())
+            || self.sample_accession.is_some() && self.sample_accession == run.sample_accession
+    }
+}
+
+/// Whether a metadata table of the project gives the layout of this run.
+pub(crate) fn layout_is_set(db: &Database, run: &RunRecord) -> Result<bool> {
+    let tables = load_override_tables(&db.list_metadata_overrides()?, &db.job_fence())?;
+    Ok(tables
+        .iter()
+        .any(|row| row.values.contains_key(LAYOUT_COLUMN) && row.applies_to(run)))
+}
+
 pub(super) fn apply_overrides(
     run: &mut RunRecord,
     overrides: &[OverrideRow],
@@ -91,10 +106,7 @@ pub(super) fn apply_overrides(
 ) -> Result<()> {
     for override_row in overrides {
         fence.check()?;
-        if override_row.run_accession.as_deref() == Some(run.run_accession.as_str())
-            || override_row.sample_accession.is_some()
-                && override_row.sample_accession == run.sample_accession
-        {
+        if override_row.applies_to(run) {
             let mut values = override_row.values.clone();
             if let Some(layout) = values.remove(LAYOUT_COLUMN) {
                 override_layout(run, &layout)?;

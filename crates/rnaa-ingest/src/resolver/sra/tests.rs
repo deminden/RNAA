@@ -264,6 +264,7 @@ fn calibrate_archive_lookup() -> Result<()> {
             bytes: Some(123),
             kind: RemoteFileKind::Sra,
             basename: "SRR1.sra".into(),
+            layout_change: None,
         })
     );
     Ok(())

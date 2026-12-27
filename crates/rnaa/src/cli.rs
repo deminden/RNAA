@@ -449,6 +449,10 @@ pub(crate) struct QuantOverrides {
     /// to that gene only.
     #[arg(long, default_value_t = false)]
     pub(crate) unique_counts: bool,
+    /// What to do with a run whose declared layout does not fit its reads: refuse it,
+    /// use the layout that the reads show, or also pair joined mates by their order.
+    #[arg(long, value_enum)]
+    pub(crate) layout_mismatch: Option<rnaa_storage::config::LayoutPolicy>,
     /// CPU threads for trimming and quantification together; 0 is automatic.
     #[arg(long)]
     pub(crate) worker_budget: Option<usize>,

@@ -10,6 +10,12 @@
   text. The line of the failed run at the end of `quant` and `run` has the same facts. Two
   reads of very different length get no suggestion, because one of them is probably a barcode
   or an index read.
+- **RNAA can correct wrong library layouts itself.** With `extract.layout_mismatch = "archive"`
+  or `--layout-mismatch archive`, a run that is declared `SINGLE` is used as `PAIRED` when
+  its archive has two similar reads in each spot, and the other way round when it has one.
+  `archive+joined` also pairs joined mates by their order. Paired reads must pass the check that
+  `PAIRED_JOINED` uses. A layout from a metadata table always wins. By default RNAA
+  refuses such runs, as before. [Layout conflicts](docs/sra-extraction.md#layout-conflicts)
 
 ## 0.9.0
 

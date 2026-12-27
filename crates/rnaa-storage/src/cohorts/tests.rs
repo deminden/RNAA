@@ -137,6 +137,7 @@ fn queued_run_checks_its_identity_without_loading_peer_sources() -> Result<()> {
         bytes: None,
         kind: crate::RemoteFileKind::Fastq,
         basename: "reads.fastq.gz".into(),
+        layout_change: None,
     });
     publish_cohort(&db, &[queued.clone(), peer], &db.selector_contract()?, None)?;
     let bounded = db.with_inspection_limits(inspection_limits())?;
@@ -292,6 +293,7 @@ fn frozen_metadata_ignores_progress_but_detects_design_and_identity_changes() ->
         bytes: None,
         kind: crate::RemoteFileKind::Fastq,
         basename: "RUN1.fastq".into(),
+        layout_change: None,
     });
     db.upsert_run(&value)?;
     assert!(metadata_observed.verify_catalog(&db).is_err());
