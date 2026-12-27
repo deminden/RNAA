@@ -1,5 +1,5 @@
 use super::{FastqLimits, FastqSummary, layout, reader};
-use crate::joined::{JoinedMates, MateBlocks, header_mate};
+use crate::joined::{JoinedMates, MateBlocks, Mismatch, header_mate};
 use anyhow::{Context, Result};
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact,
@@ -186,13 +186,27 @@ impl FastqInputs {
     }
 }
 
+/// What the reads of a FASTQ group look like.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct GroupReads {
+    pub paired: bool,
+    /// Reads, or pairs.
+    pub records: u64,
+    /// Of the reads of each mate.
+    pub bases: [u64; 2],
+    /// The pattern of joined mates, if a single file has it.
+    pub joined: Option<JoinedMates>,
+    /// A single file has reads of both mates, by their names.
+    pub both_mates: bool,
+}
+
 pub(super) fn scan_with<'a>(
     layout: &layout::Layout,
     limits: [FastqLimits; 2],
     fence: &Fence<'_>,
     mut source: impl FnMut(usize) -> Result<(&'a Path, VerifiedArtifactReader<'a>)>,
     mut record_witness: impl FnMut(ManifestArtifact),
-) -> Result<Option<JoinedMates>> {
+) -> Result<GroupReads> {
     let mut open = |index| {
         let (path, reader) = source(index)?;
         Ok::<_, anyhow::Error>((path, reader::Decoded::open(reader, false)?))
@@ -207,6 +221,10 @@ pub(super) fn scan_with<'a>(
     let mut second_record = reader::Record::default();
     // A single file can hold both mates of a paired run, one after the other.
     let mut mates = (layout.lanes.len() == 1 && !summary.paired).then(MateBlocks::default);
+    let mut reads = GroupReads {
+        paired: summary.paired,
+        ..Default::default()
+    };
     for lane in &layout.lanes {
         fence.poll()?;
         let (path, mut a) = open(lane.first)?;
@@ -217,22 +235,27 @@ pub(super) fn scan_with<'a>(
             .map(|(_, reader)| reader);
         let mut nonempty = false;
         loop {
+            let before = summary.total_sequence_bytes;
             let left = first_record
                 .inspect(&mut a, limits[0], &mut summary, fence, |header| {
                     if let Some(blocks) = &mut mates
-                        && blocks.push(header_mate(header)).is_err()
+                        && let Err(mismatch) = blocks.push(header_mate(header))
                     {
+                        reads.both_mates |= !matches!(mismatch, Mismatch::Unlabelled(_));
                         mates = None;
                     }
                 })
                 .with_context(|| format!("invalid FASTQ {}", path.display()))?
                 .then_some(&first_record);
+            let between = summary.total_sequence_bytes;
+            reads.bases[0] += between - before;
             let right = b
                 .as_mut()
                 .map(|reader| second_record.inspect(reader, limits[1], &mut summary, fence, |_| ()))
                 .transpose()?
                 .unwrap_or(false)
                 .then_some(&second_record);
+            reads.bases[1] += summary.total_sequence_bytes - between;
             match (left, right) {
                 (None, None) => break,
                 (Some(a), b) if !summary.paired || b.is_some() => {
@@ -241,6 +264,7 @@ pub(super) fn scan_with<'a>(
                             .with_message("paired FASTQ read identifiers differ"));
                     }
                     nonempty = true;
+                    reads.records += 1;
                 }
                 _ => {
                     return Err(Condition::InvalidInput
@@ -259,5 +283,9 @@ pub(super) fn scan_with<'a>(
         }
     }
     fence.poll()?;
-    Ok(mates.and_then(|blocks| blocks.joined()))
+    if let Some(blocks) = mates {
+        reads.both_mates |= blocks.switched();
+        reads.joined = blocks.joined();
+    }
+    Ok(reads)
 }

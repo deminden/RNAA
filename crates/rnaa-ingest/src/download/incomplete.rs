@@ -38,7 +38,7 @@ fn archive(run: &RunRecord) -> Option<&RemoteFile> {
 }
 
 /// Spots that ENA counted when it wrote its files.
-fn ena_spots(db: &Database, run: &str) -> Result<Option<u64>> {
+pub(crate) fn ena_spots(db: &Database, run: &str) -> Result<Option<u64>> {
     if let Some(count) = db.run_metadata_value(run, "read_count")? {
         return Ok(count.parse().ok());
     }

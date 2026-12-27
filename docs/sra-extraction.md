@@ -22,6 +22,7 @@ max_output_bytes = 0
 fetch_references = true
 reference_cache = ""
 incomplete_spots = "fail"
+layout_mismatch = "fail"
 max_line_bytes = 1048576
 timeout_seconds = 86400
 ```
@@ -116,10 +117,54 @@ archives with complete spots, so results of other runs in the project stay valid
 
 ## Layout conflicts
 
-RNAA compares the declared layout with the archive before decoding. A run that is
-declared `PAIRED` but has one biological read per spot is refused, because the bases
-can be one read or two mates. The message says whether the archive has
-[joined mates](#joined-mates). To correct the layout, add a metadata table and resolve again:
+RNAA compares the declared layout with the reads and by default refuses a run whose reads
+do not fit it. For an archive it looks at the read lengths of all spots, which takes seconds,
+before it decodes any base. Reads that the archive marks as technical do not count. Files
+from ENA are compared by their number before the download, and by their reads after it.
+
+| Declared | Reads | Suggested layout |
+| --- | --- | --- |
+| `SINGLE` | Two similar reads in each spot, or the files `RUN_1` and `RUN_2` | `PAIRED` |
+| `SINGLE` | Two reads, one under 30 bases or under 60% of the other | none: probably a barcode, a molecular identifier or an index read |
+| `SINGLE` | `RUN_1`, `RUN_2` and a file with reads that lost their mate | none; use the archive with `download.prefer = "sra"` |
+| `PAIRED` | One read in each spot, or one file | `SINGLE` |
+| `PAIRED` | [Joined mates](#joined-mates) | `PAIRED_JOINED` |
+| `PAIRED` | One file with both mates in another order | none |
+| any | Three or more biological reads in each spot | none |
+
+`rnaa status --json` gives such a run `declared_layout`, `reads_per_spot`,
+`mean_read_lengths` and `suggested_layout`, which is `null` where the table says none. Its
+`failure_class` is `needs_setting`. `download`, `quant` and `run` print the same facts in the
+line of the failed run. `reads_per_spot` is `null` for files that were not downloaded.
+
+### Use the layout that the reads show
+
+```toml
+[extract]
+layout_mismatch = "archive"
+```
+
+`rnaa quant` and `rnaa run` have the flag `--layout-mismatch` for it.
+
+| Value | Effect |
+| --- | --- |
+| `fail` | Refuse the run. This is the default. |
+| `archive` | Use the suggested layout if it is `PAIRED` or `SINGLE`. |
+| `archive+joined` | Also use `PAIRED_JOINED`. This assumes that both blocks have the same order. |
+
+Two reads of a run that was declared `SINGLE` also have to pass the
+[pairing check](#joined-mates) on the first million pairs, like joined mates. If they do not,
+the run fails, and RNAA does not count the first read alone.
+
+RNAA decides within the same command and does not download the archive again. It prints a
+note, and records the declared layout, the layout used, the rule, the read lengths and the
+pairing check in the manifests of the extraction and the counts, and in `rnaa lineage`. `rnaa status`
+lists the runs. The sample sheet keeps the original value in `declared_library_layout`.
+Resolving the run again keeps the layout while its files are the same.
+
+### Give a layout by hand
+
+A layout from a metadata table always wins, also if it repeats the declared one:
 
 ```text
 run_accession	library_layout
@@ -132,8 +177,7 @@ rnaa resolve
 ```
 
 The values are `SINGLE`, `PAIRED` and `PAIRED_JOINED`. The file roles follow the
-corrected layout, so a single FASTQ from ENA becomes usable for such a run too. The
-sample sheet keeps the original value in `declared_library_layout`.
+corrected layout, so a single FASTQ from ENA becomes usable for such a run too.
 
 ## Joined mates
 
@@ -146,7 +190,7 @@ segment of the spot in an archive, and `/1` or `/2` in the read name of a FASTQ 
 Either mate can come first.
 
 The read names do not record which reads form a pair, so RNAA refuses the run and asks for
-a decision:
+a decision, unless [`layout_mismatch`](#layout-conflicts) is `archive+joined`:
 
 | `library_layout` | Use of the reads |
 | --- | --- |

@@ -80,6 +80,8 @@ pub(crate) fn archive(stream: &Stream) -> Vec<u8> {
 
 pub(crate) enum Files {
     Pair(Vec<u8>, Vec<u8>),
+    /// Both mates, and reads that lost their mate.
+    Three([Vec<u8>; 3]),
     Joined(Vec<u8>),
     Archive(Vec<u8>),
 }
@@ -127,6 +129,11 @@ impl Project {
         };
         match files {
             Files::Pair(first, second) => {
+                add("RUN1_1.fastq", mate_kinds[0], first);
+                add("RUN1_2.fastq", mate_kinds[1], second);
+            }
+            Files::Three([first, second, single]) => {
+                add("RUN1.fastq", RemoteFileKind::Fastq, single);
                 add("RUN1_1.fastq", mate_kinds[0], first);
                 add("RUN1_2.fastq", mate_kinds[1], second);
             }

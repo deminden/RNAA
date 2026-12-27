@@ -20,6 +20,12 @@
   `rnaa lineage` have the declared layout, the layout used, the rule, the read lengths and the
   pairing check. `rnaa status` lists the runs, and the sample sheet keeps the original value in
   `declared_library_layout`.
+- **The same rules hold for FASTQ files from ENA.** RNAA compares their number with the
+  layout before the download, and the reads after it. **A run that is declared `SINGLE`, but has the
+  files `RUN_1` and `RUN_2` at ENA, is now refused.** With `download.prefer = "fastq"`, the
+  default, earlier releases counted both files as single reads, so each fragment counted twice.
+  SRR10969229 is an example. Finished counts of such runs stay as they are. To find them, look
+  for `SINGLE` runs with two files in `rnaa lineage --group download`, or set the layout in a metadata table.
 
 ## 0.9.0
 

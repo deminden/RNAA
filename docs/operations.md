@@ -891,7 +891,7 @@ the cause and a class. `rnaa status --json` has the class for each failed run in
 | `failure_class` | Meaning | Repeat unchanged? |
 | --- | --- | --- |
 | `permanent_data` | The data cannot be used, such as a malformed file | No |
-| `needs_setting` | A key of `rnaa.toml` or a metadata column has to change. `failure_setting` names it, such as `library_layout` or `extract.executable` | No |
+| `needs_setting` | A key of `rnaa.toml` or a metadata column has to change. `failure_setting` names it, such as `library_layout` or `extract.incomplete_spots` | No |
 | `needs_resources` | `failure_resource` is `cpu`, `memory` or `disk`; it is empty for a time limit | It can help when other work held the resource, otherwise raise the limit |
 | `temporary` | A network or server error, an interruption, or an unknown cause | Yes |
 

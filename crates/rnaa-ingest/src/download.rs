@@ -12,6 +12,7 @@ use rnaa_storage::error::Condition;
 use rnaa_storage::fingerprint::StageRequest;
 use rnaa_storage::generations::{Generation, OutputGroup};
 use rnaa_storage::jobs::{JobLease, JobOutcome, JobStage, lifecycle};
+use rnaa_storage::layout::LayoutChange;
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
 use rnaa_storage::model::{ArtifactKind, RemoteFile, RemoteFileKind, RunRecord};
 use rnaa_storage::paths::ProjectPaths;
@@ -31,6 +32,7 @@ mod worker;
 use crate::config_observation::ConfigObservation;
 use crate::http_transfer::Connections;
 use files::{CachedFile, artifact_kind, verify_existing_or_download};
+pub(crate) use incomplete::ena_spots;
 pub(crate) use incomplete::keep_replacements;
 pub use incomplete::replace_incomplete_archive;
 
@@ -163,6 +165,28 @@ fn process_run_controlled(
     if !db.run_is_active(run)? {
         return Ok(());
     }
+    let mut attempts = 1..=3;
+    loop {
+        let result = attempt_run(db, paths, config, run, control, connections);
+        // One FASTQ file can turn out to be single reads and then joined mates.
+        if let (Err(error), Some(_)) = (&result, attempts.next())
+            && let Some(stored) = db.get_run_for_ingest(run)?
+            && crate::layout::adopt(db, config, &stored, error)?
+        {
+            continue;
+        }
+        return result;
+    }
+}
+
+fn attempt_run(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: &str,
+    control: &worker::Control,
+    connections: &Arc<Connections>,
+) -> Result<()> {
     let Some(mut lease) = JobLease::try_acquire(db, JobStage::Download, Some(run), DOWNLOAD_READY)?
     else {
         return Ok(());
@@ -201,6 +225,7 @@ fn process_run_owned(
     if attempt.try_reuse(fence)? {
         return Ok(());
     }
+    crate::layout::check_listing(db, config, &run, &attempt.remotes)?;
     let measurement = rnaa_runtime::metrics::Measurement::start();
     let admission = ExecutionResources::open(
         &config.resources,
@@ -496,6 +521,18 @@ impl<'a> Attempt<'a> {
     fn verify_catalog(&self, db: &Database) -> Result<()> {
         self.observation.verify_catalog(db)?;
         self.verify_request(db)
+    }
+
+    /// Keep what the reads showed about a layout that came from the number of files.
+    fn record_reads(&self, db: &Database, change: Option<&LayoutChange>) -> Result<()> {
+        if change.is_none() || change == self.run.layout_change() {
+            return Ok(());
+        }
+        let mut files = self.run.remote_files.clone();
+        for file in &mut files {
+            file.layout_change = change.cloned();
+        }
+        db.set_remote_files(&self.run.run_accession, &files)
     }
 
     fn complete(&self, db: &Database, bytes: u64, reused: bool) -> Result<()> {

@@ -42,7 +42,9 @@ struct StagedDownload {
     archives: Vec<(ManifestArtifact, crate::http_transfer::PrivateTransferFile)>,
     publication_plan: resources::PublicationPlan,
     publication: ResourceReservation,
-    joined: Option<crate::joined::JoinedMates>,
+    /// The layout that was taken from the number of files, with their reads.
+    change: Option<rnaa_storage::layout::LayoutChange>,
+    reads: crate::fastq::GroupReads,
 }
 
 impl Attempt<'_> {
@@ -64,6 +66,7 @@ impl Attempt<'_> {
             archives,
             publication_plan,
             publication,
+            change,
             ..
         } = staged;
         #[cfg(target_os = "macos")]
@@ -116,7 +119,8 @@ impl Attempt<'_> {
             |_| self.verify_current(&prepared.db, fence),
             |db, ()| {
                 self.verify_catalog(db)?;
-                self.complete(db, bytes, false)
+                self.complete(db, bytes, false)?;
+                self.record_reads(db, change.as_ref())
             },
         )?;
         // The run writer lock protects the private cache after catalog commit.
@@ -193,7 +197,7 @@ impl Attempt<'_> {
         let generation = Generation::begin(db, OutputGroup::Download)?;
         let output_paths = generation.paths(paths)?;
         let target = output_paths.raw_run_dir(&run.run_accession);
-        let joined = std::cell::Cell::new(None);
+        let reads = std::cell::Cell::default();
         let stage = |private: &mut BTreeMap<PathBuf, crate::http_transfer::PrivateTransferFile>,
                      clones: &BTreeSet<PathBuf>| {
             crate::fastq::stage_download_group(
@@ -202,7 +206,7 @@ impl Attempt<'_> {
                 &target,
                 Some(private),
                 clones,
-                &joined,
+                &reads,
                 fence,
             )
         };
@@ -246,7 +250,9 @@ impl Attempt<'_> {
             }
             source_versions.push(receipt);
         }
+        let reads = reads.get();
         Ok(StagedDownload {
+            change: crate::layout::check_files(db, run, &reads)?,
             generation,
             manifest_path: output_paths.manifest_path("download", &run.run_accession),
             outputs,
@@ -255,7 +261,7 @@ impl Attempt<'_> {
             archives,
             publication_plan,
             publication,
-            joined: joined.get(),
+            reads,
         })
     }
 
@@ -266,14 +272,11 @@ impl Attempt<'_> {
         fence: &Fence<'_>,
     ) -> Result<Vec<ManifestArtifact>> {
         let run = self.run;
-        let library = staged
-            .joined
-            .map(|joined| {
-                crate::joined::warn_single(&run.run_accession, joined);
-                crate::joined::Library::new(self.db, run, Some(joined), None)
-            })
-            .transpose()?
-            .flatten();
+        let joined = staged.reads.joined;
+        if let Some(joined) = joined {
+            crate::joined::warn_single(&run.run_accession, joined);
+        }
+        let library = crate::joined::Library::new(self.db, run, joined, staged.change.as_ref())?;
         let publication_plan = &staged.publication_plan;
         let source_versions = &staged.source_versions;
         let envelope =

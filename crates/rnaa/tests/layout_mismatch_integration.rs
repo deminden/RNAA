@@ -2,7 +2,7 @@
 //! `extract.layout_mismatch`.
 #![cfg(unix)]
 use crate::joined_mates_integration::{
-    Files, GENES, PAIRS, Project, Stream, archive, blocks, library, reference,
+    Files, GENES, PAIRS, Project, Stream, archive, blocks, fastq, library, reference,
 };
 use crate::support::catalog::{generation_head, run_state};
 use crate::support::commands::{command, json_output, success};
@@ -69,6 +69,14 @@ impl Project {
         crate::support::project::configure_project(&self.paths, &self.db, |config| {
             config.extract.layout_mismatch = policy;
         });
+        self
+    }
+
+    /// The number of spots that ENA counted.
+    fn with_spots(self, spots: usize) -> Self {
+        let mut run = self.db.list_runs().unwrap().remove(0);
+        run.metadata.insert("read_count".into(), spots.to_string());
+        self.db.upsert_run(&run).unwrap();
         self
     }
 
@@ -261,4 +269,91 @@ fn joined_mates_need_their_own_permission_and_the_pairing_check() {
         error.contains("pairing check failed for the joined mates"),
         "{error}"
     );
+}
+
+#[test]
+fn fastq_files_follow_the_same_rules() {
+    let transcripts = reference();
+    let mates = library(&transcripts);
+    let single = |number| fastq(&mate(&mates, number));
+    let pair = || Files::Pair(single(0), single(1));
+    let paired = Project::new(&transcripts, pair(), LibraryLayout::Paired).counted();
+
+    // A file for each mate of a run that is declared single.
+    let project = Project::new(&transcripts, pair(), LibraryLayout::Single);
+    let run = project.refused_by(&["download"], RunState::DownloadFailed);
+    assert_eq!(run["suggested_layout"], "PAIRED");
+    assert!(run["reads_per_spot"].is_null(), "{run}");
+    assert_eq!(
+        project.server.count("GET"),
+        0,
+        "refused before the download"
+    );
+    let project = project
+        .allowing("archive")
+        .downloaded()
+        .quantified(&["quant"]);
+    assert_eq!(project.results(), paired.results());
+    project.assert_change("SINGLE", "PAIRED", "two_fastq_files", json!([80.0, 80.0]));
+
+    // The second file has barcodes.
+    let mut random = 7;
+    let barcodes: Stream = (0..PAIRS)
+        .map(|_| (1, fixture_sequence(16, &mut random)))
+        .collect();
+    let files = Files::Pair(single(0), fastq(&barcodes));
+    let project = Project::new(&transcripts, files, LibraryLayout::Single).allowing("archive");
+    let run = project.refused_by(&["download"], RunState::DownloadFailed);
+    assert!(run["suggested_layout"].is_null(), "{run}");
+    assert_eq!(run["mean_read_lengths"], json!([80.0, 16.0]));
+
+    // Three files fit neither layout.
+    let files = Files::Three([single(0), single(1), single(0)]);
+    let project = Project::new(&transcripts, files, LibraryLayout::Single).allowing("archive");
+    let run = project.refused_by(&["download"], RunState::DownloadFailed);
+    assert!(run["suggested_layout"].is_null(), "{run}");
+
+    // One file of a run that is declared paired: single reads.
+    let expected = Project::new(
+        &transcripts,
+        Files::Joined(single(0)),
+        LibraryLayout::Single,
+    );
+    let expected = expected.counted();
+    let one = |reads: Vec<u8>, spots: usize, policy: &str| {
+        Project::new(&transcripts, Files::Joined(reads), LibraryLayout::Paired)
+            .with_spots(spots)
+            .allowing(policy)
+    };
+    let project = one(single(0), PAIRS, "archive")
+        .downloaded()
+        .quantified(&["quant"]);
+    assert_eq!(project.results(), expected.results());
+    project.assert_change("PAIRED", "SINGLE", "one_fastq_file", json!([80.0]));
+
+    // Both mates in turn, with and without a label.
+    let mut interleaved = Stream::new();
+    for (first, second) in mates[0].iter().zip(&mates[1]) {
+        interleaved.extend([(0, first.clone()), (1, second.clone())]);
+    }
+    let labelled = fastq(&interleaved);
+    let unlabelled = String::from_utf8(labelled.clone()).unwrap();
+    let unlabelled = unlabelled.replace("/1\n", "\n").replace("/2\n", "\n");
+    for (reads, spots) in [(labelled, 2 * PAIRS), (unlabelled.into_bytes(), PAIRS)] {
+        let project = one(reads, spots, "archive+joined");
+        let run = project.refused_by(&["download"], RunState::DownloadFailed);
+        assert!(run["suggested_layout"].is_null(), "{run}");
+        let error = run["last_error"].as_str().unwrap();
+        assert!(error.contains("holds both mates"), "{error}");
+    }
+
+    // Joined mates.
+    let joined = fastq(&blocks(&mates, [1, 0]));
+    let project = one(joined.clone(), 2 * PAIRS, "archive");
+    let run = project.refused_by(&["download"], RunState::DownloadFailed);
+    assert_eq!(run["suggested_layout"], "PAIRED_JOINED");
+    let project = one(joined, 2 * PAIRS, "archive+joined");
+    let project = project.downloaded().quantified(&["quant"]);
+    assert_eq!(project.results(), paired.results());
+    project.assert_change("PAIRED", "PAIRED_JOINED", "joined_mates", json!([80.0]));
 }

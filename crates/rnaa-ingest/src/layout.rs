@@ -1,8 +1,12 @@
 //! Use the layout that the reads of a run show, where the settings allow it.
-use crate::resolver::{layout_is_set, remote_file_kind};
+use crate::{
+    download::ena_spots,
+    fastq::GroupReads,
+    resolver::{layout_is_set, remote_file_kind},
+};
 use anyhow::Result;
 use rnaa_storage::{
-    Database, Fence, ProjectConfig, RemoteFile, RemoteFileKind, RunRecord, RunState,
+    Database, Fence, LibraryLayout, ProjectConfig, RemoteFile, RemoteFileKind, RunRecord, RunState,
     error::find,
     layout::{LayoutAdvice, LayoutChange, LayoutEvidence, LayoutMismatch, LayoutRule},
 };
@@ -99,6 +103,129 @@ pub fn adopt(
     Ok(true)
 }
 
+/// The files that ENA made for the mates of a run: `RUN_1`, `RUN_2`, and
+/// perhaps `RUN` for reads that lost their mate.
+fn mate_files(run: &RunRecord) -> bool {
+    let named = |mate: &str| {
+        run.remote_files.iter().any(|file| {
+            file.kind == RemoteFileKind::Fastq
+                && file
+                    .basename
+                    .strip_prefix(run.run_accession.as_str())
+                    .and_then(|name| name.strip_prefix(mate))
+                    .is_some_and(|rest| rest.starts_with('.'))
+        })
+    };
+    named("_1") && named("_2")
+}
+
+/// Check FASTQ files whose number does not fit the declared layout, before they
+/// are downloaded. `selected` are the files that would be used.
+pub(crate) fn check_listing(
+    db: &Database,
+    config: &ProjectConfig,
+    run: &RunRecord,
+    selected: &[&RemoteFile],
+) -> Result<()> {
+    if run.layout_change().is_some() || !selected.iter().all(|file| file.kind.is_fastq()) {
+        return Ok(());
+    }
+    let name = &run.run_accession;
+    let evidence = LayoutEvidence::new(run.library_layout);
+    match (run.library_layout, selected.len()) {
+        (LibraryLayout::Single, count @ 2..) if mate_files(run) => {
+            if layout_is_set(db, run)? {
+                return Ok(());
+            }
+            let pair = count == 2;
+            let advice = if pair {
+                format!("To use it as PAIRED, {BY_HAND}")
+            } else {
+                "To use the SRA archive instead, set prefer = \"sra\" under [download] in rnaa.toml and run `rnaa resolve`".into()
+            };
+            Err(LayoutMismatch {
+                message: format!(
+                    "{name} is declared SINGLE, but ENA lists {count} FASTQ files for it, one for each mate{}. Counted as single reads, both mates of a fragment would count. {advice}",
+                    if pair { "" } else { " and one for reads that lost their mate" },
+                ),
+                advice: LayoutAdvice {
+                    evidence,
+                    suggested_layout: pair.then_some(LibraryLayout::Paired),
+                },
+                rule: pair.then_some(LayoutRule::TwoFastqFiles),
+            }
+            .into_error())
+        }
+        // Its reads are looked at after the download.
+        (LibraryLayout::Paired, 1)
+            if config.extract.layout_mismatch.allows(LibraryLayout::Single)
+                && !layout_is_set(db, run)? =>
+        {
+            Err(LayoutMismatch {
+                message: format!("{name} is declared PAIRED, but ENA lists one FASTQ file for it"),
+                advice: LayoutAdvice {
+                    evidence,
+                    suggested_layout: Some(LibraryLayout::Single),
+                },
+                rule: Some(LayoutRule::OneFastqFile),
+            }
+            .into_error())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Compare downloaded FASTQ files with a layout that was taken from their number.
+/// Returns the change with what the reads show.
+pub(crate) fn check_files(
+    db: &Database,
+    run: &RunRecord,
+    reads: &GroupReads,
+) -> Result<Option<LayoutChange>> {
+    let Some(change) = run.layout_change() else {
+        return Ok(None);
+    };
+    let name = &run.run_accession;
+    let count = if reads.paired { 2 } else { 1 };
+    let evidence = LayoutEvidence::new(change.evidence.declared_layout).with_reads(
+        reads.bases[..count]
+            .iter()
+            .map(|&bases| (reads.records, bases)),
+    );
+    if reads.records == 0 {
+        // Joined mates are separated and checked later.
+        return Ok(Some(change.clone()));
+    }
+    match change.rule {
+        LayoutRule::TwoFastqFiles if !evidence.similar_lengths() => {
+            return Err(not_mates(name, evidence, "the lengths differ too much"));
+        }
+        LayoutRule::OneFastqFile => {
+            if let Some(joined) = reads.joined {
+                return Err(joined.refusal(name, evidence));
+            }
+            let spots = ena_spots(db, name)?;
+            if reads.both_mates || spots.is_some_and(|spots| spots != reads.records) {
+                return Err(LayoutMismatch {
+                    message: format!(
+                        "{name} is declared PAIRED, and its only FASTQ file has {} reads{}: it holds both mates of the fragments, but not as two equal blocks. RNAA cannot separate them",
+                        reads.records,
+                        spots.map_or_else(String::new, |spots| format!(" of {spots} spots")),
+                    ),
+                    advice: LayoutAdvice { evidence, suggested_layout: None },
+                    rule: None,
+                }
+                .into_error());
+            }
+        }
+        _ => {}
+    }
+    Ok(Some(LayoutChange {
+        rule: change.rule,
+        evidence,
+    }))
+}
+
 /// Keep layouts that were taken from the reads when a run is resolved again,
 /// while its files are the same. A layout from a metadata table replaces them.
 pub(crate) fn keep_changes(db: &Database, runs: &mut [RunRecord], fence: &Fence<'_>) -> Result<()> {
@@ -133,7 +260,6 @@ pub(crate) fn keep_changes(db: &Database, runs: &mut [RunRecord], fence: &Fence<
 mod tests {
     use super::*;
     use crate::test_support::run_record;
-    use rnaa_storage::LibraryLayout;
     use rnaa_storage::config::{LayoutPolicy, MetadataMergeStrategy};
 
     struct Fixture {

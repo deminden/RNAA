@@ -1,7 +1,6 @@
 //! Stage downloaded payloads together and authenticate FASTQ during decoding.
-use super::{FastqLimits, layout, plan};
+use super::{FastqLimits, GroupReads, layout, plan};
 use crate::http_transfer::PrivateTransferFile;
-use crate::joined::JoinedMates;
 use anyhow::{Context, Result, ensure};
 #[cfg(unix)]
 use rnaa_runtime::file_identity::InodeIdentity;
@@ -20,7 +19,7 @@ use std::{
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod private;
 
-/// `joined` receives the pattern of joined mates, if a single file has it.
+/// `reads` receives what the reads of FASTQ files look like.
 /// Return installed file records, or no records if a required protected descriptor is unavailable.
 pub(crate) fn stage_download_group(
     files: &[ManifestArtifact],
@@ -28,7 +27,7 @@ pub(crate) fn stage_download_group(
     target: &Path,
     private: Option<&mut BTreeMap<PathBuf, PrivateTransferFile>>,
     required_private: &BTreeSet<PathBuf>,
-    joined: &Cell<Option<JoinedMates>>,
+    reads: &Cell<GroupReads>,
     fence: &Fence<'_>,
 ) -> Result<Option<Vec<ManifestArtifact>>> {
     fence.poll()?;
@@ -45,7 +44,7 @@ pub(crate) fn stage_download_group(
         // Opaque archives are verified against the transfer digest during
         // publication. FASTQ already reads the installed files for validation.
         if let Some((lanes, limits)) = &lanes {
-            joined.set(plan::scan_with(
+            reads.set(plan::scan_with(
                 lanes,
                 *limits,
                 fence,
