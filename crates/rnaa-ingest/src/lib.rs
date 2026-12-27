@@ -22,6 +22,7 @@ mod engines;
 pub mod extract;
 pub mod fastq;
 mod http;
+mod layout;
 pub mod local;
 pub mod payload_publication;
 pub mod preprocess;

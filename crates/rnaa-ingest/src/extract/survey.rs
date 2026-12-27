@@ -3,10 +3,12 @@
 //! text they give.
 use super::Fastq;
 use crate::joined::{JoinedMates, MateBlocks, Mismatch};
+use crate::layout::{BY_HAND, not_mates};
 use anyhow::Result;
 use rnaa_storage::{
     Fence, LibraryLayout, RunRecord,
     error::{Condition, Need, needs, tag},
+    layout::{LayoutAdvice, LayoutEvidence, LayoutMismatch, LayoutRule},
 };
 use rsra::{Archive, ReadShape};
 
@@ -286,19 +288,22 @@ impl<'a> Surveyor<'a> {
     fn check_layout(&self) -> Result<()> {
         let reads = self.mates.len();
         let run = &self.run.run_accession;
-        let (declared, expected, actual) = match self.run.library_layout {
-            LibraryLayout::Paired => ("PAIRED", 2, "SINGLE"),
-            LibraryLayout::PairedJoined => ("PAIRED_JOINED", 1, "PAIRED"),
-            _ => ("SINGLE", 1, "PAIRED"),
+        let declared = self.run.library_layout;
+        let (expected, actual, rule) = match declared {
+            LibraryLayout::Paired => (2, LibraryLayout::Single, Some(LayoutRule::OneReadPerSpot)),
+            LibraryLayout::PairedJoined => (1, LibraryLayout::Paired, None),
+            _ => (1, LibraryLayout::Paired, Some(LayoutRule::TwoReadsPerSpot)),
         };
         if reads == 0 || reads == expected {
             return Ok(());
         }
+        let evidence = LayoutEvidence::new(declared)
+            .with_reads(self.mates.iter().map(|mate| (mate.reads, mate.bases)));
         if self.paired()
             && self.mismatch.is_none()
             && let Some(joined) = self.blocks.joined()
         {
-            return Err(joined.refusal(run));
+            return Err(joined.refusal(run, evidence));
         }
         let lengths = self
             .means()
@@ -309,17 +314,38 @@ impl<'a> Surveyor<'a> {
             1 => {
                 "The bases can be one read, or two mates joined into one; check the study before deciding. "
             }
+            2 if !evidence.similar_lengths() => {
+                return Err(not_mates(run, evidence, "the lengths differ too much"));
+            }
             2 => "",
             _ => {
-                return Err(Condition::InvalidInput.with_message(format_args!(
+                let message = format!(
                     "{run} is declared {declared}, but its archive has {reads} biological reads per spot (mean lengths {lengths}); RNAA supports one or two"
-                )));
+                );
+                let advice = LayoutAdvice {
+                    evidence,
+                    suggested_layout: None,
+                };
+                let mismatch = LayoutMismatch {
+                    message,
+                    advice,
+                    rule: None,
+                };
+                return Err(mismatch.into_error());
             }
         };
-        Err(needs(Condition::InvalidInput.with_message(format_args!(
-            "{run} is declared {declared}, but its archive has {reads} biological read{} per spot (mean length {lengths}). {advice}To use it as {actual}, add a metadata table with the columns run_accession and library_layout using `rnaa add --metadata FILE`, then run `rnaa resolve`",
-            if reads == 1 { "" } else { "s" },
-        )), Need::Setting("library_layout")))
+        Err(LayoutMismatch {
+            message: format!(
+                "{run} is declared {declared}, but its archive has {reads} biological read{} per spot (mean length {lengths}). {advice}To use it as {actual}, {BY_HAND}",
+                if reads == 1 { "" } else { "s" },
+            ),
+            advice: LayoutAdvice {
+                evidence,
+                suggested_layout: Some(actual),
+            },
+            rule,
+        }
+        .into_error())
     }
 }
 

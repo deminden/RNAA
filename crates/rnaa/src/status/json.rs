@@ -40,6 +40,11 @@ pub(super) fn print_status(
                     value["failure_class"] = json!(failed.failure.class);
                     value["failure_setting"] = json!(failed.failure.setting);
                     value["failure_resource"] = json!(failed.failure.resource);
+                    if let Some(Value::Object(advice)) =
+                        failed.failure.layout.as_ref().map(|advice| json!(advice))
+                    {
+                        value.as_object_mut().expect("run entry").extend(advice);
+                    }
                 }
                 value
             })

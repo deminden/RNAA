@@ -1,7 +1,7 @@
 //! Failed runs: one line for people, and an exit code for scripts.
 use crate::run_state::is_ingest_failure;
 use anyhow::Result;
-use rnaa_storage::{Database, RunRecord, error::Failure, state::RunState};
+use rnaa_storage::{Database, LibraryLayout, RunRecord, error::Failure, state::RunState};
 use std::collections::HashSet;
 
 /// Every failed run fails again until its data or a setting changes.
@@ -44,8 +44,18 @@ impl<'a> FailedRun<'a> {
     fn print(&self) {
         let class = serde_json::to_value(self.failure.class).unwrap_or_default();
         let cause = self.cause.split_whitespace().collect::<Vec<_>>().join(" ");
+        let layout = self
+            .failure
+            .layout
+            .as_ref()
+            .map_or_else(String::new, |advice| {
+                let suggested = advice
+                    .suggested_layout
+                    .map_or("none", LibraryLayout::as_str);
+                format!("; {}, suggested layout {suggested}", advice.evidence)
+            });
         eprintln!(
-            "failed: {} at {}: {cause} [{}: {}]",
+            "failed: {} at {}: {cause} [{}: {}{layout}]",
             self.run.run_accession,
             self.stage,
             class.as_str().unwrap_or_default(),

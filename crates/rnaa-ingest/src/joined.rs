@@ -1,8 +1,10 @@
 //! Runs whose two mates are stored one after the other in one read stream.
+use crate::layout::BY_HAND;
 use anyhow::Result;
 use rnaa_storage::{
-    Database, RunRecord,
-    error::{Condition, Need, needs},
+    Database, LibraryLayout, RunRecord,
+    error::Condition,
+    layout::{LayoutAdvice, LayoutEvidence, LayoutMismatch, LayoutRule},
 };
 use std::fmt;
 
@@ -28,10 +30,18 @@ impl JoinedMates {
     }
 
     /// Say what the data is and which choices it leaves.
-    pub fn refusal(self, run: &str) -> anyhow::Error {
-        needs(Condition::InvalidInput.with_message(format_args!(
-            "{run} has {self}, although it is declared PAIRED. The data does not record which reads form a pair. Choose a library_layout for this run: PAIRED_JOINED pairs the reads by their order and checks the result, SINGLE counts each mate as a fragment of its own. Add a metadata table with the columns run_accession and library_layout using `rnaa add --metadata FILE`, then run `rnaa resolve`"
-        )), Need::Setting("library_layout"))
+    pub fn refusal(self, run: &str, evidence: LayoutEvidence) -> anyhow::Error {
+        LayoutMismatch {
+            message: format!(
+                "{run} has {self}, although it is declared PAIRED. The data does not record which reads form a pair. Choose a library_layout for this run: PAIRED_JOINED pairs the reads by their order and checks the result, SINGLE counts each mate as a fragment of its own. For this, {BY_HAND}"
+            ),
+            advice: LayoutAdvice {
+                evidence,
+                suggested_layout: Some(LibraryLayout::PairedJoined),
+            },
+            rule: Some(LayoutRule::JoinedMates),
+        }
+        .into_error()
     }
 }
 

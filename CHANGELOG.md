@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+### Added
+
+- **Failed layouts say what the reads look like.** `rnaa status --json` gives a run whose
+  declared layout does not fit its reads `declared_layout`, `reads_per_spot`,
+  `mean_read_lengths` and `suggested_layout`, so a script no longer has to read the error
+  text. The line of the failed run at the end of `quant` and `run` has the same facts. Two
+  reads of very different length get no suggestion, because one of them is probably a barcode
+  or an index read.
+
 ## 0.9.0
 
 ### Upgrade

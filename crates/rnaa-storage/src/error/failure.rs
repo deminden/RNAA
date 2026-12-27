@@ -1,5 +1,6 @@
 //! What a failed run needs, for people and for scripts that repeat commands.
-use super::{Condition, Need, condition, need};
+use super::{Condition, Need, condition, find, need};
+use crate::layout::{LayoutAdvice, LayoutMismatch};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +31,9 @@ pub struct Failure {
     pub setting: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<String>,
+    /// The reads of a run whose declared layout does not fit them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<LayoutAdvice>,
 }
 
 impl Failure {
@@ -38,8 +42,9 @@ impl Failure {
             class,
             setting: None,
             resource: None,
+            layout: None,
         };
-        match need(error) {
+        let mut failure = match need(error) {
             Some(Need::Setting(name)) => Self {
                 setting: Some(name.into()),
                 ..class(FailureClass::NeedsSetting)
@@ -53,7 +58,9 @@ impl Failure {
                 ..class(FailureClass::NeedsResources)
             },
             None => Self::from_condition(condition(error)),
-        }
+        };
+        failure.layout = find::<LayoutMismatch>(error).map(|mismatch| mismatch.advice.clone());
+        failure
     }
 
     /// Events of RNAA 0.8.1 and earlier recorded only the condition.
@@ -69,6 +76,7 @@ impl Failure {
             },
             setting: None,
             resource: None,
+            layout: None,
         }
     }
 }

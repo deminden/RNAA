@@ -11,6 +11,7 @@ pub mod filesystem;
 pub mod fingerprint;
 pub mod generations;
 pub mod jobs;
+pub mod layout;
 pub mod manifest;
 pub use rnaa_analysis::metadata;
 pub mod model;
