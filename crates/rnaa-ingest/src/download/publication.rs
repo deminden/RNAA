@@ -270,9 +270,10 @@ impl Attempt<'_> {
             .joined
             .map(|joined| {
                 crate::joined::warn_single(&run.run_accession, joined);
-                crate::joined::Library::new(self.db, run, joined)
+                crate::joined::Library::new(self.db, run, Some(joined), None)
             })
-            .transpose()?;
+            .transpose()?
+            .flatten();
         let publication_plan = &staged.publication_plan;
         let source_versions = &staged.source_versions;
         let envelope =

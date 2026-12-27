@@ -46,6 +46,7 @@ pub(crate) fn cmd_status(
     print_stages(config, &status.stages);
     print_project(paths, &status, progress);
     print_progress(&status, progress);
+    print_layout_changes(&status);
     print_states(&status);
     Ok(())
 }
@@ -290,6 +291,18 @@ fn print_progress(status: &StatusSnapshot, progress: &ProgressSnapshot) {
     }
     println!("limiting_stage\t{}", progress.limiting_stage);
     println!("active\t{}", progress.active_detail);
+}
+
+/// Runs that are not used with their declared layout.
+fn print_layout_changes(status: &StatusSnapshot) {
+    for run in &status.runs {
+        if let Some(change) = run.layout_change() {
+            println!(
+                "layout_changed\t{}\t{}\t{}\t{}",
+                run.run_accession, run.library_layout, change.evidence, change.rule
+            );
+        }
+    }
 }
 
 fn print_states(status: &StatusSnapshot) {

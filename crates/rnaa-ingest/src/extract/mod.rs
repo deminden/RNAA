@@ -443,9 +443,7 @@ impl Extractor<'_> {
             claim,
         } = extracted;
         fence.check_now()?;
-        let library = joined
-            .map(|joined| Library::new(self.db, run, joined))
-            .transpose()?;
+        let library = Library::new(self.db, run, joined, run.layout_change())?;
         if let Some(joined) = joined
             && run.library_layout == LibraryLayout::Single
         {

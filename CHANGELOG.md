@@ -16,6 +16,10 @@
   `archive+joined` also pairs joined mates by their order. Paired reads must pass the check that
   `PAIRED_JOINED` uses. A layout from a metadata table always wins. By default RNAA
   refuses such runs, as before. [Layout conflicts](docs/sra-extraction.md#layout-conflicts)
+- **Each corrected layout is on record.** The manifests of extraction and counts and
+  `rnaa lineage` have the declared layout, the layout used, the rule, the read lengths and the
+  pairing check. `rnaa status` lists the runs, and the sample sheet keeps the original value in
+  `declared_library_layout`.
 
 ## 0.9.0
 

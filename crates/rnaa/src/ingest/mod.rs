@@ -120,6 +120,9 @@ fn quant_command(
     )?;
 
     let active_runs = db.list_active_runs_for_progress()?;
+    if summary.did_work && active_runs.iter().any(|run| run.layout_change().is_some()) {
+        refresh_samplesheet(paths, db)?;
+    }
     let incomplete = active_runs
         .iter()
         .filter(|run| run.state != RunState::QuantDone)

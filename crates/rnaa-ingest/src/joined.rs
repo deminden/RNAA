@@ -4,7 +4,7 @@ use anyhow::Result;
 use rnaa_storage::{
     Database, LibraryLayout, RunRecord,
     error::Condition,
-    layout::{LayoutAdvice, LayoutEvidence, LayoutMismatch, LayoutRule},
+    layout::{LayoutAdvice, LayoutChange, LayoutEvidence, LayoutMismatch, LayoutRule},
 };
 use std::fmt;
 
@@ -178,18 +178,49 @@ pub(crate) fn header_mate(header: &[u8]) -> Option<u64> {
 pub(crate) struct Library {
     pub declared_layout: String,
     pub layout_used: &'static str,
-    pub detected: JoinedMates,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected: Option<JoinedMates>,
+    #[serde(flatten)]
+    pub taken_from_reads: Option<Facts>,
+}
+
+/// Why RNAA did not use the declared layout.
+#[derive(Debug, Clone, serde::Serialize)]
+pub(crate) struct Facts {
+    rule: LayoutRule,
+    reads_per_spot: Option<u32>,
+    mean_read_lengths: Vec<f64>,
+}
+
+impl From<&LayoutChange> for Facts {
+    fn from(change: &LayoutChange) -> Self {
+        Self {
+            rule: change.rule,
+            reads_per_spot: change.evidence.reads_per_spot,
+            mean_read_lengths: change.evidence.mean_read_lengths.clone(),
+        }
+    }
 }
 
 impl Library {
-    pub fn new(db: &Database, run: &RunRecord, detected: JoinedMates) -> Result<Self> {
-        Ok(Self {
+    /// `None` for a run that has its declared layout and no joined mates.
+    pub fn new(
+        db: &Database,
+        run: &RunRecord,
+        detected: Option<JoinedMates>,
+        change: Option<&LayoutChange>,
+    ) -> Result<Option<Self>> {
+        if detected.is_none() && change.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(Self {
             declared_layout: db
                 .run_metadata_value(&run.run_accession, RunRecord::DECLARED_LAYOUT)?
                 .unwrap_or_else(|| run.library_layout.to_string()),
             layout_used: run.library_layout.as_str(),
             detected,
-        })
+            taken_from_reads: change.map(Facts::from),
+        }))
     }
 }
 

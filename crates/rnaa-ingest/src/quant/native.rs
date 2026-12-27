@@ -52,11 +52,28 @@ struct QuantParameters<'a> {
     input_lineage: Vec<ManifestArtifact>,
 }
 
-/// Reads that were paired on an assumption, which their mapping supports.
+/// How the reads were used, if not as two files or one of a declared layout.
 #[derive(serde::Serialize)]
 struct UsedLibrary {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    declared_layout: Option<&'static str>,
     layout_used: &'static str,
-    pairing_check: pairing::PairingCheck,
+    #[serde(flatten)]
+    taken_from_reads: Option<crate::joined::Facts>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pairing_check: Option<pairing::PairingCheck>,
+}
+
+impl UsedLibrary {
+    fn new(run: &RunRecord, pairing_check: Option<pairing::PairingCheck>) -> Option<Self> {
+        let change = run.layout_change();
+        (change.is_some() || pairing_check.is_some()).then(|| Self {
+            declared_layout: change.map(|change| change.evidence.declared_layout.as_str()),
+            layout_used: run.library_layout.as_str(),
+            taken_from_reads: change.map(Into::into),
+            pairing_check,
+        })
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -177,10 +194,7 @@ impl QuantIndexGroup {
                 strand: config.quant.strand,
                 library_orientation,
                 unique_counts: unique,
-                library: pairing_check.map(|pairing_check| UsedLibrary {
-                    layout_used: run.library_layout.as_str(),
-                    pairing_check,
-                }),
+                library: UsedLibrary::new(run, pairing_check),
                 threads: config.quant.threads.max(1),
                 match_cache: MatchCacheParameters {
                     scope: "per_run_across_mapping_threads",

@@ -71,6 +71,42 @@ impl Project {
         });
         self
     }
+
+    /// Check all places that tell how the run was used.
+    fn assert_change(&self, declared: &str, used: &str, rule: &str, lengths: Value) {
+        for group in ["extract", "quant"] {
+            let library = self.library(group);
+            if group == "extract" && library.is_null() {
+                continue; // FASTQ files are not extracted.
+            }
+            assert_eq!(library["declared_layout"], declared, "{group} {library}");
+            assert_eq!(library["layout_used"], used, "{group} {library}");
+            assert_eq!(library["rule"], rule, "{group} {library}");
+            assert_eq!(library["mean_read_lengths"], lengths, "{group} {library}");
+            let reads = lengths.as_array().unwrap().len();
+            assert_eq!(library["reads_per_spot"], reads, "{group} {library}");
+        }
+        let status = json_output(self.root(), &["status", "--json"]);
+        let change = &status["layout_changes"][0];
+        assert_eq!(change["run_accession"], "RUN1");
+        assert_eq!(change["declared_layout"], declared);
+        assert_eq!(change["layout_used"], used);
+        assert_eq!(change["rule"], rule);
+        let text = String::from_utf8(command(self.root(), &["status"]).stdout).unwrap();
+        assert!(
+            text.contains(&format!(
+                "layout_changed\tRUN1\t{used}\tdeclared {declared}"
+            )),
+            "{text}"
+        );
+        let sheet = std::fs::read_to_string(self.paths.samplesheet_path()).unwrap();
+        let mut lines = sheet.lines();
+        let columns: Vec<_> = lines.next().unwrap().split('\t').collect();
+        let column = |name: &str| columns.iter().position(|column| *column == name).unwrap();
+        let row: Vec<_> = lines.next().unwrap().split('\t').collect();
+        assert_eq!(row[column("library_layout")], used);
+        assert_eq!(row[column("declared_library_layout")], declared);
+    }
 }
 
 #[test]
@@ -90,6 +126,12 @@ fn two_equal_reads_of_a_single_run_are_paired_only_when_allowed() {
     let project = project.quantified(ARCHIVE);
     assert_eq!(project.server.count("GET"), requests, "no second download");
     assert_eq!(project.results(), expected.results());
+    project.assert_change(
+        "SINGLE",
+        "PAIRED",
+        "two_reads_per_spot",
+        json!([80.0, 80.0]),
+    );
     let check = &project.library("quant")["pairing_check"];
     assert_eq!(check["pairs"], PAIRS);
     assert_eq!(check["agreeing_pairs"], check["both_mates_mapped"]);
@@ -180,6 +222,7 @@ fn one_read_of_a_paired_run_is_single_when_allowed() {
     assert_eq!(run["reads_per_spot"], 1);
     let project = project.quantified(ARCHIVE);
     assert_eq!(project.results(), expected.results());
+    project.assert_change("PAIRED", "SINGLE", "one_read_per_spot", json!([80.0]));
 }
 
 #[test]
@@ -203,6 +246,7 @@ fn joined_mates_need_their_own_permission_and_the_pairing_check() {
         }
         let project = project.quantified(JOINED);
         assert_eq!(project.results(), expected.results(), "{order:?}");
+        project.assert_change("PAIRED", "PAIRED_JOINED", "joined_mates", json!([80.0]));
     }
     let mut shuffled = mates.clone();
     shuffled[1].rotate_left(PAIRS / GENES);

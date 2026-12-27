@@ -50,6 +50,16 @@ pub(super) fn print_status(
             })
             .collect::<Vec<_>>()
     });
+    let layout_changes: Vec<Value> = status
+        .runs
+        .iter()
+        .filter_map(|run| {
+            let mut value = json!(run.layout_change()?);
+            value["run_accession"] = json!(run.run_accession);
+            value["layout_used"] = json!(run.library_layout.as_str());
+            Some(value)
+        })
+        .collect();
     let stages: Vec<Value> = status
         .stages
         .iter()
@@ -71,7 +81,7 @@ pub(super) fn print_status(
             "metadata_overrides":status.counts.overrides,"samplesheet":paths.samplesheet_path()},
         "reference":{"ready":reference.reason.is_none(),"selected":selected,"reason":reference.reason},
         "cohort":{"ready":ready,"reason":status.cohort_error,"active":status.cohort},
-        "runs_catalog_total":status.counts.runs,"active_runs":active_runs,"state_counts":ready.then_some(&status.run_counts),
+        "runs_catalog_total":status.counts.runs,"active_runs":active_runs,"layout_changes":layout_changes,"state_counts":ready.then_some(&status.run_counts),
         "progress":status.progress.as_ref().map(progress),"qc_failed":ready.then_some(status.qc_failed),
         "qc_records":status.counts.preprocess_qc,"stages":stages,"generation_heads":status.heads,"recent_errors":errors,
         "storage":{"disk_usage_bytes":status.disk_usage,"active_bytes":status.active_storage,"limit_bytes":status.storage_limit},

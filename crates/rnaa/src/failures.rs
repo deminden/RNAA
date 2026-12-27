@@ -64,7 +64,8 @@ impl<'a> FailedRun<'a> {
     }
 }
 
-/// Print one line for each run that failed in ingest or in a source worker.
+/// Print one line for each run whose layout was taken from its reads, and for each
+/// that failed in ingest or in a source worker.
 pub(crate) fn report<'a>(
     db: &Database,
     runs: &'a [RunRecord],
@@ -75,6 +76,14 @@ pub(crate) fn report<'a>(
         .filter(|run| is_ingest_failure(run.state) || failed_sources.contains(&run.run_accession))
         .map(|run| FailedRun::read(db, run))
         .collect::<Result<Vec<_>>>()?;
+    for run in runs {
+        if let Some(change) = run.layout_change() {
+            eprintln!(
+                "layout: {}: {}, used as {}: {}",
+                run.run_accession, change.evidence, run.library_layout, change.rule
+            );
+        }
+    }
     failed.iter().for_each(FailedRun::print);
     Ok(failed)
 }
