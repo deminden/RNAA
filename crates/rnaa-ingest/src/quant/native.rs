@@ -11,7 +11,7 @@ use kallistors::pseudoalign::{
 use rnaa_runtime::metrics::{self, Counter};
 use rnaa_storage::{
     Fence,
-    config::QuantStrand,
+    config::{QuantStrand, ReadSummaryDetail},
     error::{Condition, condition, tag},
     resources::{ExecutionResources, ReservationSnapshot},
     util::{HashingWriter, publish_file},
@@ -129,20 +129,29 @@ impl QuantIndexGroup {
             evidence.warn_if_conflicting(&run.run_accession, config.quant.strand);
         }
         let paired = fastq_execution.paired;
-        let genes = orientations
-            .as_ref()
-            .map(|_| {
-                let reference = destination
-                    .reference_binding
-                    .context("unique fragments need a prepared reference")?;
-                self.genes(&index, &reference.mapping, fence)
-            })
-            .transpose()?;
+        let genes = match destination.reference_binding {
+            Some(reference)
+                if orientations.is_some()
+                    || config.quant.read_summary != ReadSummaryDetail::None =>
+            {
+                Some(self.genes(&index, &reference.mapping, fence)?)
+            }
+            None if orientations.is_some() => {
+                anyhow::bail!("unique fragments need a prepared reference")
+            }
+            _ => None,
+        };
         let unique = genes
             .as_deref()
             .zip(orientations)
             .map(|(genes, orientations)| genes.count(&counts, &orientations));
+        let classes = genes
+            .as_deref()
+            .and_then(|genes| read_summary::Classes::of(&counts, genes, config.quant.read_summary));
         let (result, observed) = em(&index, counts, paired, config)?;
+        let reads = classes
+            .zip(genes.as_deref())
+            .map(|(classes, genes)| classes.finish(&result, genes));
         fence.poll()?;
         fs::create_dir_all(out_dir)
             .with_context(|| format!("failed to create {}", out_dir.display()))?;
@@ -173,6 +182,7 @@ impl QuantIndexGroup {
                 paired,
                 maximum: estimate.output_bytes,
                 unique: unique.clone(),
+                reads,
             },
             config,
             &writer,
@@ -556,6 +566,7 @@ struct Auxiliary {
     paired: bool,
     maximum: u64,
     unique: Option<unique::Summary>,
+    reads: Option<read_summary::ReadSummary>,
 }
 
 /// Estimate abundances from the equivalence-class counts.
@@ -655,6 +666,7 @@ fn write_run_info(
         paired,
         maximum,
         unique: unique_counts,
+        reads,
     } = auxiliary;
     writer.fence.poll()?;
     // Preserve the one-decimal percentages of the engine's JSON output.
@@ -690,6 +702,9 @@ fn write_run_info(
     });
     if let Some(unique_counts) = unique_counts {
         info["rnaa_quant"]["unique_counts"] = serde_json::to_value(unique_counts)?;
+    }
+    if let Some(reads) = reads {
+        info["rnaa_quant"]["reads"] = serde_json::to_value(reads)?;
     }
     writer.write("RUN_INFO.JSON", run_info_json, |output| {
         rnaa_runtime::json::encode_checked(

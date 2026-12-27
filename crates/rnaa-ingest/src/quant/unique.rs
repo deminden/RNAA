@@ -72,6 +72,16 @@ impl GeneGroups {
         })
     }
 
+    /// The gene of a transcript, as its place in the sorted list of genes.
+    pub fn gene_of(&self, transcript: u32) -> Option<usize> {
+        let gene = *self.gene_of.get(transcript as usize)? as usize;
+        (gene < self.genes.len()).then_some(gene)
+    }
+
+    pub fn len(&self) -> usize {
+        self.genes.len()
+    }
+
     pub fn matches(&self, mapping: &ManifestArtifact) -> bool {
         self.mapping_sha256 == mapping.checksum
     }

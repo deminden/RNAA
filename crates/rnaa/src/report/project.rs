@@ -326,6 +326,14 @@ struct Mapping {
 #[derive(Deserialize)]
 struct Details {
     unique_counts: Option<UniqueFragments>,
+    reads: Option<GeneFragments>,
+}
+
+#[derive(Deserialize)]
+struct GeneFragments {
+    processed: u64,
+    one_gene: u64,
+    several_genes: u64,
 }
 
 #[derive(Deserialize)]
@@ -342,11 +350,11 @@ fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> 
     writeln!(out, "\n## Current runs, preprocessing QC and mapping\n")?;
     writeln!(
         out,
-        "Run status and QC describe the current catalog. Mapping rates use the identified quantification generation for each run. Unique forward / reverse splits the fragments that belong to a single gene by library orientation, for runs quantified with unique counts.\n"
+        "Run status and QC describe the current catalog. Mapping rates use the identified quantification generation for each run. One / several genes gives the share of all fragments that fit transcripts of one gene, and of more genes. Unique forward / reverse splits the fragments that belong to a single gene by library orientation, for runs quantified with unique counts.\n"
     )?;
     writeln!(
         out,
-        "| Run | Sample accession | State | Preprocess gate | Read pass rate | Pseudoaligned | Unique forward / reverse | Quant generation |\n| --- | --- | --- | --- | ---: | ---: | ---: | --- |"
+        "| Run | Sample accession | State | Preprocess gate | Read pass rate | Pseudoaligned | One / several genes | Unique forward / reverse | Quant generation |\n| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |"
     )?;
     for run in runs {
         fence.check()?;
@@ -374,14 +382,15 @@ fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> 
             .quantification
             .as_ref()
             .map_or(("—", None), |(id, info)| (id.as_str(), info.as_ref()));
-        let [mapping, unique] = mapping_rates(source, fence)?;
+        let [mapping, genes, unique] = mapping_rates(source, fence)?;
         writeln!(
             out,
-            "| {} | {} | {} | {gate} | {pass} | {} | {} | {} |",
+            "| {} | {} | {} | {gate} | {pass} | {} | {} | {} | {} |",
             cell(&run.run_accession),
             cell(run.sample_accession.as_deref().unwrap_or("—")),
             run.state.as_str(),
             mapping.as_deref().unwrap_or("—"),
+            genes.as_deref().unwrap_or("—"),
             unique.as_deref().unwrap_or("—"),
             generation
         )?;
@@ -389,27 +398,32 @@ fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> 
     Ok(())
 }
 
-/// The pseudoaligned share, and how unique fragments split by orientation.
+/// The pseudoaligned share, that of fragments of one and more genes, and how unique fragments split by orientation.
 fn mapping_rates(
     source: Option<&ManifestArtifact>,
     fence: &Fence<'_>,
-) -> Result<[Option<String>; 2]> {
+) -> Result<[Option<String>; 3]> {
     let Some(source) = source else {
-        return Ok([None, None]);
+        return Ok([None, None, None]);
     };
     let mapping: Mapping = source.read_required_json(fence)?;
-    let unique = mapping
-        .rnaa_quant
-        .and_then(|details| details.unique_counts)
-        .and_then(|unique| {
-            let UniqueFragments {
-                unique_forward: forward,
-                unique_reverse: reverse,
-            } = unique;
-            let total = forward.checked_add(reverse).filter(|&total| total > 0)?;
-            let share = |side: u64| 100.0 * side as f64 / total as f64;
-            Some(format!("{:.1}% / {:.1}%", share(forward), share(reverse)))
-        });
+    let (unique, reads) = mapping.rnaa_quant.map_or((None, None), |details| {
+        (details.unique_counts, details.reads)
+    });
+    let genes = reads.filter(|reads| reads.processed > 0).map(|reads| {
+        let share = |count: u64| 100.0 * count as f64 / reads.processed as f64;
+        let [one, several] = [reads.one_gene, reads.several_genes].map(share);
+        format!("{one:.1}% / {several:.1}%")
+    });
+    let unique = unique.and_then(|unique| {
+        let UniqueFragments {
+            unique_forward: forward,
+            unique_reverse: reverse,
+        } = unique;
+        let total = forward.checked_add(reverse).filter(|&total| total > 0)?;
+        let share = |side: u64| 100.0 * side as f64 / total as f64;
+        Some(format!("{:.1}% / {:.1}%", share(forward), share(reverse)))
+    });
     let aligned = mapping
         .n_pseudoaligned
         .zip(mapping.n_processed)
@@ -420,5 +434,5 @@ fn mapping_rates(
                 100.0 * aligned as f64 / processed as f64
             )
         });
-    Ok([aligned, unique])
+    Ok([aligned, genes, unique])
 }

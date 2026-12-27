@@ -67,6 +67,7 @@ fn apply_overrides(quant: &mut QuantConfig, args: &QuantOverrides) -> Result<()>
     quant.match_cache_mb = args.match_cache_mb.unwrap_or(quant.match_cache_mb);
     quant.fastq_retention = args.fastq_retention.unwrap_or(quant.fastq_retention);
     quant.unique_counts |= args.unique_counts;
+    quant.read_summary = args.read_summary.unwrap_or(quant.read_summary);
     quant.cleanup = args.cleanup.unwrap_or(quant.cleanup);
     quant.cleanup_on = args.cleanup_on.unwrap_or(quant.cleanup_on);
     quant.trash_days = args.trash_days.unwrap_or(quant.trash_days);

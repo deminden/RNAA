@@ -5,6 +5,7 @@ mod native;
 mod orientation;
 mod pairing;
 mod policy;
+mod read_summary;
 mod reconcile;
 mod resources;
 mod unique;

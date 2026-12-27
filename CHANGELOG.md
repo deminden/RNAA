@@ -46,6 +46,12 @@
   `FASTQ_SINGLE` files in `rnaa lineage --group download`. Set their layout in a metadata table and
   run `rnaa resolve` and `rnaa quant`.
 
+- **Every run records where its reads went**: unmapped, in one or several genes, without a gene,
+  the detected genes and the fragment length. `rnaa status --reads` prints this for all runs together with the
+  reads that trimming dropped, and the report shows the share of ambiguous fragments.
+  `quant.read_summary` or `--read-summary` can be `compact` (default), `full` or `none`. Counts do not
+  change. [Mapped and dropped reads](docs/operations.md#mapped-and-dropped-reads)
+
 ### Changed
 
 - **Rust libraries replace C ones** for TLS, for the compression of trimmed reads, and in

@@ -1,8 +1,8 @@
 # Dependency qualification
 
-RNAA 0.9.0 uses rsdeseq2 0.12.0, Kallistors 0.9.0, fasterp 0.4.0, mincorr 0.5.0,
+RNAA 0.10.0 uses rsdeseq2 0.13.0, Kallistors 0.9.1, rsra 0.1.0, fasterp 0.4.0, mincorr 0.5.0,
 rsfgsea 0.5.1 and hdf5-pure 0.48.0, all from crates.io.
-The [0.9.0 dependency audit](2026-12-26-0.9.0.json) checked 38 direct
+The [0.10.0 dependency audit](2026-12-27-0.10.0.json) checked 42 direct
 registry requirements. The [scientific verification](../scientific/README.md)
 documents the reference versions.
 

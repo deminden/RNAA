@@ -98,6 +98,9 @@ pub(crate) enum Commands {
         /// Emit a machine-readable project status report.
         #[arg(long)]
         json: bool,
+        /// Print a table with the trimmed, mapped and dropped reads of every run instead.
+        #[arg(long, conflicts_with = "json")]
+        reads: bool,
     },
     /// Measure, clean up and restore project and shared storage.
     Storage(StorageArgs),
@@ -449,6 +452,9 @@ pub(crate) struct QuantOverrides {
     /// to that gene only.
     #[arg(long, default_value_t = false)]
     pub(crate) unique_counts: bool,
+    /// What to record about mapped and dropped reads (default compact).
+    #[arg(long, value_enum)]
+    pub(crate) read_summary: Option<rnaa_storage::config::ReadSummaryDetail>,
     /// What to do with a run whose declared layout does not fit its reads: refuse it,
     /// use the layout that the reads show, or also pair joined mates by their order.
     #[arg(long, value_enum)]

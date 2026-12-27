@@ -361,6 +361,8 @@ pub struct QuantConfig {
     pub strand: QuantStrand,
     /// Also count the fragments that belong to a single gene, by orientation.
     pub unique_counts: bool,
+    /// What to record about where the reads of a run went.
+    pub read_summary: ReadSummaryDetail,
     pub single_fragment_length: f64,
     pub single_fragment_sd: f64,
     pub worker_budget: usize,
@@ -386,6 +388,7 @@ impl Default for QuantConfig {
         Self {
             strand: QuantStrand::Unstranded,
             unique_counts: false,
+            read_summary: ReadSummaryDetail::Compact,
             single_fragment_length: 200.0,
             single_fragment_sd: 20.0,
             worker_budget: 0,
@@ -667,6 +670,19 @@ pub enum CleanupWhen {
     Success,
     Always,
     Never,
+}
+
+/// How much `run_info.json` tells about the mapped and dropped reads of a run.
+/// It has no effect on counts, so changing it does not count runs again.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum ReadSummaryDetail {
+    None,
+    /// Unmapped, ambiguous and unique fragments, detected genes, and fragment length.
+    #[default]
+    Compact,
+    /// Also the number of transcripts per fragment and the share of the top genes.
+    Full,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq, clap::ValueEnum)]

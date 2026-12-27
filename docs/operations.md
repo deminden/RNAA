@@ -196,6 +196,31 @@ file's name. Add the run again to use the new content.
 A single file with joined mates has to be split into two files first. RNAA does this by
 itself only for runs from ENA and SRA.
 
+### Mapped and dropped reads
+
+```sh
+rnaa status --reads > reads.tsv
+```
+
+prints one row per run: how many reads trimming dropped and why, and what became of the
+rest. Trimming counts single reads, so a pair counts twice there. The columns after it count fragments, that
+is pairs or single reads:
+
+| Column | Meaning |
+| --- | --- |
+| `fragments_unmapped` | Fit no transcript |
+| `fragments_one_gene` | Fit transcripts of one gene only |
+| `fragments_several_genes` | Fit transcripts of several genes; the counts divide them |
+| `fragments_without_gene` | Fit transcripts that the annotation assigns to no gene |
+| `fragments_one_transcript` | Fit one transcript only |
+| `genes_detected`, `transcripts_detected` | Have an estimate of at least one fragment |
+
+The mean and standard deviation of the fragment length follow for paired reads. The numbers are in
+`run_info.json` of each run, under `rnaa_quant.reads`. `rnaa quant --read-summary full`, or `read_summary = "full"`
+under `[quant]`, adds how many transcripts the fragments fit and the share of the 1, 10, 100 and 1,000
+highest genes, and `none` records nothing. The setting does not change counts. It applies to
+runs that are counted from then on, so runs from earlier releases have empty columns.
+
 ### Unique counts by orientation
 
 ```sh

@@ -126,6 +126,80 @@ fn unique_counts_separate_overlapping_genes_and_keep_the_abundances() -> Result<
 }
 
 #[test]
+fn read_summaries_tell_where_reads_went() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let (paths, db) = setup(root.path())?;
+    success(root.path(), &["quant"]);
+    let quantified = files(&paths, &db)?;
+    let summary = |files: &QuantArtifacts| {
+        let info: serde_json::Value = crate::support::tables::read_json(&files.run_info_json);
+        info["rnaa_quant"]["reads"].clone()
+    };
+    // Both genes explain the five reads from the overlap.
+    let expected = [
+        ("processed", 11),
+        ("unmapped", 1),
+        ("mapped", 10),
+        ("one_gene", 5),
+        ("several_genes", 5),
+        ("without_gene", 0),
+        ("one_transcript", 5),
+        ("genes_detected", 2),
+        ("transcripts_detected", 2),
+    ];
+    let compact = summary(&quantified);
+    for (key, count) in expected {
+        assert_eq!(compact[key], count, "{key}");
+    }
+    assert!(compact.get("transcripts_per_fragment").is_none());
+
+    let table = String::from_utf8(command(root.path(), &["status", "--reads"]).stdout)?;
+    let rows: Vec<Vec<_>> = table
+        .lines()
+        .map(|line| line.split('\t').collect())
+        .collect();
+    assert_eq!(rows.len(), 2, "{table}");
+    let value = |name: &str| {
+        let column = rows[0].iter().position(|column| *column == name);
+        rows[1][column.unwrap_or_else(|| panic!("no {name} in {table}"))]
+    };
+    assert_eq!(value("run"), "RUN1");
+    assert_eq!(value("fragments_unmapped"), "1");
+    assert_eq!(value("fragments_several_genes"), "5");
+    assert_eq!(value("dropped_low_quality"), "");
+    success(root.path(), &["report", "--project"]);
+    let report = fs::read_to_string(root.path().join("reports/project.md"))?;
+    assert!(report.contains("| 45.5% / 45.5% |"), "{report}");
+
+    // The setting only concerns new counts.
+    let head = generation_head(&db, OutputGroup::Quant, "RUN1");
+    success(root.path(), &["quant", "--read-summary", "full"]);
+    assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), head);
+    success(
+        root.path(),
+        &["quant", "--unique-counts", "--read-summary", "full"],
+    );
+    let full = summary(&files(&paths, &db)?);
+    assert_eq!(full["one_gene"], 5);
+    let bins = &full["transcripts_per_fragment"];
+    assert_eq!(
+        (&bins[0]["from"], &bins[0]["fragments"]),
+        (&1.into(), &5.into())
+    );
+    assert_eq!(
+        (&bins[1]["to"], &bins[1]["fragments"]),
+        (&2.into(), &5.into())
+    );
+    assert!(full["top_genes_share"][0]["share"].as_f64().unwrap() > 0.4);
+    success(
+        root.path(),
+        &["quant", "--strand", "forward", "--read-summary", "none"],
+    );
+    assert!(summary(&files(&paths, &db)?).is_null());
+    Ok(())
+}
+
+#[test]
 fn explicit_strands_filter_reads_by_library_orientation() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (paths, db) = setup(root.path())?;

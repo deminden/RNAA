@@ -1632,6 +1632,8 @@ dependencies = [
 [[package]]
 name = "kallistors"
 version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d82c8bf7dbe20a13af19ff2e1e335d0ea5bfb84cc6e049fc21a87ee4bb7c6c74"
 dependencies = [
  "anyhow",
  "boomphf",
@@ -3011,6 +3013,8 @@ dependencies = [
 [[package]]
 name = "rsra"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f99e41af88a5dc63894ad71241b9bc53e6f1f9cfd81f5cf679f4949b748c84f"
 dependencies = [
  "thiserror",
  "zlib-rs",

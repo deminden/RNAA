@@ -1,5 +1,6 @@
 //! Human-readable project status and environment diagnostics.
 mod json;
+pub(crate) mod reads;
 use crate::failures::FailedRun;
 use crate::ingest::inputs::recover_interrupted_work;
 use crate::progress::{ProgressSnapshot, load_progress_snapshot, ratio_pct};

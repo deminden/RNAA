@@ -20,7 +20,8 @@ use std::{
 };
 
 const REPORT_RUN_COLUMNS: &str =
-    "r.run_accession,r.sample_accession,r.state,q.gate_passed,q.gate_reason,q.pass_rate";
+    "r.run_accession,r.sample_accession,r.state,q.gate_passed,q.gate_reason,q.pass_rate,
+     q.total_reads_before,q.low_quality_reads,q.low_complexity_reads,q.too_many_n_reads,q.too_short_reads";
 const REPORT_RUN_SOURCE: &str = "runs r LEFT JOIN preprocess_qc q
     ON q.project_id=r.project_id AND q.run_accession=r.run_accession";
 const REPORT_RUN_PROJECT: &str = " WHERE r.project_id=?1";
@@ -284,16 +285,16 @@ impl Database {
             fence.poll()?;
             let run_accession = self.inspection_text(row, 0)?;
             let quantification = self
-                .inspection_optional_str(row, 6)?
+                .inspection_optional_str(row, 11)?
                 .map(|id| {
                     let seal = self.validate_seal(
                         id,
                         OutputGroup::Quant,
                         &run_accession,
-                        self.inspection_optional_str(row, 7)?,
+                        self.inspection_optional_str(row, 12)?,
                     )?;
                     let info = self
-                        .decode_registered_outputs(&seal, self.inspection_str(row, 8)?, fence)?
+                        .decode_registered_outputs(&seal, self.inspection_str(row, 13)?, fence)?
                         .into_iter()
                         .find(|record| record.kind == ArtifactKind::QuantRunInfo)
                         .map(ManifestArtifact::from);
@@ -305,6 +306,11 @@ impl Database {
                     gate_passed: passed != 0,
                     gate_reason: self.inspection_optional_str(row, 4)?.map(str::to_owned),
                     pass_rate: row.get(5)?,
+                    reads: row.get::<_, i64>(6)? as u64,
+                    low_quality: row.get::<_, i64>(7)? as u64,
+                    low_complexity: row.get::<_, i64>(8)? as u64,
+                    too_many_n: row.get::<_, i64>(9)? as u64,
+                    too_short: row.get::<_, i64>(10)? as u64,
                 })
             } else {
                 None

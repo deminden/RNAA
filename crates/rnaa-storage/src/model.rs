@@ -209,6 +209,12 @@ pub struct ReportRunQc {
     pub gate_passed: bool,
     pub gate_reason: Option<String>,
     pub pass_rate: f64,
+    /// Reads before trimming, and those that it dropped for each reason.
+    pub reads: u64,
+    pub low_quality: u64,
+    pub low_complexity: u64,
+    pub too_many_n: u64,
+    pub too_short: u64,
 }
 
 impl RunRecord {
