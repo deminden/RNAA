@@ -54,7 +54,20 @@ library layout, instrument information and explicit biological identity. Changin
 those in the editable sheet fails refresh. For persistent source corrections or
 biological grouping changes, register an override with `rnaa add --metadata ...`
 and resolve again. Override registration uses unique paths even when filenames
-match, and verifies the copy before recording it.
+match, and verifies the copy before recording it. A table needs a `run_accession` or
+`sample_accession` column, and `rnaa add` refuses one with errors.
+
+`rnaa remove` lists the accessions, filters and tables of a project. `rnaa remove --metadata TABLE`
+forgets a table, by its file name or its number in the list. If the project's copy of a table is lost,
+`rnaa resolve` stops, because without it runs would silently get other conditions or library layouts.
+
+## Filters
+
+`rnaa add --where field=value` keeps matching runs and `--exclude-where` leaves them out. A field
+can be a column of a metadata table or any [read_run field of ENA](https://www.ebi.ac.uk/ena/portal/api/returnFields?result=read_run),
+such as `library_strategy`. RNAA asks ENA for fields that only a filter names. Capital letters do not matter.
+`rnaa resolve` fails if a field does not exist or a `--where` matches no run, and says which values the runs have.
+It warns about an `--exclude-where`, a sample or a metadata table without effect.
 
 Read paths are generated operational fields; refresh updates them from retained
 artifacts. Editing/deleting sample-sheet rows does not change inclusion. Use cohort

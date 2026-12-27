@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.10.1
+
+Projects of 0.10.0 open unchanged and keep all results.
+
+### Added
+
+- **`rnaa remove`** forgets accessions, filters and metadata tables. Before, one mistyped `--where` or a lost
+  metadata table made a project unusable. Without arguments it lists them.
+- **Submissions and experiments** (`DRA`, `ERA`, `SRA`, `DRX`, `ERX`, `SRX`) can be added like studies.
+- **`rnaa add DRA008311`** works without `--id`. GEO accessions get an error that says what to use instead.
+- **Filters can use every field of ENA**, such as `--where library_strategy=RNA-Seq`. RNAA did not ask ENA for
+  this field, so the filter silently left no run.
+  [Filters](docs/metadata-refresh.md#filters)
+
+### Changed
+
+- **A filter without effect is reported.** `resolve` fails if a filter names an unknown field, or if a `--where`
+  matches no run, and shows the values that the runs have. The previous selection stays.
+  An `--exclude-where`, a sample or a metadata table that matches nothing gives a warning.
+- **`rnaa add` checks everything before it changes the project**: accessions, filters and
+  the columns, rows and library layouts of metadata tables.
+- `rnaa refs prepare` warns if its options, such as `--cdna` and `--gtf`, differ from `rnaa.toml`. They are not saved, and
+  a later `quant` uses the reference of `rnaa.toml`.
+
+### Fixed
+
+- `--where Condition=A` never matched a column with a capital letter.
+- `RNAA_METRICS=1` stopped every command. Every value now works; `0`, `false`, `no`, `off` and an empty one turn metrics off.
+- The error for a lost metadata table names the table and how to forget it.
+
 ## 0.10.0
 
 ### Upgrade

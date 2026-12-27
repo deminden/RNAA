@@ -6,12 +6,15 @@ mod selectors;
 mod sra;
 
 pub(crate) use overrides::layout_is_set;
-pub use overrides::merge_metadata;
-use overrides::{OverrideRow, apply_overrides, load_override_tables};
+use overrides::{
+    OverrideRow, apply_overrides, load_override_tables, require_table, table_columns, unused_tables,
+};
+pub use overrides::{check_metadata_table, merge_metadata};
 use rows::parse_row_map;
 pub(crate) use rows::remote_file_kind;
 use selectors::{
-    FieldPredicate, InputSelectors, filter_runs_by_selectors, parse_filter_predicates, split_inputs,
+    FieldPredicate, InputSelectors, check_selectors, filter_runs_by_selectors, missing_fields,
+    parse_filter_predicates, split_inputs, warn,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -44,6 +47,8 @@ use rnaa_storage::util::{normalize_url, now_rfc3339, sanitize_basename, write_js
 use serde_json::{Map, Value, json};
 
 const ENA_FILE_REPORT_URL: &str = "https://www.ebi.ac.uk/ena/portal/api/filereport";
+const ENA_FIELDS_URL: &str =
+    "https://www.ebi.ac.uk/ena/portal/api/returnFields?result=read_run&format=json";
 
 #[derive(serde::Serialize)]
 struct ResolveParameters<'a> {
@@ -105,37 +110,107 @@ impl EnaResolver {
         })?;
         let owned = lease.database();
         let fence = owned.job_fence();
-        let result = self.resolve_project_owned(
-            &owned,
-            paths,
-            config,
-            &fence,
-            |input| {
-                if input.input_type == InputType::Local {
-                    let run = LocalRun::load(paths, &input.input_id)?;
-                    return Ok(vec![run.record(db.project_id())]);
-                }
-                retry::resolve(
-                    input,
-                    || self.fetch_input(&input.input_id),
-                    || runinfo::fetch(&self.client, &input.input_id),
-                    &fence,
-                )
-            },
-            |run| {
-                let resources = rnaa_storage::resources::ExecutionResources::open(
-                    &config.resources,
-                    rnaa_storage::resources::ReservationOwner::new(
-                        fs::canonicalize(&paths.root)?,
-                        "resolve.sra-source",
-                        lease.attempt_id(),
-                        Some(run),
-                    ),
-                )?;
-                sra::lookup(&self.client, &resources, run, sra::ENDPOINT, &fence)
-            },
-        );
+        let extended = self.with_filter_fields(&owned, &fence, || self.fetch_field_names());
+        let result = extended.and_then(|resolver| {
+            resolver.resolve_project_owned(
+                &owned,
+                paths,
+                config,
+                &fence,
+                |input| {
+                    if input.input_type == InputType::Local {
+                        let run = LocalRun::load(paths, &input.input_id)?;
+                        return Ok(vec![run.record(db.project_id())]);
+                    }
+                    retry::resolve(
+                        input,
+                        || resolver.fetch_input(&input.input_id),
+                        || runinfo::fetch(&self.client, &input.input_id),
+                        &fence,
+                    )
+                },
+                |run| {
+                    let resources = rnaa_storage::resources::ExecutionResources::open(
+                        &config.resources,
+                        rnaa_storage::resources::ReservationOwner::new(
+                            fs::canonicalize(&paths.root)?,
+                            "resolve.sra-source",
+                            lease.attempt_id(),
+                            Some(run),
+                        ),
+                    )?;
+                    sra::lookup(&self.client, &resources, run, sra::ENDPOINT, &fence)
+                },
+            )
+        });
         lease.finish_result(result, |_| rnaa_storage::jobs::JobOutcome::Succeeded)
+    }
+
+    /// Also ask ENA for fields that only the filters name, such as
+    /// `library_strategy`. Invalid inputs are left to the resolution itself.
+    fn with_filter_fields(
+        &self,
+        db: &Database,
+        fence: &Fence<'_>,
+        fetch_names: impl FnMut() -> Result<String>,
+    ) -> Result<Self> {
+        let mut resolver = self.clone();
+        let inputs = db.list_inputs()?;
+        let selectors = split_inputs(&inputs);
+        let remote = selectors
+            .query_inputs
+            .iter()
+            .any(|input| input.input_type != InputType::Local);
+        let raw = [
+            &selectors.include_filters_raw[..],
+            &selectors.exclude_filters_raw[..],
+        ]
+        .concat();
+        let Ok(predicates) = parse_filter_predicates(&raw) else {
+            return Ok(resolver);
+        };
+        if !remote || predicates.is_empty() {
+            return Ok(resolver);
+        }
+        let mut known = table_columns(&load_override_tables(
+            &db.list_metadata_overrides()?,
+            fence,
+        )?);
+        known.extend(self.fields.iter().cloned());
+        let missing = missing_fields(&predicates, &known);
+        if missing.is_empty() {
+            return Ok(resolver);
+        }
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Field {
+            column_id: String,
+        }
+        let mut fetch_names = fetch_names;
+        let offered: Vec<Field> = retry::operation(
+            "ENA field names",
+            || Ok(serde_json::from_str(&fetch_names()?)?),
+            fence,
+        )
+        .context("a filter names a field that is not in resolver.fields, and ENA could not be asked whether it has it")?;
+        for Field { column_id } in offered {
+            if missing.contains(&column_id) {
+                tracing::info!(field = %column_id, "asking ENA for a field that a filter names");
+                resolver.fields.push(column_id);
+            }
+        }
+        Ok(resolver)
+    }
+
+    fn fetch_field_names(&self) -> Result<String> {
+        self.client
+            .get(ENA_FIELDS_URL)
+            .header(USER_AGENT, concat!("RNAA/", env!("CARGO_PKG_VERSION")))
+            .send()
+            .and_then(reqwest::blocking::Response::error_for_status)
+            .context("ENA field request failed")?
+            .text()
+            .context("failed to read ENA response body")
     }
 
     fn resolve_project_owned(
@@ -169,6 +244,7 @@ impl EnaResolver {
         let exclude_filters = parse_filter_predicates(&selectors.exclude_filters_raw)?;
 
         let override_records = db.list_metadata_overrides()?;
+        override_records.iter().try_for_each(require_table)?;
         let override_inputs = override_records
             .iter()
             .map(|record| {
@@ -184,7 +260,8 @@ impl EnaResolver {
             &selectors,
             &include_filters,
             &exclude_filters,
-            &overrides,
+            (&override_records, &overrides),
+            &self.fields,
             resolve_input,
             fence,
         )?;
@@ -327,7 +404,8 @@ fn resolve_selected_runs(
     selectors: &InputSelectors<'_>,
     include_filters: &[FieldPredicate],
     exclude_filters: &[FieldPredicate],
-    overrides: &[OverrideRow],
+    (tables, overrides): (&[MetadataOverrideRecord], &[OverrideRow]),
+    fields: &[String],
     resolve_input: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,
     fence: &Fence<'_>,
 ) -> Result<Vec<RunRecord>> {
@@ -341,6 +419,16 @@ fn resolve_selected_runs(
         }
         runs.extend(resolved);
     }
+    for table in unused_tables(tables, overrides, &runs) {
+        warn(format_args!(
+            "the metadata table {} describes none of the {} runs; check its accessions",
+            table.source_path,
+            runs.len()
+        ));
+    }
+    let mut known = table_columns(overrides);
+    known.extend(fields.iter().cloned());
+    check_selectors(&runs, selectors, include_filters, exclude_filters, &known)?;
     runs = filter_runs_by_selectors(
         runs,
         &selectors.include_samples,
@@ -349,6 +437,14 @@ fn resolve_selected_runs(
         exclude_filters,
         fence,
     )?;
+    if runs.is_empty() {
+        let message = "the filters of this project leave no run";
+        if !include_filters.is_empty() || !selectors.include_samples.is_empty() {
+            return Err(Condition::InvalidInput
+                .with_message(format_args!("{message}; `rnaa remove` lists them")));
+        }
+        warn(format_args!("{message}"));
+    }
     // Overlapping accessions commonly return the same run. Compare provider
     // metadata after aligning the local observation timestamps.
     let mut unique: BTreeMap<String, RunRecord> = BTreeMap::new();

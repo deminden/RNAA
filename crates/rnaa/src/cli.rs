@@ -26,7 +26,9 @@ pub(crate) struct Cli {
     pub(crate) log_file: Option<PathBuf>,
 
     /// Print execution counters and phase timings to stderr when the command ends.
-    #[arg(long, global = true, env = "RNAA_METRICS")]
+    // A job must not die because of `RNAA_METRICS=1`.
+    #[arg(long, global = true, env = "RNAA_METRICS",
+        value_parser = clap::builder::FalseyValueParser::new())]
     pub(crate) metrics: bool,
 
     /// Write execution counters and phase timings as JSON to this path.
@@ -43,6 +45,7 @@ impl Commands {
         match self {
             Self::Init(_) => "init",
             Self::Add(_) => "add",
+            Self::Remove(_) => "remove",
             Self::Resolve(_) => "resolve",
             Self::Metadata(_) => "metadata",
             Self::Lineage(_) => "lineage",
@@ -71,6 +74,8 @@ pub(crate) enum Commands {
     Init(InitArgs),
     /// Add accessions, sample filters and metadata tables to the project.
     Add(AddArgs),
+    /// Forget accessions, filters or metadata tables that were added, or list them.
+    Remove(RemoveArgs),
     /// Look up the added accessions and write the sample sheet.
     Resolve(ResolveArgs),
     /// Refresh or show the sample metadata.
@@ -284,8 +289,44 @@ pub(crate) struct InitArgs {
 }
 
 #[derive(Args, Debug)]
+pub(crate) struct RemoveArgs {
+    /// Accessions or local runs to forget. Without any argument, list everything that
+    /// the project was given.
+    #[arg(value_name = "ACCESSION")]
+    pub(crate) accessions: Vec<String>,
+
+    /// The same as ACCESSION.
+    #[arg(long = "id", alias = "sample")]
+    pub(crate) ids: Vec<String>,
+
+    /// Forget an --include-sample.
+    #[arg(long = "include-sample")]
+    pub(crate) include_samples: Vec<String>,
+
+    /// Forget an --exclude-sample.
+    #[arg(long = "exclude-sample")]
+    pub(crate) exclude_samples: Vec<String>,
+
+    /// Forget a --where filter.
+    #[arg(long = "where")]
+    pub(crate) where_predicates: Vec<String>,
+
+    /// Forget an --exclude-where filter.
+    #[arg(long = "exclude-where")]
+    pub(crate) exclude_where_predicates: Vec<String>,
+
+    /// Forget a metadata table, by its file name or its number in the list.
+    #[arg(long = "metadata", value_name = "TABLE")]
+    pub(crate) metadata: Vec<String>,
+}
+
+#[derive(Args, Debug)]
 pub(crate) struct AddArgs {
-    /// Run, study or sample accession; repeat as needed.
+    /// Accessions of runs, experiments, samples, studies or submissions.
+    #[arg(value_name = "ACCESSION", conflicts_with = "fastq")]
+    pub(crate) accessions: Vec<String>,
+
+    /// The same as ACCESSION; repeat as needed.
     #[arg(long = "id")]
     pub(crate) ids: Vec<String>,
 

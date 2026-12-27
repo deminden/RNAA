@@ -1,13 +1,13 @@
 //! Project membership, metadata resolution and reference preparation commands.
 use crate::bootstrap::init_logging;
 use crate::cli::{
-    AddArgs, InitArgs, RefsArgs, RefsCommand, RefsPrepareArgs, ResolveArgs,
+    AddArgs, InitArgs, RefsArgs, RefsCommand, RefsPrepareArgs, RemoveArgs, ResolveArgs,
     validate_where_predicate,
 };
 use anyhow::{Result, bail};
 use rnaa_ingest::local::{self, LocalReads};
 use rnaa_ingest::refs::{ExportedReference, export_reference, import_reference, prepare_reference};
-use rnaa_ingest::resolver::EnaResolver;
+use rnaa_ingest::resolver::{EnaResolver, check_metadata_table};
 use rnaa_storage::Database;
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::model::InputType;
@@ -96,11 +96,33 @@ fn add_local_runs(paths: &ProjectPaths, db: &Database, args: &mut AddArgs) -> Re
 pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Result<()> {
     let merge_strategy = args.merge_strategy;
     let mut args = args;
+    // Check everything first, so that a refused command changes nothing.
+    args.ids.append(&mut args.accessions);
+    let mut accessions = Vec::with_capacity(args.ids.len());
+    for input_id in &args.ids {
+        let input_type = InputType::from_accession(input_id).map_err(|error| {
+            if Path::new(input_id).is_file() {
+                error.context("to add a file, use --metadata, --fastq or --fastq-table")
+            } else {
+                error
+            }
+        })?;
+        accessions.push((input_id.to_ascii_uppercase(), input_type));
+    }
+    for filter in args
+        .where_predicates
+        .iter()
+        .chain(&args.exclude_where_predicates)
+    {
+        validate_where_predicate(filter)?;
+    }
+    for table in &args.metadata {
+        check_metadata_table(table)?;
+    }
     let local = add_local_runs(paths, db, &mut args)?;
     let mut total_inputs = local;
-    for input_id in &args.ids {
-        let input_type = InputType::from_accession(input_id)?;
-        db.add_input(input_id, input_type)?;
+    for (input_id, input_type) in accessions {
+        db.add_input(&input_id, input_type)?;
         total_inputs += 1;
     }
     for (inputs, kind) in [
@@ -111,16 +133,13 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
         (&args.exclude_where_predicates, InputType::FilterExclude),
     ] {
         for input in inputs {
-            if matches!(kind, InputType::FilterInclude | InputType::FilterExclude) {
-                validate_where_predicate(input)?;
-            }
             db.add_input(input, kind)?;
         }
         total_inputs += inputs.len();
     }
     if total_inputs == 0 && args.metadata.is_empty() {
         bail!(
-            "nothing to add; provide at least one --id/--sample/--include-sample/--exclude-sample/--where/--exclude-where, --fastq, --fastq-table or --metadata"
+            "nothing to add; give an accession or at least one --sample/--include-sample/--exclude-sample/--where/--exclude-where, --fastq, --fastq-table or --metadata"
         );
     }
 
@@ -161,6 +180,119 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
     );
     println!("metadata_overrides\t{}", args.metadata.len());
     Ok(())
+}
+
+pub(crate) fn cmd_remove(db: &Database, mut args: RemoveArgs) -> Result<()> {
+    args.accessions.append(&mut args.ids);
+    let inputs = db.list_inputs()?;
+    let tables = db.list_metadata_overrides()?;
+    let options = [
+        (
+            InputType::SampleInclude,
+            "--include-sample",
+            args.include_samples,
+        ),
+        (
+            InputType::SampleExclude,
+            "--exclude-sample",
+            args.exclude_samples,
+        ),
+        (InputType::FilterInclude, "--where", args.where_predicates),
+        (
+            InputType::FilterExclude,
+            "--exclude-where",
+            args.exclude_where_predicates,
+        ),
+    ];
+    let nothing = args.accessions.is_empty()
+        && args.metadata.is_empty()
+        && options.iter().all(|(_, _, values)| values.is_empty());
+    if nothing {
+        println!("kind\tvalue\tadded_at");
+        for input in inputs {
+            let kind = options
+                .iter()
+                .find(|(kind, _, _)| *kind == input.input_type)
+                .map_or(input.input_type.as_str(), |(_, option, _)| option);
+            println!("{kind}\t{}\t{}", input.input_id, input.added_at);
+        }
+        for table in tables {
+            let gone = if Path::new(&table.stored_path).try_exists()? {
+                ""
+            } else {
+                " (the project's copy is gone)"
+            };
+            println!(
+                "--metadata {}\t{}{gone}\t{}",
+                table.id, table.source_path, table.added_at
+            );
+        }
+        return Ok(());
+    }
+
+    let mut chosen = Vec::new();
+    for (kind, option, values) in &options {
+        for value in values {
+            chosen.push(
+                inputs
+                    .iter()
+                    .find(|input| {
+                        input.input_type == *kind
+                            && input.input_id.trim().eq_ignore_ascii_case(value.trim())
+                    })
+                    .ok_or_else(|| missing(&format!("{option} {value:?}")))?,
+            );
+        }
+    }
+    for value in &args.accessions {
+        let before = chosen.len();
+        chosen.extend(inputs.iter().filter(|input| {
+            input.input_type.adds_runs() && input.input_id.eq_ignore_ascii_case(value)
+        }));
+        if chosen.len() == before {
+            return Err(missing(value));
+        }
+    }
+    let mut forgotten = Vec::new();
+    for value in &args.metadata {
+        let found: Vec<_> = tables
+            .iter()
+            .filter(|table| {
+                let source = Path::new(&table.source_path);
+                table.id.to_string() == *value
+                    || source == Path::new(value)
+                    || source
+                        .file_name()
+                        .is_some_and(|name| name == value.as_str())
+                    || Path::new(&table.stored_path)
+                        .file_name()
+                        .is_some_and(|name| name == value.as_str())
+            })
+            .collect();
+        match found[..] {
+            [table] => forgotten.push(table),
+            [] => return Err(missing(&format!("metadata table {value:?}"))),
+            _ => bail!(
+                "{} metadata tables are called {value:?}; choose one by its number, which `rnaa remove` lists",
+                found.len()
+            ),
+        }
+    }
+
+    for input in &chosen {
+        db.remove_input(&input.input_id, input.input_type)?;
+        println!("removed\t{}\t{}", input.input_type, input.input_id);
+    }
+    for table in &forgotten {
+        db.remove_metadata_override(table.id)?;
+        println!("removed\tMETADATA\t{}", table.source_path);
+    }
+    eprintln!("note: run `rnaa resolve` to select the runs again; finished results stay on disk");
+    Ok(())
+}
+
+fn missing(what: &str) -> anyhow::Error {
+    anyhow::anyhow!("this project has no {what}; `rnaa remove` without arguments lists what it has")
 }
 
 pub(crate) fn cmd_resolve(
@@ -260,5 +392,47 @@ fn cmd_refs_prepare(
 
     let reference = prepare_reference(paths, db, &config)?;
     print_reference(&reference);
+    let saved = ProjectConfig::load(&paths.config_path)?.refs;
+    if saved != config.refs {
+        eprintln!(
+            "warning: `rnaa quant` and `rnaa run` will not use this reference. The options of this command are not saved, and [refs] in {} selects {}. To use it, set {} there",
+            paths.config_path.display(),
+            describe_refs(&saved),
+            changed_refs(&saved, &config.refs).join(", ")
+        );
+    }
     Ok(())
+}
+
+fn describe_refs(refs: &rnaa_storage::config::RefsConfig) -> String {
+    if refs.custom_cdna.is_empty() {
+        format!(
+            "the GENCODE preset for {}, release {}",
+            refs.organism, refs.ensembl
+        )
+    } else {
+        refs.custom_cdna.clone()
+    }
+}
+
+/// The settings that would make `wanted` the reference of the project.
+fn changed_refs(
+    saved: &rnaa_storage::config::RefsConfig,
+    wanted: &rnaa_storage::config::RefsConfig,
+) -> Vec<String> {
+    let text = [
+        ("organism", &saved.organism, &wanted.organism),
+        ("ensembl", &saved.ensembl, &wanted.ensembl),
+        ("custom_gtf", &saved.custom_gtf, &wanted.custom_gtf),
+        ("custom_cdna", &saved.custom_cdna, &wanted.custom_cdna),
+    ];
+    let mut changed: Vec<_> = text
+        .into_iter()
+        .filter(|(_, saved, wanted)| saved != wanted)
+        .map(|(name, _, wanted)| format!("{name} = {wanted:?}"))
+        .collect();
+    if saved.include_alt != wanted.include_alt {
+        changed.push(format!("include_alt = {}", wanted.include_alt));
+    }
+    changed
 }

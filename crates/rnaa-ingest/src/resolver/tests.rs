@@ -486,3 +486,110 @@ fn a_metadata_table_can_correct_the_library_layout() -> Result<()> {
     assert!(apply_overrides(&mut runs[0], &invalid, &Fence::never()).is_err());
     Ok(())
 }
+
+fn resolved_with(
+    filters: &[(&str, InputType)],
+    names: &str,
+) -> Result<(EnaResolver, ResolvedProject)> {
+    let (_root, paths, config, db, resolver) = study_fixture(ProjectConfig::default())?;
+    for (filter, kind) in filters {
+        db.add_input(filter, *kind)?;
+    }
+    let fence = Fence::never();
+    let resolver = resolver.with_filter_fields(&db, &fence, || Ok(names.into()))?;
+    let mut rows: Vec<Map<String, Value>> =
+        serde_json::from_str(include_str!("../../../../fixtures/ena_srp114962.json"))?;
+    for row in &mut rows {
+        for field in &resolver.fields {
+            row.entry(field.clone()).or_insert_with(|| "RNA-Seq".into());
+        }
+    }
+    let body = serde_json::to_string(&rows)?;
+    let fetch = |_: &InputRecord| EnaResolver::parse_report_rows(&body, db.project_id());
+    let project =
+        resolver.resolve_project_owned(&db, &paths, &config, &fence, fetch, |_| Ok(None))?;
+    Ok((resolver, project))
+}
+
+#[test]
+fn a_filter_gets_the_ena_field_that_it_names() -> Result<()> {
+    let names = r#"[{"columnId":"library_strategy","type":"text"},{"columnId":"age"}]"#;
+    let filter = [("library_strategy=rna-seq", InputType::FilterInclude)];
+    let (resolver, project) = resolved_with(&filter, names)?;
+    assert_eq!(project.runs.len(), 2);
+    assert!(resolver.fields.contains(&"library_strategy".into()));
+    assert!(!resolver.fields.contains(&"age".into()));
+    // Without such a filter ENA is not asked which fields it has.
+    let known = [("library_layout=PAIRED", InputType::FilterExclude)];
+    let _ = resolved_with(&known, "not JSON");
+    let (_, project) = resolved_with(&[("tissue=x", InputType::SampleExclude)], "not JSON")?;
+    assert_eq!(project.runs.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn a_filter_without_effect_is_not_taken_for_one_that_worked() -> Result<()> {
+    let names = r#"[{"columnId":"library_strategy"}]"#;
+    for kind in [InputType::FilterInclude, InputType::FilterExclude] {
+        let error = resolved_with(&[("library_strateg=OTHER", kind)], names).unwrap_err();
+        assert_eq!(condition(&error), Some(Condition::InvalidInput));
+        assert!(error.to_string().contains("no field"), "{error}");
+    }
+    let wanted = [("library_strategy=OTHER", InputType::FilterInclude)];
+    let error = resolved_with(&wanted, names).unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::InvalidInput));
+    let text = error.to_string();
+    assert!(
+        text.contains(r#"matches none of 2 runs; they have "RNA-Seq" (2)"#),
+        "{text}"
+    );
+    // Leaving out nothing is allowed.
+    let unwanted = [("library_strategy=OTHER", InputType::FilterExclude)];
+    assert_eq!(resolved_with(&unwanted, names)?.1.runs.len(), 2);
+    let sample = [("SAMN1", InputType::SampleInclude)];
+    assert!(resolved_with(&sample, names).is_err());
+    Ok(())
+}
+
+#[test]
+fn filters_find_columns_in_any_case() -> Result<()> {
+    let mut runs = EnaResolver::parse_report_rows(
+        include_str!("../../../../fixtures/ena_srp114962.json"),
+        "project-1",
+    )?;
+    runs[0]
+        .metadata
+        .insert("Condition".into(), "Control".into());
+    let filter = parse_filter_predicates(&["Condition=control".into()])?;
+    let none = BTreeSet::new();
+    let kept = filter_runs_by_selectors(runs, &none, &none, &filter, &[], &Fence::never())?;
+    assert_eq!(kept.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn metadata_tables_are_checked_before_a_project_takes_them() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let table = root.path().join("table.tsv");
+    let check = |text: &str| {
+        fs::write(&table, text)?;
+        check_metadata_table(&table)
+    };
+    check("run_accession\tcondition\nRUN1\tA\n")?;
+    check("sample_accession,library_layout\nSAMN1,single\n")?;
+    for (text, expected) in [
+        ("run\tcondition\nRUN1\tA\n", "rename it to run_accession"),
+        ("name\tcondition\nRUN1\tA\n", "needs a column run_accession"),
+        ("run_accession\tcondition\n", "has no rows"),
+        ("run_accession\ta\ta\nRUN1\t1\t2\n", "twice"),
+        (
+            "run_accession\tlibrary_layout\nRUN1\tBOTH\n",
+            "must be SINGLE",
+        ),
+        ("run_accession\tcondition\nRUN1\n", "record 1"),
+    ] {
+        let error = format!("{:#}", check(text).unwrap_err());
+        assert!(error.contains(expected), "{error}");
+    }
+    Ok(())
+}

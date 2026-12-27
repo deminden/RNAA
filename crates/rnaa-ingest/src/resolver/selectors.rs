@@ -143,6 +143,159 @@ fn run_field_value<'a>(run: &'a RunRecord, field: &str) -> Option<&'a str> {
         "library_layout" => Some(run.library_layout.as_str()),
         "instrument_platform" => run.instrument_platform.as_deref(),
         "instrument_model" => run.instrument_model.as_deref(),
-        _ => run.metadata.get(field).map(String::as_str),
+        _ => metadata_value(run, field).or_else(|| metadata_value(run, &format!("ena_{field}"))),
     }
+}
+
+/// Predicates have lowercase names, but a column of a table can be `Condition`.
+fn metadata_value<'a>(run: &'a RunRecord, field: &str) -> Option<&'a str> {
+    let exact = run.metadata.get(field);
+    exact
+        .or_else(|| {
+            let mut entries = run.metadata.iter();
+            entries.find_map(|(name, value)| name.eq_ignore_ascii_case(field).then_some(value))
+        })
+        .map(String::as_str)
+}
+
+/// Fields of ENA that filters name and `known` lacks.
+pub(super) fn missing_fields(
+    predicates: &[FieldPredicate],
+    known: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let names = predicates.iter().map(|predicate| {
+        let field = &predicate.field;
+        field.strip_prefix("ena_").unwrap_or(field).to_owned()
+    });
+    names
+        .filter(|name| !known.contains(name) && !RUN_FIELDS.contains(&name.as_str()))
+        .collect()
+}
+
+/// Fields that every run has a place for.
+const RUN_FIELDS: [&str; 9] = [
+    "run_accession",
+    "sample_accession",
+    "study_accession",
+    "source_study_accession",
+    "experiment_accession",
+    "library_layout",
+    "instrument_platform",
+    "instrument_model",
+    "primary_study_accession",
+];
+
+/// Tell the user, not only the log.
+pub(super) fn warn(message: std::fmt::Arguments<'_>) {
+    eprintln!("warning: {message}");
+    tracing::warn!("{message}");
+}
+
+/// Refuse filters that name an unknown field, and report those without effect.
+/// Otherwise a mistyped filter would look like one that worked.
+pub(super) fn check_selectors(
+    runs: &[RunRecord],
+    selectors: &InputSelectors<'_>,
+    include: &[FieldPredicate],
+    exclude: &[FieldPredicate],
+    known: &BTreeSet<String>,
+) -> Result<()> {
+    let total = runs
+        .iter()
+        .map(|run| &run.run_accession)
+        .collect::<BTreeSet<_>>()
+        .len();
+    for (option, raw, predicates) in [
+        ("--where", &selectors.include_filters_raw, include),
+        ("--exclude-where", &selectors.exclude_filters_raw, exclude),
+    ] {
+        for (raw, predicate) in raw.iter().zip(predicates) {
+            let mut values: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+            for run in runs {
+                if let Some(value) = run_field_value(run, &predicate.field) {
+                    values.entry(value).or_default().insert(&run.run_accession);
+                }
+            }
+            if values.is_empty()
+                && !missing_fields(std::slice::from_ref(predicate), known).is_empty()
+            {
+                return Err(Condition::InvalidInput.with_message(format_args!(
+                    "{option} {raw:?}: there is no field {:?}. Fields of these runs: {}. A filter can use these, the columns of your metadata tables and the fields of ENA. `rnaa remove {option} {raw:?}` forgets this filter",
+                    predicate.field,
+                    field_names(runs)
+                )));
+            }
+            if runs.iter().any(|run| run_matches_predicate(run, predicate)) {
+                let with_value = values.values().flatten().collect::<BTreeSet<_>>().len();
+                if with_value < total {
+                    warn(format_args!(
+                        "{option} {raw:?}: {} of {total} runs have no value for this field, so they do not match",
+                        total - with_value
+                    ));
+                }
+                continue;
+            }
+            let found = if values.is_empty() {
+                "none of them has a value for it".into()
+            } else {
+                format!("they have {}", common_values(&values))
+            };
+            let message = format!("{option} {raw:?} matches none of {total} runs; {found}");
+            if option == "--where" {
+                return Err(Condition::InvalidInput.with_message(format_args!(
+                    "{message}. `rnaa remove {option} {raw:?}` forgets this filter"
+                )));
+            }
+            warn(format_args!("{message}"));
+        }
+    }
+    let samples: BTreeSet<_> = runs
+        .iter()
+        .filter_map(|run| run.sample_accession.as_deref())
+        .map(normalize_sample_selector)
+        .collect();
+    for (option, wanted) in [
+        ("--include-sample", &selectors.include_samples),
+        ("--exclude-sample", &selectors.exclude_samples),
+    ] {
+        for sample in wanted.difference(&samples) {
+            warn(format_args!(
+                "{option} {sample}: none of {total} runs is from this sample"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The most common values and their numbers of runs.
+fn common_values(values: &BTreeMap<&str, BTreeSet<&str>>) -> String {
+    const SHOWN: usize = 6;
+    let mut counts: Vec<_> = values
+        .iter()
+        .map(|(value, runs)| (runs.len(), *value))
+        .collect();
+    counts.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+    let mut text = counts
+        .iter()
+        .take(SHOWN)
+        .map(|(count, value)| {
+            let short: String = value.chars().take(60).collect();
+            format!("{short:?} ({count})")
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    if counts.len() > SHOWN {
+        text.push_str(&format!(" and {} more", counts.len() - SHOWN));
+    }
+    text
+}
+
+fn field_names(runs: &[RunRecord]) -> String {
+    let names: BTreeSet<_> = runs
+        .iter()
+        .flat_map(|run| run.metadata.keys())
+        .map(|name| name.strip_prefix("ena_").unwrap_or(name))
+        .chain(RUN_FIELDS)
+        .collect();
+    names.into_iter().collect::<Vec<_>>().join(", ")
 }

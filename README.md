@@ -19,7 +19,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.10.0, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.10.1, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 
@@ -37,7 +37,7 @@ Release binaries for macOS ARM64 and Linux x86-64/ARM64 are on the
 
 ```sh
 rnaa --root project init
-rnaa --root project add --id SRP000001 --metadata samples.tsv   # run, study or sample accessions
+rnaa --root project add SRP000001 --metadata samples.tsv        # run, study, sample or submission accessions
 rnaa --root project refs prepare                               # Human GENCODE preset by default
 rnaa --root project run                                         # resolve, download, quantify, normalise, correlate
 rnaa --root project deseq2 --contrast condition treated control
@@ -57,7 +57,7 @@ reference releases in `rnaa.lock.toml`. [Configuration precedence](docs/adr/0023
 
 | Command | Does |
 | --- | --- |
-| `init`, `add`, `resolve`, `metadata` | create a project, select runs and their metadata |
+| `init`, `add`, `remove`, `resolve`, `metadata` | create a project, select runs and their metadata; `remove` alone lists the selection |
 | `refs prepare` | build or reuse a transcriptome reference and index |
 | `refs export`, `refs import` | use a prepared reference in other projects |
 | `download`, `quant` | fetch, (trim) and quantify runs; `--workers`, `--threads` |

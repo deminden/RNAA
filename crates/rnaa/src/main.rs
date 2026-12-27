@@ -27,7 +27,7 @@ use crate::analysis::de::{cmd_deseq2, cmd_normalize};
 use crate::bootstrap::{init_logging, open_project, resolve_root};
 use crate::cli::{Cli, Commands, JobsCommand};
 use crate::ingest::{cmd_download, cmd_quant, cmd_run};
-use crate::project::{cmd_add, cmd_init, cmd_refs, cmd_resolve};
+use crate::project::{cmd_add, cmd_init, cmd_refs, cmd_remove, cmd_resolve};
 use crate::quality::cmd_qc;
 use crate::status::cmd_status;
 use anyhow::{Result, bail};
@@ -106,6 +106,7 @@ fn dispatch(cli: Cli) -> Result<()> {
 
     match command {
         Commands::Add(args) => cmd_add(&paths, &db, args),
+        Commands::Remove(args) => cmd_remove(&db, args),
         Commands::Resolve(args) => cmd_resolve(&paths, &db, &config, args),
         Commands::Metadata(args) => cmd_metadata(&paths, &db, args),
         Commands::Status { reads: true, .. } => status::reads::print(&db),

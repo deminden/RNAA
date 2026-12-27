@@ -26,6 +26,8 @@ catalog_enum! {
         Run => "RUN",
         Study => "STUDY",
         Project => "PROJECT",
+        Submission => "SUBMISSION",
+        Experiment => "EXPERIMENT",
         Sample => "SAMPLE",
         SampleInclude => "SAMPLE_INCLUDE",
         SampleExclude => "SAMPLE_EXCLUDE",
@@ -39,23 +41,39 @@ catalog_enum! {
 impl InputType {
     pub fn from_accession(accession: &str) -> Result<Self> {
         let upper = accession.to_ascii_uppercase();
-        if upper.starts_with("SRR") || upper.starts_with("ERR") || upper.starts_with("DRR") {
-            return Ok(Self::Run);
+        let digits = upper.trim_start_matches(|letter: char| letter.is_ascii_uppercase());
+        let prefix = &upper[..upper.len() - digits.len()];
+        let numbered = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
+        let kind = match prefix {
+            _ if !numbered => None,
+            "SRR" | "ERR" | "DRR" => Some(Self::Run),
+            "SRP" | "ERP" | "DRP" => Some(Self::Study),
+            "SRX" | "ERX" | "DRX" => Some(Self::Experiment),
+            "SRA" | "ERA" | "DRA" => Some(Self::Submission),
+            "SRS" | "ERS" | "DRS" => Some(Self::Sample),
+            _ if prefix.starts_with("PRJ") => Some(Self::Project),
+            _ if prefix.starts_with("SAM") => Some(Self::Sample),
+            _ => None,
+        };
+        if let Some(kind) = kind {
+            return Ok(kind);
         }
-        if upper.starts_with("SRP") || upper.starts_with("ERP") || upper.starts_with("DRP") {
-            return Ok(Self::Study);
+        if numbered && matches!(prefix, "GSE" | "GSM") {
+            bail!(
+                "{accession} is a GEO accession, which the sequence archives do not know; use the BioProject (PRJNA...) or the SRA accession (SRP..., SRX...) on its GEO page"
+            );
         }
-        if upper.starts_with("PRJ") {
-            return Ok(Self::Project);
-        }
-        if upper.starts_with("SRS")
-            || upper.starts_with("ERS")
-            || upper.starts_with("DRS")
-            || upper.starts_with("SAM")
-        {
-            return Ok(Self::Sample);
-        }
-        bail!("unsupported accession type: {accession}")
+        bail!(
+            "{accession} is not a supported accession; RNAA takes runs (SRR, ERR, DRR), experiments (SRX), samples (SRS, SAMN), studies (SRP, PRJNA) and submissions (SRA, DRA)"
+        )
+    }
+
+    /// Whether inputs of this kind add runs, instead of selecting among them.
+    pub fn adds_runs(self) -> bool {
+        !matches!(
+            self,
+            Self::SampleInclude | Self::SampleExclude | Self::FilterInclude | Self::FilterExclude
+        )
     }
 }
 
@@ -630,6 +648,25 @@ pub struct ResolvedProject {
 #[cfg(test)]
 mod tests {
     use super::InputType;
+
+    #[test]
+    fn accessions_have_a_known_prefix_and_a_number() {
+        for (accession, kind) in [
+            ("DRA008311", InputType::Submission),
+            ("sra1000000", InputType::Submission),
+            ("ERX1", InputType::Experiment),
+            ("DRR175998", InputType::Run),
+            ("PRJDB7993", InputType::Project),
+            ("SAMEA104", InputType::Sample),
+        ] {
+            assert_eq!(InputType::from_accession(accession).unwrap(), kind);
+        }
+        for text in ["", "SRR", "samples.tsv", "SRR1.sra", "E-MTAB-5061", "123"] {
+            assert!(InputType::from_accession(text).is_err(), "{text}");
+        }
+        let geo = InputType::from_accession("GSE1234").unwrap_err();
+        assert!(geo.to_string().contains("BioProject"), "{geo}");
+    }
 
     #[test]
     fn detects_sample_accessions() {

@@ -418,7 +418,8 @@ fn a_limit_for_the_client_stops_the_growth() -> Result<()> {
 
 #[test]
 fn a_server_that_refuses_connections_gets_fewer_and_loses_no_block() -> Result<()> {
-    let expected = body().repeat(6);
+    // Long enough for a busy machine to open more than four connections.
+    let expected = body().repeat(12);
     let server = slow_server(expected.clone(), Limit::Refuses);
     fetch_alone(&server, &expected)?;
     assert!(server.most.load(Ordering::SeqCst) > 4);

@@ -58,6 +58,36 @@ impl Database {
         })
     }
 
+    /// Forget an input. Returns whether the project had it.
+    pub fn remove_input(&self, input_id: &str, input_type: InputType) -> Result<bool> {
+        self.remove_selector(
+            "DELETE FROM inputs WHERE project_id = ?1 AND input_id = ?2 AND input_type = ?3",
+            params![self.project_id, input_id, input_type.as_str()],
+        )
+    }
+
+    /// Forget a metadata table. Its copy stays on disk.
+    pub fn remove_metadata_override(&self, id: i64) -> Result<bool> {
+        self.remove_selector(
+            "DELETE FROM metadata_overrides WHERE project_id = ?1 AND id = ?2",
+            params![self.project_id, id],
+        )
+    }
+
+    fn remove_selector(&self, statement: &str, values: impl rusqlite::Params) -> Result<bool> {
+        self.write(|conn| {
+            let removed = conn.execute(statement, values)? > 0;
+            if removed {
+                self.invalidate_analysis_tx(
+                    conn,
+                    crate::AnalysisInvalidation::Existing,
+                    "cohort selectors changed; resolve again",
+                )?;
+            }
+            Ok(removed)
+        })
+    }
+
     pub fn list_inputs(&self) -> Result<Vec<InputRecord>> {
         self.read_cached_rows(
             "SELECT project_id, input_id, input_type, added_at FROM inputs ORDER BY added_at, input_id",

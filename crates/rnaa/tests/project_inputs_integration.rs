@@ -1,0 +1,120 @@
+//! Adding, checking and removing what a project is made of.
+use crate::support::commands;
+use commands::{command, root_command, success};
+use rnaa_storage::{Database, model::InputType};
+use std::{fs, path::Path};
+
+fn refusal(root: &Path, args: &[&str]) -> String {
+    let output = command(root, args);
+    assert!(!output.status.success(), "{args:?}");
+    String::from_utf8(output.stderr).unwrap()
+}
+
+fn inputs(root: &Path) -> Vec<(String, InputType)> {
+    let inputs = Database::open(root).unwrap().list_inputs().unwrap();
+    let mut inputs: Vec<_> = inputs
+        .into_iter()
+        .map(|input| (input.input_id, input.input_type))
+        .collect();
+    inputs.sort_by(|a, b| a.0.cmp(&b.0));
+    inputs
+}
+
+#[test]
+fn accessions_need_no_option_and_a_refused_command_adds_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    success(root, &["init"]);
+    let table = root.join("bad.tsv");
+    fs::write(&table, "run\tcondition\nSRR1\tA\n").unwrap();
+    let table = table.to_str().unwrap();
+    let text = refusal(root, &["add", "SRR1", "--metadata", table]);
+    assert!(text.contains("rename it to run_accession"), "{text}");
+    refusal(root, &["add", "SRR1", "--where", "condition"]);
+    refusal(root, &["add", "SRR1", "GSE1"]);
+    let text = refusal(root, &["add", table]);
+    assert!(text.contains("--metadata"), "{text}");
+    assert!(inputs(root).is_empty());
+
+    success(root, &["add", "dra008311", "--id", "SRX2"]);
+    assert_eq!(
+        inputs(root),
+        [
+            ("DRA008311".into(), InputType::Submission),
+            ("SRX2".into(), InputType::Experiment)
+        ]
+    );
+}
+
+#[test]
+fn everything_that_was_added_can_be_removed() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    success(root, &["init"]);
+    let table = root.join("conditions.tsv");
+    fs::write(&table, "run_accession\tcondition\nSRR1\tA\n").unwrap();
+    let table = table.to_str().unwrap();
+    let add = ["add", "SRR1", "SRR2", "--where", "condition=A"];
+    success(root, &add);
+    success(
+        root,
+        &["add", "--exclude-sample", "SAMN1", "--metadata", table],
+    );
+    success(root, &["add", "--metadata", table]);
+    let db = Database::open(root).unwrap();
+    let [first, second] = &db.list_metadata_overrides().unwrap()[..] else {
+        panic!("two tables");
+    };
+
+    // A lost copy is named with the command that forgets it.
+    fs::remove_file(&first.stored_path).unwrap();
+    let text = refusal(root, &["resolve"]);
+    assert!(
+        text.contains(&format!("rnaa remove --metadata {}", first.id)),
+        "{text}"
+    );
+    let listed = command(root, &["remove"]);
+    let listed = String::from_utf8(listed.stdout).unwrap();
+    assert_eq!(listed.lines().count(), 7, "{listed}");
+    assert_eq!(listed.matches("copy is gone").count(), 1, "{listed}");
+
+    // Nothing is removed if one name is unknown or not unique.
+    refusal(root, &["remove", "SRR1", "SRR9"]);
+    let text = refusal(root, &["remove", "SRR1", "--metadata", "conditions.tsv"]);
+    assert!(text.contains("by its number"), "{text}");
+    assert_eq!(inputs(root).len(), 4);
+
+    success(root, &["remove", "--metadata", &first.id.to_string()]);
+    assert_eq!(db.list_metadata_overrides().unwrap()[0].id, second.id);
+    let remove = ["remove", "srr1", "--where", "condition=a"];
+    success(
+        root,
+        &[&remove[..], &["--metadata", "conditions.tsv"]].concat(),
+    );
+    success(root, &["remove", "--exclude-sample", "SAMN1"]);
+    assert_eq!(inputs(root), [("SRR2".into(), InputType::Run)]);
+    assert!(db.list_metadata_overrides().unwrap().is_empty());
+}
+
+#[test]
+fn no_value_of_the_metrics_variable_stops_a_command() {
+    let root = tempfile::tempdir().unwrap();
+    success(root.path(), &["init"]);
+    for (value, measured) in [
+        ("1", true),
+        ("yes", true),
+        ("true", true),
+        ("0", false),
+        ("", false),
+    ] {
+        let mut command = root_command(root.path());
+        let output = command
+            .env("RNAA_METRICS", value)
+            .arg("remove")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{value:?}");
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(text.contains("metrics\t"), measured, "{value:?}: {text}");
+    }
+}

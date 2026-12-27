@@ -76,6 +76,8 @@ mod per_run_export_integration;
 mod preparation_admission_integration;
 #[path = "../preprocessing_resources_integration.rs"]
 mod preprocessing_resources_integration;
+#[path = "../project_inputs_integration.rs"]
+mod project_inputs_integration;
 #[path = "../qc_recovery_integration.rs"]
 mod qc_recovery_integration;
 #[path = "../qc_reevaluate_integration.rs"]

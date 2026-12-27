@@ -1,5 +1,10 @@
 # RNAA roadmap
 
+## RNAA 0.10.1
+
+- Report filters without effect, remove inputs that were added by mistake, and check metadata tables when they are added.
+  [Filters](docs/metadata-refresh.md#filters)
+
 ## RNAA 0.10.0
 
 - Read SRA archives without another program, on several threads, and use Rust libraries in place of C
