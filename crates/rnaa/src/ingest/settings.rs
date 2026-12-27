@@ -1,5 +1,5 @@
 //! Parse all requested overrides before persistence, recovery or automatic cleanup.
-use crate::cli::{DownloadArgs, QuantArgs, QuantOverrides, RunArgs};
+use crate::cli::{DownloadOptions, QuantArgs, QuantOverrides, RunArgs};
 use anyhow::Result;
 use rnaa_storage::{ProjectConfig, config::QuantConfig, error::Condition};
 
@@ -12,7 +12,7 @@ fn positive_override(value: Option<usize>, flag: &str) -> Result<Option<usize>> 
     Ok(value)
 }
 
-pub(super) fn quant(mut config: ProjectConfig, args: QuantArgs) -> Result<ProjectConfig> {
+pub(super) fn quant(mut config: ProjectConfig, args: &QuantArgs) -> Result<ProjectConfig> {
     let quant = &mut config.quant;
     quant.strand = args.strand.unwrap_or(quant.strand);
     quant.single_fragment_length = args
@@ -44,14 +44,12 @@ pub(super) fn quant(mut config: ProjectConfig, args: QuantArgs) -> Result<Projec
     Ok(config)
 }
 
-pub(super) fn run(mut config: ProjectConfig, args: &RunArgs) -> Result<ProjectConfig> {
+pub(super) fn run(config: ProjectConfig, args: &RunArgs) -> Result<ProjectConfig> {
     if !(0.0..=1.0).contains(&args.min_success_fraction) {
         return Err(Condition::InvalidConfiguration
             .with_message("--min-success-fraction must be between 0 and 1"));
     }
-    apply_overrides(&mut config.quant, &args.overrides)?;
-    set_layout_policy(&mut config, &args.overrides);
-    with_storage_limit(config, args.storage_limit.as_deref())
+    quant(download(config, &args.download)?, &args.quant)
 }
 
 fn set_layout_policy(config: &mut ProjectConfig, args: &QuantOverrides) {
@@ -74,7 +72,8 @@ fn apply_overrides(quant: &mut QuantConfig, args: &QuantOverrides) -> Result<()>
     Ok(())
 }
 
-pub(super) fn download(mut config: ProjectConfig, args: &DownloadArgs) -> Result<ProjectConfig> {
+pub(super) fn download(mut config: ProjectConfig, args: &DownloadOptions) -> Result<ProjectConfig> {
+    config.download.order = args.order.unwrap_or(config.download.order);
     config.download.prefer = args.prefer.unwrap_or(config.download.prefer);
     config.download.concurrency = args.concurrency.unwrap_or(config.download.concurrency);
     config.download.parts = args.parts.unwrap_or(config.download.parts);

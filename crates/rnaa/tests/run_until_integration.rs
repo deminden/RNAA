@@ -1,0 +1,104 @@
+//! `rnaa run` stops where it is told to, and one failed run does not stop the others.
+use super::local_fastq_integration::{empty, mates, project, results, transcripts};
+use crate::support::commands::{command, success};
+use rnaa_storage::{Database, state::RunState};
+use std::{fs, path::Path};
+
+/// Two local runs in a project without any sample metadata.
+fn two_runs(root: &Path) {
+    for run in ["RUN1", "RUN2"] {
+        let files = ["R1", "R2"].map(|mate| root.join(format!("{run}_{mate}.fastq.gz")));
+        for (file, bytes) in files.iter().zip(mates(&transcripts())) {
+            fs::write(file, bytes).unwrap();
+        }
+        let [first, second] = files.each_ref().map(|file| file.to_str().unwrap());
+        success(root, &["add", "--fastq", first, second, "--run", run]);
+    }
+}
+
+fn state(db: &Database, run: &str) -> RunState {
+    db.run_state(run).unwrap().unwrap()
+}
+
+#[test]
+fn counts_need_no_design_and_equal_those_of_two_commands() {
+    let (separate, separate_paths, separate_db) = project(empty);
+    two_runs(separate.path());
+    success(separate.path(), &["resolve"]);
+    success(separate.path(), &["download"]);
+    success(
+        separate.path(),
+        &["quant", "--strand", "auto", "--threads", "1"],
+    );
+
+    let (root, paths, db) = project(empty);
+    let root = root.path();
+    two_runs(root);
+    let metrics = root.join("metrics.json");
+    let options = [
+        "run",
+        "--until",
+        "quant",
+        "--strand",
+        "auto",
+        "--threads",
+        "1",
+        "--concurrency",
+        "2",
+        "--parts",
+        "4",
+        "--prefer",
+        "sra",
+        "--metrics-json",
+        metrics.to_str().unwrap(),
+    ];
+    let output = command(root, &options);
+    let text = String::from_utf8(output.stdout).unwrap();
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(0), "{text}{errors}");
+    assert!(text.contains("quant_completed\t2"), "{text}");
+    assert!(text.contains("idle\tprocessors"), "{text}");
+    assert!(!errors.contains("then fail"), "{errors}");
+    for run in ["RUN1", "RUN2"] {
+        assert_eq!(state(&db, run), RunState::QuantDone);
+        assert_eq!(
+            results(&paths, &db, run),
+            results(&separate_paths, &separate_db, run)
+        );
+    }
+    let metrics: serde_json::Value = serde_json::from_slice(&fs::read(&metrics).unwrap()).unwrap();
+    let used = &metrics["utilisation"];
+    assert!(
+        used["runs"]["RUN2"]["mapping"].as_f64().unwrap() > 0.0,
+        "{used}"
+    );
+    assert!(
+        used["processors"]["idle_share"].as_f64().unwrap() < 1.0,
+        "{used}"
+    );
+    let settings = fs::read_to_string(&paths.config_path).unwrap();
+    assert!(settings.contains("prefer = \"fastq\""), "{settings}");
+
+    // Again without work, and then one step too far.
+    success(root, &["run", "--until", "quant"]);
+    let output = command(root, &["run"]);
+    assert_eq!(output.status.code(), Some(1));
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        errors.contains("warning: this command will count the runs and then fail"),
+        "{errors}"
+    );
+    assert!(
+        errors.contains("the runs are counted, but a later step failed"),
+        "{errors}"
+    );
+}
+
+#[test]
+fn download_alone_can_be_the_last_step() {
+    let (root, paths, db) = project(empty);
+    two_runs(root.path());
+    success(root.path(), &["run", "--until", "download"]);
+    assert_eq!(state(&db, "RUN1"), RunState::Verified);
+    assert!(!paths.refs_dir.exists() || fs::read_dir(&paths.refs_dir).unwrap().next().is_none());
+}

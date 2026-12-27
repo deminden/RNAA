@@ -9,7 +9,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 The current source uses rsdeseq2 0.14.1, kallistors 0.9.2, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.10.1 and need `rnaa quant` first, with the original
+0.5.0 to 0.6.3 open in 0.11.0 and need `rnaa quant` first, with the original
 FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
 with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
@@ -43,7 +43,7 @@ create a fresh one.
 - restart-safe DE/corr reconciliation from request manifests and existing outputs
 - complete download, preprocessing, quantification, normalization/DE and correlation output generations with atomic database publication
 - optional module-level enrichment from Spearman modules via Rust `rsfgsea`
-- orchestration via `rnaa run` with download plus quant overlap; `--no-corr` stops before correlation
+- `rnaa run` for all steps, with download and quantification at the same time; `--until quant` [stops after counting](#counts-of-many-runs)
 - quant run-level parallelism via `[quant].workers` or `rnaa quant --workers`
 
 See [exporting analysis tables](export.md) and [survey bundles](survey.md)
@@ -173,6 +173,50 @@ strand annotations, automatic quantification uses the unstranded setting.
 Explicit `forward` and `reverse` keep only the fragments of that library orientation,
 as kallisto's `--fr-stranded` and `--rf-stranded` do, and need transcript strand annotations in the
 reference index. RNAA warns when the library sample strongly favors the opposite direction.
+
+### Counts of many runs
+
+`rnaa run --until quant` resolves, downloads, extracts, trims and counts, and then stops. A run is counted as soon as it has
+arrived, while others still download:
+
+```bash
+rnaa run --until quant --prefer sra --concurrency 8 --preprocess --strand auto --unique-counts \
+  --storage-limit 300GB --fastq-retention none --cleanup sra --trash-days 0
+```
+
+`rnaa download` followed by `rnaa quant` gives the same counts. But the processors have nothing to do during the first
+command, and the network during the second. With several runs, prefer `run`. **The two steps overlap only between runs**: a project with
+one run cannot gain, so put many runs into one project. The gain depends on
+the connection: eight small yeast runs on 4 CPUs took 24 s instead of 31 s when their downloads took 14 s, and nothing was gained when
+they took 4 s. `quant` beside a separate `download --forever` also counts runs
+that arrive while it works, but ends as soon as no run is ready.
+
+- **Options.** `run` takes the options of `download` and `quant`. They hold for this command; `rnaa.toml` keeps its values.
+- **Last step.** `--until` is `download`, `quant`, `normalize`, `deseq2` or `corr` (default). `--no-corr` is
+  the same as `--until deseq2`. A step after `quant` needs values for each covariate of the design. RNAA
+  warns at the start if they are missing.
+- **Exit codes.** With `--until quant` they are those of `quant`: 0 if every run was counted, 3 if a run failed for good, 4 if
+  repeating the command can help. A failed run does not stop the others. If a later step fails, the exit code is 1, and
+  the counts are complete. `--min-success-fraction` matters only for steps after `quant`.
+- **Disk.** Above `--storage-limit` no new download starts until counted runs free space. Reads go with
+  `--fastq-retention none`, and archives with `--cleanup sra --trash-days 0`. Archives can only be removed while no other run is at
+  work, so RNAA finishes the runs that it has, cleans up and goes on. The limit should hold at least
+  the archives of twice `--concurrency` runs. If nothing is left that could free space, the waiting runs fail
+  after `resources.wait_seconds` with the class `needs_resources`.
+- **Order.** The largest download comes first, `--order accession` sorts by name.
+- **Processors.** `--worker-budget` covers extraction, trimming and counting. Downloads are extra, because they
+  need little: about 6 processor-seconds for each GB, for TLS and for the checksums, which is 0.1 of a processor at 15 MB/s.
+
+At the end, `run` prints how well both were used:
+
+```text
+idle	processors 14% | network 67% of 17 s; 1.7 of 2 threads in use on average, 42.6 MB/s while downloading
+```
+
+`--metrics-json` has the same numbers and more under `utilisation`: the total speed every five seconds with the number of
+connections, and for each run the seconds of `downloading`, `waiting`, `extracting`, `trimming` and `mapping`. Reads that are trimmed while
+their archive is decoded count as `extracting`. If the network idles most, a larger `--concurrency` does not help and more processors do.
+If the processors idle, raise `--concurrency` or `--parts`, unless RNAA says that the connection is the limit.
 
 ### Local FASTQ files
 
@@ -837,7 +881,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.10.1. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.11.0. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -881,7 +925,7 @@ cargo test --workspace --all-features
 ```
 
 Direct dependency versions were checked against stable crates.io releases on 2026-12-27.
-0.10.1 has the same dependencies as 0.10.0. See the [dependency audit](../validation/dependencies/2026-12-27-0.10.0.json).
+0.11.0 has the same dependencies as 0.10.0. See the [dependency audit](../validation/dependencies/2026-12-27-0.10.0.json).
 Run it again with Python 3.11+:
 
 ```sh

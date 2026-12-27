@@ -371,7 +371,7 @@ fn waiting_detail(
         Some(if normalize_done {
             "quantification complete; waiting for correlation".into()
         } else {
-            "quantification complete; waiting for cohort analysis".into()
+            "quantification complete".into()
         })
     } else {
         None

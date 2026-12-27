@@ -98,6 +98,19 @@ fn scan(paths: &ProjectPaths, fence: &Fence<'_>) -> Result<Usage> {
     Ok(usage)
 }
 
+/// Bytes in the directories that the limit counts.
+pub(super) fn used_bytes(paths: &ProjectPaths, fence: &Fence<'_>) -> Result<u64> {
+    Ok(scan(paths, fence)?.total_bytes)
+}
+
+/// The project stayed above its limit with nothing left that could free space.
+pub(super) fn exceeded(used: u64, limit: u64, waited: Duration) -> anyhow::Error {
+    needs(Condition::ResourceRefused.with_message(format_args!(
+        "the project has {used} bytes, its limit is {limit}, and nothing was left to finish for {} seconds. Quantified runs free their reads with `--fastq-retention none` and their archives with `--cleanup sra --trash-days 0`; otherwise raise the limit",
+        waited.as_secs()
+    )), Need::Resource("disk"))
+}
+
 struct WaitBudget {
     started: Instant,
     timeout: Duration,

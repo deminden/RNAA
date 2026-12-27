@@ -20,7 +20,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.10.1, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.11.0, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 
@@ -61,6 +61,8 @@ Some things that public data often needs:
   [Mapped and dropped reads](docs/operations.md#mapped-and-dropped-reads)
 - **Strand-specific counts of single genes:** `rnaa quant --unique-counts`.
   [Unique counts](docs/operations.md#unique-counts-by-orientation)
+- **Only counts, for many runs:** `rnaa run --until quant` counts runs while others download, and needs no design.
+  [Counts of many runs](docs/operations.md#counts-of-many-runs)
 - **Files with fixed names for each run:** `rnaa export --per-run DIR`. [Export](docs/export.md)
 
 A complete public walkthrough with pinned checksums is [the yeast example](examples/public_yeast.md).
@@ -80,7 +82,7 @@ reference releases in `rnaa.lock.toml`. [Configuration precedence](docs/adr/0023
 | `download`, `quant` | fetch, extract, optionally trim (`--preprocess`) and quantify runs |
 | `normalize`, `deseq2` | gene import, size factors, VST, Wald contrasts |
 | `corr` | [adjusted correlation](docs/correlation-resources.md) including Gaussian-rank, distance correlation and Chatterjee's ξ, with optional modules and enrichment |
-| `run` | resolve to correlation in one command, overlapping downloads with quantification |
+| `run` | all steps in one command, counting runs while others download; `--until quant` stops after counting |
 | `qc`, `status`, `doctor`, `jobs` | quality gates, progress, diagnostics, running jobs |
 | `export`, `survey` | tables with provenance; frozen survey bundles |
 | `report` | one Markdown summary of an export: samples, PCA, contrasts, edges, modules |

@@ -5,8 +5,10 @@
 - Test transcripts and their usage between conditions with rsdeseq2, as an option. This needs
   the uncertainty of each transcript estimate from resampled counts.
 
-## RNAA 0.10.1
+## RNAA 0.11.0
 
+- Make it easy to download and count at the same time, on many runs and a limited disk, and show idle time.
+  [Counts of many runs](docs/operations.md#counts-of-many-runs)
 - Report filters without effect, remove inputs that were added by mistake, and check metadata tables when they are added.
   [Filters](docs/metadata-refresh.md#filters)
 
@@ -69,8 +71,8 @@
 
 ## RNAA 0.6.1
 
-- Fit wide designs. The 101-coefficient model passes with rsdeseq2 0.10.1.
-  [Wide-fit results](bench/baselines/2026-12-23-rsdeseq2-0.10.1-wide-de-macos-arm64.json)
+- Fit wide designs. The 101-coefficient model passes with rsdeseq2 0.11.0.
+  [Wide-fit results](bench/baselines/2026-12-23-rsdeseq2-0.11.0-wide-de-macos-arm64.json)
 
 ## RNAA 0.6.0
 

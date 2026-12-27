@@ -37,7 +37,8 @@ retries at a later scheduler boundary. An idle `download --forever` command rele
 its reader pins between attempts, allowing another command to clean completed
 runs while that downloader stays alive. A final busy/held cleanup reports an error
 without changing count completion. Automatic cleanup never purges expired trash;
-permanent removal requires the explicit `gc --apply --purge-expired` command.
+permanent removal requires the explicit `gc --apply --purge-expired` command. The exception is
+`trash_days = 0`: files are then deleted as soon as they are recorded as trash.
 
 When automatic `fastq` or `all` cleanup is enabled, reversible cleanup takes
 precedence over `fastq_retention`: selected FASTQs go to trash instead of being

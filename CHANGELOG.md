@@ -1,11 +1,22 @@
 # Changelog
 
-## 0.10.1
+## 0.11.0
 
-Projects of 0.10.0 open unchanged and keep all results.
+Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.
 
 ### Added
 
+- **`rnaa run --until quant`** downloads and counts at the same time and stops there. It needs no sample metadata or design and
+  has the exit codes of `quant`. `--until` also takes `download`, `normalize`, `deseq2` and `corr`.
+  `run` could always overlap both steps, but it went on to differential expression.
+  [Counts of many runs](docs/operations.md#counts-of-many-runs)
+- **`rnaa run` takes the options of `download` and `quant`**, such as `--prefer`, `--concurrency`, `--parts`, `--preprocess`,
+  `--strand`, `--threads` and `--workers`. They hold for this command only.
+- **RNAA reports idle time.** `run` ends with the share of time in which the processors or the network had nothing to do.
+  `--metrics-json` has it for all three commands under `utilisation`, with the total speed over time and the seconds that each run
+  spent downloading, waiting, extracting, trimming and mapping. `download` and `quant` say so if they ran one after the other for
+  several runs. If more connections do not make the downloads faster, a line says that the connection is the limit.
+- `run` warns before it starts if the design needs values that the sample sheet lacks.
 - **`rnaa remove`** forgets accessions, filters and metadata tables. Before, one mistyped `--where` or a lost
   metadata table made a project unusable. Without arguments it lists them.
 - **Submissions and experiments** (`DRA`, `ERA`, `SRA`, `DRX`, `ERX`, `SRX`) can be added like studies.
@@ -16,6 +27,10 @@ Projects of 0.10.0 open unchanged and keep all results.
 
 ### Changed
 
+- **Large runs are downloaded and counted first**, so that one of them does not keep a few processors busy at the end. Before, the last
+  accession came first. `--order accession` or `download.order` changes it.
+- **With `--trash-days 0`, automatic cleanup deletes files at once.** Before, they stayed in the trash until
+  `rnaa storage files gc`. The default is still 7 days.
 - **A filter without effect is reported.** `resolve` fails if a filter names an unknown field, or if a `--where`
   matches no run, and shows the values that the runs have. The previous selection stays.
   An `--exclude-where`, a sample or a metadata table that matches nothing gives a warning.
@@ -26,6 +41,11 @@ Projects of 0.10.0 open unchanged and keep all results.
 
 ### Fixed
 
+- **One failed download ended `rnaa run`**, also when other runs were being counted. The others are now finished, and the failed
+  run is reported at the end.
+- **`rnaa run --storage-limit` failed after five minutes above the limit**, although counting could still free space. It now waits as long as a
+  run is at work, takes the size of the next archives into account, and removes used archives in between.
+- `run` found a finished download up to two seconds late while processors were free.
 - `--where Condition=A` never matched a column with a capital letter.
 - `RNAA_METRICS=1` stopped every command. Every value now works; `0`, `false`, `no`, `off` and an empty one turn metrics off.
 - The error for a lost metadata table names the table and how to forget it.
@@ -438,13 +458,13 @@ needed on a cluster.
 
 ## 0.6.1
 
-- rsdeseq2 0.10.1. Differential expression now works for wide designs, such as
+- rsdeseq2 0.11.0. Differential expression now works for wide designs, such as
   a paired study with 80 or more patients. These runs stopped with "invalid
   dimensions for Cox-Reid weighted design determinant". RNAA's test case with
-  101 coefficients now passes. [Wide-design results](bench/baselines/2026-12-23-rsdeseq2-0.10.1-wide-de-macos-arm64.json)
+  101 coefficients now passes. [Wide-design results](bench/baselines/2026-12-23-rsdeseq2-0.11.0-wide-de-macos-arm64.json)
 - In designs this wide, dispersions can differ from DESeq2 1.54.2, which
   continues with an infinite value where rsdeseq2 computes the correct one.
-  [Upstream comparison](https://github.com/deminden/rsdeseq2/releases/tag/v0.10.1)
+  [Upstream comparison](https://github.com/deminden/rsdeseq2/releases/tag/v0.11.0)
 - Differential expression is faster for cohorts with hundreds of samples.
   [Upstream measurements](https://github.com/deminden/rsdeseq2/releases/tag/v0.10.0)
 - Results for other designs do not change. Every exported table of four

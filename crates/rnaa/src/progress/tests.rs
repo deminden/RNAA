@@ -202,11 +202,7 @@ fn cohort_attempt_state_distinguishes_running_failed_and_waiting_analysis() {
     }
     let waiting = compute_progress_snapshot(&runs, &[], &[], &[], &config);
     assert_eq!(waiting.active_stage, "waiting");
-    assert!(
-        waiting
-            .active_detail
-            .contains("waiting for cohort analysis")
-    );
+    assert!(waiting.active_detail.contains("quantification complete"));
 }
 
 #[test]

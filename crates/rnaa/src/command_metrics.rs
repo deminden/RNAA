@@ -27,6 +27,8 @@ struct Report<'a> {
     metrics: Snapshot,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     downloads: Vec<TransferRecord>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    utilisation: Option<crate::ingest::usage::Record>,
 }
 
 impl CommandMetrics {
@@ -69,6 +71,7 @@ impl CommandMetrics {
                     .as_nanos() as u64,
                 metrics,
                 downloads: take_transfers(),
+                utilisation: crate::ingest::usage::take_record(),
             };
             std::fs::write(path, serde_json::to_vec_pretty(&report)?)
                 .with_context(|| format!("failed to write metrics to {}", path.display()))?;

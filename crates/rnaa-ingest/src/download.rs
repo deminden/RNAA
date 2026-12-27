@@ -24,6 +24,7 @@ use std::borrow::Cow;
 use tracing::warn;
 mod files;
 mod incomplete;
+mod pipeline;
 mod publication;
 mod resources;
 mod reuse;
@@ -47,8 +48,9 @@ fn observe_download(db: &Database, fence: &Fence<'_>) -> Result<DownloadObservat
         fence,
     )
 }
+pub use pipeline::Pipeline;
 pub(crate) use storage::wait as wait_for_active_storage;
-pub use worker::{DownloadWorker, run_worker, spawn_worker};
+pub use worker::{DownloadWorker, run_worker, spawn_worker, spawn_worker_for};
 
 const DOWNLOAD_READY: &[RunState] = &[RunState::Resolved, RunState::DownloadFailed];
 
@@ -130,7 +132,7 @@ pub fn recover_inputs(
         config,
         run,
         &worker::Control::default(),
-        &Connections::new(&config.download),
+        &Shared::new(config, None),
     )?;
     while db.run_state(run)? == Some(RunState::Downloading) {
         db.recover_jobs()?;
@@ -159,7 +161,7 @@ fn process_run_controlled(
     config: &ProjectConfig,
     run: &str,
     control: &worker::Control,
-    connections: &Arc<Connections>,
+    shared: &Shared,
 ) -> Result<()> {
     control.check()?;
     if !db.run_is_active(run)? {
@@ -167,7 +169,7 @@ fn process_run_controlled(
     }
     let mut attempts = 1..=3;
     loop {
-        let result = attempt_run(db, paths, config, run, control, connections);
+        let result = attempt_run(db, paths, config, run, control, shared);
         // One FASTQ file can turn out to be single reads and then joined mates.
         if let (Err(error), Some(_)) = (&result, attempts.next())
             && let Some(stored) = db.get_run_for_ingest(run)?
@@ -185,7 +187,7 @@ fn attempt_run(
     config: &ProjectConfig,
     run: &str,
     control: &worker::Control,
-    connections: &Arc<Connections>,
+    shared: &Shared,
 ) -> Result<()> {
     let Some(mut lease) = JobLease::try_acquire(db, JobStage::Download, Some(run), DOWNLOAD_READY)?
     else {
@@ -201,7 +203,7 @@ fn attempt_run(
             db.cancel_job(lease.attempt_id())?;
             control.check()?;
         }
-        process_run_owned(&owned, paths, config, run, lease.attempt_id(), connections)
+        process_run_owned(&owned, paths, config, run, lease.attempt_id(), shared)
     })();
     if let Err(error) = &result {
         let _ = lifecycle::fail_run(&owned, run, JobStage::Download, error);
@@ -215,7 +217,7 @@ fn process_run_owned(
     config: &ProjectConfig,
     queued: &str,
     attempt_id: &str,
-    connections: &Arc<Connections>,
+    shared: &Shared,
 ) -> Result<()> {
     let run = db
         .get_run_for_ingest(queued)?
@@ -236,7 +238,10 @@ fn process_run_owned(
             Some(&run.run_accession),
         ),
     )?;
-    storage::wait(db, paths, config, &admission, &run.run_accession, fence)?;
+    // With a pipeline, the worker waited before it claimed the run.
+    if shared.pipeline.is_none() {
+        storage::wait(db, paths, config, &admission, &run.run_accession, fence)?;
+    }
     // Source selection can change while the storage gate is waiting. Refuse
     // stale work before HTTP as well as at the final publication fence.
     fence.poll()?;
@@ -255,7 +260,7 @@ fn process_run_owned(
         json!({"prefer":config.download.prefer, "method":"reqwest", "source":source}),
     )?;
     let transfer = paths.download_transfer_dir(&run.run_accession, &attempt.digest);
-    let cached = attempt.download_files(&transfer, &admission, connections, fence)?;
+    let cached = attempt.download_files(&transfer, &admission, &shared.connections, fence)?;
     attempt.publish(&transfer, cached, &admission, &measurement, fence)
 }
 
@@ -405,6 +410,41 @@ pub fn select_remote_files(run: &RunRecord, preference: DownloadPreference) -> V
         DownloadPreference::Fastq if !sras.is_empty() => sras,
         _ if !fastqs.is_empty() => fastqs,
         _ => run.remote_files.iter().collect(),
+    }
+}
+
+/// Download and quantify runs in this order.
+pub fn sort_runs(runs: &mut [RunRecord], config: &ProjectConfig) {
+    if config.download.order == rnaa_storage::config::RunOrder::Largest {
+        runs.sort_by_cached_key(|run| {
+            (
+                std::cmp::Reverse(expected_bytes(run, config.download.prefer)),
+                run.run_accession.clone(),
+            )
+        });
+    }
+}
+
+/// The size of the files that this run needs, as far as the archive lists it.
+fn expected_bytes(run: &RunRecord, preference: DownloadPreference) -> u64 {
+    select_remote_files(run, preference)
+        .iter()
+        .filter_map(|file| file.bytes)
+        .sum()
+}
+
+/// What the workers of one command have in common.
+struct Shared {
+    connections: Arc<Connections>,
+    pipeline: Option<Arc<Pipeline>>,
+}
+
+impl Shared {
+    fn new(config: &ProjectConfig, pipeline: Option<Arc<Pipeline>>) -> Self {
+        Self {
+            connections: Connections::new(&config.download),
+            pipeline,
+        }
     }
 }
 

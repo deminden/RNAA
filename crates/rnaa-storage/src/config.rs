@@ -203,6 +203,7 @@ pub struct DownloadConfig {
     pub retries: u32,
     pub backoff_seconds: Vec<u64>,
     pub prefer: DownloadPreference,
+    pub order: RunOrder,
     pub connect_timeout_seconds: u64,
     pub read_timeout_seconds: u64,
     pub max_transfer_seconds: u64,
@@ -217,6 +218,7 @@ impl Default for DownloadConfig {
             retries: 6,
             backoff_seconds: vec![1, 2, 4, 8, 16, 32],
             prefer: DownloadPreference::Fastq,
+            order: RunOrder::Largest,
             connect_timeout_seconds: TIMEOUT_SECONDS,
             read_timeout_seconds: TIMEOUT_SECONDS,
             max_transfer_seconds: 86_400,
@@ -651,6 +653,18 @@ pub enum DownloadPreference {
     #[default]
     Fastq,
     Sra,
+}
+
+/// Which run is downloaded and quantified first.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum RunOrder {
+    /// The largest download, so that a large run does not keep a few processors
+    /// busy after all others are done.
+    #[default]
+    Largest,
+    /// By accession.
+    Accession,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq, clap::ValueEnum)]

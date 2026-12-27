@@ -46,6 +46,10 @@ impl Connections {
         Share {
             connections: Arc::clone(self),
             parallel,
+            _arriving: (
+                rnaa_runtime::usage::TRANSFERS.enter(),
+                rnaa_runtime::usage::Connection::open(),
+            ),
         }
     }
 }
@@ -53,6 +57,11 @@ impl Connections {
 pub(super) struct Share {
     connections: Arc<Connections>,
     parallel: bool,
+    /// The file counts as arriving, over its first connection.
+    _arriving: (
+        rnaa_runtime::usage::Entered,
+        rnaa_runtime::usage::Connection,
+    ),
 }
 
 impl Share {

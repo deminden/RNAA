@@ -28,9 +28,29 @@ pub fn spawn_worker(
     concurrency: usize,
 ) -> Result<DownloadWorker> {
     config.download.concurrency = concurrency;
+    spawn(db, paths, config, None)
+}
+
+/// Start a downloader that shares its disk limit with the quantification of the
+/// same command.
+pub fn spawn_worker_for(
+    db: Database,
+    paths: ProjectPaths,
+    config: ProjectConfig,
+    pipeline: Arc<Pipeline>,
+) -> Result<DownloadWorker> {
+    spawn(db, paths, config, Some(pipeline))
+}
+
+fn spawn(
+    db: Database,
+    paths: ProjectPaths,
+    config: ProjectConfig,
+    pipeline: Option<Arc<Pipeline>>,
+) -> Result<DownloadWorker> {
     let mut worker = DownloadWorker::new(Control::default());
     worker.spawn("rnaa-download-service", move |control| {
-        run_worker_controlled(db, paths, config, false, control)
+        run_worker_controlled(db, paths, config, false, pipeline, control)
     })?;
     Ok(worker)
 }

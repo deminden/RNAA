@@ -114,6 +114,7 @@ struct QuantSchedulerState {
     interrupted: InterruptedDependencies,
     failed_dependencies: HashSet<String>,
     cleanup_done: HashSet<(String, String)>,
+    pipeline: Option<Arc<download::Pipeline>>,
 }
 
 // Worker completion order and the bits used to track attempts by run.
@@ -244,6 +245,8 @@ pub(crate) struct QuantPreparation {
     pub(crate) interrupted: InterruptedDependencies,
     pub(crate) failed_dependencies: HashSet<String>,
     pub(crate) resident_bytes: u64,
+    /// Set when this command also downloads.
+    pub(crate) pipeline: Option<Arc<download::Pipeline>>,
 }
 
 pub(crate) fn drive_quant_phase<F>(
@@ -267,6 +270,7 @@ where
         interrupted: preparation.interrupted,
         failed_dependencies: preparation.failed_dependencies,
         resident_bytes: preparation.resident_bytes,
+        pipeline: preparation.pipeline,
         ..Default::default()
     };
     for job in preparation.observed_sources {
@@ -302,6 +306,10 @@ where
             &mut scheduler_state,
         )?;
         did_work |= scheduled;
+        rnaa_runtime::usage::PROCESSORS.set(scheduler_state.cpu_in_use());
+        if let Some(pipeline) = &scheduler_state.pipeline {
+            pipeline.set_busy(!quant_scheduler_is_idle(db, config, &scheduler_state)?);
+        }
         let (external_did_work, pending_external_work) = external_step()?;
         did_work |= external_did_work;
         if external_did_work {
@@ -315,7 +323,10 @@ where
             && (!scheduled || scheduler_state.cpu_in_use() >= scheduler.cpu_budget)
         {
             // External workers and downloads still require periodic observation.
-            let poll = Duration::from_secs(2);
+            // With free processors, look soon for the next complete download.
+            let hungry = scheduler_state.pipeline.is_some()
+                && scheduler_state.cpu_in_use() < scheduler.cpu_budget;
+            let poll = Duration::from_millis(if hungry { 250 } else { 2000 });
             let wait = scheduler_state.index_idle_until.map_or(poll, |until| {
                 poll.min(until.saturating_duration_since(Instant::now()))
             });
@@ -323,6 +334,7 @@ where
         }
     }
 
+    rnaa_runtime::usage::PROCESSORS.set(0);
     show_progress()?;
 
     Ok(QuantPhaseSummary {
@@ -355,6 +367,7 @@ fn schedule_quant_iteration(
         // no additional source work was staged.
         runs = db.list_active_runs_for_progress()?;
     }
+    download::sort_runs(&mut runs, config);
     let extraction_needed = pending_extraction(paths, db, config, state, &runs)?;
     let cleanup = !state.has_workers()
         && config.quant.cleanup != rnaa_storage::CleanupMode::None

@@ -10,9 +10,10 @@ mod reuse;
 pub(crate) mod scheduler;
 mod settings;
 mod source;
+pub(crate) mod usage;
 use crate::analysis::corr::cmd_corr;
-use crate::analysis::de::cmd_deseq2;
-use crate::cli::{DownloadArgs, QuantArgs, RunArgs, command_defaults};
+use crate::analysis::de::{cmd_deseq2, cmd_normalize};
+use crate::cli::{DownloadArgs, LastStep, QuantArgs, RunArgs, command_defaults};
 use crate::context::ProjectCtx;
 use crate::failures::{self, RunFailures};
 use crate::ingest::inputs::{has_pending_download_runs, recover_interrupted_work};
@@ -22,7 +23,7 @@ use crate::metadata::refresh_samplesheet;
 use crate::project::cmd_resolve;
 use crate::quality;
 use crate::resources::{SchedulerBudget, resolve_scheduler_budget};
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use rnaa_ingest::download;
 use rnaa_ingest::refs::ensure_reference;
 use rnaa_storage::config::ProjectConfig;
@@ -30,6 +31,7 @@ use rnaa_storage::generations::{GenerationMetadataPlan, OutputGroup};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
 use rnaa_storage::{Database, ReferenceBundle};
+use std::sync::Arc;
 
 pub(crate) fn cmd_download(
     paths: &ProjectPaths,
@@ -37,20 +39,42 @@ pub(crate) fn cmd_download(
     config: ProjectConfig,
     args: DownloadArgs,
 ) -> Result<()> {
-    let config = settings::download(config, &args)?;
+    let config = settings::download(config, &args.options)?;
+    download_runs(paths, &db, config, args.forever)
+}
+
+fn download_runs(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: ProjectConfig,
+    forever: bool,
+) -> Result<()> {
     db.set_project_config(&config)?;
-    recover_interrupted_work(&db)?;
-    if let Err(error) = download::run_worker(db.clone(), paths.clone(), config, args.forever) {
+    recover_interrupted_work(db)?;
+    let budget = resolve_scheduler_budget(&config).cpu_budget;
+    let waiting = |db: &Database| -> Result<usize> {
         let runs = db.list_active_runs_for_progress()?;
-        let failed = failures::report(&db, &runs, &Default::default())?;
+        Ok(runs
+            .iter()
+            .filter(|run| run.state == RunState::Resolved)
+            .count())
+    };
+    let before = waiting(db)?;
+    let observed = usage::Observation::start();
+    let result = download::run_worker(db.clone(), paths.clone(), config, forever);
+    let used = observed.finish(db, budget)?;
+    if let Err(error) = result {
+        let runs = db.list_active_runs_for_progress()?;
+        let failed = failures::report(db, &runs, &Default::default())?;
         if failed.is_empty() {
             return Err(error);
         }
         let message = format!("{} requested run(s) failed", failed.len());
         return Err(error.context(RunFailures::new(message, &failed, false)));
     }
-    if !args.forever {
-        refresh_samplesheet(paths, &db)?;
+    if !forever {
+        refresh_samplesheet(paths, db)?;
+        usage::note_after_download(&used, before.saturating_sub(waiting(db)?));
     }
     if db.list_active_runs_for_progress()?.is_empty() {
         println!("download\tno_runs");
@@ -67,7 +91,7 @@ pub(crate) fn cmd_quant(
     config: ProjectConfig,
     args: QuantArgs,
 ) -> Result<()> {
-    let (config, scheduler) = configure_quant_scheduler(db, settings::quant(config, args)?)?;
+    let (config, scheduler) = configure_quant_scheduler(db, settings::quant(config, &args)?)?;
     let result = quant_command(paths, db, &config, &scheduler);
     finish_cleanup(db, &config, result)
 }
@@ -109,6 +133,7 @@ fn quant_command(
         bail!(NO_RUNS);
     }
     let (reference, preparation, _) = prepare_counts(paths, db, config, CountRecovery::Quant)?;
+    let observed = usage::Observation::start();
     let summary = drive_quant_phase(
         paths,
         db,
@@ -118,7 +143,24 @@ fn quant_command(
         preparation,
         || Ok((false, false)),
     )?;
+    let used = observed.finish(db, scheduler.cpu_budget)?;
+    usage::note_after_quant(
+        db,
+        &used,
+        &db.list_active_runs_for_progress()?,
+        &summary.attempted_runs,
+    )?;
+    report_counts(paths, db, config, scheduler, summary)
+}
 
+/// Print what was counted, and fail if a requested run was not.
+fn report_counts(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: &ProjectConfig,
+    scheduler: &SchedulerBudget,
+    summary: scheduler::QuantPhaseSummary,
+) -> Result<()> {
     let active_runs = db.list_active_runs_for_progress()?;
     if summary.did_work && active_runs.iter().any(|run| run.layout_change().is_some()) {
         refresh_samplesheet(paths, db)?;
@@ -186,12 +228,27 @@ fn run_command(
     scheduler: &SchedulerBudget,
     args: RunArgs,
 ) -> Result<()> {
+    let until = if args.no_corr {
+        LastStep::Deseq2
+    } else {
+        args.until
+    };
     recover_interrupted_work(db)?;
     cmd_resolve(paths, db, config, command_defaults("resolve")?)?;
+    if db.list_active_runs_for_progress()?.is_empty() {
+        bail!(NO_RUNS);
+    }
+    if until == LastStep::Download {
+        return download_runs(paths, db, config.clone(), false);
+    }
+    if until > LastStep::Quant {
+        warn_about_models(paths, config, until);
+    }
     // Resolution establishes or refreshes the cohort selected by this command.
     // Ingest reconciliation must not demand that cohort before run creates it.
-    let (reference, preparation, missing) =
+    let (reference, mut preparation, missing) =
         prepare_counts(paths, db, config, CountRecovery::Pipeline)?;
+    let observed = usage::Observation::start();
 
     let mut download_handle = if args.no_download {
         if missing > 0 {
@@ -201,11 +258,14 @@ fn run_command(
         }
         None
     } else {
-        Some(download::spawn_worker(
+        let pipeline = Arc::new(download::Pipeline::default());
+        pipeline.set_busy(true);
+        preparation.pipeline = Some(Arc::clone(&pipeline));
+        Some(download::spawn_worker_for(
             db.clone(),
             paths.clone(),
             config.clone(),
-            scheduler.download_workers,
+            pipeline,
         )?)
     };
     let summary = drive_quant_phase(
@@ -220,10 +280,8 @@ fn run_command(
             if let Some(handle) = &download_handle
                 && handle.is_finished()
             {
-                download_handle
-                    .take()
-                    .expect("download handle present")
-                    .finish()?;
+                let handle = download_handle.take().expect("download handle present");
+                finish_downloads(db, handle)?;
                 refresh_samplesheet(paths, db)?;
                 did_work = true;
             }
@@ -236,9 +294,28 @@ fn run_command(
         },
     )?;
 
+    usage::print_idle(&observed.finish(db, scheduler.cpu_budget)?);
+    if until == LastStep::Quant {
+        return report_counts(paths, db, config, scheduler, summary);
+    }
     check_success(db, config, &summary, args.min_success_fraction)?;
-    analyse(paths, db, config, args.no_corr)?;
+    analyse(paths, db, config, until).context(
+        "the runs are counted, but a later step failed. `rnaa export --per-run DIR` writes the counts, and `rnaa run --until quant` stops after counting",
+    )?;
     println!("run\tcompleted");
+    Ok(())
+}
+
+/// Runs whose download failed are reported at the end; the others go on.
+fn finish_downloads(db: &Database, handle: download::DownloadWorker) -> Result<()> {
+    let Err(error) = handle.finish() else {
+        return Ok(());
+    };
+    let runs = db.list_active_runs_for_progress()?;
+    if !runs.iter().any(|run| run.state == RunState::DownloadFailed) {
+        return Err(error);
+    }
+    tracing::warn!("{error:#}");
     Ok(())
 }
 
@@ -313,6 +390,7 @@ fn prepare_counts(
             interrupted: interrupted.unwrap_or_default(),
             failed_dependencies,
             resident_bytes,
+            pipeline: None,
         },
         missing,
     ))
@@ -351,16 +429,105 @@ fn check_success(
     Ok(())
 }
 
-/// Normalise and, unless disabled, correlate the cohort with default settings.
+/// Say before the long part of the work that a model cannot be fitted after it.
+fn warn_about_models(paths: &ProjectPaths, config: &ProjectConfig, until: LastStep) {
+    let correlation = (until == LastStep::Corr
+        && config.corr.adjust == rnaa_storage::config::Adjustment::Residualize)
+        .then_some(&config.corr.model);
+    let sheet = paths.samplesheet_path();
+    let problem = std::iter::once(&config.deseq2.design)
+        .chain(correlation)
+        .find_map(|formula| missing_covariates(&sheet, formula, config).err());
+    if let Some(problem) = problem {
+        eprintln!(
+            "warning: this command will count the runs and then fail: {problem:#}. Add the values with `rnaa add --metadata`, change the model in rnaa.toml, or stop after counting with `--until quant`"
+        );
+    }
+}
+
+fn missing_covariates(
+    sheet: &std::path::Path,
+    formula: &str,
+    config: &ProjectConfig,
+) -> Result<()> {
+    let mut sheet = csv::ReaderBuilder::new()
+        .delimiter(b'\t')
+        .from_path(sheet)?;
+    let headers: Vec<String> = sheet.headers()?.iter().map(str::to_owned).collect();
+    let names = rnaa_analysis::metadata::variables(formula, &headers, &config.metadata)?;
+    let rows = sheet.records().collect::<Result<Vec<_>, _>>()?;
+    for name in names {
+        let column = headers.iter().position(|header| *header == name);
+        let empty = rows
+            .iter()
+            .filter(|row| {
+                column
+                    .and_then(|column| row.get(column))
+                    .is_none_or(|value| value.trim().is_empty())
+            })
+            .count();
+        if empty > 0 {
+            bail!(
+                "the design `{formula}` uses {name}, which has no value for {empty} of {} runs",
+                rows.len()
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Normalise and go on as far as requested, with default settings.
 fn analyse(
     paths: &ProjectPaths,
     db: &Database,
     config: &ProjectConfig,
-    no_corr: bool,
+    until: LastStep,
 ) -> Result<()> {
+    if until == LastStep::Normalize {
+        return cmd_normalize(paths, db, config.clone(), command_defaults("normalize")?);
+    }
     cmd_deseq2(paths, db, config.clone(), command_defaults("deseq2")?)?;
-    if !no_corr {
+    if until == LastStep::Corr {
         cmd_corr(paths, db, config.clone(), command_defaults("corr")?)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rnaa_storage::{LibraryLayout, RemoteFile, RunRecord, model::RemoteFileKind};
+
+    #[test]
+    fn a_failed_download_does_not_end_the_command() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let paths = ProjectPaths::new(root.path());
+        paths.ensure_layout()?;
+        let mut config = ProjectConfig::default();
+        config.download.retries = 0;
+        config.resources.pool_root = root.path().join("pool").display().to_string();
+        config.save(&paths.config_path)?;
+        let db = Database::create(root.path(), &config)?;
+        let mut run = RunRecord::new(
+            db.project_id(),
+            "STUDY",
+            "RUN1",
+            LibraryLayout::Single,
+            RunState::Resolved,
+        );
+        run.remote_files = vec![RemoteFile {
+            url: "http://127.0.0.1:1/RUN1.fastq.gz".into(),
+            md5: None,
+            bytes: Some(10),
+            kind: RemoteFileKind::Fastq,
+            basename: "RUN1.fastq.gz".into(),
+            layout_change: None,
+        }];
+        db.upsert_run(&run)?;
+        let pipeline = Arc::default();
+        let handle = download::spawn_worker_for(db.clone(), paths, config, pipeline)?;
+        finish_downloads(&db, handle)?;
+        assert_eq!(db.run_state("RUN1")?, Some(RunState::DownloadFailed));
+        Ok(())
+    }
 }

@@ -75,7 +75,7 @@ fn shutdown_fences_late_registered_claims_and_never_cancels_foreign_producers() 
             &ProjectConfig::default(),
             "OWN",
             &control,
-            &Connections::new(&ProjectConfig::default().download),
+            &Shared::new(&ProjectConfig::default(), None),
         )
         .is_err()
     );
@@ -279,7 +279,7 @@ fn forever_service_retries_storage_refusal_after_its_idle_wait() -> Result<()> {
         Ok(())
     });
     config.download.concurrency = 1;
-    let result = run_worker_controlled(db.clone(), paths, config, true, &control);
+    let result = run_worker_controlled(db.clone(), paths, config, true, None, &control);
     assert!(result.unwrap_err().is::<control::Stopped>());
     origin.join().unwrap();
     let attempts = db.list_job_attempts(10)?;

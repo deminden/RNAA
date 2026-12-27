@@ -102,6 +102,8 @@ mod reference_resources_integration;
 mod restart_integration;
 #[path = "../run_resolution_integration.rs"]
 mod run_resolution_integration;
+#[path = "../run_until_integration.rs"]
+mod run_until_integration;
 #[path = "../semantic_metadata_integration.rs"]
 mod semantic_metadata_integration;
 #[path = "../shared_analysis_integration.rs"]

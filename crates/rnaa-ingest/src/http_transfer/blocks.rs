@@ -187,6 +187,7 @@ impl Shared {
     }
 
     fn work(&self) {
+        let _open = rnaa_runtime::usage::Connection::open();
         while let Some(block) = self.claim() {
             if let Err(error) = self.fetch(block) {
                 self.update(|state| {

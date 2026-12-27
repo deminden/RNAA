@@ -15,6 +15,7 @@ mod sorted_words;
 #[doc(hidden)]
 pub mod test_wait;
 pub mod throttle;
+pub mod usage;
 
 pub use copying_reader::CopyingReader;
 pub use fence::{DeadlineReason, Fence, FenceProbe};

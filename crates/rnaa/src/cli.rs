@@ -85,8 +85,15 @@ pub(crate) enum Commands {
     /// Prepare the reference transcriptome and its index.
     Refs(RefsArgs),
     /// Download the reads of the resolved runs.
+    ///
+    /// No run is quantified meanwhile. To count runs while others download, use
+    /// `rnaa run --until quant`, which takes the same options.
     Download(DownloadArgs),
     /// Quantify transcripts, trimming the reads first if requested.
+    ///
+    /// Works on runs that are already downloaded. `rnaa run --until quant` takes the
+    /// same options and also downloads: it starts with the first complete run while
+    /// the others still arrive.
     Quant(QuantArgs),
     /// Write gene counts, size factors and VST values without testing.
     Normalize(NormalizeArgs),
@@ -96,7 +103,11 @@ pub(crate) enum Commands {
     Corr(CorrArgs),
     /// Apply changed QC limits to runs that are already trimmed.
     Qc(QcArgs),
-    /// Run every step: resolve, download, quantify, normalise and correlate.
+    /// Run every step at once: resolve, download, quantify, normalise and correlate.
+    ///
+    /// Runs are extracted, trimmed and counted as soon as they are complete, while
+    /// others still download. `--until quant` stops after counting. It takes the
+    /// options of `download` and `quant`; they hold for this command only.
     Run(RunArgs),
     /// Show the progress and state of the project.
     Status {
@@ -468,6 +479,16 @@ pub(crate) struct RefsPrepareArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct DownloadArgs {
+    #[command(flatten)]
+    pub(crate) options: DownloadOptions,
+
+    /// Keep running and wait for new work.
+    #[arg(long)]
+    pub(crate) forever: bool,
+}
+
+#[derive(Args, Debug)]
+pub(crate) struct DownloadOptions {
     /// Runs downloaded at the same time.
     #[arg(long)]
     pub(crate) concurrency: Option<usize>,
@@ -478,13 +499,13 @@ pub(crate) struct DownloadArgs {
     #[arg(long = "storage-limit")]
     pub(crate) storage_limit: Option<String>,
 
-    /// Keep running and wait for new work.
-    #[arg(long)]
-    pub(crate) forever: bool,
-
     /// Preferred source when a run offers both.
     #[arg(long, value_enum)]
     pub(crate) prefer: Option<DownloadPreference>,
+
+    /// Which run comes first: the largest download (default), or by accession.
+    #[arg(long, value_enum)]
+    pub(crate) order: Option<rnaa_storage::config::RunOrder>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -684,19 +705,31 @@ pub(crate) enum QcCommand {
 #[derive(Args, Debug)]
 pub(crate) struct QcReevaluateArgs {}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, clap::ValueEnum)]
+pub(crate) enum LastStep {
+    Download,
+    Quant,
+    Normalize,
+    Deseq2,
+    Corr,
+}
+
 #[derive(Args, Debug)]
 pub(crate) struct RunArgs {
     #[command(flatten)]
-    pub(crate) overrides: QuantOverrides,
+    pub(crate) quant: QuantArgs,
+    #[command(flatten)]
+    pub(crate) download: DownloadOptions,
+    /// Last step to run. `quant` stops after counting: it needs no sample metadata and
+    /// no design, and ends with the exit codes of `rnaa quant`.
+    #[arg(long, value_enum, default_value = "corr")]
+    pub(crate) until: LastStep,
     /// Use only reads that are already downloaded.
     #[arg(long, default_value_t = false)]
     pub(crate) no_download: bool,
-    /// Skip the correlation step.
-    #[arg(long, default_value_t = false)]
+    /// Skip the correlation step; the same as --until deseq2.
+    #[arg(long, default_value_t = false, conflicts_with = "until")]
     pub(crate) no_corr: bool,
-    /// Pause new downloads above this project size, such as 100GB.
-    #[arg(long = "storage-limit")]
-    pub(crate) storage_limit: Option<String>,
     /// Continue to analysis when at least this fraction of requested runs
     /// succeeded and passed QC (the rest are reported and excluded). 1.0
     /// requires every run to succeed.

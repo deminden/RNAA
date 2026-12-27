@@ -46,19 +46,28 @@ impl TrashCleaner {
         {
             return Ok(true);
         }
-        let report = db.cleanup_files(FileCleanupOptions {
-            mode: config.quant.cleanup,
-            run,
-            apply: true,
-            purge_expired: false,
-            trash_days: config.quant.trash_days,
-            expected_policy: Some(CleanupPolicy::from_config(config)),
-        })?;
-        if report.busy {
-            return Ok(false);
-        }
-        if !report.errors.is_empty() {
-            bail!("input cleanup held files: {}", report.errors.join("; "));
+        // Files are first moved to the trash with a durable record. With no days in
+        // the trash, a second pass deletes them.
+        let passes: &[bool] = if config.quant.trash_days == 0 {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        for &purge_expired in passes {
+            let report = db.cleanup_files(FileCleanupOptions {
+                mode: config.quant.cleanup,
+                run: run.clone(),
+                apply: true,
+                purge_expired,
+                trash_days: config.quant.trash_days,
+                expected_policy: Some(CleanupPolicy::from_config(config)),
+            })?;
+            if report.busy {
+                return Ok(false);
+            }
+            if !report.errors.is_empty() {
+                bail!("input cleanup held files: {}", report.errors.join("; "));
+            }
         }
         Ok(true)
     }
