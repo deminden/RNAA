@@ -207,6 +207,10 @@ fn report_counts(
             failed.len()
         ));
     }
+    eprintln!(
+        "note: {completed} run(s) are counted. `rnaa export --per-run DIR` writes the counts; `rnaa status` shows the project and the next step"
+    );
+    crate::analysis::inputs::note_count_settings(db, &ProjectConfig::load(&paths.config_path)?)?;
     Ok(())
 }
 
@@ -243,6 +247,8 @@ fn run_command(
     }
     if until > LastStep::Quant {
         warn_about_models(paths, config, until);
+    } else {
+        warn_about_design(paths, config);
     }
     // Resolution establishes or refreshes the cohort selected by this command.
     // Ingest reconciliation must not demand that cohort before run creates it.
@@ -303,6 +309,8 @@ fn run_command(
         "the runs are counted, but a later step failed. `rnaa export --per-run DIR` writes the counts, and `rnaa run --until quant` stops after counting",
     )?;
     println!("run\tcompleted");
+    eprintln!("note: `rnaa export` writes the result tables, and then `rnaa report` a summary");
+    crate::analysis::inputs::note_count_settings(db, &ProjectConfig::load(&paths.config_path)?)?;
     Ok(())
 }
 
@@ -437,25 +445,46 @@ fn warn_about_models(paths: &ProjectPaths, config: &ProjectConfig, until: LastSt
     let sheet = paths.samplesheet_path();
     let problem = std::iter::once(&config.deseq2.design)
         .chain(correlation)
-        .find_map(|formula| missing_covariates(&sheet, formula, config).err());
+        .find_map(|formula| check_design(&sheet, formula, config).err());
     if let Some(problem) = problem {
         eprintln!(
-            "warning: this command will count the runs and then fail: {problem:#}. Add the values with `rnaa add --metadata`, change the model in rnaa.toml, or stop after counting with `--until quant`"
+            "warning: this command will count the runs and then fail: {problem:#}. Correct the table with `rnaa add --metadata`, change the model in rnaa.toml, or stop after counting with `--until quant`"
         );
     }
 }
 
-fn missing_covariates(
+/// Say before a long download that the design of `rnaa.toml` cannot be fitted to
+/// the samples. A table that is not complete yet is no reason for a warning.
+pub(crate) fn warn_about_design(paths: &ProjectPaths, config: &ProjectConfig) {
+    let formula = &config.deseq2.design;
+    if let Ok(Some(why)) = inspect_design(&paths.samplesheet_path(), formula, config) {
+        eprintln!("warning: `rnaa deseq2` cannot fit the design `{formula}`: {why}");
+    }
+}
+
+fn check_design(sheet: &std::path::Path, formula: &str, config: &ProjectConfig) -> Result<()> {
+    match inspect_design(sheet, formula, config)? {
+        Some(why) => bail!("the design `{formula}` cannot be fitted: {why}"),
+        None => Ok(()),
+    }
+}
+
+/// Why the effects cannot be told apart. An error means that the table lacks something.
+fn inspect_design(
     sheet: &std::path::Path,
     formula: &str,
     config: &ProjectConfig,
-) -> Result<()> {
+) -> Result<Option<String>> {
+    use rnaa_analysis::{design::confounding, metadata::FrozenMetadata};
     let mut sheet = csv::ReaderBuilder::new()
         .delimiter(b'\t')
         .from_path(sheet)?;
     let headers: Vec<String> = sheet.headers()?.iter().map(str::to_owned).collect();
     let names = rnaa_analysis::metadata::variables(formula, &headers, &config.metadata)?;
-    let rows = sheet.records().collect::<Result<Vec<_>, _>>()?;
+    let rows = sheet
+        .records()
+        .map(|row| Ok(row?.iter().map(str::to_owned).collect()))
+        .collect::<Result<Vec<Vec<String>>>>()?;
     for name in names {
         let column = headers.iter().position(|header| *header == name);
         let empty = rows
@@ -473,7 +502,11 @@ fn missing_covariates(
             );
         }
     }
-    Ok(())
+    let metadata = FrozenMetadata::resolve(&headers, &rows, formula, &config.metadata)?;
+    let why = confounding::only_adds_columns(formula)
+        .then(|| confounding::explain(&metadata))
+        .flatten();
+    Ok(why)
 }
 
 /// Normalise and go on as far as requested, with default settings.

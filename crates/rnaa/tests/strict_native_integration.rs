@@ -74,7 +74,7 @@ fn counts_made_with_other_settings_survive_and_the_error_names_them() {
             "single_fragment_length: counts {original}, rnaa.toml {}",
             original + 20.0
         ),
-        format!("set single_fragment_length = {original} under [quant]"),
+        format!("set quant.single_fragment_length = {original} in rnaa.toml"),
     ] {
         assert!(message.contains(&part), "{message}");
     }

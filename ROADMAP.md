@@ -2,6 +2,7 @@
 
 ## Next
 
+- Keep the project catalog on a local disk and the large files on shared storage, for clusters.
 - Test transcripts and their usage between conditions with rsdeseq2, as an option. This needs
   the uncertainty of each transcript estimate from resampled counts.
 

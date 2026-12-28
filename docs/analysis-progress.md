@@ -15,7 +15,7 @@ Changing active membership invalidates the analysis summary while retaining the
 excluded runs and their histories. An explicit compatible matrix can be correlated
 with quantified cohort members without first inventing DE completion.
 
-`rnaa status` prints `run_progress_model`, individual `cohort_stage` records,
+`rnaa status --details` prints `run_progress_model`, individual `cohort_stage` records,
 and `cohort_stage_error` diagnostics. Ingest
 counts, raw-byte totals and observed ingest throughput include active runs only.
 Project-wide analysis is reported as zero or one completed stage. Empty cohorts

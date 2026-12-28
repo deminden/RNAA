@@ -319,10 +319,15 @@ fn announce_disk(run: &RunRecord, archive: u64, text: u64, streamed: bool, trims
     if streamed || trims {
         parts.push((text as f64 * TRIMMED_RATIO, "trimmed reads"));
     }
+    let total: f64 = parts.iter().map(|(bytes, _)| bytes).sum();
+    // Small runs would only fill the screen.
+    if total < 1e9 {
+        return;
+    }
     eprintln!(
         "disk: {} needs about {} at its peak ({})",
         run.run_accession,
-        gigabytes(parts.iter().map(|(bytes, _)| bytes).sum()),
+        gigabytes(total),
         parts
             .iter()
             .map(|(bytes, name)| format!("{} {name}", gigabytes(*bytes)))

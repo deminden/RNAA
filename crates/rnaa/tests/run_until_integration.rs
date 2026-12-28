@@ -59,6 +59,16 @@ fn counts_need_no_design_and_equal_those_of_two_commands() {
     assert!(text.contains("quant_completed\t2"), "{text}");
     assert!(text.contains("idle\tprocessors"), "{text}");
     assert!(!errors.contains("then fail"), "{errors}");
+    assert!(
+        errors.contains(r#"set quant.strand = "auto" in rnaa.toml"#),
+        "{errors}"
+    );
+    let status = String::from_utf8(command(root, &["status"]).stdout).unwrap();
+    assert!(
+        status.contains("next\t`rnaa export --per-run DIR`"),
+        "{status}"
+    );
+    assert!(!status.contains("RUN1"), "{status}");
     for run in ["RUN1", "RUN2"] {
         assert_eq!(state(&db, run), RunState::QuantDone);
         assert_eq!(

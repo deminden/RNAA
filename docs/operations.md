@@ -203,6 +203,10 @@ that arrive while it works, but ends as soon as no run is ready.
   work, so RNAA finishes the runs that it has, cleans up and goes on. The limit should hold at least
   the archives of twice `--concurrency` runs. If nothing is left that could free space, the waiting runs fail
   after `resources.wait_seconds` with the class `needs_resources`.
+- **Connections.** `--concurrency` × `--parts` is the largest number of connections, 16 by default. ENA answers 403 to many more than that, and RNAA
+  then uses fewer. The archives on AWS (`--prefer sra`) allow more.
+- **Later analysis.** `deseq2` compares the counts with `rnaa.toml`. If you want to test the counts too, set `preprocess`, `strand` and
+  `prefer` there instead of on the command line. RNAA says so at the end if they differ.
 - **Order.** The largest download comes first, `--order accession` sorts by name.
 - **Processors.** `--worker-budget` covers extraction, trimming and counting. Downloads are extra, because they
   need little: about 6 processor-seconds for each GB, for TLS and for the checksums, which is 0.1 of a processor at 15 MB/s.
@@ -345,7 +349,7 @@ not an atomic snapshot while other commands are running.
 Normalization, DE and correlation keep their attempts and outcomes separate from
 run ingest/quantification progress. Analysis retries, reuse and failures preserve
 run diagnostics and completed counts. Progress totals include only the active
-cohort; excluded runs remain in history. Status prints individual `cohort_stage`
+cohort; excluded runs remain in history. `status --details` prints individual `cohort_stage`
 records and errors. [Analysis progress](analysis-progress.md)
 
 Downloaded raw data, prepared references, quant outputs, and DE/corr outputs are persisted on disk and tracked in SQLite. Re-running commands reconciles existing artifacts where possible instead of redoing work blindly.
@@ -522,7 +526,7 @@ QC cohort or policy and asks you to rerun normalize/deseq2. A custom matrix cont
 an excluded project run is also rejected.
 
 `rnaa status` includes `runs_skipped_qc`, which leaves out runs still waiting for
-trimming, and per-run `qc_eligibility` decisions with
+trimming. `rnaa status --details` has per-run `qc_eligibility` decisions with
 fingerprints and reasons.
 
 Resolution records a durable active cohort. Resolving a narrower or empty selection
@@ -979,6 +983,11 @@ Prepare the reference once and give it to each project with
 is removed.
 
 ## Status output
+
+The speed is the average of the finished downloads times the number of runs that arrived at the same time. ENA varies a lot from minute to minute.
+
+`rnaa status` is short for any number of runs: progress, failures, disk use and the `next` step. `--details` adds every run,
+result directory and QC decision, `--reads` prints a table of the reads per run, and `--json` is for programs.
 
 `quant` and `run` print a status block with the stage, the active work and the workers. On a
 terminal it is refreshed every 10 seconds. In a log file the block appears once.

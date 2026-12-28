@@ -168,6 +168,15 @@ fn download_rate_preserves_the_latest_attempt_and_coarse_fallback() {
     let active = [run("A", RunState::Verified)];
     let rate = |records: &[EventRecord]| EventHistory::observe(&active, records).download_bps;
     assert_eq!(rate(&events), 600.0 / 5.0);
+    // Two runs at the same time arrive twice as fast as each of them.
+    let both = [
+        download("B", "download verified", 20, 100),
+        download("A", "download verified", 20, 100),
+        download("B", "download started", 10, 0),
+        download("A", "download started", 10, 0),
+    ];
+    let runs = ["A", "B"].map(|name| run(name, RunState::Verified));
+    assert_eq!(EventHistory::observe(&runs, &both).download_bps, 20.0);
     events[1].ts = "invalid".into();
     assert_eq!(rate(&events), 900.0 / 35.0);
 }

@@ -38,7 +38,7 @@ fn narrower_cohort_blocks_old_matrix_and_rebuilds_only_selected_samples() {
     assert_eq!(db.list_runs().unwrap().len(), 8);
     assert_eq!(db.list_active_runs_for_progress().unwrap().len(), 6);
     assert!(db.verify_generation_head(&previous).unwrap());
-    let status = command(root, &["status"]);
+    let status = command(root, &["status", "--details"]);
     assert!(status.status.success());
     let status = String::from_utf8_lossy(&status.stdout);
     assert!(status.contains("runs_total\t6"));

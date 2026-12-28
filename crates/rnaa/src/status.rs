@@ -8,6 +8,7 @@ use crate::run_state::is_ingest_failure;
 use crate::storage::project_active_storage_bytes;
 use crate::{quality, reference};
 use anyhow::Result;
+use rnaa_storage::state::{ProjectStageState, RunState};
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, ProjectRecord, ProjectStageRecord, RunRecord,
     StatusCounts, cohorts::ActiveCohort, eligibility::StoredEligibility, error::Failure,
@@ -20,6 +21,7 @@ pub(crate) fn cmd_status(
     db: &Database,
     config: &ProjectConfig,
     json: bool,
+    details: bool,
 ) -> Result<()> {
     recover_interrupted_work(db)?;
     if db.verify_cohort_config(config).is_ok() {
@@ -33,6 +35,10 @@ pub(crate) fn cmd_status(
     let status = StatusSnapshot::read(paths, db, config)?;
     if json {
         return json::print_status(paths, config, &status);
+    }
+    if !details {
+        print_summary(&status);
+        return Ok(());
     }
     let empty;
     let progress = match &status.progress {
@@ -50,6 +56,59 @@ pub(crate) fn cmd_status(
     print_layout_changes(&status);
     print_states(&status);
     Ok(())
+}
+
+/// What a person needs at a glance; `--details` and `--json` have the rest.
+fn print_summary(status: &StatusSnapshot) {
+    println!("project\t{}", status.project.root_dir);
+    match &status.reference.reason {
+        None => println!("reference_ready\tyes"),
+        Some(reason) => println!("reference_ready\tno\t{reason}"),
+    }
+    if let Some(error) = &status.cohort_error {
+        println!("cohort_ready\tno\t{error}");
+    }
+    if let Some(progress) = &status.progress {
+        println!("runs_total\t{}", progress.total_runs);
+        for (step, done) in [
+            ("download", progress.download_done),
+            ("quant", progress.quant_done),
+        ] {
+            println!("progress_{step}\t{done}/{}", progress.total_runs);
+        }
+        println!("runs_skipped_qc\t{}", status.qc_failed);
+        println!("active\t{}", progress.active_detail);
+        if progress.download_done < progress.total_runs && progress.download_rate_bps > 0.0 {
+            println!(
+                "download_speed\t{:.1} MB/s on average",
+                progress.download_rate_bps / 1e6
+            );
+        }
+        if let Some(eta) = progress.eta_line() {
+            println!("eta\t{}", eta.trim_start_matches("ETA\t"));
+        }
+    }
+    for stage in &status.stages {
+        let error = match (&stage.last_error, stage.state) {
+            (Some(error), ProjectStageState::Failed) => {
+                format!("\t{}", error.replace(['\n', '\r', '\t'], " "))
+            }
+            _ => String::new(),
+        };
+        println!("{}\t{}{error}", stage.stage, stage.state);
+    }
+    print!("disk_used\t{}", gigabytes(status.active_storage));
+    match status.storage_limit {
+        Some(limit) => println!(" of {}", gigabytes(limit)),
+        None => println!(),
+    }
+    print_layout_changes(status);
+    print_states(status);
+    println!("next\t{}", status.next_step());
+}
+
+fn gigabytes(bytes: u64) -> String {
+    format!("{:.1} GB", bytes as f64 / 1e9)
 }
 
 struct RunFailure {
@@ -126,6 +185,50 @@ impl StatusSnapshot {
             active_storage: project_active_storage_bytes(paths),
             storage_limit: config.storage.active_size_limit()?,
         })
+    }
+}
+
+impl StatusSnapshot {
+    /// The command that brings the project on.
+    fn next_step(&self) -> &'static str {
+        let done = |name: &str| {
+            let state = ProjectStageState::Done;
+            self.stages
+                .iter()
+                .any(|stage| stage.stage == name && stage.state == state)
+        };
+        let quantified = RunState::QuantDone;
+        let failed = |run: &RunRecord| is_ingest_failure(run.state);
+        if self.counts.inputs == 0 {
+            "`rnaa add ACCESSION` or `rnaa add --fastq R1 R2 --run NAME` adds runs"
+        } else if self.cohort_error.is_some() || self.runs.is_empty() {
+            "`rnaa resolve` looks up the runs"
+        } else if self.reference.reason.is_some() {
+            "`rnaa refs prepare` builds the reference that rnaa.toml selects"
+        } else if self.qc_failed == self.runs.len() {
+            "all runs are excluded by the trimming limits; see [quant.qc_gate] in rnaa.toml"
+        } else if self
+            .runs
+            .iter()
+            .all(|run| run.state == quantified || failed(run))
+            && self.runs.iter().any(failed)
+        {
+            "last_errors says why runs failed; `rnaa run --until quant` tries them again"
+        } else if self.runs.iter().any(|run| run.state != quantified) {
+            "`rnaa run --until quant` downloads and counts the remaining runs"
+        } else if self
+            .stages
+            .iter()
+            .any(|stage| stage.state == ProjectStageState::Failed)
+        {
+            "the failed step says what to change; then repeat that command"
+        } else if done("corr") {
+            "`rnaa export` writes the result tables, `rnaa report` summarises them"
+        } else if done("deseq2") || done("normalize") {
+            "`rnaa export` writes the result tables, `rnaa corr` computes co-expression"
+        } else {
+            "`rnaa export --per-run DIR` writes the counts, `rnaa deseq2` tests differential expression"
+        }
     }
 }
 
@@ -268,7 +371,7 @@ fn print_progress(status: &StatusSnapshot, progress: &ProgressSnapshot) {
     );
     for (label, measured, scale) in [
         (
-            "download_speed_mbps",
+            "download_speed_mib_per_second",
             progress.download_rate_bps,
             1.0 / (1024.0 * 1024.0),
         ),

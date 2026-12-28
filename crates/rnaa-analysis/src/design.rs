@@ -1,4 +1,5 @@
 //! Shared typed model construction and statistical preflight for DE/correlation.
+pub mod confounding;
 mod contrasts;
 pub use contrasts::validate_replication_checked;
 mod correlation_budget;
@@ -159,14 +160,19 @@ impl PreparedDesign {
         let expanded = rsdeseq2::design::expanded_formula_design_with_offsets_from_model_frame(
             formula, &frame,
         )
-        .context("invalid typed design formula")?;
+        .map_err(|error| match confounding::explain(&metadata) {
+            Some(why) => Condition::InvalidInput.with_message(format!("{why} (`{formula}`)")),
+            None => anyhow::Error::new(error).context("invalid typed design formula"),
+        })?;
         fence.poll()?;
         let design = &expanded.design.standard_design;
         let rank = design.rank()?;
         fence.poll()?;
         if rank != design.n_coefficients() {
+            let why = confounding::explain(&metadata)
+                .unwrap_or_else(|| "check confounded covariates".into());
             return Err(Condition::InvalidInput.with_message(format!(
-                "design matrix is rank deficient: rank {rank} for {} coefficients; check confounded covariates",
+                "design matrix is rank deficient: rank {rank} for {} coefficients; {why}",
                 design.n_coefficients()
             )));
         }

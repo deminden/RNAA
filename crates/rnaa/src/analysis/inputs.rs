@@ -82,14 +82,15 @@ pub(super) fn quantified_runs(db: &Database) -> Result<Vec<RunRecord>> {
     Ok(runs)
 }
 
-/// Refuse to analyse when every run was counted with other settings than those
-/// in `rnaa.toml`, for example with options given only on the command line.
-pub(super) fn require_count_settings(
+/// How many runs were counted with other settings than `config` has, and which.
+fn count_setting_differences(
     db: &Database,
     config: &ProjectConfig,
     runs: &[RunRecord],
-    stage: &str,
-) -> Result<()> {
+) -> Result<(
+    usize,
+    std::collections::BTreeSet<rnaa_ingest::quant::SettingDifference>,
+)> {
     let mut differences = std::collections::BTreeSet::new();
     let mut differing = 0;
     for run in runs {
@@ -102,10 +103,54 @@ pub(super) fn require_count_settings(
         let Ok(settings) = serde_json::from_value::<QuantSettings>(request.parameters) else {
             continue;
         };
-        let found = settings.differences(config);
+        let mut found = settings.differences(config);
+        let configured = config.download.prefer;
+        if let Some(used) = rnaa_ingest::download::other_preference(db, run, configured)? {
+            let name = |value| serde_json::to_string(&value).unwrap_or_default();
+            found.push(rnaa_ingest::quant::SettingDifference {
+                key: "download.prefer",
+                counts: name(used),
+                config: name(configured),
+            });
+        }
         differing += usize::from(!found.is_empty());
         differences.extend(found);
     }
+    Ok((differing, differences))
+}
+
+fn as_toml(
+    differences: &std::collections::BTreeSet<rnaa_ingest::quant::SettingDifference>,
+) -> String {
+    differences
+        .iter()
+        .map(|setting| format!("{} = {}", setting.key, setting.counts))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Options hold for one command, but the analysis compares counts with
+/// `rnaa.toml`. Say so after counting and not when the analysis refuses them.
+pub(crate) fn note_count_settings(db: &Database, saved: &ProjectConfig) -> Result<()> {
+    let (_, differences) = count_setting_differences(db, saved, &quantified_runs(db)?)?;
+    if !differences.is_empty() {
+        eprintln!(
+            "note: to analyse these counts with `rnaa deseq2`, set {} in rnaa.toml",
+            as_toml(&differences)
+        );
+    }
+    Ok(())
+}
+
+/// Refuse to analyse when every run was counted with other settings than those
+/// in `rnaa.toml`, for example with options given only on the command line.
+pub(super) fn require_count_settings(
+    db: &Database,
+    config: &ProjectConfig,
+    runs: &[RunRecord],
+    stage: &str,
+) -> Result<()> {
+    let (differing, differences) = count_setting_differences(db, config, runs)?;
     if differing == 0 {
         return Ok(());
     }
@@ -126,13 +171,9 @@ pub(super) fn require_count_settings(
         );
         return Ok(());
     }
-    let settings = differences
-        .iter()
-        .map(|setting| format!("{} = {}", setting.key, setting.counts))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let settings = as_toml(&differences);
     Err(Condition::InvalidConfiguration.with_message(format_args!(
-        "the counts were made with other settings than rnaa.toml has ({list}). To use these counts, set {settings} under [quant] in rnaa.toml and repeat {stage}. To replace them, run `rnaa quant`"
+        "the counts were made with other settings than rnaa.toml has ({list}). To use these counts, set {settings} in rnaa.toml and repeat {stage}. To replace them, run `rnaa quant`"
     )))
 }
 

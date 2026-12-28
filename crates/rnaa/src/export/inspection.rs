@@ -460,7 +460,9 @@ fn select(
         }
     }
     if heads.is_empty() {
-        bail!("no sealed outputs match the requested export");
+        bail!(
+            "there are no such results yet. `rnaa deseq2` or `rnaa run` makes the tables; `rnaa export --per-run DIR` writes counts without them"
+        );
     }
     Ok((SelectedArtifacts { heads, files }, matrix_bytes))
 }

@@ -41,6 +41,7 @@ rnaa --root project init
 rnaa --root project add SRP000001 --metadata samples.tsv        # run, experiment, sample, study or submission
 rnaa --root project refs prepare                               # Human GENCODE preset by default
 rnaa --root project run                                         # resolve, download, quantify, normalise, correlate
+rnaa --root project status                                      # state and next step
 rnaa --root project deseq2 --contrast condition treated control
 rnaa --root project export --what all --format tsv
 rnaa --root project report                                      # Markdown summary of the newest export
@@ -117,6 +118,7 @@ The validation README records agreement and remaining limits for each dataset.
 
 ## Documentation
 
+- [Guide](docs/guide.md): commands by task, output files, exit codes, common mistakes. **Start here.** [llms.txt](llms.txt) is the entry for language models
 - [Operations reference](docs/operations.md): runtime behaviour, configuration, recovery, outputs
 - [Example configuration](configs/rnaa.example.toml) with every setting
 - [Filters and sample metadata](docs/metadata-refresh.md), [reads from SRA archives](docs/sra-extraction.md)

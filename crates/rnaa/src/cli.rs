@@ -10,29 +10,59 @@ use rnaa_storage::model::{ContrastSpec, CorrelationMethod, GeneSet, OutputMode};
 use rnaa_storage::samplesheet::publication::ConflictPolicy;
 use std::path::PathBuf;
 
+const EXAMPLES: &str = "\
+Counts of public runs:
+  rnaa --root project init
+  rnaa --root project add SRP000001 --where library_strategy=RNA-Seq
+  rnaa --root project refs prepare
+  rnaa --root project run --until quant
+  rnaa --root project export --per-run counts
+
+Differential expression, with a table that has run_accession and condition:
+  rnaa --root project add --metadata samples.tsv
+  rnaa --root project resolve
+  rnaa --root project deseq2 --design '~ condition' --contrast condition treated control
+  rnaa --root project export --what de
+
+`rnaa status` shows the state and the next step; `--json` is for programs. Settings are in
+rnaa.toml in the project. Results are printed to stdout as `name<TAB>value`; notes, warnings and
+errors go to stderr. Repeating a command continues where it stopped.
+
+Exit codes: 0 success; 1 the command failed; 2 wrong command line; 3 runs failed and would fail
+again; 4 runs failed and repeating the command may help.
+
+Guide: https://github.com/deminden/RNAA/blob/main/docs/guide.md";
+
 #[derive(Parser, Debug)]
 #[command(
     name = "rnaa",
     version,
-    about = "RNAA - Rust Nucleotide Alignment and Analytics"
+    about = "RNAA - Rust Nucleotide Alignment and Analytics",
+    after_help = EXAMPLES
 )]
 pub(crate) struct Cli {
     /// Project directory (default: the current directory).
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Global options")]
     pub(crate) root: Option<PathBuf>,
 
     /// Write the log here instead of `logs/<command>.log` in the project.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Global options")]
     pub(crate) log_file: Option<PathBuf>,
 
     /// Print execution counters and phase timings to stderr when the command ends.
     // A job must not die because of `RNAA_METRICS=1`.
     #[arg(long, global = true, env = "RNAA_METRICS",
-        value_parser = clap::builder::FalseyValueParser::new())]
+        value_parser = clap::builder::FalseyValueParser::new(), help_heading = "Global options")]
     pub(crate) metrics: bool,
 
     /// Write execution counters and phase timings as JSON to this path.
-    #[arg(long, global = true, env = "RNAA_METRICS_JSON", value_name = "PATH")]
+    #[arg(
+        long,
+        global = true,
+        env = "RNAA_METRICS_JSON",
+        value_name = "PATH",
+        help_heading = "Global options"
+    )]
     pub(crate) metrics_json: Option<PathBuf>,
 
     #[command(subcommand)]
@@ -114,8 +144,11 @@ pub(crate) enum Commands {
         /// Emit a machine-readable project status report.
         #[arg(long)]
         json: bool,
-        /// Print a table with the trimmed, mapped and dropped reads of every run instead.
+        /// Also list every run, result directory and QC decision.
         #[arg(long, conflicts_with = "json")]
+        details: bool,
+        /// Print a table with the trimmed, mapped and dropped reads of every run instead.
+        #[arg(long, conflicts_with_all = ["json", "details"])]
         reads: bool,
     },
     /// Measure, clean up and restore project and shared storage.
@@ -488,18 +521,19 @@ pub(crate) struct DownloadArgs {
 }
 
 #[derive(Args, Debug)]
+#[command(next_help_heading = "Download")]
 pub(crate) struct DownloadOptions {
-    /// Runs downloaded at the same time.
+    /// Runs downloaded at the same time (default 2).
     #[arg(long)]
     pub(crate) concurrency: Option<usize>,
     /// Connections for each large file, 1 to 64 (default 8).
     #[arg(long)]
     pub(crate) parts: Option<usize>,
     /// Pause new downloads above this project size, such as 100GB.
-    #[arg(long = "storage-limit")]
+    #[arg(long = "storage-limit", help_heading = "Disk space")]
     pub(crate) storage_limit: Option<String>,
 
-    /// Preferred source when a run offers both.
+    /// Preferred source when a run offers both: FASTQ files of ENA (default) or SRA archives.
     #[arg(long, value_enum)]
     pub(crate) prefer: Option<DownloadPreference>,
 
@@ -509,6 +543,7 @@ pub(crate) struct DownloadOptions {
 }
 
 #[derive(Args, Debug, Clone)]
+#[command(next_help_heading = "Trimming and quantification")]
 pub(crate) struct QuantOverrides {
     /// Also count, per gene and library orientation, the fragments that belong
     /// to that gene only.
@@ -517,45 +552,46 @@ pub(crate) struct QuantOverrides {
     /// What to record about mapped and dropped reads (default compact).
     #[arg(long, value_enum)]
     pub(crate) read_summary: Option<rnaa_storage::config::ReadSummaryDetail>,
-    /// What to do with a run whose declared layout does not fit its reads: refuse it,
+    /// What to do with a run whose declared layout does not fit its reads: refuse it (default),
     /// use the layout that the reads show, or also pair joined mates by their order.
     #[arg(long, value_enum)]
     pub(crate) layout_mismatch: Option<rnaa_storage::config::LayoutPolicy>,
-    /// CPU threads for trimming and quantification together; 0 is automatic.
+    /// CPU threads for trimming and quantification together; 0 is automatic (default).
     #[arg(long)]
     pub(crate) worker_budget: Option<usize>,
-    /// Exact-match cache allowance across mapping threads of each run, MiB.
+    /// Exact-match cache allowance across mapping threads of each run, MiB (default 64).
     #[arg(long)]
     pub(crate) match_cache_mb: Option<usize>,
-    /// FASTQ files to keep after quantification.
-    #[arg(long, value_enum)]
+    /// FASTQ files to keep after quantification (default both).
+    #[arg(long, value_enum, help_heading = "Disk space")]
     pub(crate) fastq_retention: Option<FastqRetention>,
-    /// Trimming threads per run, at most 16.
+    /// Trimming threads per run, at most 16 (default 3).
     #[arg(long)]
     pub(crate) preprocess_threads: Option<usize>,
-    /// Inputs to move to trash after quantification.
-    #[arg(long, value_enum)]
+    /// Inputs to move to trash after quantification (default none).
+    #[arg(long, value_enum, help_heading = "Disk space")]
     pub(crate) cleanup: Option<CleanupMode>,
-    /// When to clean up.
-    #[arg(long, value_enum)]
+    /// When to clean up (default success).
+    #[arg(long, value_enum, help_heading = "Disk space")]
     pub(crate) cleanup_on: Option<CleanupWhen>,
-    /// Days to keep trashed inputs.
-    #[arg(long)]
+    /// Days to keep trashed inputs (default 7); 0 deletes them at once.
+    #[arg(long, help_heading = "Disk space")]
     pub(crate) trash_days: Option<u64>,
 }
 
 #[derive(Args, Debug, Clone)]
+#[command(next_help_heading = "Trimming and quantification")]
 pub(crate) struct QuantArgs {
-    /// Library strandedness.
+    /// Library orientation (default unstranded); `auto` infers it for each run.
     #[arg(long, value_enum)]
     pub(crate) strand: Option<rnaa_storage::config::QuantStrand>,
-    /// Mean fragment length for single-end reads.
+    /// Mean fragment length for single-end reads (default 200).
     #[arg(long)]
     pub(crate) single_fragment_length: Option<f64>,
-    /// Fragment length standard deviation for single-end reads.
+    /// Fragment length standard deviation for single-end reads (default 20).
     #[arg(long)]
     pub(crate) single_fragment_sd: Option<f64>,
-    /// Mapping threads per run.
+    /// Mapping threads per run (default 2).
     #[arg(long)]
     pub(crate) threads: Option<usize>,
     /// Runs quantified at the same time; derived from the CPU budget by default.
@@ -564,10 +600,10 @@ pub(crate) struct QuantArgs {
     /// Trim adapters and check read quality first.
     #[arg(long, default_value_t = false, conflicts_with = "no_preprocess")]
     pub(crate) preprocess: bool,
-    /// Quantify the original reads.
+    /// Quantify the original reads (default).
     #[arg(long, default_value_t = false, conflicts_with = "preprocess")]
     pub(crate) no_preprocess: bool,
-    /// Fail a run when trimming fails.
+    /// Fail a run when trimming fails (default).
     #[arg(long, default_value_t = false, conflicts_with = "preprocess_bypass")]
     pub(crate) preprocess_strict: bool,
     /// Quantify the original reads of a run when trimming fails.
@@ -716,10 +752,6 @@ pub(crate) enum LastStep {
 
 #[derive(Args, Debug)]
 pub(crate) struct RunArgs {
-    #[command(flatten)]
-    pub(crate) quant: QuantArgs,
-    #[command(flatten)]
-    pub(crate) download: DownloadOptions,
     /// Last step to run. `quant` stops after counting: it needs no sample metadata and
     /// no design, and ends with the exit codes of `rnaa quant`.
     #[arg(long, value_enum, default_value = "corr")]
@@ -735,6 +767,10 @@ pub(crate) struct RunArgs {
     /// requires every run to succeed.
     #[arg(long = "min-success-fraction", default_value_t = 0.9)]
     pub(crate) min_success_fraction: f64,
+    #[command(flatten)]
+    pub(crate) download: DownloadOptions,
+    #[command(flatten)]
+    pub(crate) quant: QuantArgs,
 }
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum, serde::Serialize, serde::Deserialize)]

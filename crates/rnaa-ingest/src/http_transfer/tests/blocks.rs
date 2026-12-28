@@ -317,7 +317,8 @@ fn slow_server(body: Vec<u8>, limit: Limit) -> SlowServer {
                     (start.parse().unwrap(), end)
                 });
                 if limit == Limit::Refuses && now > 4 {
-                    respond(&mut stream, "503 Slow Down", "Content-Length: 0\r\n");
+                    let status = ["503 Slow Down", "403 Forbidden"][now % 2];
+                    respond(&mut stream, status, "Content-Length: 0\r\n");
                 } else {
                     let headers = range_headers(start, end - start, body.len());
                     if range.is_some() {

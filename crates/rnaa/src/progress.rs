@@ -71,25 +71,21 @@ pub(crate) fn print_run_progress(
     let progress = load_progress_snapshot(db, &runs, &stages, config, 5_000)?;
     let decisions = db.eligibilities_for(runs.iter().map(|run| run.run_accession.as_str()))?;
     let skipped_qc = quality::count_excluded(&runs, config, &decisions);
-    let [eta_download, eta_processing, eta_total] = progress.eta_display();
     let mut lines = vec![
-        format!("Project\t{}", db.project_id()),
+        format!("Project\t{}", paths.root.display()),
         format!("Elapsed\t{}", format_duration(elapsed)),
         format!(
-            "Stage\t{} | download {}/{} | preprocess {} | quant {}/{} | normalize {}/1 | corr {}/1",
+            "Stage\t{} | download {}/{} | preprocess {} | quant {}/{}",
             progress.active_stage,
             progress.download_done,
             progress.total_runs,
             progress.preprocess_display(),
             progress.quant_done,
             progress.total_runs,
-            u8::from(progress.normalize_done),
-            u8::from(progress.corr_stage_done),
         ),
-        format!(
-            "ETA\t{} total | {} download | {} processing | limiting {}",
-            eta_total, eta_download, eta_processing, progress.limiting_stage
-        ),
+    ];
+    lines.extend(progress.eta_line());
+    lines.extend([
         format!("Active\t{}", progress.active_detail),
         format!(
             "Workers\tbudget {} | download {} | preprocess up_to {}x{} | quant up_to {}x{} | deseq2 {} | corr {}{}",
@@ -107,8 +103,10 @@ pub(crate) fn print_run_progress(
                 format!(" | reserve {}", scheduler.reserve_workers)
             }
         ),
-        format!("Skipped\t{} run(s) excluded by QC gate", skipped_qc),
-    ];
+    ]);
+    if skipped_qc > 0 {
+        lines.push(format!("Skipped\t{skipped_qc} run(s) excluded by QC gate"));
+    }
     if progress.download_rate_bps > 0.0 {
         lines.push(format!(
             "Speed\t{:.2} MiB/s download",
@@ -204,12 +202,17 @@ fn compute_progress_snapshot(
     let downloads = DownloadProgress::observe(runs, artifacts, config);
     let download_rate_bps = history.download_bps;
     let quant_rate_runs_per_sec = history.quant.rate();
-    let download_eta = duration_from_rate(
-        downloads
-            .expected_total_bytes
-            .saturating_sub(downloads.downloaded_bytes) as f64,
-        download_rate_bps,
-    );
+    // Archives that were removed after counting are not left to download.
+    let download_eta = if downloads.download_done >= total_runs {
+        Some(Duration::ZERO)
+    } else {
+        duration_from_rate(
+            downloads
+                .expected_total_bytes
+                .saturating_sub(downloads.downloaded_bytes) as f64,
+            download_rate_bps,
+        )
+    };
     let processing_eta = if extraction_pending {
         None
     } else {
@@ -583,6 +586,27 @@ impl EventHistory {
                 window.observe(role == 0, event_time(event));
             }
         }
+        // Several runs arrive at the same time, so the speed of one is not the speed
+        // of the project. Downloads that still go on count for that.
+        let now = Utc::now();
+        let arriving = runs
+            .iter()
+            .filter(|run| run.state == RunState::Downloading)
+            .map(|run| run.run_accession.as_str())
+            .collect::<BTreeSet<_>>();
+        let parallel = mean_parallel(
+            attempts
+                .iter()
+                .filter_map(|(run, [start, end])| {
+                    let start = event_time((*start)?)?;
+                    match end.and_then(event_time) {
+                        Some(end) if end > start => Some((start, end)),
+                        _ if arriving.contains(run) && now > start => Some((start, now)),
+                        _ => None,
+                    }
+                })
+                .collect(),
+        );
         let (bytes, elapsed) = attempts
             .into_values()
             .filter_map(|[start, end]| {
@@ -597,7 +621,7 @@ impl EventHistory {
                 (bytes + size, elapsed + seconds)
             });
         history.download_bps = if bytes > 0.0 && elapsed > 0.0 {
-            bytes / elapsed
+            bytes / elapsed * parallel
         } else {
             // Use the full window only if a complete per-run estimate is unavailable.
             let mut window = EventWindow::default();
@@ -617,6 +641,19 @@ impl EventHistory {
         };
         history
     }
+}
+
+/// How many of these periods overlap on average while there is at least one.
+fn mean_parallel(mut periods: Vec<(DateTime<Utc>, DateTime<Utc>)>) -> f64 {
+    periods.sort_unstable();
+    let (mut sum, mut covered) = (0.0, 0.0);
+    let mut end = DateTime::<Utc>::MIN_UTC;
+    for (from, to) in periods {
+        sum += elapsed_seconds(from, to).unwrap_or(0.0);
+        covered += elapsed_seconds(from.max(end), to).unwrap_or(0.0);
+        end = end.max(to);
+    }
+    if covered > 0.0 { sum / covered } else { 1.0 }
 }
 
 fn download_event<'a>(event: &'a EventRecord, active: &BTreeSet<&str>) -> Option<(&'a str, usize)> {
@@ -681,6 +718,22 @@ impl ProgressSnapshot {
             _ if done => "00:00:00".into(),
             _ => "estimating".into(),
         })
+    }
+
+    /// The estimates that exist and are not over yet.
+    pub(crate) fn eta_line(&self) -> Option<String> {
+        let parts = [
+            ("total", self.total_eta),
+            ("download", self.download_eta),
+            ("processing", self.processing_eta),
+        ]
+        .into_iter()
+        .filter_map(|(name, eta)| {
+            let eta = eta.filter(|eta| !eta.is_zero())?;
+            Some(format!("{} {name}", format_duration(eta)))
+        })
+        .collect::<Vec<_>>();
+        (!parts.is_empty()).then(|| format!("ETA\t{}", parts.join(" | ")))
     }
 
     pub(crate) fn preprocess_display(&self) -> String {

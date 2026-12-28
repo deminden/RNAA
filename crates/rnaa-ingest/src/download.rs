@@ -98,6 +98,26 @@ pub fn source_request_digest(run: &RunRecord, preference: DownloadPreference) ->
     download_request(run, preference).digest()
 }
 
+/// The preference that the run was downloaded with, if it is not `configured`.
+pub fn other_preference(
+    db: &Database,
+    run: &RunRecord,
+    configured: DownloadPreference,
+) -> Result<Option<DownloadPreference>> {
+    let Some(head) = db.generation_head(OutputGroup::Download, &run.run_accession)? else {
+        return Ok(None);
+    };
+    let other = match configured {
+        DownloadPreference::Fastq => DownloadPreference::Sra,
+        DownloadPreference::Sra => DownloadPreference::Fastq,
+    };
+    Ok(
+        (source_request_digest(run, configured)? != head.request_sha256
+            && source_request_digest(run, other)? == head.request_sha256)
+            .then_some(other),
+    )
+}
+
 pub(crate) fn same_source_request(
     expected: &RunRecord,
     current: &RunRecord,

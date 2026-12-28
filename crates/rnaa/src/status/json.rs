@@ -77,6 +77,7 @@ pub(super) fn print_status(
         .collect();
     let report = json!({
         "schema_version":1,
+        "next":status.next_step(),
         "project":{"id":project.project_id,"root":project.root_dir,"inputs":status.counts.inputs,
             "metadata_overrides":status.counts.overrides,"samplesheet":paths.samplesheet_path()},
         "reference":{"ready":reference.reason.is_none(),"selected":selected,"reason":reference.reason},

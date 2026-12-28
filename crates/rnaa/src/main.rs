@@ -56,7 +56,22 @@ fn run() -> Result<()> {
         cli.metrics,
         cli.metrics_json.clone(),
     );
-    let result = dispatch(cli);
+    let root = cli.root.clone().unwrap_or_else(|| ".".into());
+    let result = dispatch(cli).map_err(|error| {
+        // SQLite reports a lost lock or stale page as an I/O or integrity error.
+        let text = format!("{error:#}");
+        let catalog = [
+            "disk I/O error",
+            "disk image is malformed",
+            "locking protocol",
+        ];
+        match rnaa_storage::filesystem::network_warning(&root) {
+            Some(warning) if catalog.iter().any(|known| text.contains(known)) => {
+                error.context(warning)
+            }
+            _ => error,
+        }
+    });
     rnaa_storage::close_idle_connections();
     rnaa_storage::manifest::digest_store::detach();
     if let Some(metrics) = metrics
@@ -94,7 +109,13 @@ fn dispatch(cli: Cli) -> Result<()> {
     let (paths, db, config) = open_project(&root)?;
     let paths = match command {
         // Ingest pins per worker so it can restore or trash inputs between workers.
-        Commands::Download(_) | Commands::Quant(_) | Commands::Run(_) => paths,
+        Commands::Download(_) | Commands::Quant(_) | Commands::Run(_) => {
+            // These work for hours, and a warning of `init` is long forgotten.
+            if let Some(warning) = rnaa_storage::filesystem::network_warning(&paths.root) {
+                eprintln!("warning: {warning}");
+            }
+            paths
+        }
         _ => paths.with_generation_heads(&db)?,
     };
     let _log_guard = match command {
@@ -107,10 +128,14 @@ fn dispatch(cli: Cli) -> Result<()> {
     match command {
         Commands::Add(args) => cmd_add(&paths, &db, args),
         Commands::Remove(args) => cmd_remove(&db, args),
-        Commands::Resolve(args) => cmd_resolve(&paths, &db, &config, args),
+        Commands::Resolve(args) => {
+            cmd_resolve(&paths, &db, &config, args)?;
+            ingest::warn_about_design(&paths, &config);
+            Ok(())
+        }
         Commands::Metadata(args) => cmd_metadata(&paths, &db, args),
         Commands::Status { reads: true, .. } => status::reads::print(&db),
-        Commands::Status { json, .. } => cmd_status(&paths, &db, &config, json),
+        Commands::Status { json, details, .. } => cmd_status(&paths, &db, &config, json, details),
         Commands::Download(args) => cmd_download(&paths, db, config, args),
         Commands::Refs(args) => cmd_refs(&paths, &db, config, args),
         Commands::Quant(args) => cmd_quant(&paths, &db, config, args),

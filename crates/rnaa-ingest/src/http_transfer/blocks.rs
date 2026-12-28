@@ -30,7 +30,7 @@ const BLOCK_RETRIES: u32 = 3;
 const REFUSED_RETRIES: u32 = 8;
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
 
-/// The server answered 429 or 503.
+/// The server answered 403, 429 or 503.
 #[derive(Debug)]
 struct Refused {
     status: StatusCode,
@@ -114,7 +114,8 @@ impl Source {
         }
         if matches!(
             response.status(),
-            StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
+            // The file itself was served, so 403 means too many connections. ENA does that.
+            StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE | StatusCode::FORBIDDEN
         ) {
             let wait = header(response.headers(), RETRY_AFTER)
                 .and_then(|value| value.parse().ok())

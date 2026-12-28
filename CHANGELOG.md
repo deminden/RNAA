@@ -16,6 +16,9 @@ Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.
   `--metrics-json` has it for all three commands under `utilisation`, with the total speed over time and the seconds that each run
   spent downloading, waiting, extracting, trimming and mapping. `download` and `quant` say so if they ran one after the other for
   several runs. If more connections do not make the downloads faster, a line says that the connection is the limit.
+- **A guide with the commands by task**, output files and exit codes: [docs/guide.md](docs/guide.md). `llms.txt` is the entry for language models.
+  `rnaa --help` has examples and exit codes, and the options of `run` are in groups with their defaults.
+- `rnaa status` names the next step, also as `next` in `--json`. `run` and `quant` end with the command that writes the counts.
 - `run` warns before it starts if the design needs values that the sample sheet lacks.
 - **`rnaa remove`** forgets accessions, filters and metadata tables. Before, one mistyped `--where` or a lost
   metadata table made a project unusable. Without arguments it lists them.
@@ -29,6 +32,9 @@ Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.
 
 - **Large runs are downloaded and counted first**, so that one of them does not keep a few processors busy at the end. Before, the last
   accession came first. `--order accession` or `download.order` changes it.
+- **`rnaa status` is short.** The lines for each run, result directory and QC decision are now in `rnaa status --details`. `--json` keeps all
+  its fields.
+- Progress leaves out estimates that are not known, analysis steps, and the disk needs of runs below 1 GB.
 - **With `--trash-days 0`, automatic cleanup deletes files at once.** Before, they stayed in the trash until
   `rnaa storage files gc`. The default is still 7 days.
 - **A filter without effect is reported.** `resolve` fails if a filter names an unknown field, or if a `--where`
@@ -45,6 +51,15 @@ Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.
   run is reported at the end.
 - **`rnaa run --storage-limit` failed after five minutes above the limit**, although counting could still free space. It now waits as long as a
   run is at work, takes the size of the next archives into account, and removes used archives in between.
+- **The download speed and its ETA ignored that several runs arrive at the same time.** With 8 runs at a time, the speed was shown
+  about 8 times too low. `download_speed_mbps`, which was in MiB/s, is now `download_speed_mib_per_second`.
+- **`normalize`, `deseq2` and `corr` wait for another analysis of the project** up to `resources.wait_seconds`. Before, they failed at once.
+- **A design that cannot be fitted is explained**, for example `batch 'S1', 'S5' and condition 'untreated' occur only with each other`. `rnaa resolve` and
+  `run` check it before anything is downloaded.
+- **Counts made with `--prefer sra`** were marked as failed by a later `deseq2` when `rnaa.toml` had `prefer = "fastq"`. Now the counts stay, and RNAA names the settings to
+  save in `rnaa.toml`, already when counting ends.
+- Status 403 for a part of a file, as ENA answers to too many connections, now lowers the number of connections, like 429 and 503.
+- `download`, `quant` and `run` repeat the warning about a project on a network filesystem, and catalog errors there name the cause.
 - `run` found a finished download up to two seconds late while processors were free.
 - `--where Condition=A` never matched a column with a capital letter.
 - `RNAA_METRICS=1` stopped every command. Every value now works; `0`, `false`, `no`, `off` and an empty one turn metrics off.

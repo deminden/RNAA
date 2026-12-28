@@ -1,0 +1,34 @@
+# RNAA
+
+> RNA-seq analysis in one Rust binary: finds public runs in ENA/SRA or takes local FASTQ files, downloads, trims, quantifies, tests differential expression and computes co-expression. No R, Python or other tools are needed.
+
+Install with `cargo install rnaa --locked`, or take a binary from https://github.com/deminden/RNAA/releases. Counts of public runs:
+
+```bash
+rnaa --root project init
+rnaa --root project add SRP000001
+rnaa --root project refs prepare
+rnaa --root project run --until quant
+rnaa --root project export --per-run counts
+```
+
+`rnaa status` names the next step, and `rnaa status --json` is for programs. Results go to stdout as `name<TAB>value`, messages to stderr.
+
+## Start here
+
+- [Guide](https://raw.githubusercontent.com/deminden/RNAA/main/docs/guide.md): commands by task, output files and columns, exit codes, common mistakes
+- [Example settings](https://raw.githubusercontent.com/deminden/RNAA/main/configs/rnaa.example.toml): every key of rnaa.toml with its default
+
+## Topics
+
+- [Counts of many runs, references, failures](https://raw.githubusercontent.com/deminden/RNAA/main/docs/operations.md)
+- [Filters and sample metadata](https://raw.githubusercontent.com/deminden/RNAA/main/docs/metadata-refresh.md)
+- [Designs and contrasts](https://raw.githubusercontent.com/deminden/RNAA/main/docs/model-designs.md)
+- [Exported files](https://raw.githubusercontent.com/deminden/RNAA/main/docs/export.md)
+- [Reads from SRA archives and layout conflicts](https://raw.githubusercontent.com/deminden/RNAA/main/docs/sra-extraction.md)
+- [Changes](https://raw.githubusercontent.com/deminden/RNAA/main/CHANGELOG.md)
+
+## Optional
+
+- [Architecture](https://raw.githubusercontent.com/deminden/RNAA/main/docs/architecture.md)
+- [Reading HDF5 matrices in Python and R](https://raw.githubusercontent.com/deminden/RNAA/main/docs/reading-matrices.md)

@@ -8,7 +8,12 @@ use crate::{
 use anyhow::{Result, anyhow};
 use serde::Serialize;
 use serde_json::json;
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+const POLL: Duration = Duration::from_millis(500);
 
 pub struct OwnedStage<'a> {
     pub paths: &'a ProjectPaths,
@@ -71,15 +76,35 @@ pub fn run_leased<S: Stage>(paths: &ProjectPaths, lease: &JobLease, stage: S) ->
     )
 }
 
+/// Take the project's analysis lease, waiting for another command that has it.
+fn wait_for_project(db: &Database, job: JobStage) -> Result<JobLease> {
+    let limit = Duration::from_secs(db.catalog_config()?.resources.wait_seconds);
+    let started = Instant::now();
+    loop {
+        if let Some(lease) = JobLease::try_acquire(db, job, None, &[])? {
+            return Ok(lease);
+        }
+        let waited = started.elapsed();
+        if waited >= limit {
+            return Err(anyhow!(
+                "another analysis of this project is still running after {} s (resources.wait_seconds); inspect `rnaa jobs list`",
+                limit.as_secs()
+            ));
+        }
+        if waited < POLL {
+            eprintln!("{job} waits for another analysis of this project to end");
+        }
+        std::thread::sleep(POLL.min(limit - waited));
+    }
+}
+
 pub fn run_project<S: Stage>(
     paths: &ProjectPaths,
     db: &Database,
     job: JobStage,
     stage: S,
 ) -> Result<S::Output> {
-    let mut lease = JobLease::try_acquire(db, job, None, &[])?.ok_or_else(|| {
-        anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
-    })?;
+    let mut lease = wait_for_project(db, job)?;
     let result = lease.database().with_job_check_session().and_then(|db| {
         let paths = paths.with_generation_heads(&db)?;
         let fence = db.job_fence();

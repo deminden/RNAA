@@ -176,7 +176,7 @@ impl QuantSettings {
         self.unique_counts.is_some()
     }
 
-    /// Settings of `[quant]` that differ from the ones these counts used.
+    /// Settings of `rnaa.toml` that differ from the ones these counts used.
     pub fn differences(&self, config: &ProjectConfig) -> Vec<SettingDifference> {
         let strand = |strand: rnaa_storage::config::QuantStrand| {
             serde_json::to_string(&strand).unwrap_or_default()
@@ -192,20 +192,20 @@ impl QuantSettings {
                 });
             }
         };
-        compare("strand", strand(self.strand), strand(quant.strand));
+        compare("quant.strand", strand(self.strand), strand(quant.strand));
         compare(
-            "preprocess",
+            "quant.preprocess",
             self.preprocess.to_string(),
             quant.preprocess.to_string(),
         );
         for (key, counts, config) in [
             (
-                "single_fragment_length",
+                "quant.single_fragment_length",
                 self.single_fragment_length,
                 quant.single_fragment_length,
             ),
             (
-                "single_fragment_sd",
+                "quant.single_fragment_sd",
                 self.single_fragment_sd,
                 quant.single_fragment_sd,
             ),

@@ -329,7 +329,7 @@ fn successful_analysis_and_historical_reuse_preserve_complete_run_records() {
         assert_eq!(snapshot(&db), original);
         assert_eq!(project_head(&db, group), first);
     }
-    let status = checked_output(root.path(), &["status"]);
+    let status = checked_output(root.path(), &["status", "--details"]);
     let text = String::from_utf8_lossy(&status.stdout);
     assert!(text.contains("run_progress_model\tingest_and_quant_only"));
     assert!(text.contains("progress_quant\t8/8"));
@@ -458,7 +458,7 @@ fn narrower_cohort_progress_excludes_history_and_does_not_mark_analysis_complete
     let raw = root.path().join("excluded.fastq");
     fs::write(&raw, b"excluded history").unwrap();
     crate::support::quant::record_raw(&db, "RUN8", &raw);
-    let status = checked_output(root.path(), &["status"]);
+    let status = checked_output(root.path(), &["status", "--details"]);
     let text = String::from_utf8_lossy(&status.stdout);
     for value in [
         "runs_catalog_total\t8",
