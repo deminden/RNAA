@@ -2970,9 +2970,9 @@ dependencies = [
 
 [[package]]
 name = "rsdeseq2"
-version = "0.14.1"
+version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a90ca293931554ed59fbc6f9c7df52ad8825e46f99f93f69de38e1dfb511cee"
+checksum = "0c045591c6f9facdcb925f0f4da6859f81005d535c46361f83154e4e2e2ab666"
 dependencies = [
  "csv-core",
  "libm",

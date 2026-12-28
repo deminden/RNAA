@@ -6,7 +6,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.14.1, kallistors 0.9.2, mincorr 0.5.1,
+The current source uses rsdeseq2 0.14.2, kallistors 0.9.2, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
 0.5.0 to 0.6.3 open in 0.11.0 and need `rnaa quant` first, with the original

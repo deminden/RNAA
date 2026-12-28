@@ -32,6 +32,7 @@ Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.
 
 ### Changed
 
+- rsdeseq2 0.14.2. All results are bit-identical.
 - **Large runs are downloaded and counted first**, so that one of them does not keep a few processors busy at the end. Before, the last
   accession came first. `--order accession` or `download.order` changes it.
 - **`rnaa status` is short.** The lines for each run, result directory and QC decision are now in `rnaa status --details`. `--json` keeps all
