@@ -410,7 +410,7 @@ fn note_changed_runs(
     .collect();
     if !changes.is_empty() {
         eprintln!(
-            "note: the project has {} runs now and had {} before; {}. Accessions, filters and metadata tables decide this; `rnaa remove` lists them",
+            "note: the project has {} run(s) now and had {} before; {}. Accessions, filters and metadata tables decide this; `rnaa remove` lists them",
             now.len(),
             before.len(),
             changes.join("; ")

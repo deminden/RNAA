@@ -67,11 +67,12 @@ impl Plan {
                 self.stop("runs", crate::ingest::NO_RUNS);
                 Vec::new()
             }
+            // `run` looks the runs up itself, so this is no reason for it to stop.
             Err(error) => {
-                self.stop(
+                self.warn(
                     "runs",
                     format_args!(
-                        "{error:#}. `rnaa resolve` looks them up, and then this plan is complete"
+                        "the selection changed ({error:#}). `rnaa run` looks the runs up first; for a complete plan do it now with `rnaa resolve`"
                     ),
                 );
                 Vec::new()
