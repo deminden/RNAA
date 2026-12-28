@@ -112,7 +112,8 @@ pub(crate) fn check_models(
 ) -> Result<()> {
     check(paths, &config.deseq2.design, config)?;
     if until == LastStep::Corr && config.corr.adjust == Adjustment::Residualize {
-        check(paths, &config.corr.model, config)?;
+        check(paths, &config.corr.model, config)
+            .context("corr.model, which correlation removes from the counts")?;
     }
     Ok(())
 }

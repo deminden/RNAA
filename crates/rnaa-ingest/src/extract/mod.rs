@@ -677,7 +677,7 @@ fn write_reads(
         .archive
         .read(
             decoding.threads as usize,
-            |batch| fastq.write(batch),
+            |batch| Ok(fastq.write(batch)),
             |texts| {
                 fence.poll()?;
                 for (file, text) in texts.iter().enumerate() {

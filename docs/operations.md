@@ -9,7 +9,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 The current source uses rsdeseq2 0.14.2, kallistors 0.9.2, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.11.0 and need `rnaa quant` first, with the original
+0.5.0 to 0.6.3 open in 0.12.0 and need `rnaa quant` first, with the original
 FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
 with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
@@ -125,7 +125,9 @@ These estimates do not establish a pipeline-wide memory or disk ceiling. See
 `download.prefer` chooses between FASTQ files from ENA (`fastq`, the default) and SRA
 archives (`sra`). When the preferred source cannot be used, `rnaa download` prints one
 line with the reason, for example that ENA lists one FASTQ file for a paired run. The
-download manifest has it under `source`. ENA files that have an MD5 are tried over HTTP
+download manifest has it under `source`. If a server refuses a file for good (404, or 403 from NCBI),
+or NCBI offers no archive of the run, RNAA takes the other source. With `--no-fallback` or
+`download.fallback = false` such a run fails instead. Runs that are downloaded keep their source. ENA files that have an MD5 are tried over HTTP
 when HTTPS fails.
 
 Files with 64 MB or more left to fetch start with `download.parts` connections (8 by
@@ -193,8 +195,14 @@ that arrive while it works, but ends as soon as no run is ready.
 
 - **Options.** `run` takes the options of `download` and `quant`. They hold for this command; `rnaa.toml` keeps its values.
 - **Last step.** `--until` is `download`, `quant`, `normalize`, `deseq2` or `corr` (default). `--no-corr` is
-  the same as `--until deseq2`. A step after `quant` needs values for each covariate of the design. RNAA
-  warns at the start if they are missing.
+  the same as `--until deseq2`. A step after `quant` needs values for each covariate of the design, and a design that
+  can be fitted. Otherwise `run` stops at the start, before any download.
+- **Check first.** `rnaa run --dry-run` lists the runs, the size of the downloads against the free disk, the tables, the design and the
+  contrasts, and changes nothing. It judges what the project knows, so run `rnaa resolve` before.
+- **Accessions that cannot be used.** An unknown accession, or one that ENA and NCBI do not serve, does not stop the others. `resolve` and `run` name each
+  with a class, go on, and end with 3 or 4. `rnaa status` lists them as `unresolved`. A study that cannot be looked
+  up because of the network still stops `resolve`: otherwise its runs would be missing without notice. Runs that the project
+  already has never leave it because of a failed lookup.
 - **Exit codes.** With `--until quant` they are those of `quant`: 0 if every run was counted, 3 if a run failed for good, 4 if
   repeating the command can help. A failed run does not stop the others. If a later step fails, the exit code is 1, and
   the counts are complete. `--min-success-fraction` matters only for steps after `quant`.
@@ -208,19 +216,25 @@ that arrive while it works, but ends as soon as no run is ready.
 - **Later analysis.** `deseq2` compares the counts with `rnaa.toml`. If you want to test the counts too, set `preprocess`, `strand` and
   `prefer` there instead of on the command line. RNAA says so at the end if they differ.
 - **Order.** The largest download comes first, `--order accession` sorts by name.
-- **Processors.** `--worker-budget` covers extraction, trimming and counting. Downloads are extra, because they
-  need little: about 6 processor-seconds for each GB, for TLS and for the checksums, which is 0.1 of a processor at 15 MB/s.
+- **Memory for a job request.** `run`, `quant` and `download` print the most memory that they used, as `peak_memory` or in the line `idle`, and `--metrics-json` has it as
+  `utilisation.peak_memory_bytes`. It includes the reference index, which all runs share, and the runs that were counted at the same time. Request a quarter more than one
+  representative job used, and set `resources.memory_mb` to three quarters of the request if RNAA should not detect it itself.
+- **Waiting.** If a task waits for memory or disk for more than five seconds, a line that starts with `waiting:` gives the needed and the usable amount, the
+  directory and its filesystem, and the time left. If no other task of RNAA could free it, the wait ends after a minute, otherwise after
+  `resources.wait_seconds`.
+- **Processors.** `--worker-budget` covers extraction, trimming and counting. If the job has fewer CPUs, RNAA prints the number that it uses. Downloads are
+  extra, because they need little: about 6 processor-seconds for each GB, for TLS and for the checksums, which is 0.1 of a processor at 15 MB/s.
 
 At the end, `run` prints how well both were used:
 
 ```text
-idle	processors 14% | network 67% of 17 s; 1.7 of 2 threads in use on average, 42.6 MB/s while downloading
+idle	processors 14% | network 67% of 17 s; 1.7 of 2 threads in use on average, 43 MB/s while downloading, 1.2 GB of memory at most
 ```
 
 `--metrics-json` has the same numbers and more under `utilisation`: the total speed every five seconds with the number of
 connections, under `steps` the seconds in which any run was in a step, and for each run the seconds of `downloading`, `waiting`, `extracting`, `trimming` and `mapping`. Reads that are trimmed while
 their archive is decoded count as `extracting`. If the network idles most, a larger `--concurrency` does not help and more processors do.
-If the processors idle, raise `--concurrency` or `--parts`, unless RNAA says that the connection is the limit.
+If the processors idle, raise `--concurrency` or `--parts`, unless RNAA says that the network or the servers set the speed. The two speeds in that line are totals of all connections.
 
 ### Feeding a running command
 
@@ -899,7 +913,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.11.0. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.12.0. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -943,7 +957,7 @@ cargo test --workspace --all-features
 ```
 
 Direct dependency versions were checked against stable crates.io releases on 2026-12-27.
-0.11.0 has the same dependencies as 0.10.0. See the [dependency audit](../validation/dependencies/2026-12-27-0.10.0.json).
+0.12.0 has the same dependencies as 0.10.0. See the [dependency audit](../validation/dependencies/2026-12-27-0.10.0.json).
 Run it again with Python 3.11+:
 
 ```sh
@@ -978,8 +992,21 @@ The project catalog (`state.sqlite`) and the resource pool are SQLite
 databases in WAL mode guarded by advisory file locks. WAL needs shared memory
 between processes and the locks must be honoured by every client, which NFS,
 SMB, sshfs and most cluster filesystems (Lustre, GPFS, BeeGFS, CephFS) do not
-guarantee. `rnaa init` warns and `rnaa doctor` reports a `filesystem` check
-when the project is on such a filesystem.
+guarantee. A long run on BeeGFS has damaged its catalog twice. So `rnaa init` refuses to create a
+project there, unless you add `--allow-network-filesystem`. Projects that exist go on with a warning, and
+`rnaa doctor` reports a `filesystem` check.
+
+`download`, `quant` and `run` keep the last two checked copies of the catalog in `.rnaa_catalog_snapshots`, made at the
+start, every ten minutes and at the end. If the catalog is damaged when one of them starts, it puts the newest good copy in its place,
+says so and goes on. By hand:
+
+```bash
+rnaa --root project doctor            # is the catalog in order?
+rnaa --root project doctor --repair   # replace a damaged one by its newest good copy
+```
+
+Downloads, counts and results are files of their own and stay. What was recorded after the copy was made is
+done again. The damaged file stays beside the new one as `state.sqlite.damaged-TIME`.
 
 `digests.sqlite` keeps checksums of large files between commands. It is a
 cache and can be deleted while no command is running. RNAA then reads the
@@ -1006,7 +1033,9 @@ is removed.
 
 ## Status output
 
-The speed is the average of the finished downloads times the number of runs that arrived at the same time. ENA varies a lot from minute to minute.
+While a command downloads, the speed is what arrived over the last ten minutes, in MB/s, and `status` shows the same number as that command. Without
+a running command it comes from the recorded downloads. ETAs go by bytes, not by runs, and appear after one minute of
+measurements. ENA varies a lot from minute to minute.
 
 `rnaa status` is short for any number of runs: progress, failures, disk use and the `next` step. `--details` adds every run,
 result directory and QC decision, `--reads` prints a table of the reads per run, and `--json` is for programs.
@@ -1017,14 +1046,14 @@ Later only its changed lines follow, with the elapsed time and the ETA at that m
 
 ## Failed runs
 
-`download`, `quant` and `run` end with one line on stderr for each failed run: the stage,
+`resolve`, `download`, `quant` and `run` end with one line on stderr for each failed run or accession: the stage,
 the cause and a class. `rnaa status --json` has the class for each failed run in
 `active_runs`, with `failed_stage` and, when RNAA knows it, `failure_setting` or
 `failure_resource`.
 
 | `failure_class` | Meaning | Repeat unchanged? |
 | --- | --- | --- |
-| `permanent_data` | The data cannot be used, such as a malformed file | No |
+| `permanent_data` | The data cannot be used, such as a malformed file, an unknown accession, or a file that no server gives out | No |
 | `needs_setting` | A key of `rnaa.toml` or a metadata column has to change. `failure_setting` names it, such as `library_layout` or `extract.incomplete_spots` | No |
 | `needs_resources` | `failure_resource` is `cpu`, `memory` or `disk`; it is empty for a time limit | It can help when other work held the resource, otherwise raise the limit |
 | `temporary` | A network or server error, an interruption, or an unknown cause | Yes |

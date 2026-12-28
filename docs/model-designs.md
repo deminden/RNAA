@@ -152,6 +152,23 @@ corrections use registered overrides and resolution. Unused operational fields a
 excluded from scientific cache identity; independent scientific oracle fixtures
 remain open.
 
+## Designs with many groups
+
+With many batches or more than two conditions, three things decide what can be tested:
+
+- **Can the model be fitted?** Two factors can be told apart if samples connect all their levels. A batch with one condition is fine if
+  that condition also occurs in another batch. A batch whose conditions occur nowhere else is not: its effect and theirs
+  are the same column of the matrix. `rnaa resolve` names all such groups with their numbers of samples, and `rnaa run` stops there. Leave
+  these runs out, or remove `batch` from the design if the batches are comparable.
+- **Can a contrast be estimated?** In a model that can be fitted, every pair of levels can be compared. If no batch has
+  both levels, the comparison is indirect: it goes through conditions that share a batch with each of them. The result is valid
+  under the model, but its standard error is larger and it relies on batch effects that add up. RNAA prints a note for such a contrast. Prefer the control of
+  the same batch.
+- **What is the reference?** RNAA tests only the contrasts that you name, so nothing is compared with a level that sorting put first. Without a contrast it lists
+  the levels. `reference` under `[metadata.columns.NAME]` sets the baseline of the coefficients, which matters for the model matrix and not for named contrasts.
+
+`rnaa deseq2 --dry-run --contrast ...` checks all of this for the counted runs in seconds.
+
 ## Warnings about a fit
 
 `rnaa deseq2` and `rnaa run` print a warning in three cases. DESeq2 1.54.2 gives

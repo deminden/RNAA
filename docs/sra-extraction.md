@@ -74,8 +74,13 @@ text of their reads:
 
 `extract.max_output_bytes` applies to these files only.
 
-When the disk is full, RNAA waits up to `resources.wait_seconds` (300) for space that other jobs
-free. After that the run fails with the class `needs_resources` and the resource `disk`.
+When the disk is full, RNAA says so and waits up to `resources.wait_seconds` (300) for space that its other tasks
+free, or one minute if there are none. After that the run fails with the class `needs_resources` and the resource `disk`.
+
+## Base qualities
+
+Some archives hold reads of unknown quality with values above 93, for which FASTQ has no character. RNAA writes them as `~`, the highest one,
+as ENA does in its FASTQ files.
 
 ## Aligned archives
 

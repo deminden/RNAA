@@ -12,7 +12,7 @@ rnaa --root project run --until quant
 rnaa --root project export --per-run counts
 ```
 
-`rnaa status` names the next step, and `rnaa status --json` is for programs. Results go to stdout as `name<TAB>value`, messages to stderr.
+`rnaa run --dry-run` checks a long job first. `rnaa status` names the next step, and `rnaa status --json` is for programs. Results go to stdout as `name<TAB>value`, messages to stderr.
 
 ## Start here
 

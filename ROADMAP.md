@@ -2,9 +2,17 @@
 
 ## Next
 
-- Keep the project catalog on a local disk and the large files on shared storage, for clusters.
+- Keep the project catalog on a local disk and the large files on shared storage, for clusters. Results are published with hard
+  links and locks that expect one filesystem, so this needs another way to publish.
 - Test transcripts and their usage between conditions with rsdeseq2, as an option. This needs
   the uncertainty of each transcript estimate from resampled counts.
+
+## RNAA 0.12.0
+
+- Keep long unattended runs going: leave out accessions that cannot be used, take the other source if one refuses, and repair a damaged
+  catalog. [Counts of many runs](docs/operations.md#counts-of-many-runs)
+- Say early what cannot succeed: `--dry-run`, designs that cannot be fitted, and what a command waits for.
+  [Designs with many groups](docs/model-designs.md#designs-with-many-groups)
 
 ## RNAA 0.11.0
 

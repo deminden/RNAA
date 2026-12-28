@@ -35,6 +35,7 @@ connect_timeout_seconds = 30
 read_timeout_seconds = 30
 max_transfer_seconds = 86400
 prefer = "fastq"
+fallback = true # use the other source if the preferred one lacks or refuses a run
 order = "largest" # largest | accession: which run is downloaded and quantified first
 
 [extract]

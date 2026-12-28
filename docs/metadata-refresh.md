@@ -54,7 +54,9 @@ library layout, instrument information and explicit biological identity. Changin
 those in the editable sheet fails refresh. For persistent source corrections or
 biological grouping changes, register an override with `rnaa add --metadata ...`
 and resolve again. Override registration uses unique paths even when filenames
-match, and verifies the copy before recording it. `--merge-strategy` says which value wins if ENA has the
+match, and verifies the copy before recording it. The same file added again replaces its earlier version. Files at different
+paths are used in the order in which they were added, and the last one wins; `rnaa status` lists them. `rnaa resolve` says when runs
+join or leave the project. `--merge-strategy` says which value wins if ENA has the
 same column: yours (`prefer_local`, the default), ENA's (`prefer_remote`) or both under different names
 (`union-with-prefix`). A table needs a `run_accession` or
 `sample_accession` column, and `rnaa add` refuses one with errors.

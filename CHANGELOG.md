@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.12.0
+
+Projects of 0.8.0 to 0.11.0 open unchanged and keep all results.
+
+### Added
+
+- **`--dry-run` for `run` and `deseq2`** checks the runs, metadata tables, design, contrasts, disk, memory and filesystem in seconds, and changes nothing.
+- **The other source is used if the preferred one refuses a run**, with one line and an entry in the download manifest. `--no-fallback` or
+  `download.fallback = false` forbids it. Before, a 403 of NCBI failed the run although ENA had its FASTQ files.
+- **Copies of the project catalog.** `download`, `quant` and `run` keep the last two checked copies and replace a damaged catalog when they
+  start. `rnaa doctor --repair` does it by hand. [Filesystems](docs/operations.md#filesystems)
+- **A line that starts with `waiting:`** says what a command waits for: the needed and usable memory or disk, the directory, its filesystem and the time left.
+- **Peak memory** of `download`, `quant` and `run`, on the console and in `--metrics-json`.
+- **Notes on contrasts without a shared batch**, which are estimated through other conditions, and a list of the levels if no
+  contrast is given. [Designs with many groups](docs/model-designs.md#designs-with-many-groups)
+- A note if fewer threads are used than requested, if one mate of an excluded run is only a barcode, and if FASTQ files of your own have qualities in the old
+  Phred+64 encoding.
+
+### Changed
+
+- **One accession that cannot be used no longer stops `resolve`.** It is named with its class, and the command ends with 3 or 4 like
+  `quant` with a failed run. Before, one unknown accession in a list, or one re-registered run in a study, left the project without runs.
+- **`rnaa run` stops before the first download if its design cannot be fitted** or lacks values. Before, it counted all runs first. `--until quant`
+  counts without a design.
+- **Adding the same metadata file again replaces its earlier version.** Before, both were merged. `status` lists the tables, and `resolve` says which
+  runs join or leave the project.
+- **`rnaa init` refuses network and cluster filesystems.** `--allow-network-filesystem` allows them. Existing projects go on with a warning.
+- **A wait for disk space ends after one minute if no other task of RNAA could free any**, instead of after `resources.wait_seconds`.
+- **One download speed.** `run` and `status` show the same number in MB/s, measured over ten minutes, and ETAs go by bytes. `download_speed_mib_per_second` of
+  `status --details` is now `download_speed`.
+- The largest source files are split, and long tests are in files of their own.
+
+### Fixed
+
+- **SRA archives are taken from the public copy on AWS** if NCBI lists several addresses. RNAA took the alphabetically first one, which refuses some runs
+  with 403, such as SRR22540161.
+- **Runs that NCBI registered twice**, such as SRR10092232 of GSE135624, use their FASTQ files from ENA. NCBI names the archive of the first registration, and this ended
+  `resolve` for the whole project.
+- **Archives with unknown qualities** above 93, such as SRR2454051, failed with "qualities outside the range of Phred+33".
+- The line about the network limit printed speeds below 0.5 MB/s as 0, and read as if they were speeds of one connection.
+
 ## 0.11.0
 
 Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.

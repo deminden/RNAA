@@ -20,7 +20,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.11.0, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.12.0, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 
@@ -64,6 +64,7 @@ Some things that public data often needs:
   [Unique counts](docs/operations.md#unique-counts-by-orientation)
 - **Only counts, for many runs:** `rnaa run --until quant` counts runs while others download, and needs no design.
   [Counts of many runs](docs/operations.md#counts-of-many-runs)
+- **Check before a long job:** `rnaa run --dry-run` judges the runs, design, contrasts and disk, and changes nothing.
 - **Files with fixed names for each run:** `rnaa export --per-run DIR`. [Export](docs/export.md)
 
 A complete public walkthrough with pinned checksums is [the yeast example](examples/public_yeast.md).
