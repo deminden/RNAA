@@ -16,8 +16,9 @@ const FRESH_SECONDS: i64 = 60;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LiveSpeed {
-    pub started_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    /// Milliseconds since 1970, as `updated_ms`.
+    started_ms: i64,
+    updated_ms: i64,
     #[serde(flatten)]
     pub speed: RecentSpeed,
 }
@@ -27,10 +28,10 @@ fn path(paths: &ProjectPaths) -> PathBuf {
 }
 
 impl LiveSpeed {
-    pub fn fixture(started_at: DateTime<Utc>, speed: RecentSpeed) -> Self {
+    pub fn new(started_at: DateTime<Utc>, speed: RecentSpeed) -> Self {
         Self {
-            started_at,
-            updated_at: Utc::now(),
+            started_ms: started_at.timestamp_millis(),
+            updated_ms: Utc::now().timestamp_millis(),
             speed,
         }
     }
@@ -38,8 +39,12 @@ impl LiveSpeed {
     /// What a command measures at this moment, in this process or in another one.
     pub fn read(paths: &ProjectPaths) -> Option<Self> {
         let live: Self = serde_json::from_slice(&fs::read(path(paths)).ok()?).ok()?;
-        let age = Utc::now() - live.updated_at;
-        (age.num_seconds().abs() <= FRESH_SECONDS).then_some(live)
+        let age = Utc::now().timestamp_millis() - live.updated_ms;
+        (age.abs() <= FRESH_SECONDS * 1000).then_some(live)
+    }
+
+    pub fn started_at(&self) -> DateTime<Utc> {
+        DateTime::from_timestamp_millis(self.started_ms).unwrap_or_default()
     }
 }
 
@@ -74,11 +79,7 @@ impl Recorder {
     fn write(&self) -> Result<()> {
         let mut speed = recent_speed();
         speed.received_bytes -= self.received_before;
-        let live = LiveSpeed {
-            started_at: self.started_at,
-            updated_at: Utc::now(),
-            speed,
-        };
+        let live = LiveSpeed::new(self.started_at, speed);
         let next = self.path.with_extension("json.new");
         fs::write(&next, serde_json::to_vec(&live)?)?;
         Ok(fs::rename(next, &self.path)?)

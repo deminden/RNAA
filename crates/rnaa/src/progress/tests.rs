@@ -366,7 +366,7 @@ fn the_speed_of_a_running_command_is_the_same_everywhere() {
     verified.stage = "download".into();
     verified.context = serde_json::json!({"bytes": 1_000_000_000_u64});
     let snapshot = |seconds| {
-        let live = LiveSpeed::fixture(
+        let live = LiveSpeed::new(
             "2026-10-30T00:00:00Z".parse().unwrap(),
             RecentSpeed {
                 bytes_per_second: 10e6,

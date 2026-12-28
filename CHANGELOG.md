@@ -2,7 +2,8 @@
 
 ## 0.12.0
 
-Projects of 0.8.0 to 0.11.0 open unchanged and keep all results.
+Projects of 0.8.0 to 0.11.0 open unchanged and keep their references, reads and counts. As after every release, `deseq2` and `corr` compute once more
+when you run them, with the same results.
 
 ### Added
 

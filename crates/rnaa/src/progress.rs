@@ -218,7 +218,7 @@ fn compute_progress_snapshot(
             live.speed.bytes_per_second,
             live.speed
                 .received_bytes
-                .saturating_sub(finished_since(events, live.started_at)),
+                .saturating_sub(finished_since(events, live.started_at())),
         ),
         Some(_) => (0.0, 0),
         None => (history.download_bps, 0),
