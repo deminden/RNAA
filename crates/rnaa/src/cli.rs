@@ -536,6 +536,9 @@ pub(crate) struct DownloadOptions {
     /// Preferred source when a run offers both: FASTQ files of ENA (default) or SRA archives.
     #[arg(long, value_enum)]
     pub(crate) prefer: Option<DownloadPreference>,
+    /// Fail a run that the preferred source lacks or refuses, instead of using the other source.
+    #[arg(long)]
+    pub(crate) no_fallback: bool,
 
     /// Which run comes first: the largest download (default), or by accession.
     #[arg(long, value_enum)]

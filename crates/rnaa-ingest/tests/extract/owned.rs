@@ -503,14 +503,13 @@ fn changed_sources_during_extraction_refuse_publication() -> Result<()> {
 }
 
 #[test]
-fn damaged_archives_and_impossible_qualities_fail_before_publication() -> Result<()> {
+fn damaged_and_empty_archives_fail_before_publication() -> Result<()> {
     let mut damaged = single();
     let last = damaged.len() - 1;
     damaged[last - 60] ^= 1;
     let mut truncated = single();
     truncated.truncate(last);
-    let quality = fixture::archive(&[vec![Read::new("ACGT", "III\u{7f}")]]);
-    for body in [damaged, truncated, quality, fixture::archive(&[])] {
+    for body in [damaged, truncated, fixture::archive(&[])] {
         let f = Fixture::new(&body, LibraryLayout::Single)?;
         let error = f.extract().unwrap_err();
         assert_eq!(

@@ -30,12 +30,12 @@ use reqwest::header::{ACCEPT, USER_AGENT};
 use rnaa_storage::Database;
 use rnaa_storage::Fence;
 use rnaa_storage::config::{MetadataMergeStrategy, ProjectConfig};
-use rnaa_storage::error::Condition;
+use rnaa_storage::error::{Condition, FailureClass};
 use rnaa_storage::generations::OutputGroup;
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
 use rnaa_storage::model::{
     InputRecord, InputType, LibraryLayout, MetadataOverrideRecord, RemoteFile, RemoteFileKind,
-    ResolvedProject, RunRecord,
+    ResolvedProject, RunRecord, UnresolvedInput,
 };
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::samplesheet::{
@@ -63,6 +63,8 @@ struct ResolveParameters<'a> {
     exclude_samples: Vec<&'a String>,
     include_filters: &'a [String],
     exclude_filters: &'a [String],
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    unresolved: &'a [UnresolvedInput],
 }
 
 #[derive(Debug, Clone)]
@@ -137,6 +139,32 @@ impl EnaResolver {
             )
         });
         lease.finish_result(result, |_| rnaa_storage::jobs::JobOutcome::Succeeded)
+    }
+
+    /// The archive of a run whose FASTQ files could not be downloaded.
+    pub(crate) fn find_archive(
+        config: &ProjectConfig,
+        paths: &ProjectPaths,
+        attempt_id: &str,
+        run: &str,
+        fence: &Fence<'_>,
+    ) -> Result<Option<RemoteFile>> {
+        let resources = rnaa_storage::resources::ExecutionResources::open(
+            &config.resources,
+            rnaa_storage::resources::ReservationOwner::new(
+                fs::canonicalize(&paths.root)?,
+                "download.sra-source",
+                attempt_id,
+                Some(run),
+            ),
+        )?;
+        sra::lookup(
+            &crate::metadata_http_client()?,
+            &resources,
+            run,
+            sra::ENDPOINT,
+            fence,
+        )
     }
 
     /// Also ask ENA for fields that only the filters name, such as
@@ -249,13 +277,14 @@ impl EnaResolver {
             })
             .collect::<Result<Vec<_>>>()?;
         let overrides = load_override_tables(&override_records, fence)?;
-        let mut runs = resolve_selected_runs(
+        let (mut runs, unresolved) = resolve_selected_runs(
             &selectors,
             &include_filters,
             &exclude_filters,
             (&override_records, &overrides),
             &self.fields,
             resolve_input,
+            |accession| has_runs_of(db, accession),
             fence,
         )?;
         let local = inputs
@@ -283,10 +312,18 @@ impl EnaResolver {
                 && crate::download::sra_selected(&stored, preference);
             Ok(current.then_some(stored))
         })?;
-        sra::extend(&mut runs, config.download.prefer, &resolve_archive, fence)?;
-        crate::download::keep_replacements(db, &mut runs)?;
+        let mut lookups = sra::extend(&mut runs, config.download.prefer, &resolve_archive, fence)?;
+        sra::keep_archives(&mut runs, &mut lookups, |run| {
+            let downloaded = db.generation_head(OutputGroup::Download, run)?.is_some();
+            Ok(db.get_run_for_ingest(run)?.map(|run| (run, downloaded)))
+        })?;
+        crate::download::keep_replacements(db, &mut runs, config.download.fallback)?;
         crate::layout::keep_changes(db, &mut runs, fence)?;
         let metadata_columns = metadata_columns(&runs);
+        let failed_lookups = lookups
+            .iter()
+            .map(|(run, error)| UnresolvedInput::new(run, error))
+            .collect();
 
         for input in &override_inputs {
             input.require_current(
@@ -318,6 +355,9 @@ impl EnaResolver {
             expected_head.as_deref(),
             |db| {
                 local.iter().try_for_each(|run| run.register(db))?;
+                for (run, error) in &lookups {
+                    crate::download::record_failed_lookup(db, run, error)?;
+                }
                 metadata.commit_catalog_preverified(db)
             },
         )?;
@@ -334,6 +374,7 @@ impl EnaResolver {
             exclude_samples: selectors.exclude_samples.iter().collect(),
             include_filters: &selectors.include_filters_raw,
             exclude_filters: &selectors.exclude_filters_raw,
+            unresolved: &unresolved,
         };
         record_resolution(db, &inputs, &parameters)?;
         write_samplesheet_schema(&paths.samplesheet_schema_path(), fence)?;
@@ -350,6 +391,8 @@ impl EnaResolver {
         Ok(ResolvedProject {
             runs,
             metadata_columns,
+            unresolved,
+            failed_lookups,
         })
     }
 
@@ -400,17 +443,48 @@ fn resolve_selected_runs(
     (tables, overrides): (&[MetadataOverrideRecord], &[OverrideRow]),
     fields: &[String],
     resolve_input: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,
+    is_member: impl Fn(&str) -> Result<bool>,
     fence: &Fence<'_>,
-) -> Result<Vec<RunRecord>> {
+) -> Result<(Vec<RunRecord>, Vec<UnresolvedInput>)> {
     let mut runs = Vec::new();
+    let mut unresolved = Vec::new();
+    let mut first_error = None;
 
     for &input in &selectors.query_inputs {
         fence.poll()?;
-        let mut resolved = resolve_input(input)?;
+        let mut resolved = match resolve_input(input) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                fence.check_now()?;
+                let failure = rnaa_storage::error::Failure::of(&error);
+                // An interrupted lookup must not take runs out of the project, or
+                // leave out those of a whole study.
+                let tolerable = match failure.class {
+                    FailureClass::PermanentData => input.input_type != InputType::Local,
+                    FailureClass::Temporary => input.input_type == InputType::Run,
+                    _ => false,
+                };
+                if !tolerable {
+                    return Err(error);
+                }
+                if is_member(&input.input_id)? {
+                    return Err(error.context(format!(
+                        "the project has runs of {0}, but they were not found this time, so nothing was changed; if this stays so, `rnaa remove {0}` goes on without them",
+                        input.input_id
+                    )));
+                }
+                unresolved.push(UnresolvedInput::new(&input.input_id, &error));
+                first_error.get_or_insert(error);
+                continue;
+            }
+        };
         for run in &mut resolved {
             apply_overrides(run, overrides, fence)?;
         }
         runs.extend(resolved);
+    }
+    if let Some(error) = first_error.filter(|_| runs.is_empty()) {
+        return Err(error);
     }
     for table in unused_tables(tables, overrides, &runs) {
         warn(format_args!(
@@ -459,7 +533,7 @@ fn resolve_selected_runs(
             }
         }
     }
-    Ok(unique.into_values().collect())
+    Ok((unique.into_values().collect(), unresolved))
 }
 
 fn metadata_columns(runs: &[RunRecord]) -> Vec<String> {
@@ -471,6 +545,29 @@ fn metadata_columns(runs: &[RunRecord]) -> Vec<String> {
         .collect()
 }
 
+/// Whether the current cohort has runs that this accession selects.
+fn has_runs_of(db: &Database, accession: &str) -> Result<bool> {
+    let Some(cohort) = db.active_cohort()? else {
+        return Ok(false);
+    };
+    for member in &cohort.members {
+        let Some(run) = db.get_run_for_ingest(&member.run)? else {
+            continue;
+        };
+        let selects = |value: &str| value.eq_ignore_ascii_case(accession);
+        if selects(&run.run_accession)
+            || selects(&run.study_accession)
+            || run.source_study_accession.as_deref().is_some_and(selects)
+            || run.sample_accession.as_deref().is_some_and(selects)
+            || run.experiment_accession.as_deref().is_some_and(selects)
+            || run.metadata.values().any(|value| selects(value))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn record_resolution(
     db: &Database,
     inputs: &[InputRecord],
@@ -479,7 +576,7 @@ fn record_resolution(
     db.append_event(
         "resolve",
         None,
-        "resolved inputs to run metadata",
+        rnaa_storage::model::ResolvedProject::EVENT,
         json!({
             "inputs": inputs.iter().map(|input| input.input_id.clone()).collect::<Vec<_>>(),
             "run_count": parameters.samplesheet_rows,
@@ -487,7 +584,8 @@ fn record_resolution(
             "include_samples": parameters.include_samples,
             "exclude_samples": parameters.exclude_samples,
             "include_filters": parameters.include_filters,
-            "exclude_filters": parameters.exclude_filters
+            "exclude_filters": parameters.exclude_filters,
+            "unresolved": parameters.unresolved
         }),
     )
 }

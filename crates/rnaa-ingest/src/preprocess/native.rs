@@ -72,6 +72,7 @@ pub fn run_preprocessing(
         )
     })?;
     fence.check_now()?;
+    note_encoding(run, &report);
     let passed_reads = report["passed_reads"]
         .as_u64()
         .and_then(|reads| usize::try_from(reads).ok())
@@ -133,6 +134,18 @@ pub fn run_preprocessing(
         Some(&mut metadata_remaining),
         fence,
     )
+}
+
+/// The counts do not depend on qualities, but trimming does.
+pub(super) fn note_encoding(run: &RunRecord, report: &Value) {
+    if !report["suspected_quality_encoding"].is_null() {
+        let line = format!(
+            "{}: the base qualities look like the old Phred+64 encoding, so trimming by quality had no effect on this run; convert the files to Phred+33 and add them again (docs/guide.md#mistakes-that-are-easy-to-make)",
+            run.run_accession
+        );
+        eprintln!("note: {line}");
+        tracing::warn!("{line}");
+    }
 }
 
 pub(super) fn capture_trimmed_reads(

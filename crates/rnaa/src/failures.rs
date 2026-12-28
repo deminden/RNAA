@@ -42,26 +42,28 @@ impl<'a> FailedRun<'a> {
     }
 
     fn print(&self) {
-        let class = serde_json::to_value(self.failure.class).unwrap_or_default();
-        let cause = self.cause.split_whitespace().collect::<Vec<_>>().join(" ");
-        let layout = self
-            .failure
-            .layout
-            .as_ref()
-            .map_or_else(String::new, |advice| {
-                let suggested = advice
-                    .suggested_layout
-                    .map_or("none", LibraryLayout::as_str);
-                format!("; {}, suggested layout {suggested}", advice.evidence)
-            });
-        eprintln!(
-            "failed: {} at {}: {cause} [{}: {}{layout}]",
-            self.run.run_accession,
-            self.stage,
-            class.as_str().unwrap_or_default(),
-            self.failure
+        print(
+            &self.run.run_accession,
+            &self.stage,
+            &self.cause,
+            &self.failure,
         );
     }
+}
+
+fn print(accession: &str, stage: &str, cause: &str, failure: &Failure) {
+    let class = serde_json::to_value(failure.class).unwrap_or_default();
+    let cause = cause.split_whitespace().collect::<Vec<_>>().join(" ");
+    let layout = failure.layout.as_ref().map_or_else(String::new, |advice| {
+        let suggested = advice
+            .suggested_layout
+            .map_or("none", LibraryLayout::as_str);
+        format!("; {}, suggested layout {suggested}", advice.evidence)
+    });
+    eprintln!(
+        "failed: {accession} at {stage}: {cause} [{}: {failure}{layout}]",
+        class.as_str().unwrap_or_default(),
+    );
 }
 
 /// Print one line for each run whose layout was taken from its reads, and for each
@@ -86,6 +88,68 @@ pub(crate) fn report<'a>(
     }
     failed.iter().for_each(FailedRun::print);
     Ok(failed)
+}
+
+/// Print what `resolve` could not find, and return the error to end with.
+pub(crate) fn report_unresolved(
+    config: &rnaa_storage::ProjectConfig,
+    resolved: &rnaa_storage::model::ResolvedProject,
+) -> Option<RunFailures> {
+    use rnaa_storage::RemoteFileKind;
+    let has_files = |accession: &str| {
+        config.download.fallback
+            && resolved.runs.iter().any(|run| {
+                run.run_accession == accession
+                    && run
+                        .remote_files
+                        .iter()
+                        .any(|file| file.kind != RemoteFileKind::Sra)
+            })
+    };
+    let (served, without_files): (Vec<_>, Vec<_>) = resolved
+        .failed_lookups
+        .iter()
+        .partition(|lookup| has_files(&lookup.accession));
+    if let Some(first) = served.first() {
+        eprintln!(
+            "note: {} run(s) will use the FASTQ files from ENA, because NCBI did not offer a usable SRA archive; for example {}: {}",
+            served.len(),
+            first.accession,
+            first.reason
+        );
+    }
+    let failed: Vec<_> = resolved.unresolved.iter().chain(without_files).collect();
+    for input in &failed {
+        print(&input.accession, "resolve", &input.reason, &input.failure);
+    }
+    let retry = failed
+        .iter()
+        .any(|input| input.failure.class.may_succeed_on_retry());
+    (!failed.is_empty()).then(|| {
+        RunFailures::new(
+            format!(
+                "{} accession(s) cannot be used; the other runs are resolved. `rnaa remove ACCESSION` takes one out of the project",
+                failed.len()
+            ),
+            &[],
+            retry,
+        )
+    })
+}
+
+/// Join the result of the later steps with what `resolve` could not find.
+pub(crate) fn with_unresolved(result: Result<()>, unresolved: Option<RunFailures>) -> Result<()> {
+    let Some(unresolved) = unresolved else {
+        return result;
+    };
+    match result {
+        Ok(()) => Err(unresolved.into()),
+        // A failure that may pass on its own decides the exit code.
+        Err(error) if exit_code(&error) == NO_RETRY && unresolved.code == RETRY => {
+            Err(error.context(unresolved))
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// The final error of a command in which runs failed.

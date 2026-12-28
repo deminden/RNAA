@@ -109,7 +109,32 @@ impl Database {
         stored_path: &Path,
         merge_strategy: MetadataMergeStrategy,
     ) -> Result<()> {
+        self.replace_metadata_override(source_path, stored_path, merge_strategy, |_| false)
+            .map(drop)
+    }
+
+    /// Add a table as the last one, in place of those with a source path that
+    /// `replaces` accepts. Returns how many it replaced; their copies stay on disk.
+    pub fn replace_metadata_override(
+        &self,
+        source_path: &Path,
+        stored_path: &Path,
+        merge_strategy: MetadataMergeStrategy,
+        replaces: impl Fn(&Path) -> bool,
+    ) -> Result<usize> {
+        let earlier: Vec<i64> = self
+            .list_metadata_overrides()?
+            .into_iter()
+            .filter(|table| replaces(Path::new(&table.source_path)))
+            .map(|table| table.id)
+            .collect();
         self.write(|conn| {
+            for id in &earlier {
+                conn.execute(
+                    "DELETE FROM metadata_overrides WHERE project_id = ?1 AND id = ?2",
+                    params![self.project_id, id],
+                )?;
+            }
             conn.execute(
                 "INSERT INTO metadata_overrides (project_id, source_path, stored_path, merge_strategy, added_at) VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![
@@ -127,7 +152,7 @@ impl Database {
                 )
             })?;
             self.invalidate_analysis_tx(conn, crate::AnalysisInvalidation::Existing, "metadata overrides changed; resolve again")?;
-            Ok(())
+            Ok(earlier.len())
         })
     }
 

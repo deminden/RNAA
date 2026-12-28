@@ -143,6 +143,7 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
         );
     }
 
+    let mut replaced = 0;
     for metadata_path in &args.metadata {
         let file_name = metadata_path
             .file_name()
@@ -161,7 +162,18 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
         let (_file, dest) = staged.keep()?;
         #[cfg(unix)]
         fs::File::open(&paths.overrides_dir)?.sync_all()?;
-        db.add_metadata_override(metadata_path, &dest, merge_strategy)?;
+        // The same file again is a new version of it, not one more table.
+        let source = std::path::absolute(metadata_path)?;
+        let earlier = db.replace_metadata_override(&source, &dest, merge_strategy, |known| {
+            std::path::absolute(known).is_ok_and(|known| known == source)
+        })?;
+        if earlier > 0 {
+            replaced += 1;
+            eprintln!(
+                "note: {} replaces the version that was added before",
+                metadata_path.display()
+            );
+        }
     }
 
     println!("added_inputs\t{}", total_inputs);
@@ -179,6 +191,7 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
         args.exclude_where_predicates.len()
     );
     println!("metadata_overrides\t{}", args.metadata.len());
+    println!("replaced_metadata_overrides\t{replaced}");
     Ok(())
 }
 
@@ -261,6 +274,7 @@ pub(crate) fn cmd_remove(db: &Database, mut args: RemoveArgs) -> Result<()> {
                 let source = Path::new(&table.source_path);
                 table.id.to_string() == *value
                     || source == Path::new(value)
+                    || std::path::absolute(value).is_ok_and(|value| source == value)
                     || source
                         .file_name()
                         .is_some_and(|name| name == value.as_str())
@@ -301,6 +315,20 @@ pub(crate) fn cmd_resolve(
     config: &ProjectConfig,
     args: ResolveArgs,
 ) -> Result<()> {
+    let unresolved = resolve_runs(paths, db, config, args)?;
+    crate::ingest::warn_about_design(paths, config);
+    crate::failures::with_unresolved(Ok(()), unresolved)
+}
+
+/// Resolve the project. Accessions that cannot be used are returned as the error to
+/// end the command with; the others can go on.
+pub(crate) fn resolve_runs(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: &ProjectConfig,
+    args: ResolveArgs,
+) -> Result<Option<crate::failures::RunFailures>> {
+    let before = db.active_cohort()?;
     let resolver = EnaResolver::new(config.resolver.fields.clone())?
         .with_metadata_conflicts(args.metadata_conflicts);
     // Beside a command that downloads or counts, its settings hold: with others, the
@@ -335,7 +363,44 @@ pub(crate) fn cmd_resolve(
     };
     println!("resolved_runs\t{}", resolved.runs.len());
     println!("samplesheet\t{}", paths.samplesheet_path().display());
-    Ok(())
+    if let Some(before) = before {
+        note_changed_runs(&before, &resolved.runs);
+    }
+    Ok(crate::failures::report_unresolved(config, &resolved))
+}
+
+/// Say when runs left or joined the project: a filter on a column of a metadata
+/// table can do that without a word about it.
+fn note_changed_runs(
+    before: &rnaa_storage::cohorts::ActiveCohort,
+    runs: &[rnaa_storage::RunRecord],
+) {
+    use std::collections::BTreeSet;
+    let before: BTreeSet<&str> = before.members.iter().map(|run| run.run.as_str()).collect();
+    let now: BTreeSet<&str> = runs.iter().map(|run| run.run_accession.as_str()).collect();
+    let list = |runs: Vec<&str>| {
+        let more = if runs.len() > 5 { ", ..." } else { "" };
+        let shown = &runs[..runs.len().min(5)];
+        format!("{} ({}{more})", runs.len(), shown.join(", "))
+    };
+    let changes: Vec<String> = [
+        ("left", before.difference(&now)),
+        ("joined", now.difference(&before)),
+    ]
+    .into_iter()
+    .filter_map(|(what, runs)| {
+        let runs: Vec<&str> = runs.copied().collect();
+        (!runs.is_empty()).then(|| format!("{what}: {}", list(runs)))
+    })
+    .collect();
+    if !changes.is_empty() {
+        eprintln!(
+            "note: the project has {} runs now and had {} before; {}. Accessions, filters and metadata tables decide this; `rnaa remove` lists them",
+            now.len(),
+            before.len(),
+            changes.join("; ")
+        );
+    }
 }
 
 pub(crate) fn cmd_refs(

@@ -128,11 +128,7 @@ fn dispatch(cli: Cli) -> Result<()> {
     match command {
         Commands::Add(args) => cmd_add(&paths, &db, args),
         Commands::Remove(args) => cmd_remove(&db, args),
-        Commands::Resolve(args) => {
-            cmd_resolve(&paths, &db, &config, args)?;
-            ingest::warn_about_design(&paths, &config);
-            Ok(())
-        }
+        Commands::Resolve(args) => cmd_resolve(&paths, &db, &config, args),
         Commands::Metadata(args) => cmd_metadata(&paths, &db, args),
         Commands::Status { reads: true, .. } => status::reads::print(&db),
         Commands::Status { json, details, .. } => cmd_status(&paths, &db, &config, json, details),

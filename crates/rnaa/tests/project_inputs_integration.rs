@@ -60,8 +60,22 @@ fn everything_that_was_added_can_be_removed() {
         root,
         &["add", "--exclude-sample", "SAMN1", "--metadata", table],
     );
-    success(root, &["add", "--metadata", table]);
     let db = Database::open(root).unwrap();
+    let earlier = db.list_metadata_overrides().unwrap().remove(0);
+    // The same file again is a new version of it.
+    fs::write(table, "run_accession\tcondition\nSRR1\tB\n").unwrap();
+    success(root, &["add", "--metadata", table]);
+    let [current] = &db.list_metadata_overrides().unwrap()[..] else {
+        panic!("one table");
+    };
+    assert_ne!(current.stored_path, earlier.stored_path);
+    let copy = fs::read_to_string(&current.stored_path).unwrap();
+    assert!(copy.contains("SRR1\tB"), "{copy}");
+    // A file of the same name elsewhere is another table.
+    fs::create_dir(root.join("other")).unwrap();
+    let other = root.join("other/conditions.tsv");
+    fs::copy(table, &other).unwrap();
+    success(root, &["add", "--metadata", other.to_str().unwrap()]);
     let [first, second] = &db.list_metadata_overrides().unwrap()[..] else {
         panic!("two tables");
     };

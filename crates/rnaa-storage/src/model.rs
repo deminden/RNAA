@@ -643,6 +643,32 @@ impl FromStr for GeneSet {
 pub struct ResolvedProject {
     pub runs: Vec<RunRecord>,
     pub metadata_columns: Vec<String>,
+    pub unresolved: Vec<UnresolvedInput>,
+    /// Runs whose archive could not be looked up at NCBI.
+    pub failed_lookups: Vec<UnresolvedInput>,
+}
+
+impl ResolvedProject {
+    /// The event that records a resolution.
+    pub const EVENT: &str = "resolved inputs to run metadata";
+}
+
+/// An accession that gave no run, while others did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnresolvedInput {
+    pub accession: String,
+    pub reason: String,
+    pub failure: crate::error::Failure,
+}
+
+impl UnresolvedInput {
+    pub fn new(accession: &str, error: &anyhow::Error) -> Self {
+        Self {
+            accession: accession.into(),
+            reason: format!("{error:#}"),
+            failure: crate::error::Failure::of(error),
+        }
+    }
 }
 
 #[cfg(test)]

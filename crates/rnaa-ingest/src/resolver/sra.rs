@@ -58,8 +58,9 @@ pub(super) fn extend(
     preference: DownloadPreference,
     lookup: &impl Fn(&str) -> Result<Option<RemoteFile>>,
     fence: &Fence<'_>,
-) -> Result<()> {
+) -> Result<Vec<(String, anyhow::Error)>> {
     use crate::download;
+    let mut failures = Vec::new();
     for run in runs {
         fence.check()?;
         // Local runs have no remote source.
@@ -78,7 +79,18 @@ pub(super) fn extend(
             continue;
         }
         accession(&run.run_accession)?;
-        let archive = lookup(&run.run_accession)?;
+        let archive = match lookup(&run.run_accession) {
+            Ok(archive) => archive,
+            Err(error) => {
+                fence.check_now()?;
+                // Memory for the answer concerns all runs, everything else this one.
+                if rnaa_storage::error::condition(&error) == Some(Condition::ResourceRefused) {
+                    return Err(error);
+                }
+                failures.push((run.run_accession.clone(), error));
+                continue;
+            }
+        };
         fence.poll()?;
         if let Some(archive) = archive {
             if archive.kind != RemoteFileKind::Sra {
@@ -88,6 +100,46 @@ pub(super) fn extend(
             run.remote_files.push(archive);
         } else {
             tracing::info!(run=%run.run_accession, "no public full-quality SRA archive available; retaining declared sources");
+        }
+    }
+    Ok(failures)
+}
+
+/// Compare the archives with those that the project already has. A run that was
+/// downloaded keeps its address if NCBI lists the same file at another one, so
+/// that finished counts stay valid, and its archive if it could not be looked up.
+pub(super) fn keep_archives(
+    runs: &mut [RunRecord],
+    failures: &mut Vec<(String, anyhow::Error)>,
+    stored: impl Fn(&str) -> Result<Option<(RunRecord, bool)>>,
+) -> Result<()> {
+    let archive = |run: &RunRecord| {
+        let mut files = run.remote_files.iter();
+        files.position(|file| file.kind == RemoteFileKind::Sra)
+    };
+    for run in runs {
+        let failed = failures.iter().position(|(id, _)| *id == run.run_accession);
+        let listed = archive(run);
+        if failed.is_none() && listed.is_none() {
+            continue;
+        }
+        let Some((stored, downloaded)) = stored(&run.run_accession)? else {
+            continue;
+        };
+        let Some(known) = archive(&stored).map(|index| &stored.remote_files[index]) else {
+            continue;
+        };
+        if let Some(listed) = listed {
+            let listed = &mut run.remote_files[listed];
+            if downloaded && known.md5.is_some() && known.md5 == listed.md5 {
+                listed.url.clone_from(&known.url);
+            }
+        } else if let Some(failed) = failed {
+            run.remote_files.push(RemoteFile {
+                layout_change: None,
+                ..known.clone()
+            });
+            failures.remove(failed);
         }
     }
     Ok(())

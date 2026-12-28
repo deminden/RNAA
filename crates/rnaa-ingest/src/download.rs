@@ -31,11 +31,12 @@ mod reuse;
 mod storage;
 mod worker;
 use crate::config_observation::ConfigObservation;
-use crate::http_transfer::Connections;
+use crate::http_transfer::{Connections, Refused};
+use crate::resolver::EnaResolver;
 use files::{CachedFile, artifact_kind, verify_existing_or_download};
 pub(crate) use incomplete::ena_spots;
-pub(crate) use incomplete::keep_replacements;
 pub use incomplete::replace_incomplete_archive;
+pub(crate) use incomplete::{keep_replacements, record_failed_lookup};
 
 type DownloadObservation = ConfigObservation<DownloadPreference>;
 
@@ -190,12 +191,24 @@ fn process_run_controlled(
     let mut attempts = 1..=3;
     loop {
         let result = attempt_run(db, paths, config, run, control, shared);
-        // One FASTQ file can turn out to be single reads and then joined mates.
-        if let (Err(error), Some(_)) = (&result, attempts.next())
-            && let Some(stored) = db.get_run_for_ingest(run)?
-            && crate::layout::adopt(db, config, &stored, error)?
-        {
-            continue;
+        if let (Err(error), Some(attempt)) = (&result, attempts.next()) {
+            // One FASTQ file can turn out to be single reads and then joined mates.
+            if let Some(stored) = db.get_run_for_ingest(run)?
+                && crate::layout::adopt(db, config, &stored, error)?
+            {
+                continue;
+            }
+            if config.download.fallback
+                && let Some(refused) = rnaa_storage::error::find::<Refused>(error)
+                && matches!(refused.status, 403 | 404 | 410)
+                && incomplete::replace_refused(db, run, refused, || {
+                    let fence = Fence::for_probe(control);
+                    let id = format!("fallback-{attempt}");
+                    EnaResolver::find_archive(config, paths, &id, run, &fence)
+                })?
+            {
+                continue;
+            }
         }
         return result;
     }
@@ -267,11 +280,31 @@ fn process_run_owned(
     fence.poll()?;
     attempt.verify_current(db, fence)?;
     let source = SourceChoice::recorded(db, &run, config.download.prefer)?;
+    if source.used != source.preferred && !config.download.fallback {
+        let reason = source.reason.as_deref().unwrap_or("it is not listed");
+        return Err(rnaa_storage::error::needs(
+            Condition::InvalidInput.with_message(format_args!(
+                "the preferred source does not have this run, and download.fallback or --no-fallback forbids the other one ({reason})"
+            )),
+            rnaa_storage::error::Need::Setting("download.fallback"),
+        ));
+    }
     if let Some(reason) = &source.reason {
         // The log has it too, but a dropped preference should not need the log.
         let line = format!("{}: {reason}", run.run_accession);
         eprintln!("note: {line}");
         warn!("{line}");
+    }
+    if attempt.remotes.is_empty()
+        && let Some(lookup) = incomplete::failed_lookup(db, &run)?
+    {
+        let message = format!("no file is listed for this run: {}", lookup.reason);
+        return Err(match lookup.failure.class {
+            rnaa_storage::error::FailureClass::PermanentData => {
+                Condition::InvalidInput.with_message(message)
+            }
+            _ => anyhow::anyhow!(message),
+        });
     }
     db.append_event(
         "download",
@@ -348,6 +381,14 @@ impl SourceChoice {
         let mut choice = Self::of(run, preferred);
         if let Some(reason) = incomplete::replacement_reason(db, run)? {
             choice.reason = Some(reason);
+        } else if choice.reason.is_some()
+            && preferred == DownloadPreference::Sra
+            && let Some(lookup) = incomplete::failed_lookup(db, run)?
+        {
+            choice.reason = Some(format!(
+                "using the FASTQ files from ENA, although the SRA archive is preferred: {}",
+                lookup.reason
+            ));
         }
         Ok(choice)
     }

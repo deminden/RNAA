@@ -52,6 +52,11 @@ struct Location {
     expiration_date: Option<String>,
 }
 
+/// NCBI's own servers refuse some of the archives that its public copy on AWS has.
+fn rank(url: &str) -> (bool, &str) {
+    (!url.contains(".amazonaws.com/"), url)
+}
+
 impl Location {
     fn public_url(self) -> Option<String> {
         if self.ce_required
@@ -91,10 +96,12 @@ fn preferred_location<'de, D: Deserializer<'de>>(
             self,
             mut sequence: S,
         ) -> Result<Self::Value, S::Error> {
-            let mut best = None;
+            let mut best: Option<String> = None;
             while let Some(location) = sequence.next_element::<Location>()? {
                 if let Some(url) = location.public_url()
-                    && best.as_ref().is_none_or(|current| url < *current)
+                    && best
+                        .as_ref()
+                        .is_none_or(|current| rank(&url) < rank(current))
                 {
                     best = Some(url);
                 }
@@ -137,12 +144,14 @@ pub(super) fn parse(body: &[u8], run: &str) -> Result<Option<RemoteFile>> {
         code => return Err(retry::RemoteStatus(code).into()),
     }
     let mut selected: Option<RemoteFile> = None;
+    let mut other = None;
     for file in bundle.files {
         if file.kind != "sra" {
             continue;
         }
         if file.accession != run {
-            bail!("SRA archive belongs to a different run");
+            other = Some(file.accession);
+            continue;
         }
         if !matches!(file.name.strip_prefix(run), Some("" | ".sra" | ".sra.1"))
             || file.noqual
@@ -176,11 +185,17 @@ pub(super) fn parse(body: &[u8], run: &str) -> Result<Option<RemoteFile>> {
             if previous.md5 != candidate.md5 || previous.bytes != candidate.bytes {
                 bail!("SRA archive descriptor contains ambiguous full-quality archives");
             }
-            if previous.url <= candidate.url {
+            if rank(&previous.url) <= rank(&candidate.url) {
                 continue;
             }
         }
         selected = Some(candidate);
+    }
+    if let (None, Some(other)) = (&selected, other) {
+        // Studies that reuse older data register its runs again.
+        return Err(Condition::InvalidInput.with_message(format_args!(
+            "NCBI has no archive of its own for {run} and names that of {other}; {run} is probably a second registration of the same reads"
+        )));
     }
     Ok(selected)
 }

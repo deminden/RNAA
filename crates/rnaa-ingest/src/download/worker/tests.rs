@@ -419,3 +419,104 @@ fn shutdown_does_not_release_waiters_before_durable_cancellation_commits() -> Re
     );
     Ok(())
 }
+
+/// A run with an archive that the server refuses, and one FASTQ file.
+fn refused_archive(
+    body: &[u8],
+    fallback: bool,
+) -> Result<(tempfile::TempDir, Database, Result<()>)> {
+    use crate::http_transfer::tests::{refuse_download, serve_download};
+    let (root, db) = setup()?;
+    let paths = ProjectPaths::new(root.path());
+    paths.ensure_layout()?;
+    let mut config = ProjectConfig::default();
+    config.resources.pool_root = root.path().join("pool").display().to_string();
+    config.resources.disk_headroom_mb = 64;
+    config.download.retries = 5;
+    config.download.concurrency = 1;
+    config.download.prefer = DownloadPreference::Sra;
+    config.download.fallback = fallback;
+    config.save(&paths.config_path)?;
+    db.set_project_config(&config)?;
+    db.set_run_state("FOREIGN", RunState::QuantDone, None)?;
+    let (refused, refusing) = refuse_download("404 Not Found");
+    let (served, serving) = serve_download(body);
+    let mut run = db
+        .get_run_for_ingest("OWN")?
+        .context("missing download fixture")?;
+    let file = |url: &str, name: &str, kind| RemoteFile {
+        url: url.into(),
+        basename: name.into(),
+        md5: None,
+        bytes: Some(body.len() as u64),
+        kind,
+        layout_change: None,
+    };
+    run.remote_files = vec![
+        file(&refused, "OWN.sra", RemoteFileKind::Sra),
+        file(&served, "reads.fastq", RemoteFileKind::Fastq),
+    ];
+    db.upsert_run(&run)?;
+    let result = run_worker_controlled(db.clone(), paths, config, false, None, &Control::default());
+    // Asked once: a file that does not exist is not asked for again.
+    refusing.join().unwrap();
+    if fallback {
+        serving.join().unwrap();
+    }
+    Ok((root, db, result))
+}
+
+#[test]
+fn a_refused_archive_is_replaced_by_the_other_source_and_stays_so() -> Result<()> {
+    let (_root, db, result) = refused_archive(b"@read\nACGT\n+\nIIII\n", true)?;
+    result?;
+    let run = db.get_run_for_ingest("OWN")?.context("missing run")?;
+    assert_eq!(run.state, RunState::Verified);
+    let kinds: Vec<_> = run.remote_files.iter().map(|file| file.kind).collect();
+    assert_eq!(kinds, [RemoteFileKind::Fastq]);
+    let started = db
+        .last_event_context("OWN", "download", "download started")?
+        .context("no start was recorded")?;
+    assert_eq!(started["source"]["used"], "fastq");
+    let reason = started["source"]["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("refused") && reason.contains("404"),
+        "{reason}"
+    );
+
+    // The next resolution lists both again.
+    let mut listed = [run.clone()];
+    let archive = RemoteFile {
+        kind: RemoteFileKind::Sra,
+        ..listed[0].remote_files[0].clone()
+    };
+    let refused: serde_json::Value = db
+        .last_event_contexts(
+            "download",
+            "archive with incomplete spots replaced by FASTQ",
+        )?
+        .remove("OWN")
+        .context("no replacement was recorded")?;
+    listed[0].remote_files.push(RemoteFile {
+        url: refused["archive"].as_str().unwrap().into(),
+        ..archive
+    });
+    let both = listed.clone();
+    crate::download::keep_replacements(&db, &mut listed, true)?;
+    assert_eq!(listed[0].remote_files, run.remote_files);
+    let mut listed = both;
+    crate::download::keep_replacements(&db, &mut listed, false)?;
+    assert_eq!(listed[0].remote_files.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn a_refused_archive_fails_the_run_if_the_other_source_is_not_allowed() -> Result<()> {
+    let (_root, db, result) = refused_archive(b"@read\nACGT\n+\nIIII\n", false)?;
+    assert!(result.is_err());
+    let run = db.get_run_for_ingest("OWN")?.context("missing run")?;
+    assert_eq!(run.state, RunState::DownloadFailed);
+    let failure = db.run_failure("OWN", run.last_error.as_deref().unwrap_or_default())?;
+    assert!(!failure.class.may_succeed_on_retry(), "{failure:?}");
+    Ok(())
+}

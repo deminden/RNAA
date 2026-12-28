@@ -20,7 +20,7 @@ use crate::ingest::inputs::{has_new_runs, has_pending_download_runs, recover_int
 use crate::ingest::quant::{ReconcileRuns, reconcile_quant};
 use crate::ingest::scheduler::{QuantPreparation, drive_quant_phase};
 use crate::metadata::refresh_samplesheet;
-use crate::project::cmd_resolve;
+use crate::project::resolve_runs;
 use crate::quality;
 use crate::resources::{SchedulerBudget, resolve_scheduler_budget};
 use anyhow::{Context, Result, bail};
@@ -244,7 +244,19 @@ fn run_command(
         args.until
     };
     recover_interrupted_work(db)?;
-    cmd_resolve(paths, db, config, command_defaults("resolve")?)?;
+    let unresolved = resolve_runs(paths, db, config, command_defaults("resolve")?)?;
+    let result = run_resolved(paths, db, config, scheduler, args, until);
+    failures::with_unresolved(result, unresolved)
+}
+
+fn run_resolved(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: &ProjectConfig,
+    scheduler: &SchedulerBudget,
+    args: RunArgs,
+    until: LastStep,
+) -> Result<()> {
     // From here on, inputs can be added for the next resolution at any moment.
     let project = db;
     let db = &db.following_cohort();

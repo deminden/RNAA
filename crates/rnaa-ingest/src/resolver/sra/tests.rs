@@ -269,3 +269,56 @@ fn calibrate_archive_lookup() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn the_copy_on_aws_is_used_before_the_servers_of_ncbi() -> Result<()> {
+    let mut value = descriptor();
+    value["result"][0]["files"][0]["locations"] = json!([
+        {"link":"https://sra-downloadb.be-md.ncbi.nlm.nih.gov/x/SRR1.1"},
+        {"link":"https://sra-pub-run-odp.s3.amazonaws.com/sra/SRR1/SRR1"},
+    ]);
+    let url = parse(&value)?.unwrap().url;
+    assert_eq!(
+        url,
+        "https://sra-pub-run-odp.s3.amazonaws.com/sra/SRR1/SRR1"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_archive_of_another_run_is_a_problem_of_this_run_only() -> Result<()> {
+    let mut value = descriptor();
+    value["result"][0]["files"][0]["accession"] = json!("SRR0");
+    let error = parse(&value).unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::InvalidInput));
+    assert!(error.to_string().contains("SRR0"), "{error:#}");
+
+    let mut runs = [run(LibraryLayout::Paired)];
+    let lookup = |_: &str| parse(&value);
+    let mut failures = extend(&mut runs, DownloadPreference::Sra, &lookup, &Fence::never())?;
+    assert_eq!(failures.len(), 1);
+    assert_eq!(
+        runs[0].remote_files,
+        run(LibraryLayout::Paired).remote_files
+    );
+
+    // The project already has an archive of it, so a failed lookup changes nothing.
+    let mut stored = run(LibraryLayout::Paired);
+    stored.remote_files.push(parse(&descriptor())?.unwrap());
+    let known = |_: &str| Ok(Some((stored.clone(), true)));
+    keep_archives(&mut runs, &mut failures, known)?;
+    assert!(failures.is_empty());
+    assert_eq!(runs[0].remote_files, stored.remote_files);
+
+    // A new address of the same file does not change a finished download.
+    runs[0].remote_files.last_mut().unwrap().url = "https://new.example/SRR1".into();
+    let moved = runs[0].clone();
+    keep_archives(&mut runs, &mut failures, known)?;
+    assert_eq!(runs[0].remote_files, stored.remote_files);
+    let mut runs = [moved.clone()];
+    keep_archives(&mut runs, &mut failures, |_| {
+        Ok(Some((stored.clone(), false)))
+    })?;
+    assert_eq!(runs[0].remote_files, moved.remote_files);
+    Ok(())
+}

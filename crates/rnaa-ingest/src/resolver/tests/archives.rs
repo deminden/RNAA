@@ -69,8 +69,6 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
         1,
         "excluded runs must not cause archive requests"
     );
-    let cohort = db.active_cohort()?.unwrap();
-    let publication = db.metadata_publication()?.unwrap();
     let selected = db.list_active_runs_for_progress()?;
     assert_eq!(selected.len(), 1);
     assert!(crate::download::sra_selected(
@@ -78,6 +76,8 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
         config.download.prefer
     ));
     for changed_selectors in [false, true] {
+        let cohort = db.active_cohort()?.unwrap();
+        let publication = db.metadata_publication()?.unwrap();
         let result = resolver.resolve_project_owned(
             &db,
             &paths,
@@ -93,17 +93,17 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
                 }
             },
         );
-        let error = result.unwrap_err();
-        if changed_selectors {
-            assert_eq!(condition(&error), Some(Condition::InputChanged));
-        } else {
-            assert_eq!(
-                error
-                    .downcast_ref::<std::io::Error>()
-                    .map(std::io::Error::kind),
-                Some(std::io::ErrorKind::ConnectionRefused)
-            );
+        if !changed_selectors {
+            // The archive that the project knows stays selected.
+            let resolved = result?;
+            assert!(resolved.failed_lookups.is_empty());
+            assert_eq!(resolved.runs[0].remote_files, selected[0].remote_files);
+            continue;
         }
+        assert_eq!(
+            condition(&result.unwrap_err()),
+            Some(Condition::InputChanged)
+        );
         assert_eq!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
         assert_eq!(
             db.metadata_publication()?.unwrap().publication_id,
@@ -111,5 +111,61 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
         );
         publication.verify()?;
     }
+    Ok(())
+}
+
+#[test]
+fn one_accession_that_cannot_be_used_leaves_the_others() -> Result<()> {
+    let (_root, paths, config, db, resolver) = study_fixture(ProjectConfig::default())?;
+    let fetched = |input: &InputRecord| match input.input_id.as_str() {
+        "SRP114962" => EnaResolver::parse_report_rows(
+            include_str!("../../../../../fixtures/ena_srp114962.json"),
+            db.project_id(),
+        ),
+        "SRR1" => Err(Condition::InvalidInput.with_message("no public run")),
+        "SRR2" => Err(std::io::Error::from(std::io::ErrorKind::ConnectionRefused).into()),
+        _ => Err(Condition::ResourceRefused.with_message("no memory")),
+    };
+    let resolve = || {
+        resolver.resolve_project_owned(&db, &paths, &config, &Fence::never(), fetched, |_| Ok(None))
+    };
+    db.add_input("SRR1", InputType::Run)?;
+    db.add_input("SRR2", InputType::Run)?;
+    let resolved = resolve()?;
+    assert_eq!(resolved.runs.len(), 2);
+    let classes: Vec<_> = resolved
+        .unresolved
+        .iter()
+        .map(|input| (input.accession.as_str(), input.failure.class))
+        .collect();
+    let expected = [
+        ("SRR1", FailureClass::PermanentData),
+        ("SRR2", FailureClass::Temporary),
+    ];
+    assert_eq!(classes, expected);
+    assert_eq!(db.unresolved_inputs()?, resolved.unresolved);
+
+    // What stops the lookup of all runs is still an error.
+    db.add_input("SRR3", InputType::Run)?;
+    assert!(resolve().is_err());
+    db.remove_input("SRR3", InputType::Run)?;
+
+    // Runs of the project never leave it because a lookup failed.
+    db.remove_input("SRP114962", InputType::Study)?;
+    let known = resolved.runs[0].run_accession.clone();
+    db.add_input(&known, InputType::Run)?;
+    db.add_input("SRP114962", InputType::Study)?;
+    let failing = |input: &InputRecord| match input.input_id == known {
+        true => Err(Condition::InvalidInput.with_message("no public run")),
+        false => fetched(input),
+    };
+    let fence = Fence::never();
+    let error = resolver
+        .resolve_project_owned(&db, &paths, &config, &fence, failing, |_| Ok(None))
+        .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("nothing was changed"),
+        "{error:#}"
+    );
     Ok(())
 }

@@ -311,6 +311,46 @@ impl Database {
             .transpose()?)
     }
 
+    /// The accessions that gave no run when the project was last resolved.
+    pub fn unresolved_inputs(&self) -> Result<Vec<crate::model::UnresolvedInput>> {
+        let context: Option<String> = self.read_optional(
+            "SELECT context_json FROM events
+             WHERE run_accession IS NULL AND stage = 'resolve' AND message = ?1
+             ORDER BY id DESC LIMIT 1",
+            [crate::model::ResolvedProject::EVENT],
+            |row| Ok(row.get(0)?),
+        )?;
+        let Some(context) = context else {
+            return Ok(Vec::new());
+        };
+        let mut context: serde_json::Value = serde_json::from_str(&context)?;
+        match context.get_mut("unresolved") {
+            Some(list) => Ok(serde_json::from_value(list.take())?),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The context of the latest event with this message for each run that has one.
+    pub fn last_event_contexts(
+        &self,
+        stage: &str,
+        message: &str,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
+        let rows: Vec<(String, serde_json::Value)> = self.read(|conn| {
+            conn.query_collect(
+                "SELECT run_accession, context_json FROM events
+                 WHERE stage = ?1 AND message = ?2 AND run_accession IS NOT NULL
+                 ORDER BY id",
+                params![stage, message],
+                |row| {
+                    let context: String = row.get(1)?;
+                    Ok((row.get(0)?, serde_json::from_str(&context)?))
+                },
+            )
+        })?;
+        Ok(rows.into_iter().collect())
+    }
+
     /// What a run's recorded failure needs, from the event that recorded it.
     pub fn run_failure(&self, run: &str, error: &str) -> Result<crate::error::Failure> {
         use crate::error::{Condition, Failure};

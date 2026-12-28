@@ -530,6 +530,9 @@ pub(crate) fn download(
                 if error.is::<rnaa_storage::resources::ResourceAdmissionError>() {
                     return Err(error);
                 }
+                if rnaa_storage::error::find::<Refused>(&error).is_some_and(Refused::is_final) {
+                    return Err(error);
+                }
                 if attempt >= config.retries {
                     return Err(error).context("HTTP transfer exhausted retries");
                 }
@@ -555,6 +558,55 @@ pub(crate) fn download(
         }
     }
 }
+
+/// A server answered, but not with the file.
+#[derive(Debug)]
+pub(crate) struct Refused {
+    pub url: String,
+    pub status: u16,
+}
+
+impl Refused {
+    fn error(url: &str, status: StatusCode) -> anyhow::Error {
+        let refused = Self {
+            url: url.into(),
+            status: status.as_u16(),
+        };
+        if refused.is_final() {
+            let error = anyhow::Error::new(refused);
+            rnaa_storage::error::tag(error, rnaa_storage::error::Condition::InvalidInput)
+        } else {
+            refused.into()
+        }
+    }
+
+    /// Whether asking again is pointless. ENA answers 403 to too many connections,
+    /// but NCBI and its copy on AWS do so for files that are not public.
+    fn is_final(&self) -> bool {
+        match self.status {
+            404 | 410 => true,
+            403 => Url::parse(&self.url).is_ok_and(|url| {
+                url.host_str().is_some_and(|host| {
+                    host.ends_with(".ncbi.nlm.nih.gov") || host.ends_with(".amazonaws.com")
+                })
+            }),
+            _ => false,
+        }
+    }
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let status = StatusCode::from_u16(self.status)
+            .map_or_else(|_| self.status.to_string(), |status| status.to_string());
+        write!(
+            f,
+            "HTTP download failed for {} with status {status}",
+            self.url
+        )
+    }
+}
+impl std::error::Error for Refused {}
 
 /// What one transfer fetches and where its partial file lives.
 pub(crate) struct Target<'a> {
@@ -967,10 +1019,7 @@ fn request(
         response.status(),
         StatusCode::OK | StatusCode::PARTIAL_CONTENT
     ) {
-        bail!(
-            "HTTP download failed for {url} with status {}",
-            response.status()
-        );
+        return Err(Refused::error(url, response.status()));
     }
     let (start, total, expected_body) = response_body_bounds(
         &response,

@@ -53,6 +53,7 @@ pub(crate) fn cmd_status(
     print_stages(config, &status.stages);
     print_project(paths, &status, progress);
     print_progress(&status, progress);
+    print_inputs(&status);
     print_layout_changes(&status);
     print_states(&status);
     Ok(())
@@ -102,9 +103,30 @@ fn print_summary(status: &StatusSnapshot) {
         Some(limit) => println!(" of {}", gigabytes(limit)),
         None => println!(),
     }
+    print_inputs(status);
     print_layout_changes(status);
     print_states(status);
     println!("next\t{}", status.next_step());
+}
+
+/// Accessions without runs, and the metadata tables in the order of their use.
+fn print_inputs(status: &StatusSnapshot) {
+    for input in &status.unresolved {
+        println!(
+            "unresolved\t{}\t{}",
+            input.accession,
+            input.reason.replace(['\n', '\r', '\t'], " ")
+        );
+    }
+    let last = status.tables.len();
+    for (index, table) in status.tables.iter().enumerate() {
+        let wins = if last > 1 && index + 1 == last {
+            "\twins where tables differ"
+        } else {
+            ""
+        };
+        println!("metadata_table\t{}{wins}", table.source_path);
+    }
 }
 
 fn gigabytes(bytes: u64) -> String {
@@ -126,6 +148,8 @@ struct StatusSnapshot {
     runs: Vec<RunRecord>,
     run_counts: BTreeMap<&'static str, usize>,
     eligibility: BTreeMap<String, StoredEligibility>,
+    unresolved: Vec<rnaa_storage::model::UnresolvedInput>,
+    tables: Vec<rnaa_storage::model::MetadataOverrideRecord>,
     progress: Option<ProgressSnapshot>,
     qc_failed: usize,
     stages: Vec<ProjectStageRecord>,
@@ -175,6 +199,8 @@ impl StatusSnapshot {
             progress,
             counts: db.status_counts()?,
             project: db.project()?,
+            unresolved: db.unresolved_inputs()?,
+            tables: db.list_metadata_overrides()?,
             cohort: db.active_cohort()?,
             heads: db.generation_heads()?,
             qc_failed: quality::count_excluded(&runs, config, &eligibility),

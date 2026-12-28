@@ -399,6 +399,7 @@ impl Handoff {
         }
         let read2 = read2.as_deref();
         let report_json = out_dir.join("fasterp.json");
+        native::note_encoding(run, &document.report);
         let passed_reads = document.report["passed_reads"]
             .as_u64()
             .and_then(|reads| usize::try_from(reads).ok())

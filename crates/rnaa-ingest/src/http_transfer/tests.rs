@@ -126,6 +126,11 @@ pub(crate) fn serve_download(body: &[u8]) -> (String, thread::JoinHandle<()>) {
     )])
 }
 
+/// Answer one request with an error status.
+pub(crate) fn refuse_download(status: &'static str) -> (String, thread::JoinHandle<()>) {
+    server(vec![reply(status, "Content-Length: 0\r\n", b"")])
+}
+
 fn config() -> DownloadConfig {
     DownloadConfig {
         retries: 0,

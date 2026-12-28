@@ -10,6 +10,7 @@ use rnaa_storage::{
     generations::{GenerationHead, OutputGroup},
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 #[derive(Default)]
 pub struct Summary {
@@ -175,6 +176,11 @@ pub(crate) fn report_excluded(
                     evidence.report.path
                 )),
         );
+        if let Some(evidence) = &decision.descriptor.evidence
+            && let Some(hint) = short_mate_hint(Path::new(&evidence.report.path))
+        {
+            eprintln!("note: {}: {hint}", run.run_accession);
+        }
     }
     if !decisions.is_empty() {
         eprintln!(
@@ -182,6 +188,27 @@ pub(crate) fn report_excluded(
         );
     }
     Ok(blocked)
+}
+
+/// Name the likely library if one mate of nearly all pairs is only a tag.
+fn short_mate_hint(report: &Path) -> Option<String> {
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(report).ok()?).ok()?;
+    let number = |pointer| report.pointer(pointer).and_then(serde_json::Value::as_f64);
+    let first = number("/summary/before_filtering/read1_mean_length")?;
+    let second = number("/summary/before_filtering/read2_mean_length")?;
+    let too_short = number("/filtering_result/too_short_reads")?;
+    let reads = number("/summary/before_filtering/total_reads")?;
+    let (long, short, mate) = if first < second {
+        (second, first, 2)
+    } else {
+        (first, second, 1)
+    };
+    let tagged = short <= 32.0 && long >= 2.0 * short && too_short > reads / 2.0;
+    tagged.then(|| {
+        format!(
+            "mate 1 has {first:.0} bases on average and mate 2 has {second:.0}. A mate this short is usually a barcode or a UMI, as in single-cell and tag libraries, and not a part of the transcript. Leave the run out with `rnaa remove`, or, if the cells may be counted together, add the file of mate {mate} alone with `rnaa add --fastq FILE --run NAME`"
+        )
+    })
 }
 
 /// What trimming did with the reads of a run.
@@ -560,6 +587,29 @@ fn reevaluate_qc_idle(db: &Database, config: &ProjectConfig) -> Result<()> {
 mod tests {
     use super::*;
     use rnaa_storage::{ArtifactRecord, LibraryLayout, ManifestArtifact};
+
+    #[test]
+    fn a_mate_that_is_only_a_barcode_is_named() -> Result<()> {
+        let report = |first: u32, second: u32, too_short: u32| -> Result<Option<String>> {
+            let file = tempfile::NamedTempFile::new()?;
+            let report = serde_json::json!({
+                "summary": {"before_filtering": {"total_reads": 1000,
+                    "read1_mean_length": first, "read2_mean_length": second}},
+                "filtering_result": {"too_short_reads": too_short},
+            });
+            std::fs::write(file.path(), report.to_string())?;
+            Ok(short_mate_hint(file.path()))
+        };
+        let hint = report(68, 8, 976)?.context("no hint")?;
+        assert!(hint.contains("mate 1 has 68") && hint.contains("mate 2 has 8"));
+        assert!(hint.contains("the file of mate 1 alone"));
+        assert!(report(26, 98, 900)?.is_some_and(|hint| hint.contains("mate 2 alone")));
+        assert!(report(76, 76, 976)?.is_none());
+        assert!(report(68, 8, 100)?.is_none());
+        assert!(short_mate_hint(Path::new("/nonexistent")).is_none());
+        Ok(())
+    }
+
     #[test]
     fn frozen_admission_detects_new_members_evidence_and_policy_changes_and_busy_runs() -> Result<()>
     {

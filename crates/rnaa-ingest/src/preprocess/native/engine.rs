@@ -230,6 +230,17 @@ pub(in crate::preprocess) fn run<R: BufRead + Send, W: Write>(
     summarize(report, settings)
 }
 
+/// Text in the encoding of Illumina before version 1.8 reads as scores of up to 73,
+/// while today's instruments end near 45. Long reads can have higher ones.
+fn looks_like_phred64(report: &Value) -> bool {
+    let curve = report.pointer("/read1_before_filtering/quality_curves/mean");
+    let means = curve
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    let best = means.iter().filter_map(Value::as_f64).fold(0.0, f64::max);
+    means.len() <= 400 && (50.0..75.0).contains(&best)
+}
+
 /// Keep the counts, and leave out curves that grow with the read length.
 fn summarize(mut report: Value, settings: Settings) -> Result<Value> {
     let count = |report: &Value, pointer: &str| {
@@ -247,6 +258,9 @@ fn summarize(mut report: Value, settings: Settings) -> Result<Value> {
         "passed_reads": passed,
         "failed_reads": total.saturating_sub(passed),
     });
+    if looks_like_phred64(&report) {
+        summary["suspected_quality_encoding"] = json!("phred+64");
+    }
     for field in [
         "summary",
         "filtering_result",
@@ -355,6 +369,24 @@ mod tests {
         assert!((0.45..0.55).contains(&rate), "{rate}");
         assert_eq!(decoded(&output1), first);
         assert_eq!(decoded(&output2), second);
+        Ok(())
+    }
+
+    #[test]
+    fn the_old_quality_encoding_is_recognised() -> Result<()> {
+        let mut state = 11;
+        let input = fastq((0..2_000).map(|_| bases(60, &mut state)));
+        for (quality, suspected) in [('I', false), ('K', false), ('h', true), ('~', false)] {
+            let input = input.replace(&"I".repeat(60), &quality.to_string().repeat(60));
+            let settings = Settings::new(2, false);
+            let report = run(
+                (&mut input.as_bytes(), None),
+                (&mut Vec::new(), None),
+                settings,
+            )?;
+            let found = report.get("suspected_quality_encoding").is_some();
+            assert_eq!(found, suspected, "{quality}");
+        }
         Ok(())
     }
 

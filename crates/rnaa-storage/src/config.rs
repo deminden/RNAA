@@ -203,6 +203,8 @@ pub struct DownloadConfig {
     pub retries: u32,
     pub backoff_seconds: Vec<u64>,
     pub prefer: DownloadPreference,
+    /// Use the other source if the preferred one lacks or refuses a run.
+    pub fallback: bool,
     pub order: RunOrder,
     pub connect_timeout_seconds: u64,
     pub read_timeout_seconds: u64,
@@ -218,6 +220,7 @@ impl Default for DownloadConfig {
             retries: 6,
             backoff_seconds: vec![1, 2, 4, 8, 16, 32],
             prefer: DownloadPreference::Fastq,
+            fallback: true,
             order: RunOrder::Largest,
             connect_timeout_seconds: TIMEOUT_SECONDS,
             read_timeout_seconds: TIMEOUT_SECONDS,
