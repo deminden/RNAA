@@ -347,11 +347,8 @@ impl Output {
             .resize_when_disk_allows(proposal, self.wait, fence)?
         {
             return Err(needs(Condition::ResourceRefused.with_message(format_args!(
-                "extraction cannot reserve its next write window after waiting {} s: {} requested {}, available {}; free capacity and retry",
+                "extraction cannot go on: its next output {wait}, and waiting for up to {} s did not help; free space and retry",
                 self.wait.as_secs(),
-                wait.resource,
-                wait.requested,
-                wait.available
             )), Need::resource(wait.resource)));
         }
         Ok(())

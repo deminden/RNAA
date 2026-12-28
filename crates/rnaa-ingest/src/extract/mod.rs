@@ -269,9 +269,8 @@ fn resize_phase(
     if let Some(wait) = claim.resize_when_disk_allows(next, disk_wait, fence)? {
         return Err(needs(
             Condition::ResourceRefused.with_message(format_args!(
-                "extraction cannot reserve its next disk phase after waiting {} s: {} requested {}, available {}",
+                "extraction cannot go on: its next step {wait}, and waiting for up to {} s did not help",
                 disk_wait.as_secs(),
-                wait.resource, wait.requested, wait.available,
             )),
             Need::resource(wait.resource),
         ));

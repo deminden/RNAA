@@ -2,15 +2,10 @@
 use super::*;
 use crate::quant::resources::QuantResources;
 use rnaa_storage::resources::{
-    Admission, AdmissionWait, BundleAdmission, ExecutionResources, ReservationSnapshot,
-    ResourceAdmissionError, ResourceRequest, ResourceReservation,
+    Admission, AdmissionWait, BundleAdmission, CapacityWait, ExecutionResources,
+    ReservationSnapshot, ResourceAdmissionError, ResourceRequest, ResourceReservation,
 };
-use std::{
-    ops::Deref,
-    path::PathBuf,
-    sync::TryLockError,
-    time::{Duration, Instant},
-};
+use std::{ops::Deref, path::PathBuf, sync::TryLockError, time::Duration};
 
 pub(in crate::quant) struct ResidentIndex {
     pub index: BifrostIndex,
@@ -50,21 +45,20 @@ impl RunLease {
     }
 }
 
-fn wait(
-    context: &ExecutionResources,
-    started: Instant,
-    reason: Option<AdmissionWait>,
-) -> Result<()> {
-    if started.elapsed() >= context.timeout() {
+fn wait(waiting: &mut CapacityWait, reason: Option<AdmissionWait>) -> Result<()> {
+    // Another worker loads the index; it reports its own wait.
+    let over = match &reason {
+        Some(reason) => waiting.remaining("quant", reason).is_none(),
+        None => waiting.is_over(),
+    };
+    if over {
         return Err(ResourceAdmissionError::new(rnaa_storage::error::needs(
             anyhow::anyhow!(
-                "quant resource admission timed out waiting for {}",
+                "quant resource admission gave up after {:.0} s: {}",
+                waiting.started().elapsed().as_secs_f64(),
                 reason.as_ref().map_or_else(
-                    || "index loader".into(),
-                    |wait| format!(
-                        "{}: requested {}, available {}",
-                        wait.resource, wait.requested, wait.available
-                    )
+                    || "another worker is still loading the index".into(),
+                    |wait| format!("quantification {wait}")
                 )
             ),
             rnaa_storage::error::Need::resource(reason.map_or("memory", |wait| wait.resource)),
@@ -72,7 +66,7 @@ fn wait(
         .into());
     }
     std::thread::sleep(rnaa_storage::filesystem::poll_delay(
-        started,
+        waiting.started(),
         Duration::from_millis(50),
     ));
     Ok(())
@@ -188,7 +182,7 @@ impl QuantIndexGroup {
         fence: &Fence<'_>,
     ) -> Result<ScanLease> {
         fence.poll()?;
-        let started = Instant::now();
+        let mut waiting = CapacityWait::new(context.timeout());
         let mut announced = false;
         loop {
             fence.poll()?;
@@ -229,7 +223,7 @@ impl QuantIndexGroup {
                     drop(index);
                     announce("scan", &reason, &mut announced);
                     self.relieve_idle_pressure(context, &reason)?;
-                    wait(context, started, Some(reason))?;
+                    wait(&mut waiting, Some(reason))?;
                 }
             }
         }
@@ -241,14 +235,14 @@ impl QuantIndexGroup {
         context: &ExecutionResources,
         fence: &Fence<'_>,
     ) -> Result<RunLease> {
-        let started = Instant::now();
+        let mut waiting = CapacityWait::new(context.timeout());
         let mut announced = false;
         loop {
             fence.poll()?;
             let mut slot = match self.index.try_lock() {
                 Ok(slot) => slot,
                 Err(TryLockError::WouldBlock) => {
-                    wait(context, started, None)?;
+                    wait(&mut waiting, None)?;
                     continue;
                 }
                 Err(TryLockError::Poisoned(_)) => bail!("quant index loader panicked"),
@@ -293,7 +287,7 @@ impl QuantIndexGroup {
                             continue;
                         }
                         drop(slot);
-                        wait(context, started, Some(reason))?;
+                        wait(&mut waiting, Some(reason))?;
                         continue;
                     }
                 }
@@ -305,7 +299,7 @@ impl QuantIndexGroup {
                 BundleAdmission::Wait(reason) => {
                     announce("index_and_run", &reason, &mut announced);
                     drop(slot);
-                    wait(context, started, Some(reason))?;
+                    wait(&mut waiting, Some(reason))?;
                 }
                 BundleAdmission::Granted(mut guards) => {
                     let run_guard = guards.pop().expect("run claim");

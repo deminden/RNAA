@@ -7,6 +7,7 @@ use crate::{
 };
 use anyhow::Result;
 use chrono::{DateTime, Utc};
+use rnaa_ingest::download::LiveSpeed;
 use rnaa_storage::Database;
 use rnaa_storage::config::{DownloadPreference, ProjectConfig};
 use rnaa_storage::generations::OutputGroup;
@@ -19,6 +20,11 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,
 };
+
+/// Estimates from less time than this jump about.
+const MEANINGFUL_SECONDS: f64 = 60.0;
+/// Every view reads the same number of events and so tells the same.
+const RECENT_EVENTS: usize = 10_000;
 
 /// Lines that differ at each refresh while nothing else happens.
 const CLOCKS: [&str; 3] = ["Elapsed", "ETA", "Speed"];
@@ -68,7 +74,7 @@ pub(crate) fn print_run_progress(
 ) -> Result<()> {
     let runs = db.list_active_runs_for_progress()?;
     let stages = db.list_project_stage_states()?;
-    let progress = load_progress_snapshot(db, &runs, &stages, config, 5_000)?;
+    let progress = load_progress_snapshot(db, &runs, &stages, config)?;
     let decisions = db.eligibilities_for(runs.iter().map(|run| run.run_accession.as_str()))?;
     let skipped_qc = quality::count_excluded(&runs, config, &decisions);
     let mut lines = vec![
@@ -107,11 +113,8 @@ pub(crate) fn print_run_progress(
     if skipped_qc > 0 {
         lines.push(format!("Skipped\t{skipped_qc} run(s) excluded by QC gate"));
     }
-    if progress.download_rate_bps > 0.0 {
-        lines.push(format!(
-            "Speed\t{:.2} MiB/s download",
-            progress.download_rate_bps / (1024.0 * 1024.0)
-        ));
+    if let Some(speed) = progress.download_speed() {
+        lines.push(format!("Speed\t{speed} download"));
     }
     lines.push(format!(
         "Paths\t{} | {}",
@@ -149,15 +152,20 @@ pub(crate) fn load_progress_snapshot(
     runs: &[RunRecord],
     stages: &[ProjectStageRecord],
     config: &ProjectConfig,
-    event_limit: usize,
 ) -> Result<ProgressSnapshot> {
     let artifacts = db.run_artifacts_by_kind(
         runs.iter().map(|run| run.run_accession.as_str()),
         OutputGroup::Download.shared_payload_kinds(),
     )?;
-    let events = db.list_events(event_limit)?;
+    let events = db.list_events(RECENT_EVENTS)?;
+    let live = LiveSpeed::read(&ProjectPaths::new(db.project()?.root_dir));
     Ok(compute_progress_snapshot(
-        runs, &artifacts, &events, stages, config,
+        runs,
+        &artifacts,
+        &events,
+        stages,
+        config,
+        live.as_ref(),
     ))
 }
 
@@ -167,8 +175,10 @@ fn compute_progress_snapshot(
     events: &[EventRecord],
     project_stages: &[ProjectStageRecord],
     config: &ProjectConfig,
+    live: Option<&LiveSpeed>,
 ) -> ProgressSnapshot {
-    let history = EventHistory::observe(runs, events);
+    let sizes = run_sizes(runs, config.download.prefer);
+    let history = EventHistory::observe(runs, events, &sizes);
     let total_runs = runs.len() as u64;
     let count = |state: RunState| runs.iter().filter(|run| run.state == state).count() as u64;
     let extraction_pending = runs.iter().any(|run| {
@@ -180,6 +190,8 @@ fn compute_progress_snapshot(
     let preprocess_enabled = config.quant.preprocess;
     let work = WorkCounts {
         total_runs,
+        left_to_preprocess: size_of(runs, &sizes, |run| !is_preprocess_done_state(run.state)),
+        left_to_quantify: size_of(runs, &sizes, |run| run.state != RunState::QuantDone),
         download_active: count(RunState::Downloading),
         preprocess_enabled,
         preprocess_running: count(RunState::PreprocessRunning),
@@ -200,7 +212,17 @@ fn compute_progress_snapshot(
         total_runs > 0 && is_project_stage_done(project_stages, &["deseq2", "normalize"]);
     let corr_stage_done = total_runs > 0 && is_project_stage_done(project_stages, &["corr"]);
     let downloads = DownloadProgress::observe(runs, artifacts, config);
-    let download_rate_bps = history.download_bps;
+    // A running command measures the speed. Otherwise earlier downloads tell it.
+    let (download_rate_bps, arriving_bytes) = match live {
+        Some(live) if live.speed.seconds >= MEANINGFUL_SECONDS => (
+            live.speed.bytes_per_second,
+            live.speed
+                .received_bytes
+                .saturating_sub(finished_since(events, live.started_at)),
+        ),
+        Some(_) => (0.0, 0),
+        None => (history.download_bps, 0),
+    };
     let quant_rate_runs_per_sec = history.quant.rate();
     // Archives that were removed after counting are not left to download.
     let download_eta = if downloads.download_done >= total_runs {
@@ -209,7 +231,8 @@ fn compute_progress_snapshot(
         duration_from_rate(
             downloads
                 .expected_total_bytes
-                .saturating_sub(downloads.downloaded_bytes) as f64,
+                .saturating_sub(downloads.downloaded_bytes)
+                .saturating_sub(arriving_bytes) as f64,
             download_rate_bps,
         )
     };
@@ -301,16 +324,13 @@ fn processing_eta(
 ) -> Option<Duration> {
     let preprocess_eta = if work.preprocess_enabled {
         duration_from_rate(
-            work.total_runs.saturating_sub(work.preprocess_done) as f64,
-            history.preprocess.rate(),
+            work.left_to_preprocess,
+            history.preprocess.bytes_per_second(),
         )
     } else {
         Some(Duration::from_secs(0))
     };
-    let quant_eta = duration_from_rate(
-        work.total_runs.saturating_sub(work.quant_done) as f64,
-        history.quant.rate(),
-    );
+    let quant_eta = duration_from_rate(work.left_to_quantify, history.quant.bytes_per_second());
     let stage_eta = |done: bool, window: &EventWindow| {
         if done {
             Some(Duration::from_secs(0))
@@ -321,18 +341,13 @@ fn processing_eta(
     };
     let de_eta = stage_eta(normalize_done, &history.de);
     let corr_eta = stage_eta(corr_stage_done, &history.corr);
-    if let Some(quant) = quant_eta {
-        let reads = preprocess_eta.unwrap_or_default() + quant;
-        // Add the downstream forecast when both cohort stages can be estimated.
-        return Some(match de_eta.zip(corr_eta) {
-            Some((de, corr)) => reads + de + corr,
-            None => reads,
-        });
-    }
-    [preprocess_eta, de_eta, corr_eta]
-        .into_iter()
-        .flatten()
-        .reduce(|total, next| total + next)
+    // Without a measured speed the time for the remaining runs is unknown.
+    let reads = preprocess_eta.unwrap_or_default() + quant_eta?;
+    // Add the downstream forecast when both cohort stages can be estimated.
+    Some(match de_eta.zip(corr_eta) {
+        Some((de, corr)) => reads + de + corr,
+        None => reads,
+    })
 }
 
 /// The overall estimate and which part limits it.
@@ -384,6 +399,8 @@ fn waiting_detail(
 /// Run counts by activity, as shown in the progress line.
 struct WorkCounts {
     total_runs: u64,
+    left_to_preprocess: f64,
+    left_to_quantify: f64,
     download_active: u64,
     preprocess_enabled: bool,
     preprocess_running: u64,
@@ -408,6 +425,7 @@ impl WorkCounts {
             preprocess_done,
             quant_running,
             quant_done,
+            ..
         } = *self;
         if quant_running > 0 {
             return (
@@ -505,6 +523,45 @@ pub(crate) fn ratio_pct(done: u64, total: u64) -> f64 {
     }
 }
 
+/// The bytes to download for each run. They are a fair measure of the work with it.
+/// Runs of unknown size count as much as the others do on average.
+fn run_sizes(runs: &[RunRecord], prefer: DownloadPreference) -> BTreeMap<String, f64> {
+    let size = |run| estimate_total_download_bytes(std::slice::from_ref(run), prefer) as f64;
+    let mut sizes: BTreeMap<_, _> = runs
+        .iter()
+        .map(|run| (run.run_accession.clone(), size(run)))
+        .collect();
+    let known: Vec<f64> = sizes.values().copied().filter(|size| *size > 0.0).collect();
+    let usual = if known.is_empty() {
+        1.0
+    } else {
+        known.iter().sum::<f64>() / known.len() as f64
+    };
+    for size in sizes.values_mut().filter(|size| **size <= 0.0) {
+        *size = usual;
+    }
+    sizes
+}
+
+fn size_of(
+    runs: &[RunRecord],
+    sizes: &BTreeMap<String, f64>,
+    chosen: impl Fn(&RunRecord) -> bool,
+) -> f64 {
+    let chosen = runs.iter().filter(|run| chosen(run));
+    chosen.map(|run| sizes[&run.run_accession]).sum()
+}
+
+/// Bytes of the downloads that ended after this time.
+fn finished_since(events: &[EventRecord], time: DateTime<Utc>) -> u64 {
+    events
+        .iter()
+        .filter(|event| event.stage == "download" && event.message == "download verified")
+        .filter(|event| event_time(event).is_some_and(|end| end >= time))
+        .map(|event| download_bytes(event) as u64)
+        .sum()
+}
+
 fn estimate_total_download_bytes(runs: &[RunRecord], prefer: DownloadPreference) -> u64 {
     runs.iter()
         .flat_map(|run| rnaa_ingest::download::select_remote_files(run, prefer))
@@ -518,17 +575,26 @@ struct EventWindow {
     last_started: Option<DateTime<Utc>>,
     last_completed: Option<DateTime<Utc>>,
     completed: u64,
+    completed_bytes: f64,
 }
 
 impl EventWindow {
-    fn observe(&mut self, started: bool, time: Option<DateTime<Utc>>) {
+    fn observe(&mut self, started: bool, time: Option<DateTime<Utc>>, bytes: f64) {
         if started {
             self.first_started = self.first_started.into_iter().chain(time).min();
             self.last_started = self.last_started.max(time);
         } else {
             self.last_completed = self.last_completed.max(time);
             self.completed += 1;
+            self.completed_bytes += bytes;
         }
+    }
+
+    /// Nothing until the window is long enough for an estimate.
+    fn bytes_per_second(&self) -> f64 {
+        self.elapsed()
+            .filter(|seconds| *seconds >= MEANINGFUL_SECONDS)
+            .map_or(0.0, |seconds| self.completed_bytes / seconds)
     }
 
     fn elapsed(&self) -> Option<f64> {
@@ -552,7 +618,7 @@ struct EventHistory {
 
 impl EventHistory {
     /// Summarize the stages within the original event window.
-    fn observe(runs: &[RunRecord], events: &[EventRecord]) -> Self {
+    fn observe(runs: &[RunRecord], events: &[EventRecord], sizes: &BTreeMap<String, f64>) -> Self {
         let active: BTreeSet<_> = runs.iter().map(|run| run.run_accession.as_str()).collect();
         let mut history = Self::default();
         let mut attempts = BTreeMap::<_, [Option<_>; 2]>::new();
@@ -583,7 +649,8 @@ impl EventHistory {
             };
             let ingest = matches!(event.stage.as_str(), "preprocess" | "quant");
             if run.map_or(!ingest, |run| active.contains(run)) {
-                window.observe(role == 0, event_time(event));
+                let bytes = run.and_then(|run| sizes.get(run)).copied();
+                window.observe(role == 0, event_time(event), bytes.unwrap_or(0.0));
             }
         }
         // Several runs arrive at the same time, so the speed of one is not the speed
@@ -628,7 +695,7 @@ impl EventHistory {
             let mut bytes = 0.0;
             for event in events {
                 if let Some((_, role)) = download_event(event, &active) {
-                    window.observe(role == 0, event_time(event));
+                    window.observe(role == 0, event_time(event), 0.0);
                     if role == 1 {
                         bytes += download_bytes(event);
                     }
@@ -706,6 +773,12 @@ fn format_duration(duration: std::time::Duration) -> String {
 }
 
 impl ProgressSnapshot {
+    /// The same text wherever a speed is shown.
+    pub(crate) fn download_speed(&self) -> Option<String> {
+        (self.download_rate_bps > 0.0)
+            .then(|| rnaa_runtime::usage::speed(self.download_rate_bps / 1e6))
+    }
+
     pub(crate) fn eta_display(&self) -> [String; 3] {
         let complete = self.active_stage == "complete";
         [

@@ -62,3 +62,88 @@ pub(crate) fn resolve_scheduler_budget(config: &ProjectConfig) -> SchedulerBudge
         download_workers: config.download.concurrency.max(1),
     }
 }
+
+/// Say once that a given number of threads or workers is not used, and why.
+pub(crate) fn note_lowered_budgets(config: &ProjectConfig, budget: &SchedulerBudget) {
+    let available = std::thread::available_parallelism().map_or(1, usize::from);
+    for note in lowered_budgets(config, budget, available) {
+        eprintln!("note: {note}");
+        tracing::warn!("{note}");
+    }
+}
+
+fn lowered_budgets(
+    config: &ProjectConfig,
+    budget: &SchedulerBudget,
+    available: usize,
+) -> Vec<String> {
+    let quant = &config.quant;
+    let default = rnaa_storage::config::QuantConfig::default();
+    let mut notes = Vec::new();
+    if quant.worker_budget > budget.cpu_budget {
+        notes.push(format!(
+            "the worker budget is {} threads instead of {}, because this process may use {available} CPU thread(s). A batch system or a container decides this number; ask it for more CPUs",
+            budget.cpu_budget, quant.worker_budget
+        ));
+    }
+    // Defaults are lowered without a word.
+    let trimming = if quant.preprocess {
+        quant.preprocess_threads
+    } else {
+        0
+    };
+    for (name, asked, used, usual) in [
+        (
+            "quant.threads",
+            quant.threads,
+            budget.quant_threads,
+            default.threads,
+        ),
+        (
+            "quant.preprocess_threads",
+            trimming,
+            budget.preprocess_threads,
+            default.preprocess_threads,
+        ),
+        (
+            "quant.workers",
+            quant.workers,
+            budget.quant_workers,
+            default.workers,
+        ),
+    ] {
+        if asked > used && asked != usual {
+            notes.push(format!(
+                "{name} is {used} instead of {asked}, because the worker budget is {} threads",
+                budget.cpu_budget
+            ));
+        }
+    }
+    notes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lowered_budget_names_both_numbers_and_the_reason() {
+        let available = std::thread::available_parallelism().map_or(1, usize::from);
+        let mut config = ProjectConfig::default();
+        let notes = |config: &ProjectConfig| {
+            lowered_budgets(config, &resolve_scheduler_budget(config), available)
+        };
+        assert!(notes(&config).is_empty());
+        config.quant.worker_budget = available;
+        assert!(notes(&config).is_empty());
+        config.quant.worker_budget = available + 8;
+        config.quant.threads = available + 3;
+        let notes = notes(&config);
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].contains(&format!(
+            "is {available} threads instead of {}",
+            available + 8
+        )));
+        assert!(notes[1].contains("quant.threads"));
+    }
+}

@@ -1,5 +1,5 @@
 //! How much a command used the processors and the network, and how long each idled.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     sync::{
         Mutex,
@@ -144,6 +144,45 @@ pub fn sample_network(mut stopped: impl FnMut() -> bool) {
     }
 }
 
+/// The speed of all downloads over the last minutes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RecentSpeed {
+    pub bytes_per_second: f64,
+    /// The time that the speed was measured over.
+    pub seconds: f64,
+    /// All that this process has received, with files that are not complete.
+    pub received_bytes: u64,
+}
+
+/// Long enough to level out the gaps between files.
+const RECENT_SECONDS: f64 = 600.0;
+
+pub fn recent_speed() -> RecentSpeed {
+    let samples = SAMPLES.lock().unwrap_or_else(|poison| poison.into_inner());
+    recent(&samples, RECEIVED.load(Ordering::Relaxed))
+}
+
+fn recent(samples: &[Sample], received_bytes: u64) -> RecentSpeed {
+    let (mut seconds, mut bytes) = (0.0, 0.0);
+    for (index, sample) in samples.iter().enumerate().rev() {
+        // Sampling starts again at zero with every batch of downloads.
+        let before = index
+            .checked_sub(1)
+            .map_or(0.0, |last| samples[last].seconds);
+        let length = sample.seconds - if before < sample.seconds { before } else { 0.0 };
+        seconds += length;
+        bytes += length * sample.megabytes_per_second * 1e6;
+        if seconds >= RECENT_SECONDS {
+            break;
+        }
+    }
+    RecentSpeed {
+        bytes_per_second: if seconds > 0.0 { bytes / seconds } else { 0.0 },
+        seconds,
+        received_bytes,
+    }
+}
+
 fn join_pairs(samples: &[Sample]) -> Vec<Sample> {
     samples
         .chunks(2)
@@ -185,7 +224,9 @@ fn network_limit(samples: &[Sample]) -> Option<NetworkLimit> {
     };
     let (more, fast) = median(&|open| open * 4 >= most * 3)?;
     let (fewer, slow) = median(&|open| open * 2 <= most)?;
-    (slow > 0.0 && fast < slow * 1.15).then_some(NetworkLimit {
+    // Next to nothing arrived: an outage says nothing about connections.
+    const STALLED: f64 = 0.1;
+    (slow.min(fast) >= STALLED && fast < slow * 1.15).then_some(NetworkLimit {
         fewer_connections: fewer,
         fewer_megabytes_per_second: slow,
         more_connections: more,
@@ -230,6 +271,17 @@ pub struct Network {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<NetworkLimit>,
     pub samples: Vec<Sample>,
+}
+
+/// A speed with two significant digits, or whole numbers from 10 on.
+pub fn speed(megabytes_per_second: f64) -> String {
+    match megabytes_per_second {
+        speed if speed >= 9.95 => format!("{speed:.0} MB/s"),
+        speed if speed >= 0.95 => format!("{speed:.1} MB/s"),
+        speed if speed >= 0.01 => format!("{speed:.2} MB/s"),
+        speed if speed > 0.0 => "under 0.01 MB/s".into(),
+        _ => "0 MB/s".into(),
+    }
 }
 
 impl Window {
@@ -302,7 +354,43 @@ mod tests {
         assert!(network_limit(&samples(&[(8, 16, 50.0), (8, 64, 100.0)])).is_none());
         assert!(network_limit(&samples(&[(3, 16, 100.0), (8, 64, 100.0)])).is_none());
         assert!(network_limit(&samples(&[(20, 64, 100.0)])).is_none());
+        assert!(network_limit(&samples(&[(8, 16, 0.02), (8, 64, 0.01)])).is_none());
         assert!(network_limit(&[]).is_none());
+    }
+
+    #[test]
+    fn the_recent_speed_covers_the_last_minutes_of_every_batch() {
+        let sample = |seconds, megabytes_per_second| Sample {
+            seconds,
+            megabytes_per_second,
+            connections: 8,
+        };
+        assert_eq!(recent(&[], 0).seconds, 0.0);
+        let speed = recent(
+            &[sample(5.0, 10.0), sample(10.0, 30.0), sample(20.0, 5.0)],
+            9,
+        );
+        assert_eq!((speed.seconds, speed.bytes_per_second), (20.0, 12.5e6));
+        let speed = recent(&[sample(700.0, 90.0), sample(1400.0, 1.0)], 9);
+        assert_eq!((speed.seconds, speed.bytes_per_second), (700.0, 1e6));
+        // A second batch of downloads.
+        let speed = recent(&[sample(50.0, 10.0), sample(50.0, 30.0)], 9);
+        assert_eq!((speed.seconds, speed.bytes_per_second), (100.0, 20e6));
+    }
+
+    #[test]
+    fn small_speeds_keep_their_digits() {
+        let texts = [120.4, 9.96, 3.52, 0.95, 0.342, 0.004, 0.0].map(speed);
+        let expected = [
+            "120 MB/s",
+            "10 MB/s",
+            "3.5 MB/s",
+            "0.9 MB/s",
+            "0.34 MB/s",
+            "under 0.01 MB/s",
+            "0 MB/s",
+        ];
+        assert_eq!(texts, expected);
     }
 
     #[test]

@@ -44,7 +44,7 @@ rnaa-storage = { path = "crates/rnaa-storage", version = "=0.11.0" }
 # exactly: their versions are recorded with every result and must match
 # [package.metadata.rnaa.engines] in crates/rnaa-storage/Cargo.toml.
 anyhow = "1.0.105"
-chrono = { version = "0.4.46", default-features = false, features = ["now", "std"] }
+chrono = { version = "0.4.46", default-features = false, features = ["now", "std", "serde"] }
 clap = { version = "4.6.10", default-features = false, features = ["derive", "std"] }
 csv = "1.4.0"
 csv-core = "0.1.13"

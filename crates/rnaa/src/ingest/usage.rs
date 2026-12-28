@@ -1,8 +1,9 @@
 //! Report how long the processors and the network waited, for the command and per run.
 use anyhow::Result;
 use chrono::{DateTime, TimeDelta, Utc};
-use rnaa_runtime::usage::{Usage, Window};
+use rnaa_runtime::usage::{Usage, Window, speed};
 use rnaa_storage::jobs::{JobAttempt, JobStage};
+use rnaa_storage::process_memory::current_process_peak_rss as peak_memory;
 use rnaa_storage::{Database, RunRecord};
 use serde::Serialize;
 use std::{
@@ -20,6 +21,9 @@ static LAST: Mutex<Option<Record>> = Mutex::new(None);
 pub(crate) struct Record {
     #[serde(flatten)]
     usage: Usage,
+    /// The most resident memory of this process so far, including the reference index.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    peak_memory_bytes: Option<u64>,
     /// Seconds in which at least one run was in this step.
     steps: BTreeMap<&'static str, f64>,
     runs: BTreeMap<String, RunSeconds>,
@@ -60,16 +64,17 @@ impl Observation {
         if let Ok(mut last) = LAST.lock() {
             *last = Some(Record {
                 usage: usage.clone(),
+                peak_memory_bytes: peak_memory(),
                 steps: step_seconds(&attempts, self.started),
                 runs: run_seconds(&attempts, self.started),
             });
         }
         if let Some(limit) = &usage.network.limit {
             eprintln!(
-                "note: the connection, not RNAA, limits the downloads: {:.0} MB/s with {} connections and {:.0} MB/s with {}",
-                limit.fewer_megabytes_per_second,
+                "note: the network or the servers set the speed of the downloads, not the number of connections: {} in total with {} connections and {} with {}",
+                speed(limit.fewer_megabytes_per_second),
                 limit.fewer_connections,
-                limit.more_megabytes_per_second,
+                speed(limit.more_megabytes_per_second),
                 limit.more_connections,
             );
         }
@@ -80,14 +85,25 @@ impl Observation {
 /// One line after a command that did both.
 pub(super) fn print_idle(usage: &Usage) {
     println!(
-        "idle\tprocessors {:.0}% | network {:.0}% of {:.0} s; {:.1} of {} threads in use on average, {:.1} MB/s while downloading",
+        "idle\tprocessors {:.0}% | network {:.0}% of {:.0} s; {:.1} of {} threads in use on average, {} while downloading{}",
         100.0 * usage.processors.idle_share,
         100.0 * usage.network.idle_share,
         usage.seconds,
         usage.processors.mean_threads,
         usage.processors.budget_threads,
-        usage.network.megabytes_per_second,
+        speed(usage.network.megabytes_per_second),
+        peak_memory().map_or_else(String::new, |bytes| format!(
+            ", {:.1} GB of memory at most",
+            bytes as f64 / 1e9
+        )),
     );
+}
+
+/// What a job request must allow for the same work.
+pub(super) fn print_peak_memory() {
+    if let Some(bytes) = peak_memory() {
+        println!("peak_memory\t{:.1} GB", bytes as f64 / 1e9);
+    }
 }
 
 const BOTH: &str = "`rnaa run --until quant` takes the options of both commands and counts runs while others download";

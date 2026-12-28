@@ -199,9 +199,11 @@ fn run_batch(
         })?;
     }
 
+    let mut recorder = super::live::Recorder::new(paths);
     batch.spawn("rnaa-download-speed", move |control| {
         rnaa_runtime::usage::sample_network(|| {
             std::thread::sleep(Duration::from_millis(200));
+            recorder.update();
             working.load(Ordering::Acquire) == 0 || control.is_stopped()
         });
         Ok(())

@@ -15,7 +15,7 @@ fn event(run: Option<&str>, message: &str, seconds: usize) -> EventRecord {
         run_accession: run.map(str::to_string),
         stage: "quant".into(),
         message: message.into(),
-        ts: format!("2026-10-30T00:00:{seconds:02}Z"),
+        ts: format!("2026-10-30T00:{:02}:{:02}Z", seconds / 60, seconds % 60),
         context: serde_json::json!({}),
     }
 }
@@ -46,6 +46,7 @@ fn processing_eta_uses_current_analysis_event_labels() {
         &events,
         &[],
         &ProjectConfig::default(),
+        None,
     );
     assert_eq!(snapshot.processing_eta, Some(Duration::from_secs(11)));
 }
@@ -56,11 +57,11 @@ fn empty_cohorts_and_run_completion_do_not_establish_analysis_completion() {
         stage("deseq2", ProjectStageState::Done),
         stage("corr", ProjectStageState::Done),
     ];
-    let empty = compute_progress_snapshot(&[], &[], &[], &stages, &config);
+    let empty = compute_progress_snapshot(&[], &[], &[], &stages, &config, None);
     assert!(!empty.normalize_done && !empty.corr_stage_done);
     assert_eq!(empty.active_stage, "waiting");
     let runs = [run("RUN1", RunState::QuantDone)];
-    let snapshot = compute_progress_snapshot(&runs, &[], &[], &[], &config);
+    let snapshot = compute_progress_snapshot(&runs, &[], &[], &[], &config, None);
     assert_eq!(snapshot.quant_done, 1);
     assert!(!snapshot.normalize_done && !snapshot.corr_stage_done);
     let snapshot = compute_progress_snapshot(
@@ -69,6 +70,7 @@ fn empty_cohorts_and_run_completion_do_not_establish_analysis_completion() {
         &[],
         &stages,
         &config,
+        None,
     );
     assert!(snapshot.normalize_done && snapshot.corr_stage_done);
 }
@@ -122,7 +124,7 @@ fn excluded_and_unattributed_artifacts_and_ingest_events_cannot_inflate_progress
         serde_json::json!({}),
     )?;
     let runs = [run("ACTIVE", RunState::Verified)];
-    let snapshot = load_progress_snapshot(&db, &runs, &[], &config, 100)?;
+    let snapshot = load_progress_snapshot(&db, &runs, &[], &config)?;
     assert_eq!(snapshot.total_runs, 1);
     assert_eq!(snapshot.download_done, 1);
     assert_eq!(snapshot.downloaded_bytes, 10);
@@ -141,14 +143,14 @@ fn mixed_quant_completion_keeps_remaining_work_in_eta() {
     ];
     let events = [
         event(Some("RUN1"), "quantification started", 0),
-        event(Some("RUN1"), "quantification completed", 10),
-        event(Some("RUN2"), "quantification started", 10),
-        event(Some("RUN2"), "quantification completed", 20),
+        event(Some("RUN1"), "quantification completed", 100),
+        event(Some("RUN2"), "quantification started", 100),
+        event(Some("RUN2"), "quantification completed", 200),
     ];
-    let snapshot = compute_progress_snapshot(&runs, &[], &events, &[], &config);
+    let snapshot = compute_progress_snapshot(&runs, &[], &events, &[], &config, None);
     assert_eq!(snapshot.quant_done, 2);
-    assert!((snapshot.quant_rate_runs_per_sec - 0.1).abs() < 1e-12);
-    assert_eq!(snapshot.processing_eta, Some(Duration::from_secs(20)));
+    assert!((snapshot.quant_rate_runs_per_sec - 0.01).abs() < 1e-12);
+    assert_eq!(snapshot.processing_eta, Some(Duration::from_secs(200)));
 }
 
 #[test]
@@ -166,7 +168,9 @@ fn download_rate_preserves_the_latest_attempt_and_coarse_fallback() {
         download("A", "download started", 0, 0),
     ];
     let active = [run("A", RunState::Verified)];
-    let rate = |records: &[EventRecord]| EventHistory::observe(&active, records).download_bps;
+    let rate = |records: &[EventRecord]| {
+        EventHistory::observe(&active, records, &sizes(&active)).download_bps
+    };
     assert_eq!(rate(&events), 600.0 / 5.0);
     // Two runs at the same time arrive twice as fast as each of them.
     let both = [
@@ -176,7 +180,10 @@ fn download_rate_preserves_the_latest_attempt_and_coarse_fallback() {
         download("A", "download started", 10, 0),
     ];
     let runs = ["A", "B"].map(|name| run(name, RunState::Verified));
-    assert_eq!(EventHistory::observe(&runs, &both).download_bps, 20.0);
+    assert_eq!(
+        EventHistory::observe(&runs, &both, &sizes(&runs)).download_bps,
+        20.0
+    );
     events[1].ts = "invalid".into();
     assert_eq!(rate(&events), 900.0 / 35.0);
 }
@@ -196,6 +203,7 @@ fn cohort_attempt_state_distinguishes_running_failed_and_waiting_analysis() {
             &[],
             &[stage(name, ProjectStageState::Running)],
             &config,
+            None,
         );
         assert_eq!(running.active_stage, label);
         assert!(running.active_detail.starts_with("running "));
@@ -205,11 +213,12 @@ fn cohort_attempt_state_distinguishes_running_failed_and_waiting_analysis() {
             &[],
             &[stage(name, ProjectStageState::Failed)],
             &config,
+            None,
         );
         assert_eq!(failed.active_stage, "waiting");
         assert!(failed.active_detail.contains("failed cohort analysis"));
     }
-    let waiting = compute_progress_snapshot(&runs, &[], &[], &[], &config);
+    let waiting = compute_progress_snapshot(&runs, &[], &[], &[], &config, None);
     assert_eq!(waiting.active_stage, "waiting");
     assert!(waiting.active_detail.contains("quantification complete"));
 }
@@ -245,7 +254,7 @@ fn archive_progress_excludes_decoded_bytes_and_reports_extraction_without_a_fals
         estimate_total_download_bytes(&runs, config.download.prefer),
         100
     );
-    let snapshot = compute_progress_snapshot(&runs, &artifacts, &[], &[], &config);
+    let snapshot = compute_progress_snapshot(&runs, &artifacts, &[], &[], &config, None);
     assert_eq!(snapshot.download_done, 2);
     assert_eq!(snapshot.downloaded_bytes, 110);
     assert_eq!(snapshot.expected_total_bytes, 110);
@@ -263,7 +272,7 @@ fn archive_progress_excludes_decoded_bytes_and_reports_extraction_without_a_fals
     ] {
         sra.state = state;
         let snapshot =
-            compute_progress_snapshot(&[sra.clone()], &artifacts[..2], &[], &[], &config);
+            compute_progress_snapshot(&[sra.clone()], &artifacts[..2], &[], &[], &config, None);
         assert!(snapshot.active_detail.contains(message));
         assert_eq!(snapshot.quant_done, 0);
     }
@@ -302,4 +311,75 @@ fn a_log_gets_the_status_once_and_then_only_what_changed() {
     let later = block("00:10", "download 0/2");
     assert_eq!(terminal.update(later.clone()), Some(later.join("\n")));
     assert_eq!(terminal.update(later), None);
+}
+
+fn sizes(runs: &[RunRecord]) -> BTreeMap<String, f64> {
+    run_sizes(runs, DownloadPreference::Fastq)
+}
+
+fn sized(id: &str, state: RunState, bytes: u64) -> RunRecord {
+    let mut run = run(id, state);
+    run.remote_files.push(RemoteFile {
+        url: format!("https://example.invalid/{id}.fastq.gz"),
+        md5: None,
+        bytes: Some(bytes),
+        kind: RemoteFileKind::Fastq,
+        basename: format!("{id}.fastq.gz"),
+        layout_change: None,
+    });
+    run
+}
+
+#[test]
+fn estimates_go_by_bytes_and_wait_for_a_minute_of_work() {
+    let config = ProjectConfig::default();
+    let runs = [
+        sized("SMALL", RunState::QuantDone, 100),
+        sized("LARGE", RunState::Verified, 900),
+    ];
+    let after = |seconds| {
+        let events = [
+            event(Some("SMALL"), "quantification started", 0),
+            event(Some("SMALL"), "quantification completed", seconds),
+        ];
+        compute_progress_snapshot(&runs, &[], &events, &[], &config, None).processing_eta
+    };
+    assert_eq!(after(59), None);
+    assert_eq!(after(100), Some(Duration::from_secs(900)));
+}
+
+#[test]
+fn the_speed_of_a_running_command_is_the_same_everywhere() {
+    use rnaa_runtime::usage::RecentSpeed;
+    let config = ProjectConfig::default();
+    let runs = [
+        sized("A", RunState::Verified, 1_000_000_000),
+        sized("B", RunState::Downloading, 4_000_000_000),
+    ];
+    let artifacts = [artifact(
+        Some("A"),
+        ArtifactKind::FastqSingle,
+        1_000_000_000,
+    )];
+    let mut verified = event(Some("A"), "download verified", 30);
+    verified.stage = "download".into();
+    verified.context = serde_json::json!({"bytes": 1_000_000_000_u64});
+    let snapshot = |seconds| {
+        let live = LiveSpeed::fixture(
+            "2026-10-30T00:00:00Z".parse().unwrap(),
+            RecentSpeed {
+                bytes_per_second: 10e6,
+                seconds,
+                received_bytes: 3_000_000_000,
+            },
+        );
+        let events = std::slice::from_ref(&verified);
+        compute_progress_snapshot(&runs, &artifacts, events, &[], &config, Some(&live))
+    };
+    let early = snapshot(59.0);
+    assert!(early.download_eta.is_none() && early.download_speed().is_none());
+    // Of B, 2 GB of 4 GB are here already.
+    let later = snapshot(60.0);
+    assert_eq!(later.download_eta, Some(Duration::from_secs(200)));
+    assert_eq!(later.download_speed().as_deref(), Some("10 MB/s"));
 }

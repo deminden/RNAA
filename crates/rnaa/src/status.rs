@@ -44,7 +44,7 @@ pub(crate) fn cmd_status(
     let progress = match &status.progress {
         Some(progress) => progress,
         None => {
-            empty = load_progress_snapshot(db, &[], &status.stages, config, 10_000)?;
+            empty = load_progress_snapshot(db, &[], &status.stages, config)?;
             &empty
         }
     };
@@ -79,11 +79,10 @@ fn print_summary(status: &StatusSnapshot) {
         }
         println!("runs_skipped_qc\t{}", status.qc_failed);
         println!("active\t{}", progress.active_detail);
-        if progress.download_done < progress.total_runs && progress.download_rate_bps > 0.0 {
-            println!(
-                "download_speed\t{:.1} MB/s on average",
-                progress.download_rate_bps / 1e6
-            );
+        if progress.download_done < progress.total_runs
+            && let Some(speed) = progress.download_speed()
+        {
+            println!("download_speed\t{speed}");
         }
         if let Some(eta) = progress.eta_line() {
             println!("eta\t{}", eta.trim_start_matches("ETA\t"));
@@ -173,7 +172,7 @@ impl StatusSnapshot {
         let stages = db.list_project_stage_states()?;
         let progress = cohort_error
             .is_none()
-            .then(|| load_progress_snapshot(db, &runs, &stages, config, 10_000))
+            .then(|| load_progress_snapshot(db, &runs, &stages, config))
             .transpose()?;
         let eligibility =
             db.eligibilities_for(runs.iter().map(|run| run.run_accession.as_str()))?;
@@ -395,23 +394,13 @@ fn print_progress(status: &StatusSnapshot, progress: &ProgressSnapshot) {
         "expected_total_download_bytes\t{}",
         progress.expected_total_bytes
     );
-    for (label, measured, scale) in [
-        (
-            "download_speed_mib_per_second",
-            progress.download_rate_bps,
-            1.0 / (1024.0 * 1024.0),
-        ),
-        (
-            "quant_rate_runs_per_hour",
-            progress.quant_rate_runs_per_sec,
-            3600.0,
-        ),
-    ] {
-        if measured > 0.0 {
-            println!("{label}\t{:.2}", measured * scale);
-        } else {
-            println!("{label}\tunknown");
-        }
+    let speed = progress.download_speed();
+    println!("download_speed\t{}", speed.as_deref().unwrap_or("unknown"));
+    if progress.quant_rate_runs_per_sec > 0.0 {
+        let hourly = progress.quant_rate_runs_per_sec * 3600.0;
+        println!("quant_rate_runs_per_hour\t{hourly:.2}");
+    } else {
+        println!("quant_rate_runs_per_hour\tunknown");
     }
     for (kind, eta) in ["download", "processing", "total"]
         .into_iter()

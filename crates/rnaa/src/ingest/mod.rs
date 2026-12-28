@@ -66,6 +66,7 @@ fn download_runs(
     let observed = usage::Observation::start();
     let result = download::run_worker(db.clone(), paths.clone(), config, forever);
     let used = observed.finish(db, budget)?;
+    usage::print_peak_memory();
     if let Err(error) = result {
         let runs = db.list_active_runs_for_progress()?;
         let failed = failures::report(db, &runs, &Default::default())?;
@@ -108,6 +109,7 @@ fn configure_quant_scheduler(
     mut config: ProjectConfig,
 ) -> Result<(ProjectConfig, SchedulerBudget)> {
     let scheduler = resolve_scheduler_budget(&config);
+    crate::resources::note_lowered_budgets(&config, &scheduler);
     config.quant.threads = scheduler.quant_threads;
     db.set_project_config(&config)?;
     Ok((config, scheduler))
@@ -149,6 +151,7 @@ fn quant_command(
         || Ok((false, false)),
     )?;
     let used = observed.finish(db, scheduler.cpu_budget)?;
+    usage::print_peak_memory();
     usage::note_after_quant(
         db,
         &used,

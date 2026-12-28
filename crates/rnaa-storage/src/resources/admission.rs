@@ -1,6 +1,7 @@
 use super::{
-    Admission, AdmissionWait, BundleAdmission, PoolLimits, PoolSnapshot, ReservationClaim,
-    ReservationOwner, ResourcePool, ResourceRequest, ResourceReservation, platform,
+    Admission, AdmissionWait, BundleAdmission, CapacityWait, PoolLimits, PoolSnapshot,
+    ReservationClaim, ReservationOwner, ResourcePool, ResourceRequest, ResourceReservation,
+    platform,
 };
 use crate::filesystem::{LockMode, poll_delay, wait_for_file_lock};
 use crate::{
@@ -46,6 +47,7 @@ pub(super) fn denied(
                 requested,
                 available,
                 live_reservations: usage.reservations.len(),
+                path: None,
             }));
         }
     }
@@ -64,6 +66,7 @@ pub(super) fn denied(
                 requested,
                 available,
                 live_reservations: usage.reservations.len(),
+                path: Some(disk.path.clone()),
             }));
         }
     }
@@ -145,7 +148,7 @@ impl ResourcePool {
         fence: &Fence<'_>,
         mut policy: WaitPolicy<'_>,
     ) -> Result<Vec<ResourceReservation>> {
-        let started = Instant::now();
+        let mut waiting = CapacityWait::new(timeout);
         let mut announced = false;
         loop {
             fence.poll()?;
@@ -161,17 +164,19 @@ impl ResourcePool {
                 BundleAdmission::Wait(wait) => wait,
             };
             // Catalog work can cross a cancellation boundary without granting capacity.
-            if started.elapsed() >= timeout {
+            let Some(remaining) = waiting.remaining(&claims[0].owner.stage, &wait) else {
                 fence.check_now()?;
                 let subject = match policy {
                     WaitPolicy::Single => "resource admission",
                     WaitPolicy::Bundle(_) => "resource bundle admission",
                 };
                 return Err(needs(Condition::ResourceRefused.with_message(format_args!(
-                    "{subject} timed out waiting for {}: requested {}, available {}, live reservations {}",
-                    wait.resource, wait.requested, wait.available, wait.live_reservations
+                    "{subject} gave up after {:.0} s: {} {wait}; {} other reservation(s) of RNAA are live",
+                    waiting.started().elapsed().as_secs_f64(),
+                    claims[0].owner.stage,
+                    wait.live_reservations
                 )), Need::resource(wait.resource)));
-            }
+            };
             fence.poll()?;
             if let WaitPolicy::Bundle(on_wait) = &mut policy {
                 on_wait(&wait)?;
@@ -182,8 +187,8 @@ impl ResourcePool {
                 rnaa_runtime::test_wait::reached("resource capacity wait");
                 announced = true;
             }
-            let remaining = timeout.saturating_sub(started.elapsed());
-            std::thread::sleep(poll_delay(started, Duration::from_millis(50)).min(remaining));
+            let pause = poll_delay(waiting.started(), Duration::from_millis(50));
+            std::thread::sleep(pause.min(remaining));
         }
     }
 }
@@ -259,19 +264,23 @@ impl ResourceReservation {
         timeout: Duration,
         fence: &Fence<'_>,
     ) -> Result<Option<AdmissionWait>> {
-        let start = Instant::now();
+        let mut waiting = CapacityWait::new(timeout);
         let mut announced = false;
         loop {
             let denied = self.try_resize(request.clone())?;
-            let remaining = timeout.saturating_sub(start.elapsed());
-            match &denied {
-                Some(wait) if wait.resource == "disk" && !remaining.is_zero() => {
+            let remaining = denied
+                .as_ref()
+                .filter(|wait| wait.resource == "disk")
+                .and_then(|wait| {
+                    let remaining = waiting.remaining(&self.snapshot.owner.stage, wait)?;
                     if !std::mem::replace(&mut announced, true) {
                         announce_wait(&self.snapshot.owner, wait);
                     }
-                }
-                _ => return Ok(denied),
-            }
+                    Some(remaining)
+                });
+            let Some(remaining) = remaining else {
+                return Ok(denied);
+            };
             std::thread::sleep(remaining.min(Duration::from_millis(250)));
             fence.check_now()?;
         }

@@ -9,6 +9,7 @@ mod policy;
 mod reservation;
 mod store;
 mod types;
+mod waiting;
 pub use policy::{ExecutionResources, ResourceAdmissionError, ResourceConfig};
 pub use reservation::ResourceReservation;
 pub use store::ResourcePool;
@@ -16,6 +17,7 @@ pub use types::{
     Admission, AdmissionWait, BundleAdmission, DiskRequest, OwnerFileIdentity, PoolLimits,
     PoolSnapshot, ReservationClaim, ReservationOwner, ReservationSnapshot, ResourceRequest,
 };
+pub use waiting::CapacityWait;
 
 /// Available bytes on the filesystem containing the nearest existing ancestor.
 pub fn available_disk_bytes(path: &std::path::Path) -> anyhow::Result<u64> {

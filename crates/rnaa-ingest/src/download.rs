@@ -24,6 +24,7 @@ use std::borrow::Cow;
 use tracing::warn;
 mod files;
 mod incomplete;
+mod live;
 mod pipeline;
 mod publication;
 mod resources;
@@ -37,6 +38,7 @@ use files::{CachedFile, artifact_kind, verify_existing_or_download};
 pub(crate) use incomplete::ena_spots;
 pub use incomplete::replace_incomplete_archive;
 pub(crate) use incomplete::{keep_replacements, record_failed_lookup};
+pub use live::LiveSpeed;
 
 type DownloadObservation = ConfigObservation<DownloadPreference>;
 

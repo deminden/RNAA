@@ -237,6 +237,9 @@ pub struct AdmissionWait {
     pub requested: u64,
     pub available: u64,
     pub live_reservations: usize,
+    /// Where disk space is missing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<PathBuf>,
 }
 pub enum Admission<T = super::ResourceReservation> {
     Granted(T),
