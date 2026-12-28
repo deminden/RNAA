@@ -271,11 +271,15 @@ fn restorable_inputs_pin_old_count_proofs_and_generation_gc_preserves_purged_abs
 -> Result<()> {
     let (_root, db, producer, counts) = setup()?;
     let assert_reachable = || -> Result<()> {
-        let preview = db.generation_gc(super::super::GenerationGcOptions {
+        let options = super::super::GenerationGcOptions {
             apply: false,
             purge_expired: false,
             trash_days: 7,
-        })?;
+        };
+        let preview = crate::test_support::retry_while_busy(
+            || db.generation_gc(options),
+            |report| report.busy,
+        )?;
         let entry = preview
             .entries
             .iter()

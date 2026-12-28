@@ -4,7 +4,7 @@
 //! command. Results live in files of their own, so a copy that is some minutes old
 //! loses only the record of the latest steps, and these are done again.
 use super::Database;
-use crate::filesystem::sync_parent;
+use crate::filesystem::{sync_parent, wait_for_lock};
 use crate::generations::pins::maintenance_lock_path;
 use anyhow::{Context, Result, bail};
 use std::{
@@ -144,7 +144,14 @@ pub struct Repaired {
 /// the catalog is in order.
 pub fn repair(root: &Path) -> Result<Option<Repaired>> {
     let catalog = root.join("state.sqlite");
-    let Some(_exclusive) = maintenance_lock_path(&catalog)? else {
+    // A short command, or one that is just ending, holds the project for a moment.
+    let exclusive = wait_for_lock(
+        || maintenance_lock_path(&catalog),
+        (Duration::from_secs(10), Duration::from_millis(50)),
+        &crate::Fence::never(),
+        || Ok(()),
+    )?;
+    if exclusive.is_none() {
         bail!("another rnaa command uses this project; repair it when that has ended");
     };
     let damage = match Database::inspect_catalog(&catalog) {
