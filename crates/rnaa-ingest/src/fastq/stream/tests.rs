@@ -3,6 +3,10 @@ use crate::fastq::{fixture_file, fixture_mates, gzip_fixture};
 use rnaa_storage::error::condition;
 use rnaa_storage::{ArtifactKind, LibraryLayout};
 use std::fs;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicU64, Ordering},
+};
 
 #[test]
 fn compact_replay_counts_original_normalized_bytes_and_keeps_unsampled_records() -> Result<()> {

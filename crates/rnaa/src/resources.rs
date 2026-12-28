@@ -1,4 +1,5 @@
 //! Shared execution budget policy for ingest and analysis.
+use rnaa_runtime::usage::available_threads;
 use rnaa_storage::ProjectConfig;
 
 #[derive(Debug, Clone, Copy)]
@@ -24,9 +25,7 @@ impl SchedulerBudget {
 }
 
 pub(crate) fn resolve_scheduler_budget(config: &ProjectConfig) -> SchedulerBudget {
-    let total_workers = std::thread::available_parallelism()
-        .map(|value| value.get())
-        .unwrap_or(1);
+    let total_workers = available_threads();
     let requested_worker_budget = config.quant.worker_budget.min(total_workers);
     let cpu_budget = config.quant.scheduler_cpu_budget(total_workers);
     let reserve_workers = if requested_worker_budget > 0 {
@@ -65,7 +64,7 @@ pub(crate) fn resolve_scheduler_budget(config: &ProjectConfig) -> SchedulerBudge
 
 /// Say once that a given number of threads or workers is not used, and why.
 pub(crate) fn note_lowered_budgets(config: &ProjectConfig, budget: &SchedulerBudget) {
-    let available = std::thread::available_parallelism().map_or(1, usize::from);
+    let available = available_threads();
     for note in lowered_budgets(config, budget, available) {
         eprintln!("note: {note}");
         tracing::warn!("{note}");
@@ -128,7 +127,7 @@ mod tests {
 
     #[test]
     fn a_lowered_budget_names_both_numbers_and_the_reason() {
-        let available = std::thread::available_parallelism().map_or(1, usize::from);
+        let available = available_threads();
         let mut config = ProjectConfig::default();
         let notes = |config: &ProjectConfig| {
             lowered_budgets(config, &resolve_scheduler_budget(config), available)

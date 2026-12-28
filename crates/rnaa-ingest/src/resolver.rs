@@ -279,8 +279,7 @@ impl EnaResolver {
         let overrides = load_override_tables(&override_records, fence)?;
         let (mut runs, unresolved) = resolve_selected_runs(
             &selectors,
-            &include_filters,
-            &exclude_filters,
+            [&include_filters, &exclude_filters],
             (&override_records, &overrides),
             &self.fields,
             resolve_input,
@@ -438,8 +437,7 @@ impl EnaResolver {
 
 fn resolve_selected_runs(
     selectors: &InputSelectors<'_>,
-    include_filters: &[FieldPredicate],
-    exclude_filters: &[FieldPredicate],
+    [include_filters, exclude_filters]: [&[FieldPredicate]; 2],
     (tables, overrides): (&[MetadataOverrideRecord], &[OverrideRow]),
     fields: &[String],
     resolve_input: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,

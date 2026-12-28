@@ -1,4 +1,5 @@
 //! Worker scheduling and joins; callers receive an outcome, not mutable worker state.
+mod workers;
 use crate::context::ProjectCtx;
 use crate::ingest::preprocess::process_preprocess_run;
 use crate::ingest::quant::process_quant_run;
@@ -15,91 +16,12 @@ use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
 use rnaa_storage::{Database, ReferenceBundle, RunRecord};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, OnceLock, mpsc};
-use std::thread;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
+use workers::{BLOCKED_STAGES, RunningTask, Workers, stage_flag};
 mod sources;
 #[cfg(test)]
 mod tests;
-
-struct RunningTask {
-    stage: JobStage,
-    handle: thread::JoinHandle<Result<()>>,
-    threads_used: usize,
-    db: Database,
-    attempt_id: String,
-    reconcile_run: Option<String>,
-}
-
-struct Workers {
-    tasks: Vec<RunningTask>,
-    completed: mpsc::Receiver<thread::ThreadId>,
-    notify: mpsc::Sender<thread::ThreadId>,
-    ready: HashSet<thread::ThreadId>,
-}
-
-impl Default for Workers {
-    fn default() -> Self {
-        let (notify, completed) = mpsc::channel();
-        Self {
-            tasks: Vec::new(),
-            completed,
-            notify,
-            ready: HashSet::new(),
-        }
-    }
-}
-
-struct NotifyOnExit(mpsc::Sender<thread::ThreadId>);
-
-impl Drop for NotifyOnExit {
-    fn drop(&mut self) {
-        let _ = self.0.send(thread::current().id());
-    }
-}
-
-impl Workers {
-    fn spawn(
-        &self,
-        work: impl FnOnce() -> Result<()> + Send + 'static,
-    ) -> thread::JoinHandle<Result<()>> {
-        let notify = self.notify.clone();
-        thread::spawn(move || {
-            let _completion = NotifyOnExit(notify);
-            work()
-        })
-    }
-
-    fn wait(&mut self, limit: Duration) {
-        if let Ok(worker) = self.completed.recv_timeout(limit) {
-            self.ready.insert(worker);
-        }
-    }
-
-    fn take_ready(&mut self) -> HashSet<thread::ThreadId> {
-        self.ready.extend(self.completed.try_iter());
-        std::mem::take(&mut self.ready)
-    }
-
-    fn reap(&mut self) -> Result<Vec<(String, String)>> {
-        let ready = self.take_ready();
-        let mut completed = Vec::new();
-        for stage in WORKER_STAGES {
-            for task in self.tasks.extract_if(.., |task| {
-                task.stage == stage
-                    && (ready.contains(&task.handle.thread().id()) || task.handle.is_finished())
-            }) {
-                task.handle
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("worker thread panicked"))??;
-                if let Some(run) = task.reconcile_run {
-                    completed.push((run, task.attempt_id));
-                }
-            }
-        }
-        Ok(completed)
-    }
-}
 
 #[derive(Default)]
 struct QuantSchedulerState {
@@ -118,20 +40,6 @@ struct QuantSchedulerState {
 }
 
 // Worker completion order and the bits used to track attempts by run.
-const WORKER_STAGES: [JobStage; 4] = [
-    JobStage::ExtractSource,
-    JobStage::Extract,
-    JobStage::Preprocess,
-    JobStage::Quant,
-];
-const BLOCKED_STAGES: u8 = (1 << WORKER_STAGES.len()) - 1;
-
-fn stage_flag(stage: JobStage) -> u8 {
-    1 << WORKER_STAGES
-        .iter()
-        .position(|&worker| worker == stage)
-        .expect("unsupported quant scheduler stage")
-}
 
 impl QuantSchedulerState {
     fn maintain_idle_index(&mut self, counts_ready: bool, wait_seconds: u64) -> Result<()> {
@@ -204,30 +112,6 @@ impl QuantSchedulerState {
             || self.workers.tasks.iter().any(|task| {
                 task.stage == JobStage::ExtractSource && task.reconcile_run.as_deref() == Some(run)
             })
-    }
-}
-
-impl Drop for Workers {
-    fn drop(&mut self) {
-        // An error in the driver must not detach remaining workers. Request
-        // cancellation first for every sibling, then retain their ownership and
-        // resource lifetimes until all actual work has stopped.
-        for task in &self.tasks {
-            if let Err(error) = task.db.cancel_job(&task.attempt_id) {
-                tracing::warn!(attempt=%task.attempt_id,%error,"cannot request worker cancellation during scheduler shutdown");
-            }
-        }
-        for task in self.tasks.drain(..) {
-            match task.handle.join() {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => {
-                    tracing::warn!(attempt=%task.attempt_id,%error,"worker ended during scheduler shutdown")
-                }
-                Err(_) => {
-                    tracing::warn!(attempt=%task.attempt_id,"worker panicked during scheduler shutdown")
-                }
-            }
-        }
     }
 }
 

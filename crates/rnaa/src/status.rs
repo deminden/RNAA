@@ -8,6 +8,7 @@ use crate::run_state::is_ingest_failure;
 use crate::storage::project_active_storage_bytes;
 use crate::{quality, reference};
 use anyhow::Result;
+use rnaa_runtime::usage::gigabytes;
 use rnaa_storage::state::{ProjectStageState, RunState};
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, ProjectRecord, ProjectStageRecord, RunRecord,
@@ -126,10 +127,6 @@ fn print_inputs(status: &StatusSnapshot) {
         };
         println!("metadata_table\t{}{wins}", table.source_path);
     }
-}
-
-fn gigabytes(bytes: u64) -> String {
-    format!("{:.1} GB", bytes as f64 / 1e9)
 }
 
 struct RunFailure {

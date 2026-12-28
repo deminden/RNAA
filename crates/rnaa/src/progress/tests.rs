@@ -1,4 +1,5 @@
 use super::*;
+use crate::analysis::{CORR_EVENTS, DE_EVENTS};
 use rnaa_storage::LibraryLayout;
 use rnaa_storage::model::{RemoteFile, RemoteFileKind};
 

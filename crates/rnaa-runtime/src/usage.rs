@@ -273,6 +273,16 @@ pub struct Network {
     pub samples: Vec<Sample>,
 }
 
+/// A size as people read it.
+pub fn gigabytes(bytes: u64) -> String {
+    format!("{:.1} GB", bytes as f64 / 1e9)
+}
+
+/// CPU threads that this process may use.
+pub fn available_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
 /// A speed with two significant digits, or whole numbers from 10 on.
 pub fn speed(megabytes_per_second: f64) -> String {
     match megabytes_per_second {

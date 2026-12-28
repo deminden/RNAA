@@ -7,6 +7,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc,
 };
+use std::thread;
 
 #[test]
 fn scheduling_selects_qc_evidence_for_pending_workers_and_completed_cleanup() {

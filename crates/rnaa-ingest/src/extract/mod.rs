@@ -331,17 +331,17 @@ const TRIMMED_RATIO: f64 = 0.4;
 
 /// Say how much disk the run needs beside the results of other runs.
 fn announce_disk(run: &RunRecord, archive: u64, text: u64, streamed: bool, trims: bool) {
-    let gigabytes = |bytes: f64| format!("{:.1} GB", bytes / 1e9);
-    let mut parts = vec![(archive as f64, "archive")];
+    use rnaa_runtime::usage::gigabytes;
+    let mut parts = vec![(archive, "archive")];
     if !streamed {
-        parts.push((text as f64, "extracted reads"));
+        parts.push((text, "extracted reads"));
     }
     if streamed || trims {
-        parts.push((text as f64 * TRIMMED_RATIO, "trimmed reads"));
+        parts.push(((text as f64 * TRIMMED_RATIO) as u64, "trimmed reads"));
     }
-    let total: f64 = parts.iter().map(|(bytes, _)| bytes).sum();
+    let total: u64 = parts.iter().map(|(bytes, _)| bytes).sum();
     // Small runs would only fill the screen.
-    if total < 1e9 {
+    if total < 1_000_000_000 {
         return;
     }
     eprintln!(

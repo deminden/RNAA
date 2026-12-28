@@ -1,3 +1,4 @@
+use super::checkpoint::hash_prefix;
 use super::*;
 use crate::test_http::{accept, respond, serve};
 use rnaa_runtime::test_wait::{spawn_ready, test_command};

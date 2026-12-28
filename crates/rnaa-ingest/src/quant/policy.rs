@@ -42,9 +42,7 @@ fn same_sampling_threads(expected: &ProjectConfig, current: &ProjectConfig) -> b
     {
         return true;
     }
-    let available = std::thread::available_parallelism()
-        .map(|count| count.get())
-        .unwrap_or(1);
+    let available = rnaa_runtime::usage::available_threads();
     let threads = |config: &ProjectConfig| {
         config
             .quant

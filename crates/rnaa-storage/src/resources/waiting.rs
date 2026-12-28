@@ -1,5 +1,6 @@
 //! Tell people what a command waits for, and end a wait that nothing can end.
 use super::AdmissionWait;
+use rnaa_runtime::usage::gigabytes;
 use std::{
     fmt,
     sync::Mutex,
@@ -85,7 +86,6 @@ fn line(stage: &str, wait: &AdmissionWait, remaining: Duration) -> String {
 
 impl fmt::Display for AdmissionWait {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let gigabytes = |bytes: u64| format!("{:.1} GB", bytes as f64 / 1e9);
         let (requested, available) = match self.resource {
             "CPU" => (
                 format!("{} CPU thread(s)", self.requested),

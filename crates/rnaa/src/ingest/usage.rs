@@ -1,7 +1,7 @@
 //! Report how long the processors and the network waited, for the command and per run.
 use anyhow::Result;
 use chrono::{DateTime, TimeDelta, Utc};
-use rnaa_runtime::usage::{Usage, Window, speed};
+use rnaa_runtime::usage::{Usage, Window, gigabytes, speed};
 use rnaa_storage::jobs::{JobAttempt, JobStage};
 use rnaa_storage::process_memory::current_process_peak_rss as peak_memory;
 use rnaa_storage::{Database, RunRecord};
@@ -93,8 +93,8 @@ pub(super) fn print_idle(usage: &Usage) {
         usage.processors.budget_threads,
         speed(usage.network.megabytes_per_second),
         peak_memory().map_or_else(String::new, |bytes| format!(
-            ", {:.1} GB of memory at most",
-            bytes as f64 / 1e9
+            ", {} of memory at most",
+            gigabytes(bytes)
         )),
     );
 }
@@ -102,7 +102,7 @@ pub(super) fn print_idle(usage: &Usage) {
 /// What a job request must allow for the same work.
 pub(super) fn print_peak_memory() {
     if let Some(bytes) = peak_memory() {
-        println!("peak_memory\t{:.1} GB", bytes as f64 / 1e9);
+        println!("peak_memory\t{}", gigabytes(bytes));
     }
 }
 

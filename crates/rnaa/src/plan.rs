@@ -7,6 +7,7 @@ use crate::resources::{lowered_budgets, resolve_scheduler_budget};
 use crate::run_state::{is_download_complete_state, is_ingest_failure};
 use crate::storage::project_active_storage_bytes;
 use anyhow::{Result, bail};
+use rnaa_runtime::usage::{available_threads, gigabytes};
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, RunRecord, filesystem, model::ContrastSpec,
     state::RunState,
@@ -142,7 +143,6 @@ impl Plan {
                 filesystem::type_name(&paths.root).unwrap_or_else(|| "unknown".into()),
             ),
         }
-        let gigabytes = |bytes: u64| format!("{:.1} GB", bytes as f64 / 1e9);
         let waiting: Vec<_> = runs
             .iter()
             .filter(|run| !is_download_complete_state(run.state))
@@ -181,7 +181,7 @@ impl Plan {
                 gigabytes(limits.memory_bytes)
             ),
         );
-        let available = std::thread::available_parallelism().map_or(1, usize::from);
+        let available = available_threads();
         for note in lowered_budgets(config, &budget, available) {
             self.warn("resources", note);
         }
