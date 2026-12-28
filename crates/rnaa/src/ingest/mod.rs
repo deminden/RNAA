@@ -62,6 +62,7 @@ fn download_runs(
             .count())
     };
     let before = waiting(db)?;
+    let db = &db.following_cohort();
     let observed = usage::Observation::start();
     let result = download::run_worker(db.clone(), paths.clone(), config, forever);
     let used = observed.finish(db, budget)?;
@@ -244,6 +245,9 @@ fn run_command(
     };
     recover_interrupted_work(db)?;
     cmd_resolve(paths, db, config, command_defaults("resolve")?)?;
+    // From here on, inputs can be added for the next resolution at any moment.
+    let project = db;
+    let db = &db.following_cohort();
     if db.list_active_runs_for_progress()?.is_empty() {
         bail!(NO_RUNS);
     }
@@ -255,8 +259,6 @@ fn run_command(
     } else {
         warn_about_design(paths, config);
     }
-    let project = db;
-    let db = &db.following_cohort();
     // Resolution establishes or refreshes the cohort selected by this command.
     // Ingest reconciliation must not demand that cohort before run creates it.
     let (reference, mut preparation, missing) =
