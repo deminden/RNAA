@@ -150,6 +150,10 @@ impl Trimmer {
         }))
     }
 
+    pub fn memory(&self) -> u64 {
+        self.estimate.memory_bytes
+    }
+
     /// Whether the reads fit the memory estimate, judged by their mean length.
     pub fn suits(mean_length: f64) -> bool {
         mean_length <= SEQUENCE_BYTES as f64 / 3.0

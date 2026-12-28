@@ -24,10 +24,19 @@ pub(crate) fn cmd_refresh(
 }
 
 pub(crate) fn refresh_samplesheet(paths: &ProjectPaths, db: &Database) -> Result<()> {
-    if db
-        .with_idle_analysis(|db| refresh_owned(paths, db, Default::default(), false))?
-        .is_none()
-    {
+    let refreshed =
+        match db.with_idle_analysis(|db| refresh_owned(paths, db, Default::default(), false)) {
+            // Runs were added beside this command, and `rnaa resolve` writes the sheet.
+            Err(error)
+                if db.is_following_cohort()
+                    && rnaa_storage::error::condition(&error)
+                        == Some(rnaa_storage::error::Condition::InputChanged) =>
+            {
+                None
+            }
+            refreshed => refreshed?,
+        };
+    if refreshed.is_none() {
         tracing::info!("metadata refresh deferred while analysis/resolution is active");
     }
     Ok(())

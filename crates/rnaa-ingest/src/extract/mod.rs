@@ -60,6 +60,27 @@ pub fn cpu_threads(run: &RunRecord, preprocess: Option<usize>, budget: usize) ->
     wanted.min(budget).max(1)
 }
 
+/// The fewest CPUs with which an extraction is worth starting beside another: one
+/// thread decodes what two trim.
+pub fn fewest_cpu_threads(trims: bool, budget: usize) -> usize {
+    (if trims { 3 } else { 2 }).min(budget).max(1)
+}
+
+/// What an extraction with this many CPUs reserves at most, unless its archive has
+/// references above 4 GB.
+pub fn memory_bytes(
+    run: &RunRecord,
+    config: &rnaa_storage::ProjectConfig,
+    threads: usize,
+) -> Result<u64> {
+    let trims = Trimmer::new(run, config, threads as u64)?.map_or(0, |trimmer| trimmer.memory());
+    Ok(META
+        + output::BUFFER_BYTES
+        + ALIGNMENT_MEMORY
+        + THREAD_MEMORY * (threads as u64).min(FILE_THREADS)
+        + trims)
+}
+
 #[derive(Clone, Debug)]
 pub struct ExtractOptions {
     /// Zero derives the size from the archive and free disk space.

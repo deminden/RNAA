@@ -228,3 +228,33 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     physical.finish(JobOutcome::Failed, Some("test finished"))?;
     Ok(())
 }
+
+/// CPUs of each extraction when `waiting` runs are ready.
+fn split(mut available: usize, mut waiting: usize) -> Vec<usize> {
+    let mut started = Vec::new();
+    while waiting > 0 {
+        let threads = share(available, 5, 3, waiting, !started.is_empty());
+        if threads == 0 {
+            break;
+        }
+        started.push(threads);
+        available -= threads;
+        waiting -= 1;
+    }
+    started
+}
+
+#[test]
+fn waiting_archives_share_the_processors() {
+    assert_eq!(split(8, 6), [5, 3]);
+    assert_eq!(split(7, 6), [4, 3]);
+    assert_eq!(split(6, 2), [3, 3]);
+    assert_eq!(split(5, 2), [5]);
+    assert_eq!(split(16, 6), [5, 5, 3, 3]);
+    // The last archive gets what it can use, and waits for it.
+    assert_eq!(split(8, 1), [5]);
+    assert_eq!(split(4, 1), [0; 0]);
+    // A small budget stays as it was.
+    assert_eq!(share(2, 2, 2, 5, false), 2);
+    assert_eq!(share(1, 2, 2, 5, true), 0);
+}

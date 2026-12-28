@@ -218,9 +218,23 @@ idle	processors 14% | network 67% of 17 s; 1.7 of 2 threads in use on average, 4
 ```
 
 `--metrics-json` has the same numbers and more under `utilisation`: the total speed every five seconds with the number of
-connections, and for each run the seconds of `downloading`, `waiting`, `extracting`, `trimming` and `mapping`. Reads that are trimmed while
+connections, under `steps` the seconds in which any run was in a step, and for each run the seconds of `downloading`, `waiting`, `extracting`, `trimming` and `mapping`. Reads that are trimmed while
 their archive is decoded count as `extracting`. If the network idles most, a larger `--concurrency` does not help and more processors do.
 If the processors idle, raise `--concurrency` or `--parts`, unless RNAA says that the connection is the limit.
+
+### Feeding a running command
+
+A project can get new runs while `rnaa run --until quant` works on it:
+
+```bash
+rnaa --root project add SRP000002
+rnaa --root project resolve
+```
+
+The new runs join the work. The command ends when nothing is left, so start it again if it ended before you added more: finished runs are
+not repeated, and the reference is reused. One project for many studies wastes the least time, because the processors wait for the
+first download, and the network for the last count, only once. Beside a running command, `resolve` uses the
+settings of that command. `rnaa export --per-run DIR` can take finished counts at any time.
 
 ### Local FASTQ files
 
@@ -976,6 +990,14 @@ Supported layout on a cluster: keep the project directory (catalog, logs) and
 `resources.pool_root` on node-local disk, and run all commands for one project
 from one node. Large inputs may live on shared storage and be registered from
 there; outputs are written under the project.
+
+Reads do not have to fit on the local disk together. This keeps only the runs in progress there, up to the limit:
+
+```bash
+rnaa --root /tmp/project run --until quant --storage-limit 200GB \
+  --fastq-retention none --cleanup all --trash-days 0
+rnaa --root /tmp/project export --per-run /shared/counts
+```
 
 Prepare the reference once and give it to each project with
 [`refs export` and `refs import`](shared-references.md). Collect the results with

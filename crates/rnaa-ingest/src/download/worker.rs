@@ -1,6 +1,10 @@
 //! Download service lifetime, finite/forever queues and joined child workers.
 use super::*;
-use std::sync::Mutex;
+use std::collections::HashSet;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 use tracing::error;
 mod control;
 mod handle;
@@ -84,10 +88,10 @@ fn wait_for_other_workers(db: &Database, control: &Control) -> Result<()> {
 }
 
 /// Counts a worker until it ends, also after a panic.
-struct Working(Arc<std::sync::atomic::AtomicUsize>);
+struct Working(Arc<AtomicUsize>);
 impl Drop for Working {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, std::sync::atomic::Ordering::Release);
+        self.0.fetch_sub(1, Ordering::Release);
     }
 }
 
@@ -95,6 +99,28 @@ impl Drop for Working {
 struct Failures {
     count: usize,
     first: Option<anyhow::Error>,
+}
+
+/// Queue runs that were resolved since the batch began.
+fn add_new_runs(
+    db: &Database,
+    config: &ProjectConfig,
+    queue: &Mutex<Vec<String>>,
+    seen: &Mutex<HashSet<String>>,
+) -> Result<bool> {
+    let mut runs = db.list_active_runs_for_progress()?;
+    sort_runs(&mut runs, config);
+    let mut seen = seen.lock().expect("seen runs poisoned");
+    let new: Vec<_> = runs
+        .into_iter()
+        .filter(|run| run.state == RunState::Resolved)
+        .map(|run| run.run_accession)
+        .filter(|run| seen.insert(run.clone()))
+        .collect();
+    let found = !new.is_empty();
+    let mut queue = queue.lock().expect("queue poisoned");
+    queue.splice(0..0, new.into_iter().rev());
+    Ok(found)
 }
 
 /// Join the whole batch before reporting failures or checking for more work.
@@ -106,20 +132,27 @@ fn run_batch(
     pipeline: Option<Arc<Pipeline>>,
     control: &Control,
 ) -> Result<Failures> {
-    let workers = config.download.concurrency.min(runs.len());
+    let workers = if pipeline.is_some() {
+        config.download.concurrency
+    } else {
+        config.download.concurrency.min(runs.len())
+    };
+    let seen = Arc::new(Mutex::new(runs.iter().cloned().collect::<HashSet<_>>()));
+    let fetching = Arc::new(AtomicUsize::new(0));
     // Workers take runs from the end.
     runs.reverse();
     let queue = Arc::new(Mutex::new(runs));
     let failures = Arc::new(Mutex::new(Failures::default()));
     let project = Arc::new((db.clone(), paths.clone(), config.clone()));
     let shared = Arc::new(Shared::new(config, pipeline));
-    let working = Arc::new(std::sync::atomic::AtomicUsize::new(workers));
+    let working = Arc::new(AtomicUsize::new(workers));
     let mut batch = DownloadWorker::new(control.clone());
     for _ in 0..workers {
         let queue = Arc::clone(&queue);
         let project = Arc::clone(&project);
         let failures = Arc::clone(&failures);
         let shared = Arc::clone(&shared);
+        let (seen, fetching) = (Arc::clone(&seen), Arc::clone(&fetching));
         let working = Working(Arc::clone(&working));
         batch.spawn("rnaa-download", move |control| {
             let _working = working;
@@ -134,7 +167,20 @@ fn run_batch(
                     let mut queue = queue.lock().expect("queue poisoned");
                     queue.pop()
                 };
-                let Some(run) = run else { break };
+                let Some(run) = run else {
+                    // Runs that were resolved meanwhile join the work, as long as
+                    // some download of this command goes on.
+                    let idle = fetching.load(Ordering::Acquire) == 0;
+                    if shared.pipeline.is_none()
+                        || !add_new_runs(db, config, &queue, &seen)? && idle
+                    {
+                        break;
+                    }
+                    let _ = control.wait(Duration::from_millis(500));
+                    continue;
+                };
+                fetching.fetch_add(1, Ordering::AcqRel);
+                let _fetching = Working(Arc::clone(&fetching));
                 let attempt = || {
                     let _room = match &shared.pipeline {
                         Some(pipeline) => pipeline.wait(db, paths, config, &run, control)?,
@@ -156,7 +202,7 @@ fn run_batch(
     batch.spawn("rnaa-download-speed", move |control| {
         rnaa_runtime::usage::sample_network(|| {
             std::thread::sleep(Duration::from_millis(200));
-            working.load(std::sync::atomic::Ordering::Acquire) == 0 || control.is_stopped()
+            working.load(Ordering::Acquire) == 0 || control.is_stopped()
         });
         Ok(())
     })?;

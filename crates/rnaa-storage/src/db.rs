@@ -49,6 +49,7 @@ pub struct Database {
     pub(crate) generation_maintenance: bool,
     pub(crate) inspection_limits: Option<crate::generations::GenerationInspectionLimits>,
     config_file_baseline: Option<Arc<ProjectConfig>>,
+    pub(crate) follows_cohort: bool,
 }
 
 type AtomicSession = Arc<Mutex<Option<PooledConnection>>>;
@@ -115,6 +116,7 @@ impl Database {
             read_only,
             inspection_owner: None,
             config_file_baseline: None,
+            follows_cohort: false,
         }
     }
 
@@ -141,6 +143,19 @@ impl Database {
             .parent()
             .context("project has no root")?
             .canonicalize()?)
+    }
+
+    /// Work on the runs that were resolved last, also while inputs are being added
+    /// for the next resolution. Counts of a run do not depend on the others.
+    pub fn following_cohort(&self) -> Self {
+        Self {
+            follows_cohort: true,
+            ..self.clone()
+        }
+    }
+
+    pub fn is_following_cohort(&self) -> bool {
+        self.follows_cohort
     }
 
     /// Bind the user configuration read at command entry, before applying

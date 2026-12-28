@@ -93,6 +93,9 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
     if let Some((source, config)) = config {
         match config {
             Ok(config) => {
+                if let Some(problem) = crate::ingest::design_problem(&paths, &config) {
+                    checks.push(Check::new("design", "warning", problem));
+                }
                 checks.push(Check::new(
                     "configuration",
                     "ok",

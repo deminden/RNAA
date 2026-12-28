@@ -168,7 +168,8 @@ fn changed_selectors_during_fetch_prevent_resolution_publication() -> Result<()>
 fn resolver_lease_excludes_live_analysis_and_records_preflight_failure() -> Result<()> {
     use rnaa_storage::jobs::{JobLease, JobOutcome};
     let temp = tempfile::tempdir()?;
-    let config = ProjectConfig::default();
+    let mut config = ProjectConfig::default();
+    config.resources.wait_seconds = 1;
     let db = Database::create(temp.path(), &config)?;
     let paths = ProjectPaths::new(temp.path());
     let resolver = EnaResolver::new(config.resolver.fields.clone())?;

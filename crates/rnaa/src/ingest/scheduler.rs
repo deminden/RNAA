@@ -449,6 +449,21 @@ fn cleanup_completed_counts(
     Ok(())
 }
 
+/// CPUs for the next extraction, or 0 to wait. Fewer than it `wants` are fine only
+/// if the others would stay idle otherwise: a single run waits for all of them.
+fn share(available: usize, wants: usize, fewest: usize, waiting: usize, beside: bool) -> usize {
+    let several = waiting > 1;
+    if several && available >= 2 * fewest && available < wants + fewest {
+        available.div_ceil(2).min(wants)
+    } else if available >= wants {
+        wants
+    } else if available >= fewest && (several || beside) {
+        available
+    } else {
+        0
+    }
+}
+
 fn pending_extraction(
     paths: &ProjectPaths,
     db: &Database,
@@ -665,6 +680,32 @@ impl<'a> Dispatch<'a> {
         Ok(())
     }
 
+    fn extractions(&self) -> usize {
+        let tasks = &self.state.workers.tasks;
+        tasks
+            .iter()
+            .filter(|task| task.stage == JobStage::Extract)
+            .count()
+    }
+
+    /// Whether the machine has room for one more extraction. Downloads need a CPU
+    /// each, and half of the memory stays for the index and the counts.
+    fn room_beside(&self, run: &RunRecord, running: usize, threads: usize) -> Result<bool> {
+        let config = self.ctx.config;
+        let limits = config.resources.limits()?;
+        let pending =
+            |run: &RunRecord| matches!(run.state, RunState::Resolved | RunState::Downloading);
+        let downloads = match self.state.pipeline {
+            Some(_) => self.runs.iter().filter(|run| pending(run)).count(),
+            None => 0,
+        }
+        .min(self.budget.download_workers);
+        let cpu = self.state.cpu_in_use() + threads + downloads;
+        let memory = rnaa_ingest::extract::memory_bytes(run, config, threads)?;
+        Ok(cpu as u64 <= limits.cpu_threads
+            && memory.saturating_mul(running as u64 + 1) <= limits.memory_bytes / 2)
+    }
+
     fn extract(&mut self) -> Result<()> {
         if self.available_cpu == 0 {
             return Ok(());
@@ -695,6 +736,7 @@ impl<'a> Dispatch<'a> {
             .into_iter()
             .map(|head| head.subject)
             .collect();
+        let mut waiting = candidates.clone().count();
         // Only runs with counts and no prior source-refresh attempt were queried.
         // FASTQ consumers that were ready have started before this archive work.
         for run in candidates {
@@ -705,8 +747,16 @@ impl<'a> Dispatch<'a> {
                 self.start(JobStage::ExtractSource, run, 1, &[run.state])?;
                 continue;
             }
-            let threads_used = threads_for(run);
-            if self.available_cpu < threads_used {
+            let running = self.extractions();
+            let threads_used = share(
+                self.available_cpu,
+                threads_for(run),
+                rnaa_ingest::extract::fewest_cpu_threads(trimming.is_some(), budget),
+                waiting,
+                running > 0,
+            );
+            waiting = waiting.saturating_sub(1);
+            if threads_used == 0 || running > 0 && !self.room_beside(run, running, threads_used)? {
                 break;
             }
             self.start(

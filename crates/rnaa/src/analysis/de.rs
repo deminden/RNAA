@@ -89,8 +89,8 @@ pub(crate) fn cmd_deseq2(
     println!("deseq2_outputs\t{outputs}");
     if tested == 0 && !lrt {
         eprintln!(
-            "note: no contrast was given, so no differential expression table was written; \
-             use `rnaa deseq2 --contrast <factor> <level> <reference>`"
+            "note: no contrast was given, so nothing was tested and no differential expression table was written. \
+             RNAA does not choose a control by itself; use `rnaa deseq2 --contrast <factor> <level> <control>`"
         );
     }
     print_fit_warnings(db)

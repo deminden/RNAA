@@ -147,6 +147,12 @@ pub struct JobLease {
     finished: bool,
 }
 
+/// Held while a command downloads or counts. The settings in the catalog belong to
+/// it, because its jobs compare them. `None` means that another command has it.
+pub fn ingest_session(db: &Database) -> Result<Option<File>> {
+    writer_lock(db, "ingest-session")
+}
+
 impl JobLease {
     /// None means another worker owns the resource, or the queued run is no longer
     /// in a ready state. Readiness, the claim and the RUNNING state are atomic.

@@ -20,6 +20,8 @@ static LAST: Mutex<Option<Record>> = Mutex::new(None);
 pub(crate) struct Record {
     #[serde(flatten)]
     usage: Usage,
+    /// Seconds in which at least one run was in this step.
+    steps: BTreeMap<&'static str, f64>,
     runs: BTreeMap<String, RunSeconds>,
 }
 
@@ -58,6 +60,7 @@ impl Observation {
         if let Ok(mut last) = LAST.lock() {
             *last = Some(Record {
                 usage: usage.clone(),
+                steps: step_seconds(&attempts, self.started),
                 runs: run_seconds(&attempts, self.started),
             });
         }
@@ -137,6 +140,35 @@ fn span(job: &JobAttempt) -> Option<Span> {
     Some((parse(&job.started_at)?, parse(job.finished_at.as_deref()?)?))
 }
 
+/// Overlapping runs count once, so that the sum over runs shows how many overlapped.
+fn step_seconds(attempts: &[JobAttempt], since: DateTime<Utc>) -> BTreeMap<&'static str, f64> {
+    let mut spans: BTreeMap<_, Vec<Span>> = BTreeMap::new();
+    for job in attempts {
+        let name = match job.stage {
+            JobStage::Download => "downloading",
+            JobStage::Extract | JobStage::ExtractSource => "extracting",
+            JobStage::Preprocess => "trimming",
+            JobStage::Quant => "mapping",
+            _ => continue,
+        };
+        if let Some(span) = span(job).filter(|(start, _)| *start >= since) {
+            spans.entry(name).or_default().push(span);
+        }
+    }
+    spans
+        .into_iter()
+        .map(|(name, mut spans)| {
+            spans.sort();
+            let (mut covered, mut end) = (0.0, DateTime::<Utc>::MIN_UTC);
+            for (from, to) in spans {
+                covered += (to - from.max(end)).as_seconds_f64().max(0.0);
+                end = end.max(to);
+            }
+            (name, covered)
+        })
+        .collect()
+}
+
 fn run_seconds(attempts: &[JobAttempt], since: DateTime<Utc>) -> BTreeMap<String, RunSeconds> {
     let mut spans: BTreeMap<&str, Vec<(Span, JobStage)>> = BTreeMap::new();
     for job in attempts {
@@ -206,6 +238,12 @@ mod tests {
             job(JobStage::Retention, 50, 55),
         ];
         let since = DateTime::parse_from_rfc3339("2026-12-27T09:59:59+00:00").unwrap();
+        let overlapping = [
+            job(JobStage::Quant, 10, 20),
+            job(JobStage::Quant, 15, 25),
+            job(JobStage::Quant, 40, 45),
+        ];
+        assert_eq!(step_seconds(&overlapping, since.to_utc())["mapping"], 20.0);
         let runs = run_seconds(&attempts, since.to_utc());
         assert_eq!(
             runs["RUN1"],

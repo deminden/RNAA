@@ -97,17 +97,10 @@ impl EnaResolver {
         paths: &ProjectPaths,
         config: &ProjectConfig,
     ) -> Result<ResolvedProject> {
-        let mut lease = rnaa_storage::jobs::JobLease::try_acquire(
+        let mut lease = rnaa_storage::jobs::lifecycle::wait_for_project(
             db,
             rnaa_storage::jobs::JobStage::Resolve,
-            None,
-            &[],
-        )?
-        .ok_or_else(|| {
-            Condition::ResourceRefused.with_message(
-                "another analysis or resolver owns this project; retry after it finishes",
-            )
-        })?;
+        )?;
         let owned = lease.database();
         let fence = owned.job_fence();
         let extended = self.with_filter_fields(&owned, &fence, || self.fetch_field_names());

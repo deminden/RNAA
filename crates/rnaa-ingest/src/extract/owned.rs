@@ -141,9 +141,12 @@ fn execute(
     };
     let trimming = match decoding {
         Some(decoding) => {
-            // One CPU stays free for downloads, so that trimming never makes a
-            // run wait that could be decoded.
-            let spare_cpu = options.max_cpu_threads.saturating_sub(decoding.threads + 1);
+            // One CPU of the machine stays free for downloads, so that trimming never
+            // makes a run wait that could be decoded.
+            let spare_cpu = options
+                .max_cpu_threads
+                .min(config.resources.limits()?.cpu_threads.saturating_sub(1))
+                .saturating_sub(decoding.threads);
             Trimmer::new(run, config, spare_cpu)?.map(|trimmer| (trimmer, spare_cpu))
         }
         None => None,

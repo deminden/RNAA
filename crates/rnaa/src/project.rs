@@ -303,14 +303,36 @@ pub(crate) fn cmd_resolve(
 ) -> Result<()> {
     let resolver = EnaResolver::new(config.resolver.fields.clone())?
         .with_metadata_conflicts(args.metadata_conflicts);
-    db.set_project_config(config)?;
+    // Beside a command that downloads or counts, its settings hold: with others, the
+    // runs that it works on would get other sources.
+    let at_work;
+    let config = if rnaa_storage::jobs::ingest_session(db)?.is_some() {
+        db.set_project_config(config)?;
+        config
+    } else {
+        at_work = db.catalog_config()?;
+        &at_work
+    };
     if args.force {
         tracing::info!(
             "force flag set; resolver will refresh ENA metadata and upsert existing runs"
         );
     }
     eprintln!("Looking up accessions in the European Nucleotide Archive");
-    let resolved = resolver.resolve_project(db, paths, config)?;
+    let mut attempts = 1..5;
+    let resolved = loop {
+        match resolver.resolve_project(db, paths, config) {
+            // Something was added in the meantime, so the answer is incomplete.
+            Err(error)
+                if attempts.next().is_some()
+                    && rnaa_storage::error::condition(&error)
+                        == Some(rnaa_storage::error::Condition::InputChanged) =>
+            {
+                tracing::info!("{error:#}; resolving again");
+            }
+            resolved => break resolved?,
+        }
+    };
     println!("resolved_runs\t{}", resolved.runs.len());
     println!("samplesheet\t{}", paths.samplesheet_path().display());
     Ok(())

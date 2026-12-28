@@ -22,8 +22,9 @@ Details are in the [operations reference](operations.md). `rnaa COMMAND --help` 
 | Look up the runs | `rnaa resolve`, which writes `metadata/samplesheet.tsv` |
 | Build the reference | `rnaa refs prepare`. Human by default; set `custom_cdna` and `custom_gtf` under `[refs]` for your own |
 | Get counts | `rnaa run --until quant` |
+| Add runs while that works | `rnaa add ACCESSION`, then `rnaa resolve` |
 | Take the counts | `rnaa export --per-run DIR` |
-| Test differential expression | `rnaa deseq2 --design '~ batch + condition' --contrast condition treated control` |
+| Test differential expression (`normalize` is not needed before it) | `rnaa deseq2 --design '~ batch + condition' --contrast condition treated control` |
 | Do everything | `rnaa run`, up to co-expression |
 | Take all tables | `rnaa export`, then `rnaa report` for a summary in Markdown |
 | See dropped and unmapped reads | `rnaa status --reads` |
@@ -110,7 +111,7 @@ Exit codes of `download`, `quant` and `run`:
 - **Only counts wanted, but `rnaa run` fails at the design.** Add `--until quant`. The counts are complete in any case.
 - **An option is forgotten by the next command.** Options hold for one command. After `--preprocess`, `--strand reverse` or `--prefer sra`, `rnaa deseq2`
   refuses the counts, because `rnaa.toml` still has the other value. Put such settings into `rnaa.toml`.
-- **`~ batch + condition` cannot be fitted.** A group of batches shares no condition with the other batches. RNAA names it at `rnaa resolve`.
+- **`~ batch + condition` cannot be fitted.** Some batches share no condition with the other batches. RNAA names them at `rnaa resolve`.
   A batch with only one condition is fine if that condition is also in another batch.
 - **Everything is compared with the wrong control.** RNAA tests only the contrasts that you name, so give `--contrast` with the control last.
 - **The project is on NFS, BeeGFS or Lustre.** Keep it on a local disk of the node and copy the results with `rnaa export`.

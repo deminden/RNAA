@@ -1,11 +1,12 @@
 //! Shared phase ordering under a project or scheduler-owned job.
+use crate::error::Condition;
 use crate::{
     ArtifactRecord, Database, Fence, ManifestArtifact, ProjectPaths, ProjectStageState, RunState,
     fingerprint::StageRequest,
     generations::{Generation, GenerationHead},
     jobs::{JobLease, JobOutcome, JobStage},
 };
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use serde::Serialize;
 use serde_json::json;
 use std::{
@@ -77,7 +78,7 @@ pub fn run_leased<S: Stage>(paths: &ProjectPaths, lease: &JobLease, stage: S) ->
 }
 
 /// Take the project's analysis lease, waiting for another command that has it.
-fn wait_for_project(db: &Database, job: JobStage) -> Result<JobLease> {
+pub fn wait_for_project(db: &Database, job: JobStage) -> Result<JobLease> {
     let limit = Duration::from_secs(db.catalog_config()?.resources.wait_seconds);
     let started = Instant::now();
     loop {
@@ -86,10 +87,10 @@ fn wait_for_project(db: &Database, job: JobStage) -> Result<JobLease> {
         }
         let waited = started.elapsed();
         if waited >= limit {
-            return Err(anyhow!(
+            return Err(Condition::ResourceRefused.with_message(format_args!(
                 "another analysis of this project is still running after {} s (resources.wait_seconds); inspect `rnaa jobs list`",
                 limit.as_secs()
-            ));
+            )));
         }
         if waited < POLL {
             eprintln!("{job} waits for another analysis of this project to end");

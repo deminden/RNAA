@@ -370,7 +370,9 @@ impl Database {
     pub fn run_is_active(&self, run: &str) -> Result<bool> {
         let selection = self.selector_contract()?;
         let cohort = self.active_cohort()?;
-        selection.validate_cohort(cohort.as_ref())?;
+        if !self.follows_cohort || cohort.is_none() {
+            selection.validate_cohort(cohort.as_ref())?;
+        }
         let Some(cohort) = cohort else {
             return Ok(self.run_state(run)?.is_some());
         };
@@ -406,7 +408,9 @@ impl Database {
         cohort: Option<&ActiveCohort>,
         fields: crate::db::RunMetadata,
     ) -> Result<Vec<RunRecord>> {
-        selection.validate_cohort(cohort)?;
+        if !self.follows_cohort || cohort.is_none() {
+            selection.validate_cohort(cohort)?;
+        }
         let Some(cohort) = cohort else {
             // Existing projects and explicitly imported runs have no selectors.
             return self.read_run_list(None, fields);

@@ -13,11 +13,13 @@ Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.
 - **`rnaa run` takes the options of `download` and `quant`**, such as `--prefer`, `--concurrency`, `--parts`, `--preprocess`,
   `--strand`, `--threads` and `--workers`. They hold for this command only.
 - **RNAA reports idle time.** `run` ends with the share of time in which the processors or the network had nothing to do.
-  `--metrics-json` has it for all three commands under `utilisation`, with the total speed over time and the seconds that each run
+  `--metrics-json` has it for all three commands under `utilisation`, with the total speed over time, the seconds of each step, and the seconds that each run
   spent downloading, waiting, extracting, trimming and mapping. `download` and `quant` say so if they ran one after the other for
   several runs. If more connections do not make the downloads faster, a line says that the connection is the limit.
 - **A guide with the commands by task**, output files and exit codes: [docs/guide.md](docs/guide.md). `llms.txt` is the entry for language models.
   `rnaa --help` has examples and exit codes, and the options of `run` are in groups with their defaults.
+- **Runs can be added to a working `rnaa run`**, with `rnaa add` and `rnaa resolve` from another shell. So one command can take
+  study after study. [Feeding a running command](docs/operations.md#feeding-a-running-command)
 - `rnaa status` names the next step, also as `next` in `--json`. `run` and `quant` end with the command that writes the counts.
 - `run` warns before it starts if the design needs values that the sample sheet lacks.
 - **`rnaa remove`** forgets accessions, filters and metadata tables. Before, one mistyped `--where` or a lost
@@ -53,13 +55,16 @@ Projects of 0.8.0 to 0.10.0 open unchanged and keep all results.
   run is at work, takes the size of the next archives into account, and removes used archives in between.
 - **The download speed and its ETA ignored that several runs arrive at the same time.** With 8 runs at a time, the speed was shown
   about 8 times too low. `download_speed_mbps`, which was in MiB/s, is now `download_speed_mib_per_second`.
-- **`normalize`, `deseq2` and `corr` wait for another analysis of the project** up to `resources.wait_seconds`. Before, they failed at once.
-- **A design that cannot be fitted is explained**, for example `batch 'S1', 'S5' and condition 'untreated' occur only with each other`. `rnaa resolve` and
-  `run` check it before anything is downloaded.
+- **`normalize`, `deseq2`, `corr`, `export` and `resolve` wait for another analysis of the project** up to `resources.wait_seconds`. Before, they failed at once.
+- **A design that cannot be fitted is explained**, for example `batch 'S1', 'S5' with condition 'untreated' (8 of 1944 samples)` share nothing with the other samples. `rnaa resolve` and
+  `run` check it before anything is downloaded, and `rnaa doctor` too.
 - **Counts made with `--prefer sra`** were marked as failed by a later `deseq2` when `rnaa.toml` had `prefer = "fastq"`. Now the counts stay, and RNAA names the settings to
   save in `rnaa.toml`, already when counting ends.
 - Status 403 for a part of a file, as ENA answers to too many connections, now lowers the number of connections, like 429 and 503.
 - `download`, `quant` and `run` repeat the warning about a project on a network filesystem, and catalog errors there name the cause.
+- **The last archives were decoded one after the other** although processors were free. With 8 threads and trimming, one run took 5 of
+  them and the next waited for 5 more. The waiting runs now share the free threads if the memory allows it, and one thread per run
+  is no longer kept idle.
 - `run` found a finished download up to two seconds late while processors were free.
 - `--where Condition=A` never matched a column with a capital letter.
 - `RNAA_METRICS=1` stopped every command. Every value now works; `0`, `false`, `no`, `off` and an empty one turn metrics off.

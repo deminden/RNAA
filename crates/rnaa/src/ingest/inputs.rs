@@ -15,6 +15,11 @@ pub(crate) fn recover_interrupted_work(db: &Database) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn has_new_runs(db: &Database) -> Result<bool> {
+    let runs = db.list_active_runs_for_progress()?;
+    Ok(runs.iter().any(|run| run.state == RunState::Resolved))
+}
+
 pub(crate) fn has_pending_download_runs(db: &Database) -> Result<bool> {
     Ok(db
         .list_active_runs_for_progress()?

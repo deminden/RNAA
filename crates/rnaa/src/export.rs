@@ -18,7 +18,7 @@ use rnaa_storage::{
     ArtifactKind, Database, ManifestArtifact, ProjectConfig, ProjectPaths,
     error::Condition,
     generations::OutputGroup,
-    jobs::{JobLease, JobOutcome, JobStage},
+    jobs::{JobOutcome, JobStage, lifecycle},
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -268,8 +268,7 @@ fn export_per_run(
     config: &ProjectConfig,
     directory: &Path,
 ) -> Result<()> {
-    let mut lease = JobLease::try_acquire(db, JobStage::Export, None, &[])?
-        .context("another project analysis or export is active")?;
+    let mut lease = lifecycle::wait_for_project(db, JobStage::Export)?;
     let owned = lease.database();
     let result = (|| {
         let project = ProjectCtx::new(paths, &owned, config);
@@ -309,8 +308,7 @@ fn run_request(
     request: Request<'_>,
 ) -> Result<()> {
     let stage = request.mode.stage();
-    let mut lease = JobLease::try_acquire(db, stage, None, &[])?
-        .context("another project analysis or export is active")?;
+    let mut lease = lifecycle::wait_for_project(db, stage)?;
     let owned = lease.database();
     let result = recovery::reconcile(paths, &owned)
         .and_then(|()| execute(paths, &owned, config, &request, lease.attempt_id()));

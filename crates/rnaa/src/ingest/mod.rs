@@ -16,7 +16,7 @@ use crate::analysis::de::{cmd_deseq2, cmd_normalize};
 use crate::cli::{DownloadArgs, LastStep, QuantArgs, RunArgs, command_defaults};
 use crate::context::ProjectCtx;
 use crate::failures::{self, RunFailures};
-use crate::ingest::inputs::{has_pending_download_runs, recover_interrupted_work};
+use crate::ingest::inputs::{has_new_runs, has_pending_download_runs, recover_interrupted_work};
 use crate::ingest::quant::{ReconcileRuns, reconcile_quant};
 use crate::ingest::scheduler::{QuantPreparation, drive_quant_phase};
 use crate::metadata::refresh_samplesheet;
@@ -28,6 +28,7 @@ use rnaa_ingest::download;
 use rnaa_ingest::refs::ensure_reference;
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::generations::{GenerationMetadataPlan, OutputGroup};
+use rnaa_storage::jobs::ingest_session;
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
 use rnaa_storage::{Database, ReferenceBundle};
@@ -39,6 +40,7 @@ pub(crate) fn cmd_download(
     config: ProjectConfig,
     args: DownloadArgs,
 ) -> Result<()> {
+    let _session = ingest_session(&db)?;
     let config = settings::download(config, &args.options)?;
     download_runs(paths, &db, config, args.forever)
 }
@@ -91,6 +93,7 @@ pub(crate) fn cmd_quant(
     config: ProjectConfig,
     args: QuantArgs,
 ) -> Result<()> {
+    let _session = ingest_session(db)?;
     let (config, scheduler) = configure_quant_scheduler(db, settings::quant(config, &args)?)?;
     let result = quant_command(paths, db, &config, &scheduler);
     finish_cleanup(db, &config, result)
@@ -132,6 +135,7 @@ fn quant_command(
     if db.list_active_runs_for_progress()?.is_empty() {
         bail!(NO_RUNS);
     }
+    let db = &db.following_cohort();
     let (reference, preparation, _) = prepare_counts(paths, db, config, CountRecovery::Quant)?;
     let observed = usage::Observation::start();
     let summary = drive_quant_phase(
@@ -220,6 +224,7 @@ pub(crate) fn cmd_run(
     config: ProjectConfig,
     args: RunArgs,
 ) -> Result<()> {
+    let _session = ingest_session(db)?;
     let (config, scheduler) = configure_quant_scheduler(db, settings::run(config, &args)?)?;
     let result = run_command(paths, db, &config, &scheduler, args);
     finish_cleanup(db, &config, result)
@@ -250,12 +255,19 @@ fn run_command(
     } else {
         warn_about_design(paths, config);
     }
+    let project = db;
+    let db = &db.following_cohort();
     // Resolution establishes or refreshes the cohort selected by this command.
     // Ingest reconciliation must not demand that cohort before run creates it.
     let (reference, mut preparation, missing) =
         prepare_counts(paths, db, config, CountRecovery::Pipeline)?;
     let observed = usage::Observation::start();
 
+    let start_downloads = |pipeline: &Arc<download::Pipeline>| {
+        let pipeline = Arc::clone(pipeline);
+        download::spawn_worker_for(db.clone(), paths.clone(), config.clone(), pipeline)
+    };
+    let mut pipeline = None;
     let mut download_handle = if args.no_download {
         if missing > 0 {
             bail!(
@@ -264,15 +276,12 @@ fn run_command(
         }
         None
     } else {
-        let pipeline = Arc::new(download::Pipeline::default());
-        pipeline.set_busy(true);
-        preparation.pipeline = Some(Arc::clone(&pipeline));
-        Some(download::spawn_worker_for(
-            db.clone(),
-            paths.clone(),
-            config.clone(),
-            pipeline,
-        )?)
+        let shared = Arc::new(download::Pipeline::default());
+        shared.set_busy(true);
+        preparation.pipeline = Some(Arc::clone(&shared));
+        let handle = start_downloads(&shared)?;
+        pipeline = Some(shared);
+        Some(handle)
     };
     let summary = drive_quant_phase(
         paths,
@@ -291,6 +300,12 @@ fn run_command(
                 refresh_samplesheet(paths, db)?;
                 did_work = true;
             }
+            // Runs can be added and resolved while others are counted.
+            if let (None, Some(pipeline)) = (&download_handle, &pipeline)
+                && has_new_runs(db)?
+            {
+                download_handle = Some(start_downloads(pipeline)?);
+            }
             let pending_download = if args.no_download {
                 false
             } else {
@@ -305,6 +320,8 @@ fn run_command(
         return report_counts(paths, db, config, scheduler, summary);
     }
     check_success(db, config, &summary, args.min_success_fraction)?;
+    // Unlike counts, an analysis needs a selection that does not change.
+    let db = project;
     analyse(paths, db, config, until).context(
         "the runs are counted, but a later step failed. `rnaa export --per-run DIR` writes the counts, and `rnaa run --until quant` stops after counting",
     )?;
@@ -456,10 +473,17 @@ fn warn_about_models(paths: &ProjectPaths, config: &ProjectConfig, until: LastSt
 /// Say before a long download that the design of `rnaa.toml` cannot be fitted to
 /// the samples. A table that is not complete yet is no reason for a warning.
 pub(crate) fn warn_about_design(paths: &ProjectPaths, config: &ProjectConfig) {
-    let formula = &config.deseq2.design;
-    if let Ok(Some(why)) = inspect_design(&paths.samplesheet_path(), formula, config) {
-        eprintln!("warning: `rnaa deseq2` cannot fit the design `{formula}`: {why}");
+    if let Some(problem) = design_problem(paths, config) {
+        eprintln!("warning: {problem}");
     }
+}
+
+pub(crate) fn design_problem(paths: &ProjectPaths, config: &ProjectConfig) -> Option<String> {
+    let formula = &config.deseq2.design;
+    let why = inspect_design(&paths.samplesheet_path(), formula, config).ok()??;
+    Some(format!(
+        "`rnaa deseq2` cannot fit the design `{formula}`: {why}"
+    ))
 }
 
 fn check_design(sheet: &std::path::Path, formula: &str, config: &ProjectConfig) -> Result<()> {

@@ -1,8 +1,8 @@
 //! Say in terms of the sample table why a design cannot be fitted.
 use crate::metadata::{FrozenColumn, FrozenMetadata};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-/// Levels named in a message.
+/// Levels or groups named in a message.
 const NAMED: usize = 5;
 
 /// Whether the formula only adds columns, so that each of them has effects of
@@ -38,47 +38,63 @@ pub fn explain(metadata: &FrozenMetadata) -> Option<String> {
     }
     factors.iter().enumerate().find_map(|(index, first)| {
         factors[index + 1..].iter().find_map(|second| {
-            let (one, other) = separate_group(first.1, second.1)?;
+            let groups = separate_groups(first.1, second.1);
             let (a, b) = (first.0, second.0);
+            // The largest group is the one that the others would have to join.
+            let apart = groups.get(1..).filter(|apart| !apart.is_empty())?;
+            let mut named = apart
+                .iter()
+                .take(NAMED)
+                .map(|group| {
+                    let (one, other) = (list(&group.first), list(&group.second));
+                    format!("{a} {one} with {b} {other} ({} of {} samples)", group.samples, first.1.len())
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            if apart.len() > NAMED {
+                named += &format!("; and {} more", apart.len() - NAMED);
+            }
             Some(format!(
-                "{a} {} and {b} {} occur only with each other, so the effects of {a} and {b} cannot be told apart; leave these samples out, give them another {a} or {b}, or remove one of the two from the design",
-                list(&one),
-                list(&other)
+                "the effects of {a} and {b} cannot be told apart, because these share no {a} or {b} with the other samples: {named}. Leave them out, give them another {a} or {b}, or remove one of the two from the design"
             ))
         })
     })
 }
 
-/// Two factors can be told apart if their levels are all connected by samples.
-/// Return the levels of the smallest group without a connection to the rest.
-fn separate_group<'a>(
-    first: &'a [String],
-    second: &'a [String],
-) -> Option<(BTreeSet<&'a str>, BTreeSet<&'a str>)> {
-    let mut groups: Vec<(BTreeSet<&str>, BTreeSet<&str>)> = Vec::new();
-    let pairs = first
-        .iter()
-        .zip(second)
-        .map(|(a, b)| (a.as_str(), b.as_str()))
-        .collect::<BTreeSet<_>>();
-    for (a, b) in pairs {
-        let mut joined = (BTreeSet::from([a]), BTreeSet::from([b]));
+#[derive(Default)]
+struct Group<'a> {
+    first: BTreeSet<&'a str>,
+    second: BTreeSet<&'a str>,
+    samples: usize,
+}
+
+/// Two factors can be told apart if samples connect all of their levels. Return
+/// the connected groups, the largest first.
+fn separate_groups<'a>(first: &'a [String], second: &'a [String]) -> Vec<Group<'a>> {
+    let mut pairs = BTreeMap::<_, usize>::new();
+    for (a, b) in first.iter().zip(second) {
+        *pairs.entry((a.as_str(), b.as_str())).or_default() += 1;
+    }
+    let mut groups: Vec<Group<'_>> = Vec::new();
+    for ((a, b), samples) in pairs {
+        let mut joined = Group {
+            first: BTreeSet::from([a]),
+            second: BTreeSet::from([b]),
+            samples,
+        };
         groups.retain_mut(|group| {
-            let connected = group.0.contains(a) || group.1.contains(b);
+            let connected = group.first.contains(a) || group.second.contains(b);
             if connected {
-                joined.0.append(&mut group.0);
-                joined.1.append(&mut group.1);
+                joined.first.append(&mut group.first);
+                joined.second.append(&mut group.second);
+                joined.samples += group.samples;
             }
             !connected
         });
         groups.push(joined);
     }
-    if groups.len() < 2 {
-        return None;
-    }
+    groups.sort_by_key(|group| std::cmp::Reverse(group.samples));
     groups
-        .into_iter()
-        .min_by_key(|(one, other)| one.len() + other.len())
 }
 
 fn list(levels: &BTreeSet<&str>) -> String {
@@ -123,7 +139,7 @@ mod tests {
         ];
         let text = explain(&table(&apart)).unwrap();
         assert!(
-            text.starts_with("batch '1', '5' and condition 'untreated' occur only"),
+            text.contains(": batch '1', '5' with condition 'untreated' (2 of 5 samples). Leave"),
             "{text}"
         );
         let same = explain(&table(&[["1", "ctrl"], ["1", "kd"]])).unwrap();

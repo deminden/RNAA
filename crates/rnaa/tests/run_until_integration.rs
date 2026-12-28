@@ -112,3 +112,38 @@ fn download_alone_can_be_the_last_step() {
     assert_eq!(state(&db, "RUN1"), RunState::Verified);
     assert!(!paths.refs_dir.exists() || fs::read_dir(&paths.refs_dir).unwrap().next().is_none());
 }
+
+/// Several studies can share one long command: this is where the wrapper feeds it.
+#[test]
+fn runs_that_are_added_meanwhile_join_the_work() {
+    let (root, _paths, db) = project(empty);
+    let root = root.path();
+    two_runs(root);
+    let running = crate::support::commands::root_command(root)
+        .args(["run", "--until", "quant", "--strand", "auto"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The start of the command resolves the project itself.
+    rnaa_runtime::test_wait::until(std::time::Duration::from_secs(60), "the first run", || {
+        db.run_state("RUN1")
+            .unwrap()
+            .is_some_and(|state| state != RunState::Resolved)
+    });
+    let files = ["R1", "R2"].map(|mate| root.join(format!("RUN3_{mate}.fastq.gz")));
+    for (file, bytes) in files.iter().zip(mates(&transcripts())) {
+        fs::write(file, bytes).unwrap();
+    }
+    let [first, second] = files.each_ref().map(|file| file.to_str().unwrap());
+    success(root, &["add", "--fastq", first, second, "--run", "RUN3"]);
+    success(root, &["resolve"]);
+    let output = running.wait_with_output().unwrap();
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{errors}");
+    for run in ["RUN1", "RUN2"] {
+        assert_eq!(state(&db, run), RunState::QuantDone);
+    }
+    success(root, &["run", "--until", "quant", "--strand", "auto"]);
+    assert_eq!(state(&db, "RUN3"), RunState::QuantDone);
+}
