@@ -562,7 +562,7 @@ fn finished_since(events: &[EventRecord], time: DateTime<Utc>) -> u64 {
         .sum()
 }
 
-fn estimate_total_download_bytes(runs: &[RunRecord], prefer: DownloadPreference) -> u64 {
+pub(crate) fn estimate_total_download_bytes(runs: &[RunRecord], prefer: DownloadPreference) -> u64 {
     runs.iter()
         .flat_map(|run| rnaa_ingest::download::select_remote_files(run, prefer))
         .filter_map(|file| file.bytes)

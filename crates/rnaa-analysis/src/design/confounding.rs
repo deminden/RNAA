@@ -36,8 +36,8 @@ pub fn explain(metadata: &FrozenMetadata) -> Option<String> {
             levels[0]
         ));
     }
-    factors.iter().enumerate().find_map(|(index, first)| {
-        factors[index + 1..].iter().find_map(|second| {
+    let problems: Vec<String> = factors.iter().enumerate().flat_map(|(index, first)| {
+        factors[index + 1..].iter().filter_map(|second| {
             let groups = separate_groups(first.1, second.1);
             let (a, b) = (first.0, second.0);
             // The largest group is the one that the others would have to join.
@@ -58,7 +58,59 @@ pub fn explain(metadata: &FrozenMetadata) -> Option<String> {
                 "the effects of {a} and {b} cannot be told apart, because these share no {a} or {b} with the other samples: {named}. Leave them out, give them another {a} or {b}, or remove one of the two from the design"
             ))
         })
+    }).collect();
+    (!problems.is_empty()).then(|| problems.join(". Also, "))
+}
+
+/// Why this difference rests on other levels alone: no sample of the one level
+/// shares, for example, a batch with a sample of the other.
+pub fn indirect(metadata: &FrozenMetadata, factor: &str, levels: [&str; 2]) -> Option<String> {
+    let FrozenColumn::Factor { values, .. } = metadata.columns.get(factor)? else {
+        return None;
+    };
+    metadata.columns.iter().find_map(|(name, column)| {
+        let FrozenColumn::Factor { values: other, .. } = column else {
+            return None;
+        };
+        let with = |level: &str| -> BTreeSet<&str> {
+            let samples = values.iter().zip(other);
+            samples
+                .filter(|(value, _)| *value == level)
+                .map(|(_, other)| other.as_str())
+                .collect()
+        };
+        let [one, reference] = levels.map(with);
+        let apart = name != factor
+            && !one.is_empty()
+            && !reference.is_empty()
+            && one.is_disjoint(&reference);
+        apart.then(|| {
+            format!(
+                "no {name} has samples of both, so the difference is estimated through the other levels of {factor} that share a {name} with them ('{}' is in {name} {}, '{}' in {})",
+                levels[0],
+                list(&one),
+                levels[1],
+                list(&reference)
+            )
+        })
     })
+}
+
+/// The levels of each factor with their numbers of samples.
+pub fn levels(metadata: &FrozenMetadata) -> Vec<(&str, BTreeMap<&str, usize>)> {
+    let factors = metadata.columns.iter();
+    factors
+        .filter_map(|(name, column)| {
+            let FrozenColumn::Factor { values, .. } = column else {
+                return None;
+            };
+            let mut counts = BTreeMap::new();
+            for value in values {
+                *counts.entry(value.as_str()).or_default() += 1;
+            }
+            Some((name.as_str(), counts))
+        })
+        .collect()
 }
 
 #[derive(Default)]
@@ -144,6 +196,27 @@ mod tests {
         );
         let same = explain(&table(&[["1", "ctrl"], ["1", "kd"]])).unwrap();
         assert!(same.starts_with("every sample has batch '1'"), "{same}");
+    }
+
+    #[test]
+    fn a_contrast_without_a_shared_batch_is_indirect() {
+        let rows = [
+            ["1", "ctrl"],
+            ["1", "a"],
+            ["2", "a"],
+            ["2", "b"],
+            ["3", "ctrl"],
+        ];
+        let table = table(&rows);
+        assert_eq!(explain(&table), None);
+        assert_eq!(indirect(&table, "condition", ["a", "ctrl"]), None);
+        let why = indirect(&table, "condition", ["b", "ctrl"]).unwrap();
+        assert!(
+            why.contains("('b' is in batch '2', 'ctrl' in '1', '3')"),
+            "{why}"
+        );
+        assert_eq!(indirect(&table, "condition", ["b", "absent"]), None);
+        assert_eq!(levels(&table)[1].1["a"], 2);
     }
 
     #[test]

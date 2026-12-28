@@ -20,7 +20,8 @@ pub(crate) struct Status {
     pub(crate) selection: Option<ReferenceSelection>,
     pub(crate) reason: Option<String>,
 }
-pub(crate) fn refresh_status(db: &Database, config: &ProjectConfig) -> Result<Status> {
+/// Whether the selected reference fits the settings, without recording the answer.
+pub(crate) fn status(db: &Database, config: &ProjectConfig) -> Result<Status> {
     let selection = db.selected_reference()?;
     let reason = match &selection {
         Some(value) => value
@@ -29,6 +30,11 @@ pub(crate) fn refresh_status(db: &Database, config: &ProjectConfig) -> Result<St
             .map(|error| format!("{error:#}")),
         None => Some("no verified reference selected".into()),
     };
+    Ok(Status { selection, reason })
+}
+
+pub(crate) fn refresh_status(db: &Database, config: &ProjectConfig) -> Result<Status> {
+    let Status { selection, reason } = status(db, config)?;
     if let Some(reason) = &reason {
         db.with_idle_analysis(|db| {
             let disk = ProjectConfig::load(

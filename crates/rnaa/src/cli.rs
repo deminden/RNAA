@@ -623,6 +623,9 @@ pub(crate) struct QuantArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct Deseq2Args {
+    /// Check the design and the contrasts against the counted runs, and change nothing.
+    #[arg(long, default_value_t = false)]
+    pub(crate) dry_run: bool,
     /// Target significance level for independent filtering (default 0.10).
     #[arg(long)]
     pub(crate) independent_filter_alpha: Option<f64>,
@@ -755,6 +758,10 @@ pub(crate) enum LastStep {
 
 #[derive(Args, Debug)]
 pub(crate) struct RunArgs {
+    /// Check the runs, tables, design, contrasts, disk and memory, say what the command
+    /// would do, and change nothing.
+    #[arg(long, default_value_t = false)]
+    pub(crate) dry_run: bool,
     /// Last step to run. `quant` stops after counting: it needs no sample metadata and
     /// no design, and ends with the exit codes of `rnaa quant`.
     #[arg(long, value_enum, default_value = "corr")]
@@ -774,6 +781,16 @@ pub(crate) struct RunArgs {
     pub(crate) download: DownloadOptions,
     #[command(flatten)]
     pub(crate) quant: QuantArgs,
+}
+
+impl RunArgs {
+    pub(crate) fn last_step(&self) -> LastStep {
+        if self.no_corr {
+            LastStep::Deseq2
+        } else {
+            self.until
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum, serde::Serialize, serde::Deserialize)]

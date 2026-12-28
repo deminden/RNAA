@@ -15,6 +15,7 @@ use crate::analysis::corr::cmd_corr;
 use crate::analysis::de::{cmd_deseq2, cmd_normalize};
 use crate::cli::{DownloadArgs, LastStep, QuantArgs, RunArgs, command_defaults};
 use crate::context::ProjectCtx;
+use crate::design;
 use crate::failures::{self, RunFailures};
 use crate::ingest::inputs::{has_new_runs, has_pending_download_runs, recover_interrupted_work};
 use crate::ingest::quant::{ReconcileRuns, reconcile_quant};
@@ -66,7 +67,6 @@ fn download_runs(
     let observed = usage::Observation::start();
     let result = download::run_worker(db.clone(), paths.clone(), config, forever);
     let used = observed.finish(db, budget)?;
-    usage::print_peak_memory();
     if let Err(error) = result {
         let runs = db.list_active_runs_for_progress()?;
         let failed = failures::report(db, &runs, &Default::default())?;
@@ -85,6 +85,7 @@ fn download_runs(
         eprintln!("note: {NO_RUNS}");
     } else {
         println!("download\tcomplete");
+        usage::print_peak_memory();
     }
     Ok(())
 }
@@ -101,7 +102,7 @@ pub(crate) fn cmd_quant(
     finish_cleanup(db, &config, result)
 }
 
-const NO_RUNS: &str =
+pub(crate) const NO_RUNS: &str =
     "the project has no runs; add accessions with `rnaa add --id ...`, then run `rnaa resolve`";
 
 fn configure_quant_scheduler(
@@ -228,6 +229,9 @@ pub(crate) fn cmd_run(
     config: ProjectConfig,
     args: RunArgs,
 ) -> Result<()> {
+    if args.dry_run {
+        return crate::plan::run(paths, db, &settings::run(config, &args)?, args.last_step());
+    }
     let _session = ingest_session(db)?;
     let (config, scheduler) = configure_quant_scheduler(db, settings::run(config, &args)?)?;
     let result = run_command(paths, db, &config, &scheduler, args);
@@ -241,11 +245,7 @@ fn run_command(
     scheduler: &SchedulerBudget,
     args: RunArgs,
 ) -> Result<()> {
-    let until = if args.no_corr {
-        LastStep::Deseq2
-    } else {
-        args.until
-    };
+    let until = args.last_step();
     recover_interrupted_work(db)?;
     let unresolved = resolve_runs(paths, db, config, command_defaults("resolve")?)?;
     let result = run_resolved(paths, db, config, scheduler, args, until);
@@ -270,9 +270,9 @@ fn run_resolved(
         return download_runs(paths, db, config.clone(), false);
     }
     if until > LastStep::Quant {
-        warn_about_models(paths, config, until);
+        design::require(paths, config, until)?;
     } else {
-        warn_about_design(paths, config);
+        design::warn(paths, config);
     }
     // Resolution establishes or refreshes the cohort selected by this command.
     // Ingest reconciliation must not demand that cohort before run creates it.
@@ -469,85 +469,6 @@ fn check_success(
     }
 
     Ok(())
-}
-
-/// Say before the long part of the work that a model cannot be fitted after it.
-fn warn_about_models(paths: &ProjectPaths, config: &ProjectConfig, until: LastStep) {
-    let correlation = (until == LastStep::Corr
-        && config.corr.adjust == rnaa_storage::config::Adjustment::Residualize)
-        .then_some(&config.corr.model);
-    let sheet = paths.samplesheet_path();
-    let problem = std::iter::once(&config.deseq2.design)
-        .chain(correlation)
-        .find_map(|formula| check_design(&sheet, formula, config).err());
-    if let Some(problem) = problem {
-        eprintln!(
-            "warning: this command will count the runs and then fail: {problem:#}. Correct the table with `rnaa add --metadata`, change the model in rnaa.toml, or stop after counting with `--until quant`"
-        );
-    }
-}
-
-/// Say before a long download that the design of `rnaa.toml` cannot be fitted to
-/// the samples. A table that is not complete yet is no reason for a warning.
-pub(crate) fn warn_about_design(paths: &ProjectPaths, config: &ProjectConfig) {
-    if let Some(problem) = design_problem(paths, config) {
-        eprintln!("warning: {problem}");
-    }
-}
-
-pub(crate) fn design_problem(paths: &ProjectPaths, config: &ProjectConfig) -> Option<String> {
-    let formula = &config.deseq2.design;
-    let why = inspect_design(&paths.samplesheet_path(), formula, config).ok()??;
-    Some(format!(
-        "`rnaa deseq2` cannot fit the design `{formula}`: {why}"
-    ))
-}
-
-fn check_design(sheet: &std::path::Path, formula: &str, config: &ProjectConfig) -> Result<()> {
-    match inspect_design(sheet, formula, config)? {
-        Some(why) => bail!("the design `{formula}` cannot be fitted: {why}"),
-        None => Ok(()),
-    }
-}
-
-/// Why the effects cannot be told apart. An error means that the table lacks something.
-fn inspect_design(
-    sheet: &std::path::Path,
-    formula: &str,
-    config: &ProjectConfig,
-) -> Result<Option<String>> {
-    use rnaa_analysis::{design::confounding, metadata::FrozenMetadata};
-    let mut sheet = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(sheet)?;
-    let headers: Vec<String> = sheet.headers()?.iter().map(str::to_owned).collect();
-    let names = rnaa_analysis::metadata::variables(formula, &headers, &config.metadata)?;
-    let rows = sheet
-        .records()
-        .map(|row| Ok(row?.iter().map(str::to_owned).collect()))
-        .collect::<Result<Vec<Vec<String>>>>()?;
-    for name in names {
-        let column = headers.iter().position(|header| *header == name);
-        let empty = rows
-            .iter()
-            .filter(|row| {
-                column
-                    .and_then(|column| row.get(column))
-                    .is_none_or(|value| value.trim().is_empty())
-            })
-            .count();
-        if empty > 0 {
-            bail!(
-                "the design `{formula}` uses {name}, which has no value for {empty} of {} runs",
-                rows.len()
-            );
-        }
-    }
-    let metadata = FrozenMetadata::resolve(&headers, &rows, formula, &config.metadata)?;
-    let why = confounding::only_adds_columns(formula)
-        .then(|| confounding::explain(&metadata))
-        .flatten();
-    Ok(why)
 }
 
 /// Normalise and go on as far as requested, with default settings.

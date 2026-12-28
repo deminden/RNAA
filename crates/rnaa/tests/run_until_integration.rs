@@ -89,17 +89,24 @@ fn counts_need_no_design_and_equal_those_of_two_commands() {
     let settings = fs::read_to_string(&paths.config_path).unwrap();
     assert!(settings.contains("prefer = \"fastq\""), "{settings}");
 
+    // The plan knows it, too, and changes nothing.
+    let plan = command(root, &["run", "--dry-run"]);
+    assert_eq!(plan.status.code(), Some(1));
+    let text = String::from_utf8(plan.stdout).unwrap();
+    assert!(
+        text.contains("plan\truns\tok\t2 selected, 0 to download, 0 to count"),
+        "{text}"
+    );
+    assert!(text.contains("plan\tdesign\tproblem\t"), "{text}");
+    success(root, &["run", "--dry-run", "--until", "quant"]);
+
     // Again without work, and then one step too far.
     success(root, &["run", "--until", "quant"]);
     let output = command(root, &["run"]);
     assert_eq!(output.status.code(), Some(1));
     let errors = String::from_utf8(output.stderr).unwrap();
     assert!(
-        errors.contains("warning: this command will count the runs and then fail"),
-        "{errors}"
-    );
-    assert!(
-        errors.contains("the runs are counted, but a later step failed"),
+        errors.contains("nothing was downloaded or counted"),
         "{errors}"
     );
 }

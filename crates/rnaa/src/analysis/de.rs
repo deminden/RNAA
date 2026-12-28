@@ -77,8 +77,15 @@ pub(crate) fn cmd_deseq2(
         parse_cli_contrasts(&args.contrast)?
     };
     ContrastSpec::validate_all(&contrasts, &Fence::never())?;
+    if args.dry_run {
+        return crate::plan::deseq2(paths, db, &config, &contrasts);
+    }
     let tested = contrasts.len();
     let lrt = config.deseq2.reduced_design.is_some();
+    let counted = crate::design::variables(paths, &config, Some(&crate::design::counted_runs(db)?));
+    for note in crate::design::contrast_notes(&counted, &contrasts) {
+        eprintln!("note: {note}");
+    }
     let (outputs, _) = DeCommand {
         config,
         contrasts,
@@ -90,7 +97,8 @@ pub(crate) fn cmd_deseq2(
     if tested == 0 && !lrt {
         eprintln!(
             "note: no contrast was given, so nothing was tested and no differential expression table was written. \
-             RNAA does not choose a control by itself; use `rnaa deseq2 --contrast <factor> <level> <control>`"
+             RNAA does not choose a control by itself; use `rnaa deseq2 --contrast <factor> <level> <control>`{}",
+            crate::design::list_levels(&counted)
         );
     }
     print_fit_warnings(db)

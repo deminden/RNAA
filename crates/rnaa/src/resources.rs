@@ -72,7 +72,7 @@ pub(crate) fn note_lowered_budgets(config: &ProjectConfig, budget: &SchedulerBud
     }
 }
 
-fn lowered_budgets(
+pub(crate) fn lowered_budgets(
     config: &ProjectConfig,
     budget: &SchedulerBudget,
     available: usize,

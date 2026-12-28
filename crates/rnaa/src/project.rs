@@ -316,7 +316,7 @@ pub(crate) fn cmd_resolve(
     args: ResolveArgs,
 ) -> Result<()> {
     let unresolved = resolve_runs(paths, db, config, args)?;
-    crate::ingest::warn_about_design(paths, config);
+    crate::design::warn(paths, config);
     crate::failures::with_unresolved(Ok(()), unresolved)
 }
 
