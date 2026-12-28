@@ -160,6 +160,9 @@ pub(crate) enum Commands {
         /// Emit a machine-readable diagnostic report.
         #[arg(long)]
         json: bool,
+        /// Replace a damaged project catalog by the newest good copy of it.
+        #[arg(long, conflicts_with = "json")]
+        repair: bool,
     },
     /// Write result tables as TSV, CSV or AnnData.
     Export(ExportArgs),
@@ -330,6 +333,10 @@ pub(crate) struct InitArgs {
     /// Start from this configuration file.
     #[arg(long)]
     pub(crate) config: Option<PathBuf>,
+    /// Create the project although its directory is on a network or cluster filesystem,
+    /// where the project catalog can be damaged.
+    #[arg(long, default_value_t = false)]
+    pub(crate) allow_network_filesystem: bool,
 }
 
 #[derive(Args, Debug)]

@@ -145,6 +145,37 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn repair(root: &Path) -> Result<()> {
+    match rnaa_storage::catalog_snapshots::repair(root)? {
+        Some(repaired) => tell_repair(&repaired),
+        None => println!("catalog\tok"),
+    }
+    Ok(())
+}
+
+/// Go on after damage without anyone at the keyboard, if there is a way.
+pub(crate) fn repair_if_damaged(root: &Path) -> Result<()> {
+    use rnaa_storage::catalog_snapshots::is_damage;
+    let catalog = ProjectPaths::new(root).db_path;
+    if !catalog.exists() {
+        return Ok(());
+    }
+    match Database::inspect_catalog(&catalog) {
+        Err(error) if is_damage(&error) => repair(root),
+        // Opening the project reports every other problem.
+        _ => Ok(()),
+    }
+}
+
+fn tell_repair(repaired: &rnaa_storage::catalog_snapshots::Repaired) {
+    println!("catalog\trestored\t{}", repaired.copy.display());
+    eprintln!(
+        "warning: the project catalog was damaged and was replaced by a copy of it from {:.0} minutes ago. What was recorded since then is done again. The damaged file is {}",
+        repaired.age.as_secs_f64() / 60.0,
+        repaired.damaged.display()
+    );
+}
+
 fn filesystem_check(root: &Path) -> Check {
     match rnaa_storage::filesystem::network_warning(root) {
         Some(warning) => Check::new("filesystem", "warning", warning),

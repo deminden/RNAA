@@ -12,6 +12,7 @@ mod readonly;
 #[cfg(test)]
 mod run_progress_tests;
 mod runs;
+pub mod snapshots;
 pub(crate) use runs::RunMetadata;
 #[cfg(test)]
 mod tests;

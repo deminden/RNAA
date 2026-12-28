@@ -74,6 +74,13 @@ fn run() -> Result<()> {
             _ => error,
         }
     });
+    if let Err(error) = &result
+        && rnaa_storage::catalog_snapshots::is_damage(error)
+    {
+        eprintln!(
+            "note: the project catalog is damaged. `rnaa doctor --repair` puts the newest good copy in its place; downloads and counts are files of their own and stay. `rnaa download`, `quant` and `run` do this by themselves when they start"
+        );
+    }
     rnaa_storage::close_idle_connections();
     rnaa_storage::manifest::digest_store::detach();
     if let Some(metrics) = metrics
@@ -103,12 +110,22 @@ fn dispatch(cli: Cli) -> Result<()> {
     let command = match cli.command {
         Commands::Init(args) => return cmd_init(&root, args, log_file),
         Commands::Storage(args) => return storage::cmd_storage(&root, args),
-        Commands::Doctor { json } => return doctor::run(&root, json),
+        Commands::Doctor { repair: true, .. } => return doctor::repair(&root),
+        Commands::Doctor { json, .. } => return doctor::run(&root, json),
         Commands::Report(args) => return report::run(&root, args),
         command => command,
     };
 
+    // These work for hours without anyone who could repair the catalog.
+    let unattended = matches!(
+        command,
+        Commands::Download(_) | Commands::Quant(_) | Commands::Run(_)
+    );
+    if unattended {
+        doctor::repair_if_damaged(&root)?;
+    }
     let (paths, db, config) = open_project(&root)?;
+    let _copies = unattended.then(|| rnaa_storage::catalog_snapshots::Keeper::start(&db));
     let paths = match command {
         // Ingest pins per worker so it can restore or trash inputs between workers.
         Commands::Download(_) | Commands::Quant(_) | Commands::Run(_) => {

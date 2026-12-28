@@ -21,6 +21,14 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     if paths.db_path.exists() {
         bail!("RNAA project already exists at {}", root.display());
     }
+    let network = rnaa_storage::filesystem::network_warning(&existing_part(root));
+    if let Some(warning) = &network
+        && !args.allow_network_filesystem
+    {
+        bail!(
+            "{warning}. Copy the results out with `rnaa export` at the end, or use this place all the same with `rnaa init --allow-network-filesystem`"
+        );
+    }
     paths.ensure_layout()?;
     let _log_guard = init_logging(&paths, "init", log_file)?;
 
@@ -50,7 +58,7 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     };
     let db = Database::create(root, &config)?;
 
-    if let Some(warning) = rnaa_storage::filesystem::network_warning(root) {
+    if let Some(warning) = network {
         eprintln!("warning: {warning}");
         tracing::warn!("{warning}");
     }
@@ -59,6 +67,13 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     println!("config\t{}", paths.config_path.display());
     println!("database\t{}", paths.db_path.display());
     Ok(())
+}
+
+/// The project directory, or the one that it will be created in.
+fn existing_part(root: &Path) -> std::path::PathBuf {
+    let root = std::path::absolute(root).unwrap_or_else(|_| root.into());
+    let existing = root.ancestors().find(|path| path.exists());
+    existing.unwrap_or(&root).to_path_buf()
 }
 
 /// Runs from local files. Returns their number.

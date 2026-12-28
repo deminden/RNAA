@@ -511,7 +511,7 @@ pub fn network_warning(path: &Path) -> Option<String> {
     let name = type_name(path)?;
     is_network(&name).then(|| {
         format!(
-            "{} is on a {name} filesystem; SQLite WAL and file locks used by the project catalog and resource pool are unreliable there. Keep the project and resources.pool_root on local disk (see docs/operations.md)",
+            "{} is on a {name} filesystem, where the file locks and shared memory of the project catalog are unreliable; long commands have damaged it on such a filesystem. Keep the project and resources.pool_root on a local disk (see docs/operations.md)",
             path.display()
         )
     })

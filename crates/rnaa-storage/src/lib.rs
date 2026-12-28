@@ -35,6 +35,7 @@ pub use config::{
     ExtractionConfig, FastqRetention, MetadataMergeStrategy, PreprocessQcGate, ProjectConfig,
     ProjectSection, QuantConfig, RefsConfig, ResolverConfig, StorageConfig,
 };
+pub use db::snapshots as catalog_snapshots;
 pub use db::{
     AnalysisInvalidation, Database, StatusCounts, close_idle_connections, enable_connection_reuse,
 };
