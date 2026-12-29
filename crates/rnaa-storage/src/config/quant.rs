@@ -7,6 +7,16 @@ pub struct QuantConfig {
     pub strand: QuantStrand,
     /// Also count the fragments that belong to a single gene, by orientation.
     pub unique_counts: bool,
+    /// Bootstrap samples per run, which isoform-level tests need; 0 for none.
+    pub bootstraps: u32,
+    /// Keep every bootstrap sample, not only their mean and spread.
+    pub keep_bootstraps: bool,
+    /// Together with the name of a run, it decides the run's random numbers.
+    pub bootstrap_seed: u64,
+    /// Counts without these samples are made again. Only a command that names their
+    /// number asks for it, so this is not a setting of the project.
+    #[serde(skip)]
+    pub recount_bootstraps: bool,
     /// What to record about where the reads of a run went.
     pub read_summary: ReadSummaryDetail,
     pub single_fragment_length: f64,
@@ -34,6 +44,11 @@ impl Default for QuantConfig {
         Self {
             strand: QuantStrand::Unstranded,
             unique_counts: false,
+            bootstraps: 50,
+            keep_bootstraps: true,
+            // The default of kallisto.
+            bootstrap_seed: 42,
+            recount_bootstraps: false,
             read_summary: ReadSummaryDetail::Compact,
             single_fragment_length: 200.0,
             single_fragment_sd: 20.0,
@@ -154,6 +169,9 @@ impl QuantConfig {
             .context("invalid quant.trash_days")?;
         if self.threads == 0 || self.preprocess_threads == 0 {
             anyhow::bail!("quant and preprocess threads must be positive");
+        }
+        if self.bootstraps == 1 || self.bootstraps > 1000 {
+            anyhow::bail!("quant.bootstraps must be 0, or from 2 to 1000");
         }
         for (name, value) in [
             ("single_fragment_length", self.single_fragment_length),

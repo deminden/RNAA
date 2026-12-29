@@ -123,6 +123,8 @@ impl OutputGroup {
                 SizeFactors,
                 Vst,
                 DeTable,
+                TranscriptDeTable,
+                TranscriptCounts,
             ],
             Self::Corr => &[
                 CorrEdges,

@@ -87,8 +87,8 @@ pub(crate) struct Plan {
     available_inputs: Vec<ManifestArtifact>,
     fingerprint: String,
     purpose: Purpose,
-    /// The counts are valid and only lack the requested unique fragments.
-    pub(super) for_unique_counts: bool,
+    /// The counts are valid and only lack the requested unique fragments or bootstraps.
+    pub(super) for_extras: bool,
 }
 impl Plan {
     pub(crate) fn capture(
@@ -222,7 +222,7 @@ impl Plan {
             fingerprint,
             reason: local.unwrap_or_else(|| reason.into()),
             purpose,
-            for_unique_counts: false,
+            for_extras: false,
         })
     }
 

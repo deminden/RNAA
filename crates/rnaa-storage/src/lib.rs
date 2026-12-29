@@ -21,6 +21,7 @@ pub mod references;
 pub mod resources;
 pub mod samplesheet;
 pub mod shared_store;
+pub mod signals;
 pub mod state;
 pub mod storage_usage;
 #[doc(hidden)]

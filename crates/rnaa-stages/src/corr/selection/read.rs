@@ -6,8 +6,8 @@ use rnaa_formats::{
     matrix::{append_matrix_row, matrix_csv_error},
     matrix_h5::MatrixReader,
 };
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{Fence, error::Condition};
-use sha2::{Digest, Sha256};
 
 pub(super) fn row_digest(gene: &str, values: &[f64], fence: &Fence<'_>) -> Result<[u8; 32]> {
     let mut hash = Sha256::new();

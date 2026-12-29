@@ -70,6 +70,11 @@ pub(crate) fn cmd_deseq2(
     if let Some(shrinkage) = args.lfc_shrinkage {
         config.deseq2.lfc_shrinkage = Some(shrinkage);
     }
+    config.deseq2.isoforms &= !args.genes_only;
+    config.deseq2.stagewise |= args.stagewise;
+    config.deseq2.counts_from_abundance = args
+        .counts_from_abundance
+        .unwrap_or(config.deseq2.counts_from_abundance);
     config.validate()?;
     let contrasts = if args.contrast.is_empty() {
         db.list_contrasts()?
@@ -80,6 +85,7 @@ pub(crate) fn cmd_deseq2(
     if args.dry_run {
         return crate::plan::deseq2(paths, db, &config, &contrasts);
     }
+    crate::assay::warn(db, &config);
     let tested = contrasts.len();
     let lrt = config.deseq2.reduced_design.is_some();
     let counted = crate::design::variables(paths, &config, Some(&crate::design::counted_runs(db)?));
@@ -190,6 +196,8 @@ struct Cohort {
     contrasts: Vec<ContrastSpec>,
     data: Vec<DataOutput>,
     lrt: bool,
+    /// Transcripts are tested too.
+    isoforms: bool,
     runs: Vec<rnaa_storage::RunRecord>,
     work: tempfile::TempDir,
     samplesheet: rnaa_stages::corr::MetadataInputPlan,
@@ -267,10 +275,14 @@ impl Cohort {
             &reference_guard.mapping.checksum,
             fence,
         )?;
+        let isoforms = stage == JobStage::Deseq2.as_str()
+            && !contrasts.is_empty()
+            && super::isoforms::possible(paths, &config, &runs, lrt)?;
         let data = super::shared_de::data_outputs(
             &contrasts,
             lrt && contrasts.is_empty(),
             !unique.is_empty(),
+            isoforms,
         )?;
         Ok(Self {
             currency: AnalysisCurrency {
@@ -284,6 +296,7 @@ impl Cohort {
             contrasts,
             data,
             lrt,
+            isoforms,
             runs,
             work,
             samplesheet,
@@ -302,6 +315,7 @@ impl Cohort {
             DeModel {
                 reference: &self.currency.reference,
                 contrasts: &self.contrasts,
+                isoforms: self.isoforms,
             },
             &self.currency.config,
             self.stage,
@@ -655,6 +669,7 @@ impl PreparedDe {
                 request: &request,
                 metadata: &cohort.samplesheet,
                 threads: self.threads,
+                memory_bytes: allowance,
             }
             .run(paths, config, Some(&generation), fence, admit_shrinkage)
         };

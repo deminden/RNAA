@@ -69,7 +69,9 @@ impl Observation {
                 runs: run_seconds(&attempts, self.started),
             });
         }
-        if let Some(limit) = &usage.network.limit {
+        // An automatic number of connections has already been lowered.
+        let fixed = db.catalog_config()?.download.connections > 0;
+        if let Some(limit) = usage.network.limit.as_ref().filter(|_| fixed) {
             eprintln!(
                 "note: the network or the servers set the speed of the downloads, not the number of connections: {} in total with {} connections and {} with {}",
                 speed(limit.fewer_megabytes_per_second),

@@ -24,9 +24,11 @@ Details are in the [operations reference](operations.md). `rnaa COMMAND --help` 
 | Get counts | `rnaa run --until quant` |
 | Add runs while that works | `rnaa add ACCESSION`, then `rnaa resolve` |
 | Take the counts | `rnaa export --per-run DIR` |
-| Test differential expression (`normalize` is not needed before it) | `rnaa deseq2 --design '~ batch + condition' --contrast condition treated control` |
+| Count with many jobs of a cluster | `rnaa queue create DIR`, then `rnaa queue work DIR` in each job. [Queue](queue.md) |
+| Test genes and isoforms (`normalize` is not needed before it) | `rnaa deseq2 --design '~ batch + condition' --contrast condition treated control` |
 | Do everything | `rnaa run`, up to co-expression |
 | Take all tables | `rnaa export`, then `rnaa report` for a summary in Markdown |
+| Use more or fewer resources | `--connections N` for downloads, `--cpu-threads N` for everything else |
 | Check a long command first | `rnaa run --dry-run`, `rnaa deseq2 --contrast ... --dry-run` |
 | See dropped and unmapped reads | `rnaa status --reads` |
 | Find a problem | `rnaa status`, `rnaa doctor`, and the files in `logs/` |
@@ -69,6 +71,53 @@ Corrected the table? Add the same file again: it replaces the earlier version. `
 If you put the design into `rnaa.toml` under `[deseq2]`, `rnaa run` uses it too. The default is `~ batch + condition`.
 [Model designs](model-designs.md)
 
+## Genes and isoforms
+
+`deseq2` tests genes, and in the same command the transcripts of these genes. Both use the same samples, design and contrasts.
+
+- **Why bootstraps.** The split of reads between similar transcripts is uncertain. RNAA resamples the reads of each run 50 times and
+  measures how much each transcript varies from this alone. The counts of a transcript are divided by that excess before DESeq2 tests them, so uncertain transcripts need
+  stronger evidence. Gene tests do not need this and do not change.
+- **Separate tests.** Genes and transcripts get a fit of their own, and each table its own adjustment for multiple testing. If you first pick
+  genes and then transcripts within them, the adjusted p-values do not cover that second choice. `deseq2 --stagewise` does:
+  [Genes first, then isoforms](#genes-first-then-isoforms).
+- **Two questions per transcript.** `log2FoldChange` and `padj` ask whether the transcript changes. `usageLog2FoldChange` and `usagePadj` ask whether its share
+  within the gene changes. `geneUsagePadj` has one value for each gene: does any share change?
+- **Which transcripts.** Those with at least 10 reads in all samples together, after that division.
+- **Costs.** Bootstraps take most of the counting time: with human reads, counting took about three times as long as without. Each
+  sample takes about 105 MB more, because all 50 bootstrap samples are kept, in kallisto's format.
+
+| Setting | Effect |
+| --- | --- |
+| `keep_bootstraps = false` under `[quant]` | Only the summary is kept, 10 MB for each human sample. `deseq2` needs no more |
+| `bootstraps = 0` under `[quant]`, `--bootstraps 0` | No bootstraps and no isoform tests; counting is as fast as before 0.13 |
+| `isoforms = false` under `[deseq2]`, `deseq2 --genes-only` | Bootstraps, but no isoform tests |
+
+Counts from RNAA before 0.13 stay valid and have no bootstraps. `deseq2` then tests genes only and says so. To add them, name the number:
+`rnaa quant --bootstraps 50` counts such runs again, and downloads their reads if they are gone.
+
+**Draws of your own analysis.** Each sample in `bootstraps.h5` is one estimate of all transcripts together, so it keeps how isoforms of a gene trade reads.
+For shares or switches, compute the result for sample 1 of all runs, then sample 2, and so on. Add up the runs of a library first, sample by sample. The mean
+and spread of single transcripts, as in `bootstrap_summary.h5`, cannot replace this. `quant.bootstrap_seed` gives independent repeats.
+More samples do not replace biological replicates.
+
+### Genes first, then isoforms
+
+`rnaa deseq2 --stagewise`, or `stagewise = true` under `[deseq2]`, adds two columns to the isoform tables for this order of work. No other number changes.
+
+| Column | Use |
+| --- | --- |
+| `stagewisePadj` | Select genes by `padj` of the gene table, then their transcripts by this column |
+| `usageStagewisePadj` | Select genes by `geneUsagePadj`, then their transcripts by this column |
+
+At most the chosen share of the selected genes then has any wrong result, for the gene or for one of its transcripts. The limit is
+`independent_filter_alpha` under `[deseq2]`, 0.1 by default. **Use the columns only with this limit**: it decides which genes are in the first
+selection, and transcripts of all other genes have no value. The method is that of [Van den Berge et al. 2017](https://doi.org/10.1186/s13059-017-1277-0).
+
+`bootstraps.h5` can be read by sleuth and tximport if you copy it as `abundance.h5` into a directory for each sample.
+
+Isoform tests do not suit CAGE and 3'-tag libraries. [Assays that are not ordinary RNA-seq](non-standard-assays.md)
+
 ## What the files contain
 
 `rnaa export --per-run DIR` writes `DIR/RUN/`:
@@ -77,7 +126,9 @@ If you put the design into `rnaa.toml` under `[deseq2]`, `rnaa run` uses it too.
 | --- | --- |
 | `gene_counts.tsv` | `gene_id`, `gene_name`, `est_counts`, `tpm`. Counts are estimates and can be fractions |
 | `unique_counts.tsv` | `gene_id`, `unique_forward`, `unique_reverse`; only with `--unique-counts` |
-| `abundance.h5` | transcripts, in kallisto's format |
+| `abundance.h5` | transcripts: length, effective length, estimated counts, TPM |
+| `bootstraps.h5` | the same in kallisto's format with all bootstrap samples |
+| `bootstrap_summary.h5` | mean and standard deviation of the bootstrap samples of each transcript |
 | `run_info.json` | reads and mapping rates |
 | `rnaa_run.json` | run, sample, reference, sizes and checksums |
 
@@ -86,8 +137,13 @@ If you put the design into `rnaa.toml` under `[deseq2]`, `rnaa run` uses it too.
 | File | Content |
 | --- | --- |
 | `de_FACTOR_LEVEL_vs_REFERENCE.tsv` | one row for each gene with fold change, p-value and adjusted p-value |
+| `isoforms_FACTOR_LEVEL_vs_REFERENCE.tsv` | one row for each transcript. [Genes and isoforms](#genes-and-isoforms) |
 | `gene_counts.tsv`, `gene_norm_counts.tsv`, `vst.tsv` | genes in rows, samples in columns |
 | `size_factors.tsv`, `sample_metadata.tsv` | one row for each sample |
+
+The last column of both result tables, `estimability`, is `direct` if some batch has samples of both levels, and
+`indirect` if they are only connected through other conditions. Indirect contrasts are valid but rest on more assumptions.
+[Designs with many groups](model-designs.md#designs-with-many-groups)
 
 Files ending in `_annotated.tsv` also have gene symbols and biotypes. [Export](export.md)
 
@@ -134,8 +190,8 @@ What a line that starts with `failed:` means:
 - **The project is on NFS, BeeGFS or Lustre.** Keep it on a local disk of the node and copy the results with `rnaa export`. `rnaa init` refuses such a place.
   [Filesystems](operations.md#filesystems)
 - **New accessions or filters have no effect.** Run `rnaa resolve` again; `rnaa run` does that itself.
-- **Qualities in the old Phred+64 encoding**, only in FASTQ files of your own from before 2011. The counts do not depend on them, but
-  trimming by quality has no effect. RNAA says so; convert the files with `seqtk seq -Q64 -V` and add them again.
+- **CAGE or 3'-tag reads with the default settings.** Their gene counts are fine, but not scaled by transcript length.
+  [What to set](non-standard-assays.md#what-to-set)
 - **Nearly all reads of a paired run are too short.** RNAA prints the mean length of both mates. If one has about 8 to 30 bases, it is a barcode or a UMI
   of a single-cell or tag library.
 - **A run fails and `failure_setting` is `library_layout`.** ENA's declared layout does not fit the reads. `--layout-mismatch archive` uses what the reads show.

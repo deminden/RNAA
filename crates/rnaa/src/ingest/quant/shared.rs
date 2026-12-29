@@ -71,13 +71,14 @@ pub(super) fn materialize(
         (abundance, artifacts.abundance_h5.as_path(), "ABUNDANCE.H5"),
         (stats, artifacts.run_info_json.as_path(), "RUN_INFO.JSON"),
     ];
-    if lookup.request.parameters.has_unique_counts() {
-        files.push((
-            ArtifactKind::QuantUniqueCounts,
-            artifacts.unique_counts.as_path(),
-            "UNIQUE_COUNTS.TSV",
-        ));
-    }
+    let wanted = lookup.request.parameters.optional_outputs();
+    files.extend(
+        artifacts
+            .optional_paths()
+            .into_iter()
+            .filter(|(kind, _)| wanted.contains(kind))
+            .map(|(kind, path)| (kind, path, kind.as_str())),
+    );
     let payload = files.iter().try_fold(0_u64, |n, (kind, ..)| {
         n.checked_add(result.artifact(*kind)?.bytes)
             .context("shared result output size overflow")

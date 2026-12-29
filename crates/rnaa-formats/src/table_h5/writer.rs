@@ -13,6 +13,10 @@ pub struct TableValues<'a> {
     pub kind: TableKind,
     pub ids: &'a [&'a str],
     pub annotations: Option<&'a [(&'a str, &'a str)]>,
+    /// How a contrast is estimated; a column of exported tables.
+    pub estimability: Option<&'a str>,
+    /// Whether a transcript table also has the columns of [`super::STAGEWISE`].
+    pub stagewise: bool,
     pub value: &'a dyn Fn(usize, usize) -> Option<f64>,
 }
 
@@ -22,6 +26,7 @@ pub fn write(output: impl Write, values: TableValues<'_>, fence: &Fence<'_>) -> 
             .annotations
             .is_some_and(|a| a.len() != values.ids.len())
         || (values.kind == TableKind::SizeFactors && values.annotations.is_some())
+        || (values.kind != TableKind::TranscriptResults && values.stagewise)
     {
         bail!("invalid native HDF5 table dimensions or annotations");
     }
@@ -37,6 +42,10 @@ pub fn write(output: impl Write, values: TableValues<'_>, fence: &Fence<'_>) -> 
         .with_u32_data(&[values.kind.tag()]);
     file.create_dataset("annotations")
         .with_u32_data(&[u32::from(values.annotations.is_some())]);
+    if let Some(estimability) = values.estimability {
+        file.create_dataset(super::ESTIMABILITY)
+            .with_u8_data(estimability.as_bytes());
+    }
     let mut payload =
         hdf_output::add_strings(&mut file, "ids", values.ids.iter().copied().map(Ok), fence)?;
     if let Some(annotations) = values.annotations {
@@ -49,7 +58,8 @@ pub fn write(output: impl Write, values: TableValues<'_>, fence: &Fence<'_>) -> 
                 .context("table size overflow")?;
         }
     }
-    for (column, name) in values.kind.columns().iter().enumerate() {
+    let stagewise = super::STAGEWISE.iter().filter(|_| values.stagewise);
+    for (column, name) in values.kind.columns().iter().chain(stagewise).enumerate() {
         let mut numbers = Vec::with_capacity(values.ids.len());
         let mut validity = Vec::with_capacity(values.ids.len());
         for row in 0..values.ids.len() {

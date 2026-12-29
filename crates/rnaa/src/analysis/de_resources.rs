@@ -28,6 +28,8 @@ struct Shape {
     transcripts: u128,
     /// Whether matrices of unique fragments are written.
     unique: bool,
+    /// Whether transcripts are tested too.
+    isoforms: bool,
 }
 
 impl Estimate {
@@ -71,6 +73,7 @@ impl Estimate {
         let mut transcripts = 0_u128;
         let mut abundance_bytes = 0_u128;
         let mut unique = false;
+        let mut isoforms = false;
         for input in inputs {
             fence.poll()?;
             if input.kind.starts_with("ABUNDANCE:") {
@@ -88,6 +91,11 @@ impl Estimate {
             // allowance covers those and both matrices.
             if input.kind.starts_with(abundance::UNIQUE_ROLE) {
                 unique = true;
+                continue;
+            }
+            // The isoform stage asks for its memory after the gene-level fit.
+            if input.kind.starts_with(abundance::BOOTSTRAP_ROLE) {
+                isoforms = true;
                 continue;
             }
             let size = u128::from(input.bytes);
@@ -110,6 +118,7 @@ impl Estimate {
                 mapping_bytes,
                 transcripts,
                 unique,
+                isoforms,
             },
             samples,
             contrasts,
@@ -134,6 +143,7 @@ impl Estimate {
             mapping_bytes,
             transcripts,
             unique,
+            isoforms,
         } = shape;
         let samples = samples as u128;
         let contrasts = contrasts as u128;
@@ -215,6 +225,19 @@ impl Estimate {
                 .checked_add(hdf5(genes.checked_mul(7 * 8)?)?.checked_mul(contrasts)?)?
                 .checked_add(samples.checked_add(1)?.checked_pow(2)?.checked_mul(384)?)?
                 .checked_add(labels.checked_mul(4)?)?;
+            let output = if isoforms {
+                let names = transcripts.checked_mul(160)?;
+                output
+                    .checked_add(hdf5(transcripts.checked_mul(samples)?.checked_mul(8)?)?)?
+                    .checked_add(
+                        hdf5(transcripts.checked_mul(11 * 9)?)?
+                            .checked_add(names)?
+                            .checked_mul(contrasts)?,
+                    )?
+                    .checked_add(names)?
+            } else {
+                output
+            };
             let reduced_fits = if samples >= 7 { 2 } else { 1 };
             Some((
                 memory,
@@ -261,6 +284,7 @@ mod tests {
             mapping_bytes: bytes,
             transcripts,
             unique: false,
+            isoforms: false,
         }
     }
     #[test]
@@ -403,6 +427,7 @@ mod tests {
                 mapping_bytes: u128::from(map.bytes),
                 transcripts: 1003,
                 unique: false,
+                isoforms: false,
             },
             2,
             0,

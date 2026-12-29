@@ -229,7 +229,8 @@ pub fn assess(
         return Ok(Assessment::without_report(policy));
     }
     let Some(producer) = db.selected_generation(OutputGroup::Preprocess, run)? else {
-        return Ok(Assessment::without_report(policy));
+        let external = external_report(db, config, run, &checks)?;
+        return Ok(external.unwrap_or_else(|| Assessment::without_report(policy)));
     };
     let [single, first, second] = ArtifactKind::RAW_FASTQS;
     let artifacts = db.run_artifacts_by_kind(
@@ -291,6 +292,36 @@ pub fn assess(
         }
     };
     Ok(Assessment::from_qc(config, evidence, qc))
+}
+
+/// Judge the trimming report that came with counts from outside, by the limits of this
+/// project. It has no generation that could be evidence.
+fn external_report(
+    db: &Database,
+    config: &ProjectConfig,
+    run: &str,
+    fence: &Fence<'_>,
+) -> Result<Option<Assessment>> {
+    let paths = crate::ProjectPaths::new(db.canonical_project_root()?);
+    let directory = paths.quant_run_dir(run);
+    let report = directory.join(crate::QuantArtifacts::EXTERNAL_TRIMMING);
+    if !directory
+        .join(crate::QuantArtifacts::EXTERNAL_DECLARATION)
+        .is_file()
+        || !report.is_file()
+    {
+        return Ok(None);
+    }
+    let gate = &config.quant.qc_gate;
+    let report = ManifestArtifact::snapshot_checked("QC_REPORT", &report, fence)?;
+    let qc = parse_report_admitted(db, run, &report, gate, fence)?;
+    let evidence = Evidence {
+        report,
+        producer_generation: String::new(),
+    };
+    let mut assessment = Assessment::from_qc(config, evidence, qc);
+    assessment.descriptor.evidence = None;
+    Ok(Some(assessment))
 }
 
 fn preprocessing_sources_current(

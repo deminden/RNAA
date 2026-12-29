@@ -93,6 +93,7 @@ fn fit_declared_counts(
         DeModel {
             reference,
             contrasts,
+            isoforms: false,
         },
         config,
         "deseq2",
@@ -104,6 +105,7 @@ fn fit_declared_counts(
         request: &request,
         metadata: &input,
         threads: 1,
+        memory_bytes: u64::MAX,
     }
     .run(paths, config, None, &fence, |_| Ok(()))?;
     Ok(())

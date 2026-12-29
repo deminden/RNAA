@@ -29,7 +29,10 @@ fn matches(
             || expected.quant.single_fragment_length == current.quant.single_fragment_length
                 && expected.quant.single_fragment_sd == current.quant.single_fragment_sd)
         && (policy != InputPolicy::Quantify
-            || expected.quant.unique_counts == current.quant.unique_counts)
+            || expected.quant.unique_counts == current.quant.unique_counts
+                && expected.quant.bootstraps == current.quant.bootstraps
+                && expected.quant.keep_bootstraps == current.quant.keep_bootstraps
+                && expected.quant.bootstrap_seed == current.quant.bootstrap_seed)
         && (policy != InputPolicy::Quantify
             || layout.of_reads() != LibraryLayout::Paired
             || same_sampling_threads(expected, current))

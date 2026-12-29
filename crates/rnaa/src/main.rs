@@ -1,6 +1,7 @@
 //! Command dispatch; workflow and storage logic live in dedicated modules.
 use clap::Parser;
 mod analysis;
+mod assay;
 mod bootstrap;
 mod cli;
 mod command_metrics;
@@ -16,6 +17,7 @@ mod plan;
 mod progress;
 mod project;
 mod quality;
+mod queue;
 mod reference;
 mod report;
 mod resources;
@@ -113,6 +115,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Doctor { repair: true, .. } => return doctor::repair(&root),
         Commands::Doctor { json, .. } => return doctor::run(&root, json),
         Commands::Report(args) => return report::run(&root, args),
+        Commands::Queue(args) if !queue::needs_project(&args) => return queue::run(args),
         command => command,
     };
 
@@ -147,6 +150,7 @@ fn dispatch(cli: Cli) -> Result<()> {
     match command {
         Commands::Add(args) => cmd_add(&paths, &db, args),
         Commands::Remove(args) => cmd_remove(&db, args),
+        Commands::Queue(args) => queue::run_in_project(&paths, &db, &config, args),
         Commands::Resolve(args) => cmd_resolve(&paths, &db, &config, args),
         Commands::Metadata(args) => cmd_metadata(&paths, &db, args),
         Commands::Status { reads: true, .. } => status::reads::print(&db),

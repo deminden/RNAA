@@ -1,7 +1,9 @@
 //! CLI arguments and conversion into typed workflow settings.
+mod queue;
 mod storage;
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand};
+pub(crate) use queue::{QueueArgs, QueueCommand, QueueWorkArgs};
 use rnaa_storage::config::{
     Adjustment, CleanupMode, CleanupWhen, DownloadPreference, FastqRetention,
     MetadataMergeStrategy, ParsedSpec,
@@ -97,6 +99,7 @@ impl Commands {
             Self::Jobs(_) => "jobs",
             Self::Doctor { .. } => "doctor",
             Self::Export(_) => "export",
+            Self::Queue(_) => "queue",
             Self::Survey(_) => "survey",
             Self::Report(_) => "report",
         }
@@ -171,6 +174,8 @@ pub(crate) enum Commands {
     },
     /// Write result tables as TSV, CSV or AnnData.
     Export(ExportArgs),
+    /// Count the runs of a project with many batch jobs on a cluster.
+    Queue(QueueArgs),
     /// Export the results as one bundle, optionally by a metadata column.
     Survey(SurveyArgs),
     /// Write a Markdown summary of an export (default: the newest one).
@@ -286,6 +291,9 @@ pub(crate) struct ResolveArgs {
     /// What to do when a source value and your edit both changed.
     #[arg(long, value_enum, default_value = "fail")]
     pub(crate) metadata_conflicts: ConflictPolicy,
+    /// Take the runs from this file of another project instead of asking the archive.
+    #[arg(long, hide = true, value_name = "FILE")]
+    pub(crate) known: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]
@@ -376,14 +384,22 @@ pub(crate) struct DownloadArgs {
     pub(crate) forever: bool,
 }
 
+/// Options that `--connections` and `--cpu-threads` make unnecessary for most.
+const FINE_TUNING: &str = "Fine tuning (--connections and --cpu-threads are usually enough)";
+
 #[derive(Args, Debug)]
 #[command(next_help_heading = "Download")]
 pub(crate) struct DownloadOptions {
-    /// Runs downloaded at the same time (default 2).
-    #[arg(long)]
+    /// Connections of all downloads together. By default RNAA measures how many are
+    /// worthwhile and uses those.
+    #[arg(long, value_name = "N", help_heading = "Speed")]
+    pub(crate) connections: Option<usize>,
+    /// Runs downloaded at the same time (default 2, or one for every 8 --connections).
+    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) concurrency: Option<usize>,
-    /// Connections for each large file, 1 to 64 (default 8).
-    #[arg(long)]
+    /// Connections for each large file at the start, 1 to 64 (default 8); 1 does not
+    /// divide files.
+    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) parts: Option<usize>,
     /// Pause new downloads above this project size, such as 100GB.
     #[arg(long = "storage-limit", help_heading = "Disk space")]
@@ -408,6 +424,10 @@ pub(crate) struct QuantOverrides {
     /// to that gene only.
     #[arg(long, default_value_t = false)]
     pub(crate) unique_counts: bool,
+    /// Bootstrap samples per run, for isoform-level tests (default 50); 0 for none.
+    /// Runs that were counted without this number of samples are counted again.
+    #[arg(long)]
+    pub(crate) bootstraps: Option<u32>,
     /// What to record about mapped and dropped reads (default compact).
     #[arg(long, value_enum)]
     pub(crate) read_summary: Option<rnaa_storage::config::ReadSummaryDetail>,
@@ -415,17 +435,26 @@ pub(crate) struct QuantOverrides {
     /// use the layout that the reads show, or also pair joined mates by their order.
     #[arg(long, value_enum)]
     pub(crate) layout_mismatch: Option<rnaa_storage::config::LayoutPolicy>,
+    /// CPU threads that this command may use. By default nearly all of the machine or
+    /// of the batch job.
+    #[arg(
+        long,
+        value_name = "N",
+        help_heading = "Speed",
+        conflicts_with = "worker_budget"
+    )]
+    pub(crate) cpu_threads: Option<usize>,
     /// CPU threads for trimming and quantification together; 0 is automatic (default).
-    #[arg(long)]
+    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) worker_budget: Option<usize>,
     /// Exact-match cache allowance across mapping threads of each run, MiB (default 64).
-    #[arg(long)]
+    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) match_cache_mb: Option<usize>,
     /// FASTQ files to keep after quantification (default both).
     #[arg(long, value_enum, help_heading = "Disk space")]
     pub(crate) fastq_retention: Option<FastqRetention>,
-    /// Trimming threads per run, at most 16 (default 3).
-    #[arg(long)]
+    /// Trimming threads per run, at most 16 (default 3; idle threads are used too).
+    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) preprocess_threads: Option<usize>,
     /// Inputs to move to trash after quantification (default none).
     #[arg(long, value_enum, help_heading = "Disk space")]
@@ -450,11 +479,11 @@ pub(crate) struct QuantArgs {
     /// Fragment length standard deviation for single-end reads (default 20).
     #[arg(long)]
     pub(crate) single_fragment_sd: Option<f64>,
-    /// Mapping threads per run (default 2).
-    #[arg(long)]
+    /// Mapping threads per run (default 2; idle threads are used too).
+    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) threads: Option<usize>,
     /// Runs quantified at the same time; derived from the CPU budget by default.
-    #[arg(long)]
+    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) workers: Option<usize>,
     /// Trim adapters and check read quality first.
     #[arg(long, default_value_t = false, conflicts_with = "no_preprocess")]
@@ -482,6 +511,17 @@ pub(crate) struct Deseq2Args {
     /// Check the design and the contrasts against the counted runs, and change nothing.
     #[arg(long, default_value_t = false)]
     pub(crate) dry_run: bool,
+    /// Leave out the tests of isoforms, which are made by default beside those of genes.
+    #[arg(long, default_value_t = false)]
+    pub(crate) genes_only: bool,
+    /// Also adjust each isoform for the choice of its gene, for selecting genes first
+    /// and isoforms within them. Adds two columns to the isoform tables.
+    #[arg(long, default_value_t = false, conflicts_with = "genes_only")]
+    pub(crate) stagewise: bool,
+    /// How gene counts are made from transcripts (default lengthScaledTPM); `raw` for
+    /// assays whose reads mark one end of a transcript, such as CAGE or QuantSeq.
+    #[arg(long, value_enum, value_name = "MODE")]
+    pub(crate) counts_from_abundance: Option<rnaa_storage::config::CountMode>,
     /// Target significance level for independent filtering (default 0.10).
     #[arg(long)]
     pub(crate) independent_filter_alpha: Option<f64>,
@@ -622,6 +662,9 @@ pub(crate) struct RunArgs {
     /// no design, and ends with the exit codes of `rnaa quant`.
     #[arg(long, value_enum, default_value = "corr")]
     pub(crate) until: LastStep,
+    /// Work on the runs that are resolved, without looking the accessions up again.
+    #[arg(long, hide = true)]
+    pub(crate) no_resolve: bool,
     /// Use only reads that are already downloaded.
     #[arg(long, default_value_t = false)]
     pub(crate) no_download: bool,

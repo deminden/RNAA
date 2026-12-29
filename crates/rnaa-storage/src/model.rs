@@ -287,6 +287,8 @@ catalog_enum! {
         QuantAbundanceH5 => "ABUNDANCE_H5",
         QuantRunInfo => "RUN_INFO_JSON",
         QuantUniqueCounts => "UNIQUE_COUNTS",
+        QuantBootstrapSummary => "BOOTSTRAP_SUMMARY",
+        QuantBootstraps => "BOOTSTRAPS",
         Counts => "COUNTS",
         UniqueForward => "UNIQUE_FORWARD",
         UniqueReverse => "UNIQUE_REVERSE",
@@ -294,6 +296,8 @@ catalog_enum! {
         SizeFactors => "SIZE_FACTORS",
         Vst => "VST",
         DeTable => "DE_TABLE",
+        TranscriptDeTable => "TRANSCRIPT_DE_TABLE",
+        TranscriptCounts => "TRANSCRIPT_COUNTS",
         CorrEdges => "CORR_EDGES",
         CorrDense => "CORR_DENSE",
         CorrModules => "CORR_MODULES",
@@ -463,28 +467,51 @@ pub struct QuantArtifacts {
     pub run_info_json: PathBuf,
     /// Written only when unique fragments were requested.
     pub unique_counts: PathBuf,
+    /// Mean and spread of the bootstrap samples, unless there are none.
+    pub bootstrap_summary: PathBuf,
+    /// Every bootstrap sample, in the file format of kallisto.
+    pub bootstraps: PathBuf,
     pub manifest_path: PathBuf,
 }
 
 impl QuantArtifacts {
     pub const ABUNDANCE_H5: &str = "abundance.h5";
+    pub const RUN_INFO: &str = "run_info.json";
     pub const UNIQUE_COUNTS: &str = "unique_counts.tsv";
+    pub const BOOTSTRAP_SUMMARY: &str = "bootstrap_summary.h5";
+    pub const BOOTSTRAPS: &str = "bootstraps.h5";
     pub const MANIFEST: &str = "rnaa_quant_manifest.json";
     pub const EXTERNAL_ABUNDANCE: &str = "abundance.tsv";
+    /// Trimming report that came with counts from outside.
+    pub const EXTERNAL_TRIMMING: &str = "fasterp.json";
     pub const EXTERNAL_DECLARATION: &str = "rnaa_quant_import.json";
     pub const DATA_KINDS: [ArtifactKind; 2] =
         [ArtifactKind::QuantAbundanceH5, ArtifactKind::QuantRunInfo];
 
     pub fn for_run(paths: &crate::ProjectPaths, run: &str) -> Self {
-        let out_dir = paths.quant_run_dir(run);
+        Self::in_directory(run, paths.quant_run_dir(run))
+    }
+
+    pub fn in_directory(run: &str, out_dir: PathBuf) -> Self {
         Self {
             run_accession: run.into(),
             abundance_h5: out_dir.join(Self::ABUNDANCE_H5),
-            run_info_json: out_dir.join("run_info.json"),
+            run_info_json: out_dir.join(Self::RUN_INFO),
             unique_counts: out_dir.join(Self::UNIQUE_COUNTS),
+            bootstrap_summary: out_dir.join(Self::BOOTSTRAP_SUMMARY),
+            bootstraps: out_dir.join(Self::BOOTSTRAPS),
             manifest_path: out_dir.join(Self::MANIFEST),
             out_dir,
         }
+    }
+
+    /// Files that a run has only if they were asked for.
+    pub fn optional_paths(&self) -> [(ArtifactKind, &Path); 3] {
+        [
+            (ArtifactKind::QuantUniqueCounts, &self.unique_counts),
+            (ArtifactKind::QuantBootstrapSummary, &self.bootstrap_summary),
+            (ArtifactKind::QuantBootstraps, &self.bootstraps),
+        ]
     }
 
     pub fn data_paths(&self) -> [&Path; 2] {

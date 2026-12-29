@@ -35,12 +35,12 @@ use reqwest::{
     },
 };
 use rnaa_runtime::metrics::{self, Counter};
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{
     Fence, RemoteFile, config::DownloadConfig, manifest::ManifestArtifact,
     resources::ResourceReservation, util::write_json_pretty_fenced,
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::{
     cell::RefCell,
     fs::{self, File, OpenOptions},

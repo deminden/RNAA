@@ -40,12 +40,12 @@ original estimates.
 
 Gene summarization, length correction, scaling and integer rounding occur after
 pooling. Supported `no`, `scaledTPM` and `lengthScaledTPM` modes retain their import
-contracts. In particular, mean gene lengths are calculated across biological
+contracts, and `raw` uses the counts without any length correction. In particular, mean gene lengths are calculated across biological
 samples, so additional sequencing runs do not give a sample extra weight in that
 mean. Fractional counts are rounded only after transcript and gene aggregation.
 
 This is a defined pooling of separately estimated transcript tables. It does not
-rerun quantification jointly on combined FASTQs, combine bootstrap replicates or
+rerun quantification jointly on combined FASTQs, combine bootstrap replicates into new ones or
 claim equivalence to jointly rerunning the quantifier. Closed-form numerical and
 split-library invariance tests cover the implementation; independent scientific
 oracle fixtures and joint-quantification comparisons remain release work.

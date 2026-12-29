@@ -46,7 +46,7 @@ impl Settings {
         }
     }
 
-    fn options(self) -> Result<Options> {
+    fn options(self, phred64: bool) -> Result<Options> {
         let (threads, batch) = (self.threads.to_string(), self.batch_bytes.to_string());
         let mut arguments = vec![
             "--thread",
@@ -68,6 +68,9 @@ impl Settings {
             // The report keeps only its summary.
             "--no_kmer",
         ];
+        if phred64 {
+            arguments.push("--phred64");
+        }
         if !self.duplication {
             arguments.push("--dont_eval_duplication");
         }
@@ -192,13 +195,15 @@ pub(in crate::preprocess) fn run<R: BufRead + Send, W: Write>(
     (output1, output2): (W, Option<W>),
     settings: Settings,
 ) -> Result<Value> {
-    let options = settings.options()?;
     let mut output1 = Output::new(output1, settings.threads)?;
     let output2 = output2
         .map(|sink| Output::new(sink, settings.threads))
         .transpose()?;
-    let report = thread::scope(|scope| -> Result<Value> {
-        let first = decode(scope, first)?;
+    let (report, phred64) = thread::scope(|scope| -> Result<_> {
+        let mut first = decode(scope, first)?;
+        // An error is reported only once, so it must not get lost here.
+        let phred64 = is_phred64(first.fill_buf()?);
+        let options = settings.options(phred64)?;
         // Leaving this scope drops the run, which ends its input threads.
         let report = match (second, output2) {
             (Some(second), Some(mut output2)) => {
@@ -225,24 +230,36 @@ pub(in crate::preprocess) fn run<R: BufRead + Send, W: Write>(
             _ => anyhow::bail!("paired preprocessing needs two inputs and two outputs"),
         };
         output1.finish()?;
-        Ok(report.into_json())
+        Ok((report.into_json(), phred64))
     })?;
-    summarize(report, settings)
+    summarize(report, settings, phred64)
 }
 
-/// Text in the encoding of Illumina before version 1.8 reads as scores of up to 73,
-/// while today's instruments end near 45. Long reads can have higher ones.
-fn looks_like_phred64(report: &Value) -> bool {
-    let curve = report.pointer("/read1_before_filtering/quality_curves/mean");
-    let means = curve
-        .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice);
-    let best = means.iter().filter_map(Value::as_f64).fold(0.0, f64::max);
-    means.len() <= 400 && (50.0..75.0).contains(&best)
+/// Whether reads have the quality encoding of Illumina before version 1.8. All of
+/// them then score 64 to 106, and the best more than any in today's encoding.
+fn is_phred64(text: &[u8]) -> bool {
+    /// Reads until the answer counts. Archives always have today's encoding.
+    const ENOUGH: usize = 100;
+    let mut lines = text.split(|&byte| byte == b'\n');
+    let (mut reads, mut best) = (0, 0);
+    while let (Some(_), Some(bases), Some(_), Some(quality)) =
+        (lines.next(), lines.next(), lines.next(), lines.next())
+    {
+        if quality.len() != bases.len() {
+            // The block ends within this read.
+            break;
+        }
+        if quality.iter().any(|score| !(64..=106).contains(score)) {
+            return false;
+        }
+        best = quality.iter().copied().fold(best, u8::max);
+        reads += 1;
+    }
+    reads >= ENOUGH && best >= 80
 }
 
 /// Keep the counts, and leave out curves that grow with the read length.
-fn summarize(mut report: Value, settings: Settings) -> Result<Value> {
+fn summarize(mut report: Value, settings: Settings, phred64: bool) -> Result<Value> {
     let count = |report: &Value, pointer: &str| {
         report
             .pointer(pointer)
@@ -258,8 +275,8 @@ fn summarize(mut report: Value, settings: Settings) -> Result<Value> {
         "passed_reads": passed,
         "failed_reads": total.saturating_sub(passed),
     });
-    if looks_like_phred64(&report) {
-        summary["suspected_quality_encoding"] = json!("phred+64");
+    if phred64 {
+        summary["converted_quality_encoding"] = json!("phred+64");
     }
     for field in [
         "summary",
@@ -373,19 +390,22 @@ mod tests {
     }
 
     #[test]
-    fn the_old_quality_encoding_is_recognised() -> Result<()> {
+    fn the_old_quality_encoding_is_converted() -> Result<()> {
         let mut state = 11;
         let input = fastq((0..2_000).map(|_| bases(60, &mut state)));
-        for (quality, suspected) in [('I', false), ('K', false), ('h', true), ('~', false)] {
+        for (quality, old) in [('I', false), ('K', false), ('h', true), ('~', false)] {
             let input = input.replace(&"I".repeat(60), &quality.to_string().repeat(60));
             let settings = Settings::new(2, false);
-            let report = run(
-                (&mut input.as_bytes(), None),
-                (&mut Vec::new(), None),
-                settings,
-            )?;
-            let found = report.get("suspected_quality_encoding").is_some();
-            assert_eq!(found, suspected, "{quality}");
+            let mut output = Vec::new();
+            let report = run((&mut input.as_bytes(), None), (&mut output, None), settings)?;
+            let found = report.get("converted_quality_encoding").is_some();
+            assert_eq!(found, old, "{quality}");
+            // The highest score of the old encoding, 40, is written as `I`.
+            let written = if old { 'I' } else { quality };
+            assert_eq!(
+                decoded(&output),
+                input.replace(quality, &written.to_string())
+            );
         }
         Ok(())
     }

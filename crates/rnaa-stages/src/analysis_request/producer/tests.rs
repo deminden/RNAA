@@ -41,7 +41,7 @@ fn fixture(
     let request = StageRequest::new(
         "deseq2",
         crate::deseq2::DE_ALGORITHM_VERSION,
-        DeOptions::for_design(&config.deseq2, contrasts, &plan, design.contract),
+        DeOptions::for_design(&config.deseq2, (contrasts, false), &plan, design.contract),
     )
     .with_engines(super::super::de_engines());
     let path = root.join("producer.json");

@@ -279,7 +279,9 @@ fn schedule_quant_iteration(
         ctx: ProjectCtx::new(paths, db, config),
         reference,
         budget: scheduler,
-        available_cpu: scheduler.cpu_budget.saturating_sub(state.cpu_in_use()),
+        available_cpu: scheduler
+            .cpu_budget
+            .saturating_sub(state.cpu_in_use() + rnaa_runtime::spare::borrowed()),
         state,
         runs: &runs,
         eligibility: &eligibility,
@@ -289,6 +291,7 @@ fn schedule_quant_iteration(
     };
     pass.dispatch_fastq()?;
     pass.extract()?;
+    pass.offer_idle();
     let dispatched = pass.did_work;
     let recovered =
         state
@@ -333,19 +336,28 @@ fn cleanup_completed_counts(
     Ok(())
 }
 
-/// CPUs for the next extraction, or 0 to wait. Fewer than it `wants` are fine only
-/// if the others would stay idle otherwise: a single run waits for all of them.
-fn share(available: usize, wants: usize, fewest: usize, waiting: usize, beside: bool) -> usize {
-    let several = waiting > 1;
-    if several && available >= 2 * fewest && available < wants + fewest {
+/// CPUs for the next extraction, or 0 to wait for the `fewest` that it needs. The
+/// counts beside it can take minutes, so it does not wait for all that it `wants`.
+fn share(available: usize, wants: usize, fewest: usize, waiting: usize) -> usize {
+    if waiting > 1 && available >= 2 * fewest && available < wants + fewest {
         available.div_ceil(2).min(wants)
-    } else if available >= wants {
-        wants
-    } else if available >= fewest && (several || beside) {
-        available
+    } else if available >= fewest.min(wants) {
+        available.min(wants)
     } else {
         0
     }
+}
+
+/// Most CPUs that one run can use well.
+const MAX_RUN_THREADS: usize = 16;
+
+/// CPUs for the next of `starting` runs that need `threads` each: also those that
+/// would stay idle otherwise, unless the number is `fixed`.
+fn lend(available: usize, threads: usize, starting: usize, fixed: bool) -> usize {
+    if fixed {
+        return threads;
+    }
+    (available / starting.max(1)).clamp(threads, MAX_RUN_THREADS.max(threads))
 }
 
 fn pending_extraction(
@@ -429,9 +441,12 @@ impl<'a> Dispatch<'a> {
             JobStage::Quant => {
                 let reference = reference.expect("quantification reference");
                 let group = index.get().expect("initialized index group");
-                process_quant_run(lease, &paths, &config, &reference, group, run).map(|_| ())
+                process_quant_run(lease, &paths, &config, &reference, group, run)
+                    .map(|_| ())
             }
             JobStage::Extract => {
+                config.quant.preprocess_threads =
+                    rnaa_ingest::extract::trimming_threads(threads).max(config.quant.preprocess_threads);
                 super::extraction::process(lease, ProjectCtx::new(&paths, &db, &config), &run, Some(threads))
             }
             JobStage::ExtractSource => {
@@ -463,6 +478,8 @@ impl<'a> Dispatch<'a> {
         threads: usize,
         workers: usize,
     ) -> Result<()> {
+        let ready: Vec<_> = ready.into_iter().collect();
+        let mut waiting = ready.len();
         let running_state = stage
             .running_state()
             .expect("worker stage has a running state");
@@ -475,9 +492,49 @@ impl<'a> Dispatch<'a> {
             if self.available_cpu < threads || running >= workers {
                 break;
             }
-            running += usize::from(self.start(stage, run, threads, eligible)?);
+            let starting = waiting.min(workers - running);
+            // Counts depend on the number of mapping threads, through the sample of
+            // fragment lengths. Runs in work borrow idle CPUs for the later steps.
+            let fixed = stage == JobStage::Quant || self.others_wait(stage);
+            let used = lend(self.available_cpu, threads, starting, fixed);
+            waiting -= 1;
+            running += usize::from(self.start(stage, run, used, eligible)?);
         }
         Ok(())
+    }
+
+    /// Runs in work may borrow the CPUs that nothing else waits for.
+    fn offer_idle(&self) {
+        let counting = self.state.workers.tasks.iter();
+        let counting = counting
+            .filter(|task| task.stage == JobStage::Quant)
+            .count();
+        let idle = if self.waits(None) {
+            0
+        } else {
+            self.available_cpu
+        };
+        rnaa_runtime::spare::offer(idle, counting);
+    }
+
+    /// Whether runs wait for CPUs in another stage than this one.
+    fn others_wait(&self, stage: JobStage) -> bool {
+        self.waits(Some(stage))
+    }
+
+    fn waits(&self, except: Option<JobStage>) -> bool {
+        self.runs.iter().any(|run| {
+            let next = match run.state {
+                RunState::ExtractPending => JobStage::Extract,
+                _ if self.extraction_needed.contains(&run.run_accession) => JobStage::Extract,
+                RunState::Verified if self.ctx.config.quant.preprocess => JobStage::Preprocess,
+                RunState::Verified | RunState::PreprocessDone => JobStage::Quant,
+                _ => return false,
+            };
+            Some(next) != except
+                && !self.state.attempted(&run.run_accession, next)
+                && !self.state.awaits_source(&run.run_accession)
+        })
     }
 
     fn ready_reads(&self, stage: JobStage) -> impl Iterator<Item = &'a RunRecord> + '_ {
@@ -603,7 +660,7 @@ impl<'a> Dispatch<'a> {
             .preprocess
             .then_some(self.budget.preprocess_threads);
         let threads_for =
-            |run: &RunRecord| rnaa_ingest::extract::cpu_threads(run, trimming, budget);
+            |run: &RunRecord, trimming| rnaa_ingest::extract::cpu_threads(run, trimming, budget);
         let candidates = self
             .runs
             .iter()
@@ -632,12 +689,17 @@ impl<'a> Dispatch<'a> {
                 continue;
             }
             let running = self.extractions();
+            let mut wants = threads_for(run, trimming);
+            if waiting == 1 && self.available_cpu > wants && !self.others_wait(JobStage::Extract) {
+                // The trimming of a single run also takes the CPUs that would idle.
+                let most = trimming.map(|_| self.available_cpu);
+                wants = threads_for(run, most).min(self.available_cpu);
+            }
             let threads_used = share(
                 self.available_cpu,
-                threads_for(run),
+                wants,
                 rnaa_ingest::extract::fewest_cpu_threads(trimming.is_some(), budget),
                 waiting,
-                running > 0,
             );
             waiting = waiting.saturating_sub(1);
             if threads_used == 0 || running > 0 && !self.room_beside(run, running, threads_used)? {

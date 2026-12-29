@@ -1,6 +1,7 @@
 //! One final allowance covers views, source checks, sealing and registration.
 use super::*;
 use crate::context::StageCtx;
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{
     error::{Condition, tag},
     generations::{
@@ -10,7 +11,6 @@ use rnaa_storage::{
     resources::ResourceRequest,
     shared_store::{SharedResult, SuspendedSharedResult, ViewBudget},
 };
-use sha2::{Digest, Sha256};
 use std::{sync::Arc, time::Instant};
 
 #[derive(Debug, PartialEq, Eq)]

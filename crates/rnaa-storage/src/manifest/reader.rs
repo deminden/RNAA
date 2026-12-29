@@ -8,7 +8,7 @@ use crate::{
 };
 use anyhow::{Context, Result, anyhow, bail};
 use rnaa_runtime::metrics::{self, Counter};
-use sha2::{Digest, Sha256};
+use rnaa_runtime::sha256::{Digest, Sha256};
 use std::{
     fs::{self, File, Metadata},
     io::{self, Read},

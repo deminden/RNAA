@@ -332,6 +332,7 @@ pub(crate) fn cmd_resolve(
 ) -> Result<()> {
     let unresolved = resolve_runs(paths, db, config, args)?;
     crate::design::warn(paths, config);
+    crate::assay::warn(db, config);
     crate::failures::with_unresolved(Ok(()), unresolved)
 }
 
@@ -361,10 +362,18 @@ pub(crate) fn resolve_runs(
             "force flag set; resolver will refresh ENA metadata and upsert existing runs"
         );
     }
-    eprintln!("Looking up accessions in the European Nucleotide Archive");
+    let known = args.known.as_deref().map(rnaa_ingest::resolver::read_known);
+    let known = known.transpose()?;
+    if known.is_none() {
+        eprintln!("Looking up accessions in the European Nucleotide Archive");
+    }
     let mut attempts = 1..5;
     let resolved = loop {
-        match resolver.resolve_project(db, paths, config) {
+        let resolved = match &known {
+            Some(known) => resolver.adopt_runs(db, paths, config, known),
+            None => resolver.resolve_project(db, paths, config),
+        };
+        match resolved {
             // Something was added in the meantime, so the answer is incomplete.
             Err(error)
                 if attempts.next().is_some()

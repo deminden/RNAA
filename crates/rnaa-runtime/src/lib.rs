@@ -11,7 +11,9 @@ mod fence;
 pub mod file_identity;
 pub mod json;
 pub mod metrics;
+pub mod sha256;
 mod sorted_words;
+pub mod spare;
 #[doc(hidden)]
 pub mod test_wait;
 pub mod throttle;

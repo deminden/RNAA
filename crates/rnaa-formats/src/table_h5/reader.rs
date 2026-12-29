@@ -33,6 +33,9 @@ pub struct TableReader {
     ids: StringArray,
     annotations: Option<(StringArray, StringArray)>,
     columns: Vec<(Dataset, Dataset)>,
+    /// Names of the columns.
+    names: Vec<&'static str>,
+    estimability: Option<String>,
 }
 impl TableReader {
     /// Production callers supply the verified observation. Fixtures may omit it.
@@ -73,14 +76,18 @@ impl TableReader {
         let kind = match scalar(&file, "kind", bytes)? {
             1 => TableKind::DeResults,
             2 => TableKind::SizeFactors,
+            3 => TableKind::TranscriptResults,
             _ => bail!("unsupported native HDF5 table kind"),
         };
         let annotated = match scalar(&file, "annotations", bytes)? {
             0 => false,
-            1 if kind == TableKind::DeResults => true,
+            1 if kind != TableKind::SizeFactors => true,
             _ => bail!("invalid native HDF5 table annotations flag"),
         };
-        let names = kind.columns();
+        let mut names = kind.columns().to_vec();
+        if kind == TableKind::TranscriptResults && file.dataset(super::STAGEWISE[0]).is_ok() {
+            names.extend(super::STAGEWISE);
+        }
         let first = dataset(&file, names[0], float(), None, bytes)?;
         let rows = first.len;
         if rows == 0 {
@@ -113,8 +120,21 @@ impl TableReader {
             let data = dataset(&file, name, float(), Some(rows), bytes)?.data;
             columns.push((data, mask(name)?));
         }
+        // Tables of RNAA before 0.13 lack it.
+        let estimability = file
+            .dataset(super::ESTIMABILITY)
+            .is_ok()
+            .then(|| {
+                let text = dataset(&file, super::ESTIMABILITY, integer(1), None, bytes)?;
+                if text.len > 64 {
+                    bail!("invalid estimability in a native HDF5 table");
+                }
+                Ok(String::from_utf8(text.data.read_u8_rows(0, text.len)?)?)
+            })
+            .transpose()?;
         source.finish_read(fence)?;
         Ok(Self {
+            estimability,
             source,
             shape: TableShape {
                 kind,
@@ -124,10 +144,18 @@ impl TableReader {
             ids,
             annotations,
             columns,
+            names,
         })
     }
     pub fn shape(&self) -> TableShape {
         self.shape
+    }
+    pub fn estimability(&self) -> Option<&str> {
+        self.estimability.as_deref()
+    }
+    /// Values per exported row, without the identifier and the annotations.
+    pub fn exported_columns(&self) -> usize {
+        self.names.len() + usize::from(self.estimability.is_some())
     }
 
     /// Project plain or annotated TSV/CSV on demand. Read numerical columns in
@@ -139,9 +167,13 @@ impl TableReader {
         }
         fence.poll()?;
         writer.field(self.shape.kind.row_header())?;
-        writer.annotations("gene_symbol", "gene_biotype")?;
-        for column in self.shape.kind.columns() {
+        let [first, second] = self.shape.kind.annotation_headers();
+        writer.annotations(first, second)?;
+        for column in &self.names {
             writer.field(column)?;
+        }
+        if self.estimability.is_some() {
+            writer.field(super::ESTIMABILITY)?;
         }
         writer.end_row()?;
         self.visit_projection(annotated, fence, |id, annotations, values| {
@@ -151,6 +183,9 @@ impl TableReader {
             }
             for &value in values {
                 writer.number(value)?;
+            }
+            if let Some(estimability) = &self.estimability {
+                writer.field(estimability)?;
             }
             writer.end_row()
         })?;

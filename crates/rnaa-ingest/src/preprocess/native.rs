@@ -136,15 +136,14 @@ pub fn run_preprocessing(
     )
 }
 
-/// The counts do not depend on qualities, but trimming does.
 pub(super) fn note_encoding(run: &RunRecord, report: &Value) {
-    if !report["suspected_quality_encoding"].is_null() {
+    if !report["converted_quality_encoding"].is_null() {
         let line = format!(
-            "{}: the base qualities look like the old Phred+64 encoding, so trimming by quality had no effect on this run; convert the files to Phred+33 and add them again (docs/guide.md#mistakes-that-are-easy-to-make)",
+            "{}: the base qualities have the old Phred+64 encoding; the trimmed reads have today's",
             run.run_accession
         );
         eprintln!("note: {line}");
-        tracing::warn!("{line}");
+        tracing::info!("{line}");
     }
 }
 

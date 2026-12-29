@@ -15,6 +15,11 @@ pub enum CountMode {
     #[serde(rename = "lengthScaledTPM")]
     #[value(name = "lengthScaledTPM")]
     LengthScaledTpm,
+    /// Sums of the estimated counts, without any correction for length. For reads
+    /// that mark one end of a transcript.
+    #[serde(rename = "raw")]
+    #[value(name = "raw")]
+    Raw,
 }
 
 impl CountMode {
@@ -23,6 +28,7 @@ impl CountMode {
             Self::No => "no",
             Self::ScaledTpm => "scaledTPM",
             Self::LengthScaledTpm => "lengthScaledTPM",
+            Self::Raw => "raw",
         }
     }
 }
@@ -33,7 +39,7 @@ impl FromStr for CountMode {
     fn from_str(value: &str) -> Result<Self> {
         if value.eq_ignore_ascii_case("dtuScaledTPM") {
             bail!(
-                "dtuScaledTPM requires transcript-level output; use no, scaledTPM, or lengthScaledTPM for gene-level DE"
+                "dtuScaledTPM requires transcript-level output; use no, scaledTPM, lengthScaledTPM or raw for gene-level DE"
             );
         }
         clap::ValueEnum::from_str(value, true)
@@ -293,7 +299,7 @@ fn gene_counts(
             bail!("scaled abundance totals overflowed");
         }
         for (gene_idx, gene) in gene_ids.iter().enumerate() {
-            let value = if mode == CountMode::No {
+            let value = if matches!(mode, CountMode::No | CountMode::Raw) {
                 sums.counts[gene_idx]
             } else if scaled_sum > 0.0 {
                 sums.tpm[gene_idx] * scale(gene_idx) * sums.library_size / scaled_sum

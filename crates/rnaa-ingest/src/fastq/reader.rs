@@ -7,8 +7,8 @@ use anyhow::{Context, Result, anyhow};
 use flate2::read::MultiGzDecoder;
 use rnaa_runtime::Fence;
 use rnaa_runtime::metrics::{self, Counted, Counter};
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::error::{Condition, io_error, tag};
-use sha2::{Digest, Sha256};
 use std::{
     io::{self, BufRead, BufReader, Read},
     path::Path,

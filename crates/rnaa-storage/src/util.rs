@@ -10,8 +10,8 @@ pub use rnaa_analysis::selection::normalize_feature_id;
 use rnaa_runtime::Fence;
 pub use rnaa_runtime::json::json_size_checked;
 pub use rnaa_runtime::sanitize_basename;
+use rnaa_runtime::sha256::Digest;
 use serde::Serialize;
-use sha2::Digest;
 use walkdir::WalkDir;
 mod json;
 pub use json::{

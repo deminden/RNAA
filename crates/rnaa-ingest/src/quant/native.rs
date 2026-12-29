@@ -21,7 +21,9 @@ use std::{
     ops::ControlFlow,
 };
 
+mod outputs;
 mod streaming;
+use outputs::{Auxiliary, QuantOutput, write_abundance, write_run_info};
 
 #[derive(serde::Serialize)]
 struct QuantParameters<'a> {
@@ -110,8 +112,8 @@ impl QuantIndexGroup {
         let mut effective = config.clone();
         let cpu_limit = usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX);
         effective.quant.threads = config.quant.threads.max(1).min(cpu_limit);
+        let plan = self.plan_run(run, &destination.inputs, &effective, admission, fence)?;
         let config = &effective;
-        let plan = self.plan_run(run, &destination.inputs, config, admission, fence)?;
         let artifacts = QuantArtifacts::for_run(destination.paths, &run.run_accession);
         let out_dir = &artifacts.out_dir;
         let started_at = now_rfc3339();
@@ -148,7 +150,12 @@ impl QuantIndexGroup {
         let classes = genes
             .as_deref()
             .and_then(|genes| read_summary::Classes::of(&counts, genes, config.quant.read_summary));
-        let (result, observed) = em(&index, counts, paired, config)?;
+        let settings = bootstraps::Settings::of(&config.quant);
+        let seed = settings
+            .as_ref()
+            .map(|settings| settings.seed_for(&run.run_accession));
+        let (result, observed, samples) =
+            em(&index, counts, paired, settings.as_ref().zip(seed), config)?;
         let reads = classes
             .zip(genes.as_deref())
             .map(|(classes, genes)| classes.finish(&result, genes));
@@ -170,6 +177,35 @@ impl QuantIndexGroup {
             })
             .transpose()?;
         let unique = unique.map(|unique| unique.summary);
+        let call = format!("rnaa quant {}", run.run_accession);
+        let mut optional: Vec<_> = unique_table.into_iter().collect();
+        if let (Some(samples), Some(settings)) = (&samples, &settings) {
+            let path = &artifacts.bootstrap_summary;
+            optional.push(writer.write("BOOTSTRAP_SUMMARY.H5", path, |output| {
+                samples.summary.write(output, fence)
+            })?);
+            if settings.kept {
+                let version = format!("kallistors {}", rnaa_storage::engines::KALLISTORS);
+                let names: Vec<_> = index.transcript_names.iter().map(String::as_str).collect();
+                let values = bootstraps::Kallisto {
+                    names: &names,
+                    lengths: &index.transcript_lengths,
+                    result: &result,
+                    processed: observed.processed,
+                    fragment_lengths: observed.fragment_length_hist.as_deref(),
+                    index_version: index.index_version,
+                    version: &version,
+                    call: &call,
+                    start_time: &start_time,
+                };
+                optional.push(
+                    writer.write("BOOTSTRAPS.H5", &artifacts.bootstraps, |output| {
+                        samples.write_kallisto(output, out_dir, values, config.quant.threads)
+                    })?,
+                );
+            }
+        }
+        drop(samples);
         let abundance = write_abundance(&artifacts.abundance_h5, &index, &result, &writer)?;
         let stats = write_run_info(
             &artifacts.run_info_json,
@@ -178,7 +214,8 @@ impl QuantIndexGroup {
             &observed,
             Auxiliary {
                 start_time,
-                call: format!("rnaa quant {}", run.run_accession),
+                call,
+                bootstraps: settings.as_ref().map(|settings| settings.samples).zip(seed),
                 paired,
                 maximum: estimate.output_bytes,
                 unique: unique.clone(),
@@ -205,7 +242,7 @@ impl QuantIndexGroup {
                 library_orientation,
                 unique_counts: unique,
                 library: UsedLibrary::new(run, pairing_check),
-                threads: config.quant.threads.max(1),
+                threads: config.quant.threads,
                 match_cache: MatchCacheParameters {
                     scope: "per_run_across_mapping_threads",
                     requested_bytes: plan.cache_allocation.requested_bytes(),
@@ -228,7 +265,7 @@ impl QuantIndexGroup {
             })?,
             tool_versions: tool_versions(),
             input_artifacts: destination.inputs,
-            output_artifacts: [abundance, stats].into_iter().chain(unique_table).collect(),
+            output_artifacts: [abundance, stats].into_iter().chain(optional).collect(),
             notes: vec!["Quantification performed in-process by kallistors. RNAA quant HDF5 schema 1 stores exact counts, TPM and lengths; execution observations remain in run_info.json and this manifest. Transcript TSV/CSV is an export projection.".to_string()],
             ..envelope
         };
@@ -253,10 +290,7 @@ impl QuantIndexGroup {
         fence: &Fence<'_>,
     ) -> Result<RunPlan> {
         config.quant.validate()?;
-        let match_cache =
-            kallistors::pseudoalign::MatchCacheSize::from_bytes(config.quant.match_cache_bytes()?)
-                .map_err(|error| anyhow::anyhow!("invalid quant match cache: {error}"))?;
-        let cache_allocation = match_cache
+        let cache_allocation = match_cache(config)?
             .allocation(config.quant.threads)
             .map_err(|error| anyhow::anyhow!("invalid quant match cache allocation: {error}"))?;
         let fastq_limits = crate::fastq::FastqLimits::try_from(&config.quant)?;
@@ -271,7 +305,8 @@ impl QuantIndexGroup {
         let paths = fastqs.clone().map(|file| Path::new(&file.path));
         let scanning =
             self.acquire_scan(admission, crate::fastq::capture_request(paths)?, fence)?;
-        let index_plan = self.preflight(fence)?;
+        let mut index_plan = self.preflight(fence)?;
+        index_plan.bootstraps = config.quant.bootstraps;
         if config.quant.strand == QuantStrand::Auto && !index_plan.positional {
             anyhow::bail!(
                 "automatic library orientation requires a quant index group configured for strandedness sampling"
@@ -344,6 +379,11 @@ impl QuantIndexGroup {
             ),
         }
     }
+}
+
+fn match_cache(config: &ProjectConfig) -> Result<kallistors::pseudoalign::MatchCacheSize> {
+    kallistors::pseudoalign::MatchCacheSize::from_bytes(config.quant.match_cache_bytes()?)
+        .map_err(|error| anyhow::anyhow!("invalid quant match cache: {error}"))
 }
 
 /// Pseudoalign the input lanes on a scoped mapping thread.
@@ -559,23 +599,18 @@ struct Observed {
     fragment_length_hist: Option<Vec<u32>>,
 }
 
-/// How the run was called, recorded beside (not inside) the payload.
-struct Auxiliary {
-    start_time: String,
-    call: String,
-    paired: bool,
-    maximum: u64,
-    unique: Option<unique::Summary>,
-    reads: Option<read_summary::ReadSummary>,
-}
-
-/// Estimate abundances from the equivalence-class counts.
+/// Estimate abundances from the equivalence-class counts, and how certain they are.
 fn em(
     index: &kallistors::pseudoalign::BifrostIndex,
     mapped: kallistors::pseudoalign::EcCounts,
     paired: bool,
+    bootstraps: Option<(&bootstraps::Settings, u64)>,
     config: &ProjectConfig,
-) -> Result<(kallistors::quant::QuantResult, Observed)> {
+) -> Result<(
+    kallistors::quant::QuantResult,
+    Observed,
+    Option<bootstraps::Bootstraps>,
+)> {
     let unique = kallistors::pseudoalign::unique_pseudoaligned_reads(&mapped);
     let kallistors::pseudoalign::EcCounts {
         ec_list,
@@ -598,15 +633,27 @@ fn em(
         fragment_length_sd,
         ..kallistors::quant::QuantOptions::default()
     };
-    let _phase = rnaa_runtime::metrics::phase("quant.em");
+    let threads = config.quant.threads.max(1);
+    // The sample of fragment lengths depends on the number of threads. The steps from
+    // here do not, except that one thread alone sums in another order.
+    let idle = (threads > 1 || bootstraps.is_some())
+        .then(|| rnaa_runtime::spare::borrow(16_usize.saturating_sub(threads)));
+    let more = threads + idle.as_ref().map_or(0, |idle| idle.0);
+    let phase = rnaa_runtime::metrics::phase("quant.em");
     let result = kallistors::quant::em_quantify_grouped(
-        ec_input,
+        &ec_input,
         &index.transcript_lengths,
         fragment_length_hist.as_deref(),
         quant_options,
-        config.quant.threads.max(1),
+        if threads > 1 { more } else { 1 },
     )
     .map_err(|err| anyhow::anyhow!("kallistors quantification failed: {err}"))?;
+    drop(phase);
+    let samples = bootstraps
+        .map(|settings| {
+            bootstraps::Bootstraps::draw(settings, &ec_input, &result, quant_options, more)
+        })
+        .transpose()?;
     let observed = Observed {
         processed: reads_processed,
         aligned: reads_aligned,
@@ -614,147 +661,7 @@ fn em(
         bias,
         fragment_length_hist,
     };
-    Ok((result, observed))
-}
-
-/// Publish the abundance payload: exact counts, TPM and lengths.
-fn write_abundance(
-    path: &std::path::Path,
-    index: &kallistors::pseudoalign::BifrostIndex,
-    result: &kallistors::quant::QuantResult,
-    writer: &QuantOutput<'_>,
-) -> Result<ManifestArtifact> {
-    let target_names = index
-        .transcript_names
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>();
-    writer.write("ABUNDANCE.H5", path, |output| {
-        rnaa_formats::quant_h5::write(
-            output,
-            rnaa_formats::quant_h5::QuantValues {
-                ids: &target_names,
-                lengths: &index.transcript_lengths,
-                effective_lengths: &result.eff_lengths,
-                counts: &result.est_counts,
-                tpm: &result.tpm,
-            },
-            writer.fence,
-        )
-    })
-}
-
-fn write_run_info(
-    run_info_json: &std::path::Path,
-    index: &kallistors::pseudoalign::BifrostIndex,
-    result: &kallistors::quant::QuantResult,
-    observed: &Observed,
-    auxiliary: Auxiliary,
-    config: &ProjectConfig,
-    writer: &QuantOutput<'_>,
-) -> Result<ManifestArtifact> {
-    let Observed {
-        processed: reads_processed,
-        aligned: reads_aligned,
-        unique,
-        ref bias,
-        ref fragment_length_hist,
-    } = *observed;
-    let Auxiliary {
-        start_time,
-        call,
-        paired,
-        maximum,
-        unique: unique_counts,
-        reads,
-    } = auxiliary;
-    writer.fence.poll()?;
-    // Preserve the one-decimal percentages of the engine's JSON output.
-    let percent = |count: u64| {
-        let value = if reads_processed == 0 {
-            0.0
-        } else {
-            count as f64 * 100.0 / reads_processed as f64
-        };
-        format!("{value:.1}").parse::<f64>()
-    };
-    let mut info = json!({
-        "n_targets": index.transcript_names.len(),
-        "n_bootstraps": 0,
-        "n_processed": reads_processed,
-        "n_pseudoaligned": reads_aligned,
-        "n_unique": unique,
-        "p_pseudoaligned": percent(reads_aligned)?,
-        "p_unique": percent(unique)?,
-        "kallisto_version": format!("kallistors {}", rnaa_storage::engines::KALLISTORS),
-        "index_version": index.index_version,
-        "k-mer length": index.k as u32,
-        "start_time": start_time,
-        "call": call,
-        "rnaa_quant": {
-            "payload_format": rnaa_formats::quant_h5::FORMAT,
-            "fragment_length_hist": fragment_length_hist,
-            "bias_observed": bias.as_ref().map(|value| &value.counts),
-            "bias_normalized": result.post_bias,
-            "single_fragment_length": (!paired).then_some(config.quant.single_fragment_length),
-            "single_fragment_sd": (!paired).then_some(config.quant.single_fragment_sd),
-        },
-    });
-    if let Some(unique_counts) = unique_counts {
-        info["rnaa_quant"]["unique_counts"] = serde_json::to_value(unique_counts)?;
-    }
-    if let Some(reads) = reads {
-        info["rnaa_quant"]["reads"] = serde_json::to_value(reads)?;
-    }
-    writer.write("RUN_INFO.JSON", run_info_json, |output| {
-        rnaa_runtime::json::encode_checked(
-            BufWriter::with_capacity(64 * 1024, output),
-            &info,
-            Some(maximum),
-            rnaa_runtime::json::Layout::Pretty,
-            writer.fence,
-        )?;
-        Ok(())
-    })
-}
-
-struct QuantOutput<'a> {
-    generation: &'a Generation,
-    fence: &'a Fence<'a>,
-    hash_on_write: bool,
-}
-
-impl QuantOutput<'_> {
-    fn write(
-        &self,
-        kind: &str,
-        path: &Path,
-        encode: impl FnOnce(&mut dyn Write) -> Result<()>,
-    ) -> Result<ManifestArtifact> {
-        let digest = publish_file(
-            path,
-            |staged| {
-                let file = staged.as_file_mut();
-                if self.hash_on_write {
-                    let mut output = HashingWriter::new(file);
-                    encode(&mut output)?;
-                    Ok(Some(output.finish().1))
-                } else {
-                    encode(file)?;
-                    Ok(None)
-                }
-            },
-            self.fence,
-        )?;
-        self.generation.protect_payload_files([path], self.fence)?;
-        if let Some(digest) = digest {
-            metrics::add(Counter::Sha256Bytes, digest.bytes);
-            metrics::add_digest_bytes(path, digest.bytes);
-            Ok(ManifestArtifact::from_digest(kind, path, digest))
-        } else {
-            ManifestArtifact::snapshot_checked(kind, path, self.fence)
-        }
-    }
+    Ok((result, observed, samples))
 }
 
 /// Settings and estimates for one run, fixed before its claim is acquired.

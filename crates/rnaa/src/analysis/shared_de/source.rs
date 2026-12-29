@@ -65,21 +65,27 @@ fn headers(
     fence: &rnaa_storage::Fence<'_>,
 ) -> Result<bool> {
     anyhow::ensure!(genes > 0, "shared DE has no gene count");
-    for (kind, name) in data {
+    // The number of tested transcripts is not known here, but is the same in all.
+    let mut transcripts = None;
+    for (artifact, name) in data {
         let file = source.artifact_path(&dir.join(name))?;
-        let matches = match TableFormat::for_native_kind(*kind) {
+        let matches = match TableFormat::for_native_kind(*artifact) {
             TableFormat::Table(table) => {
-                let expected_rows = if *kind == ArtifactKind::SizeFactors {
-                    samples.len() as u64
-                } else {
-                    genes
-                };
-                open_table(file, table, fence)?.shape().rows == expected_rows
+                let rows = open_table(file, table, fence)?.shape().rows;
+                match artifact {
+                    ArtifactKind::SizeFactors => rows == samples.len() as u64,
+                    ArtifactKind::TranscriptDeTable => *transcripts.get_or_insert(rows) == rows,
+                    _ => rows == genes,
+                }
             }
             TableFormat::Matrix { kind, .. } => {
                 let reader = rnaa_stages::matrix_io::open_hdf5(file, fence)?;
                 let shape = reader.shape();
-                shape.rows == genes && shape.kind == kind && reader.columns_match(samples, fence)?
+                let rows = match artifact {
+                    ArtifactKind::TranscriptCounts => *transcripts.get_or_insert(shape.rows),
+                    _ => genes,
+                };
+                shape.rows == rows && shape.kind == kind && reader.columns_match(samples, fence)?
             }
             _ => false,
         };

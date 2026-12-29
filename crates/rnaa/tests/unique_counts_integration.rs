@@ -126,6 +126,37 @@ fn unique_counts_separate_overlapping_genes_and_keep_the_abundances() -> Result<
 }
 
 #[test]
+fn a_named_number_of_bootstraps_counts_runs_without_them_again() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let (paths, db) = setup(root.path())?;
+    success(root.path(), &["quant", "--bootstraps", "0"]);
+    let plain = files(&paths, &db)?;
+    let abundance = file_checksum::<Sha256>(&plain.abundance_h5)?;
+    assert!(!plain.bootstraps.exists());
+    // The default does not repeat anything.
+    let head = generation_head(&db, OutputGroup::Quant, "RUN1");
+    success(root.path(), &["quant"]);
+    assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), head);
+
+    let samples = |files: &QuantArtifacts| {
+        let info: serde_json::Value = crate::support::tables::read_json(&files.run_info_json);
+        info["n_bootstraps"].as_u64().unwrap()
+    };
+    for number in ["5", "7"] {
+        success(root.path(), &["quant", "--bootstraps", number]);
+        let counted = files(&paths, &db)?;
+        assert_eq!(samples(&counted).to_string(), number);
+        assert!(counted.bootstraps.exists());
+        assert_eq!(file_checksum::<Sha256>(&counted.abundance_h5)?, abundance);
+        let head = generation_head(&db, OutputGroup::Quant, "RUN1");
+        success(root.path(), &["quant", "--bootstraps", number]);
+        success(root.path(), &["quant"]);
+        assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), head);
+    }
+    Ok(())
+}
+
+#[test]
 fn read_summaries_tell_where_reads_went() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (paths, db) = setup(root.path())?;

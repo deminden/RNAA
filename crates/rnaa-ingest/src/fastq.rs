@@ -525,7 +525,7 @@ mod tests {
     }
     #[test]
     fn reads_concatenated_gzip_members() {
-        use sha2::{Digest, Sha256};
+        use rnaa_runtime::sha256::{Digest, Sha256};
         let root = tempfile::tempdir().unwrap();
         let a = file(root.path(), "reads.gz", ArtifactKind::FastqSingle, "");
         let mut bytes = Vec::new();

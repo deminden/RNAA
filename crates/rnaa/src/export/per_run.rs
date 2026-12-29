@@ -117,7 +117,9 @@ fn sources(
                     let Some(name) = [
                         QuantArtifacts::ABUNDANCE_H5,
                         QuantArtifacts::UNIQUE_COUNTS,
-                        "run_info.json",
+                        QuantArtifacts::BOOTSTRAP_SUMMARY,
+                        QuantArtifacts::BOOTSTRAPS,
+                        QuantArtifacts::RUN_INFO,
                     ]
                     .into_iter()
                     .find(|known| *known == name) else {
@@ -316,6 +318,20 @@ fn export_excluded(db: &Database, directory: &Path, fence: &Fence<'_>) -> Result
         fs::rename(&table, staging.path().join("old.tsv"))?;
     }
     Ok(written)
+}
+
+/// Write one counted run into `directory`. False if a command still works on it.
+pub(crate) fn publish_run(
+    db: &Database,
+    run: &RunRecord,
+    directory: &Path,
+    fence: &Fence<'_>,
+) -> Result<bool> {
+    let reference = Reference::read(db, fence)?;
+    let written = db.with_idle_run(&run.run_accession, |db| {
+        export_run(db, run, &reference, directory, fence)
+    })?;
+    Ok(written.is_some())
 }
 
 pub(super) fn run(

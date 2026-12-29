@@ -15,7 +15,13 @@ const EXPORT_WORK_MEMORY: u64 = 16 * 1024 * 1024;
 pub enum TableKind {
     DeResults,
     SizeFactors,
+    /// Tests of transcripts, and of how a gene's transcripts share its reads.
+    TranscriptResults,
 }
+/// Name of the last exported column of a contrast's table.
+pub const ESTIMABILITY: &str = "estimability";
+/// Columns of a transcript table if genes were selected first.
+pub const STAGEWISE: [&str; 2] = ["stagewisePadj", "usageStagewisePadj"];
 impl TableKind {
     pub fn columns(self) -> &'static [&'static str] {
         match self {
@@ -28,18 +34,40 @@ impl TableKind {
                 "padj",
             ],
             Self::SizeFactors => &["size_factor"],
+            Self::TranscriptResults => &[
+                "baseMean",
+                "log2FoldChange",
+                "lfcSE",
+                "stat",
+                "pvalue",
+                "padj",
+                "overdispersion",
+                "usageLog2FoldChange",
+                "usagePvalue",
+                "usagePadj",
+                "geneUsagePadj",
+            ],
         }
     }
     fn tag(self) -> u32 {
         match self {
             Self::DeResults => 1,
             Self::SizeFactors => 2,
+            Self::TranscriptResults => 3,
         }
     }
     pub fn row_header(self) -> &'static str {
         match self {
             Self::DeResults => "gene_id",
             Self::SizeFactors => "sample",
+            Self::TranscriptResults => "transcript_id",
+        }
+    }
+    /// What the two annotation columns hold.
+    pub(crate) fn annotation_headers(self) -> [&'static str; 2] {
+        match self {
+            Self::TranscriptResults => ["gene_id", "gene_symbol"],
+            _ => ["gene_symbol", "gene_biotype"],
         }
     }
     fn required(self, column: usize) -> bool {

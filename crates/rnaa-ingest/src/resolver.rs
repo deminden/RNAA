@@ -74,6 +74,12 @@ pub struct EnaResolver {
     metadata_conflicts: ConflictPolicy,
 }
 
+/// Runs that another project resolved.
+pub fn read_known(path: &Path) -> Result<Vec<RunRecord>> {
+    let text = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+    serde_json::from_slice(&text).with_context(|| format!("invalid runs in {}", path.display()))
+}
+
 impl EnaResolver {
     pub fn new(mut fields: Vec<String>) -> Result<Self> {
         for name in ["sra_ftp", "sra_md5", "sra_bytes"] {
@@ -141,6 +147,40 @@ impl EnaResolver {
         lease.finish_result(result, |_| rnaa_storage::jobs::JobOutcome::Succeeded)
     }
 
+    /// Resolve accessions of runs to what another project already knows about them.
+    pub fn adopt_runs(
+        &self,
+        db: &Database,
+        paths: &ProjectPaths,
+        config: &ProjectConfig,
+        known: &[RunRecord],
+    ) -> Result<ResolvedProject> {
+        let mut lease = rnaa_storage::jobs::lifecycle::wait_for_project(
+            db,
+            rnaa_storage::jobs::JobStage::Resolve,
+        )?;
+        let owned = lease.database();
+        let result = self.resolve_project_owned(
+            &owned,
+            paths,
+            config,
+            &owned.job_fence(),
+            |input| {
+                let run = known.iter().find(|run| run.run_accession == input.input_id);
+                let run =
+                    run.with_context(|| format!("nothing is known about {}", input.input_id))?;
+                Ok(vec![RunRecord {
+                    project_id: db.project_id().into(),
+                    state: rnaa_storage::RunState::Resolved,
+                    last_error: None,
+                    ..run.clone()
+                }])
+            },
+            |_| Ok(None),
+        );
+        lease.finish_result(result, |_| rnaa_storage::jobs::JobOutcome::Succeeded)
+    }
+
     /// The archive of a run whose FASTQ files could not be downloaded.
     pub(crate) fn find_archive(
         config: &ProjectConfig,
@@ -187,9 +227,15 @@ impl EnaResolver {
             &selectors.exclude_filters_raw[..],
         ]
         .concat();
-        let Ok(predicates) = parse_filter_predicates(&raw) else {
-            return Ok(resolver);
-        };
+        let predicates = parse_filter_predicates(&raw).unwrap_or_default();
+        // Projects from before 0.13 do not list them. They tell which assay it is.
+        if remote {
+            for field in ["library_strategy", "library_selection", "library_source"] {
+                if !resolver.fields.iter().any(|known| known == field) {
+                    resolver.fields.push(field.into());
+                }
+            }
+        }
         if !remote || predicates.is_empty() {
             return Ok(resolver);
         }
@@ -197,7 +243,7 @@ impl EnaResolver {
             &db.list_metadata_overrides()?,
             fence,
         )?);
-        known.extend(self.fields.iter().cloned());
+        known.extend(resolver.fields.iter().cloned());
         let missing = missing_fields(&predicates, &known);
         if missing.is_empty() {
             return Ok(resolver);

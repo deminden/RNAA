@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use rnaa_analysis::deseq2::{fitting, results};
-use rnaa_analysis::design::DesignContract;
+use rnaa_analysis::design::{DesignContract, ResolvedContrast, confounding};
 use rnaa_storage::Fence;
 use rnaa_storage::config::{
     CountMode, Deseq2Config, LfcShrinkage, ProjectConfig, Transform, WaldThreshold,
@@ -32,6 +32,7 @@ use crate::{
     corr::MetadataInputPlan,
 };
 pub mod cohort_qc;
+pub mod isoforms;
 mod matrices;
 mod output;
 mod sex_markers;
@@ -51,6 +52,58 @@ pub struct DeseqJob<'a> {
     pub metadata: &'a MetadataInputPlan,
     /// Execution workers, with a minimum of one.
     pub threads: usize,
+    /// Memory admitted for the gene-level fit.
+    pub memory_bytes: u64,
+}
+
+/// Whether a difference rests on samples that share the other factors' levels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Estimability {
+    Direct,
+    Indirect,
+}
+
+impl Estimability {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Direct => "direct",
+            Self::Indirect => "indirect",
+        }
+    }
+}
+
+fn estimability(design: &DesignContract, contrast: &ResolvedContrast) -> Estimability {
+    let levels = [contrast.numerator.as_str(), &contrast.denominator];
+    match confounding::indirect(&design.metadata, &contrast.factor, levels) {
+        Some(_) => Estimability::Indirect,
+        None => Estimability::Direct,
+    }
+}
+
+/// Test one contrast of a fit, with the likelihood ratio if it has one.
+fn contrast_results(
+    fit: &DeseqFit,
+    counts: &CountMatrix,
+    contrast: &ResolvedContrast,
+    config: &Deseq2Config,
+) -> Result<DeseqResults> {
+    let levels = rsdeseq2::contrasts::FactorLevelContrast {
+        factor: &contrast.factor,
+        numerator: &contrast.numerator,
+        denominator: &contrast.denominator,
+        // Keep the fitted coding and character-contrast all-zero handling.
+        reference: None,
+        sample_levels: &contrast.sample_levels,
+    };
+    let names = counts.gene_names();
+    if fit.lrt.is_some() {
+        fit.lrt_results_factor_level_contrast(counts, levels, names)
+    } else {
+        let wald = results::wald_options(config.wald_threshold);
+        fit.wald_results_factor_level_contrast_with_options(counts, levels, names, &wald)
+    }
+    .with_context(|| format!("failed to assemble contrast {}", contrast.name))
 }
 
 struct CountInputs {
@@ -68,7 +121,7 @@ impl DeseqJob<'_> {
         config: &ProjectConfig,
         generation: Option<&Generation>,
         fence: &Fence<'_>,
-        admit_shrinkage: impl FnMut(u64) -> Result<()>,
+        mut admit: impl FnMut(u64) -> Result<()>,
     ) -> Result<(Vec<StageOutput>, Vec<ManifestArtifact>)> {
         let reference = self.reference;
         let options = &self.request.request.parameters;
@@ -137,19 +190,47 @@ impl DeseqJob<'_> {
             self.threads,
             fence,
         )?);
+        let mut screening = options.stagewise().then(isoforms::Screening::default);
         let (result_policies, results) = fitted.write_contrasts(
             &de_dir,
-            design,
-            &config.deseq2,
+            (design, &config.deseq2),
             fit.default_lrt.take(),
             fence,
-            admit_shrinkage,
+            &mut admit,
+            screening.as_mut(),
         )?;
         outputs.extend(
             results
                 .into_iter()
                 .map(|path| (ArtifactKind::DeTable, path)),
         );
+        let genes = counts.n_genes() as u64;
+        let samples = counts
+            .sample_names()
+            .context("missing imported sample IDs")?
+            .to_vec();
+        let fit = FitRecord::of(fit);
+        let isoforms = if options.isoforms() {
+            // The largest matrices go before the larger ones of the transcripts.
+            drop(counts);
+            let (tables, summary) = isoforms::analyse(
+                self,
+                isoforms::Cohort {
+                    samples: &abundance_groups(&sample_plan, inputs)?,
+                    design,
+                    config: &config.deseq2,
+                    annotation: &annotation,
+                    screening: screening.as_ref(),
+                },
+                &de_dir,
+                fence,
+                &mut admit,
+            )?;
+            outputs.extend(tables);
+            Some(summary)
+        } else {
+            None
+        };
         let manifest = producer_manifest(ManifestParts {
             job: self,
             started_at,
@@ -160,7 +241,9 @@ impl DeseqJob<'_> {
             reduced_design: reduced,
             result_policies: &result_policies,
             cohort_qc: &cohort_qc,
-            counts: &counts,
+            isoforms,
+            genes,
+            samples: &samples,
             import_diagnostics: &diagnostics,
         })?;
         self.publish_outputs(
@@ -434,12 +517,12 @@ impl Fitted<'_> {
     fn write_contrasts<'p>(
         &self,
         de_dir: &Path,
-        design: &'p DesignContract,
-        config: &Deseq2Config,
+        (design, config): (&'p DesignContract, &Deseq2Config),
         default_lrt: Option<DeseqResults>,
         fence: &Fence<'_>,
         mut admit_shrinkage: impl FnMut(u64) -> Result<()>,
-    ) -> Result<(BTreeMap<&'p str, results::ResultPolicy>, Vec<PathBuf>)> {
+        mut screening: Option<&mut isoforms::Screening>,
+    ) -> Result<(BTreeMap<&'p str, RecordedContrast>, Vec<PathBuf>)> {
         let Self {
             fit,
             counts,
@@ -448,7 +531,10 @@ impl Fitted<'_> {
         } = *self;
         let mut outputs = Vec::new();
         let mut result_policies = BTreeMap::new();
-        let mut write = |name: &'p str, mut results: DeseqResults| -> Result<()> {
+        let mut write = |name: &'p str,
+                         mut results: DeseqResults,
+                         estimability: Option<Estimability>|
+         -> Result<()> {
             let mut policy = results::finalize(
                 &mut results,
                 fit,
@@ -467,42 +553,62 @@ impl Fitted<'_> {
                     tracing::warn!(contrast = name, %warning, "ashr fold-change shrinkage");
                 }
             }
-            result_policies.insert(name, policy);
+            result_policies.insert(
+                name,
+                RecordedContrast {
+                    estimability,
+                    policy,
+                },
+            );
+            if let Some(screening) = &mut screening {
+                screening.add(name, &results.rows);
+            }
             let result_path = de_dir.join(contrast_filename(name));
-            write_results(&result_path, &results.rows, annotation, fence)?;
+            let estimability = estimability.map(Estimability::as_str);
+            write_results(&result_path, &results.rows, annotation, estimability, fence)?;
             outputs.push(result_path);
             Ok(())
         };
         if design.contrasts.is_empty() {
             if let Some(result) = default_lrt {
-                write("lrt", result)?;
+                write("lrt", result, None)?;
             }
         } else {
             drop(default_lrt);
-            let wald = results::wald_options(config.wald_threshold);
             for contrast in &design.contrasts {
-                let levels = rsdeseq2::contrasts::FactorLevelContrast {
-                    factor: &contrast.factor,
-                    numerator: &contrast.numerator,
-                    denominator: &contrast.denominator,
-                    // Keep the fitted coding and character-contrast all-zero handling.
-                    reference: None,
-                    sample_levels: &contrast.sample_levels,
-                };
-                let genes = counts.gene_names();
-                let result = if fit.lrt.is_some() {
-                    fit.lrt_results_factor_level_contrast(counts, levels, genes)
-                } else {
-                    fit.wald_results_factor_level_contrast_with_options(
-                        counts, levels, genes, &wald,
-                    )
-                }
-                .with_context(|| format!("failed to assemble contrast {}", contrast.name))?;
-                write(&contrast.name, result)?;
+                let result = contrast_results(fit, counts, contrast, config)?;
+                write(&contrast.name, result, Some(estimability(design, contrast)))?;
             }
         }
         Ok((result_policies, outputs))
     }
+}
+
+/// What the manifest records about the gene-level fit, without its matrices.
+struct FitRecord {
+    dispersion: fitting::DispersionFit,
+    warnings: Vec<rnaa_analysis::deseq2::warnings::FitWarning>,
+    refitted_genes: usize,
+}
+
+impl FitRecord {
+    fn of(fit: fitting::Fit) -> Self {
+        Self {
+            dispersion: fit.dispersion,
+            warnings: fit.warnings,
+            refitted_genes: fit.replacement.refitted_genes,
+        }
+    }
+}
+
+/// How a contrast was estimated and its table filtered.
+#[derive(Serialize)]
+struct RecordedContrast {
+    /// Not known for a likelihood-ratio test of a whole term.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimability: Option<Estimability>,
+    #[serde(flatten)]
+    policy: results::ResultPolicy,
 }
 
 /// Everything the DE manifest records besides inputs and outputs.
@@ -512,11 +618,13 @@ struct ManifestParts<'a> {
     config: &'a ProjectConfig,
     sample_plan: &'a crate::sample_plan::SamplePlan,
     has_length_offsets: bool,
-    fit: &'a fitting::Fit,
+    fit: &'a FitRecord,
     reduced_design: Option<&'a str>,
-    result_policies: &'a BTreeMap<&'a str, results::ResultPolicy>,
+    result_policies: &'a BTreeMap<&'a str, RecordedContrast>,
     cohort_qc: &'a cohort_qc::CohortQc,
-    counts: &'a CountMatrix,
+    isoforms: Option<isoforms::Summary<'a>>,
+    genes: u64,
+    samples: &'a [String],
     import_diagnostics: &'a [ImportDiagnostics],
 }
 
@@ -540,8 +648,10 @@ struct DeseqParameters<'a> {
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     fit_warnings: &'a [rnaa_analysis::deseq2::warnings::FitWarning],
     result_policy: &'static str,
-    result_policies: &'a BTreeMap<&'a str, results::ResultPolicy>,
+    result_policies: &'a BTreeMap<&'a str, RecordedContrast>,
     cohort_qc: &'a cohort_qc::CohortQc,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    isoforms: Option<isoforms::Summary<'a>>,
     import_diagnostics: &'a [crate::tximport::ImportDiagnostics],
     samples: &'a [String],
     contrasts: Vec<String>,
@@ -624,7 +734,9 @@ fn producer_manifest(parts: ManifestParts<'_>) -> Result<StageManifest> {
         reduced_design,
         result_policies,
         cohort_qc,
-        counts,
+        isoforms,
+        genes,
+        samples,
         import_diagnostics,
     } = parts;
     let options = &job.request.request.parameters;
@@ -636,7 +748,7 @@ fn producer_manifest(parts: ManifestParts<'_>) -> Result<StageManifest> {
         parameters: serde_json::to_value(DeseqParameters {
             design: &design.formula,
             design_columns: design.metadata.columns.keys().collect(),
-            identity: DeseqManifestIdentity::new(&config.deseq2, reduced_design, counts.n_genes() as u64),
+            identity: DeseqManifestIdentity::new(&config.deseq2, reduced_design, genes),
             reference: ManifestReference {
                 id: &reference.id,
                 organism: &reference.organism,
@@ -651,7 +763,7 @@ fn producer_manifest(parts: ManifestParts<'_>) -> Result<StageManifest> {
             sample_plan,
             pooling_policy: "fractional_transcript_mass_v1",
             outlier_policy: "cooks_replacement_min_replicates_7_then_cutoff",
-            outlier_refitted_genes: fit.replacement.refitted_genes,
+            outlier_refitted_genes: fit.refitted_genes,
             quant_engine: "kallistors",
             de_engine_version: crate::engines::RSDESEQ2,
             import_algorithm_version: IMPORT_ALGORITHM_VERSION,
@@ -660,8 +772,9 @@ fn producer_manifest(parts: ManifestParts<'_>) -> Result<StageManifest> {
             result_policy: "deseq2_cooks_then_independent_filtering_v1",
             result_policies,
             cohort_qc,
+            isoforms,
             import_diagnostics,
-            samples: counts.sample_names().context("missing imported sample IDs")?,
+            samples,
             contrasts: options.contrasts.iter()
                 .map(|contrast| format!("{}:{}-{}", contrast.factor, contrast.level_a, contrast.level_b))
                 .collect(),

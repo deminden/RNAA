@@ -217,6 +217,7 @@ fn impossible_quant_memory_caps_do_not_trigger_exact_sizing() {
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
         config.resources.memory_mb = memory_mb;
         config.quant.match_cache_mb = 64;
+        config.quant.bootstraps = 0;
         if sequence_bytes > 0 {
             config.quant.fastq_max_line_mb = 12;
             let path = paths.raw_run_dir("RUN1").join("reads.fastq");

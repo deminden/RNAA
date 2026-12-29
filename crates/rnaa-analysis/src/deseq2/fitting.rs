@@ -111,6 +111,20 @@ pub fn fit_formula(
     })
 }
 
+/// Fit counts that keep their outliers. Usage tests need counts, dispersions and
+/// coefficients that belong together; Cook's cutoff still applies to the results.
+pub fn fit_without_replacement(
+    builder: &DeseqBuilder,
+    counts: &CountMatrix,
+    contract: &DesignContract,
+) -> Result<DeseqFit> {
+    let analysis = Analysis::formula(counts, &contract.formula).fit_type(FitType::Parametric);
+    match builder.run(&analysis).map_err(fit_error)? {
+        RunOutput::Results { fit, .. } => Ok(fit),
+        _ => anyhow::bail!("rsdeseq2 returned an incomplete or unexpected fit"),
+    }
+}
+
 fn replacement_options(contract: &DesignContract) -> Result<Option<CooksReplacementOptions>> {
     if contract.samples.len() < MIN_REPLACEMENT_REPLICATES {
         return Ok(None);

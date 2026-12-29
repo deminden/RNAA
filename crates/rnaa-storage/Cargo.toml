@@ -46,13 +46,13 @@ rnaa-runtime = { workspace = true, features = ["test-support"] }
 # exact pins in the workspace manifest; build.rs checks them against Cargo.lock.
 [package.metadata.rnaa.engines]
 fasterp = "0.4.0"
-kallistors = "0.9.2"
+kallistors = "0.10.0"
 # The release whose indexes and counts the pinned kallistors reproduces exactly.
 # Set both to the pinned release when its results change.
 kallistors-results = "0.8.1"
 kallistors-results-checksum = "b183534bf329c7912189686edecb293ac2ee90f3b2d4b1f40aa9e03d24b17bcd"
 # Releases between those two, with the same results.
-kallistors-between = "0.9.0 0.9.1"
+kallistors-between = "0.9.0 0.9.1 0.9.2"
 rsdeseq2 = "0.14.2"
 rsfgsea = "0.5.1"
 mincorr = "0.5.1"
@@ -60,9 +60,12 @@ mincorr-revision = "921ee5a43bfc92dca332a1b71d64921f0e118670"
 
 # Locked dependencies of an engine whose results were checked to be the same as
 # with earlier ones, and those. kallistors 0.9.1 only replaced C libraries.
-# 0.9.2 differs only for runs that reach the iteration limit.
+# 0.9.2 differs only for runs that reach the iteration limit, and 0.10.0 only in
+# bootstrap samples. The second and third entry only update flate2 and thiserror.
 [package.metadata.rnaa.engines.same-results]
 36deb1f6b3bfbb6d511cb70e49130213469f15cbaba309fe047609035e6cd504 = "91f12f7746750b9a2e941cab8e7c769cbd06a143394a196cbafaefa5e18dc212"
+93618895b423d6e1bbbffbd99d8bc0ec4d8a78d18d6fa4af7f623c0f95c3ee22 = "91f12f7746750b9a2e941cab8e7c769cbd06a143394a196cbafaefa5e18dc212"
+179d081225d8ab96bfc8786750e9d616ca53d786d5da871ae1c45971147173b2 = "43a10c531ecb4ac7bcdd0284e7ce94391e2ef6122745853c6870d8588dceebe6"
 
 [lints]
 workspace = true

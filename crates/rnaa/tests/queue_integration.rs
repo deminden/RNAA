@@ -1,0 +1,282 @@
+//! Several workers count the runs of one queue, each once, as one project would.
+#![cfg(unix)]
+use crate::support::{
+    commands::{checked_output, json_output, success},
+    download::Server,
+    project::{TestProject, configure_project, run_record, write_reference_sources},
+    quant::fixture_sequence,
+    tables::read_json,
+    worker::Worker,
+};
+use rnaa_runtime::test_wait::until;
+use rnaa_storage::{RunRecord, RunState};
+use serde_json::Value;
+use std::{
+    fmt::Write as _,
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::{Duration, SystemTime},
+};
+
+const RUNS: [&str; 5] = [
+    "SRR9000001",
+    "SRR9000002",
+    "SRR9000003",
+    "SRR9000004",
+    "SRR9000005",
+];
+
+struct Fixture {
+    root: tempfile::TempDir,
+    server: Server,
+    queue: PathBuf,
+}
+
+fn reads(transcripts: &[String], run: usize) -> Vec<u8> {
+    let mut text = String::new();
+    for index in 0..1500 {
+        let transcript = &transcripts[(index * (run + 3) + index / 7) % transcripts.len()];
+        let start = (index * 37) % (transcript.len() - 90);
+        let read = &transcript[start..start + 90];
+        writeln!(text, "@r{index}\n{read}\n+\n{}", "I".repeat(90)).unwrap();
+    }
+    text.into_bytes()
+}
+
+impl Fixture {
+    /// A project whose runs are resolved, and none of them downloaded.
+    fn new() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let server = Server::new();
+        let (paths, db) = TestProject::new(&project).parts();
+        let mut state = 71;
+        let transcripts: Vec<_> = (0..20).map(|_| fixture_sequence(700, &mut state)).collect();
+        configure_project(&paths, &db, |config| {
+            let (mut fasta, mut gtf) = (String::new(), String::new());
+            for (index, sequence) in transcripts.iter().enumerate() {
+                writeln!(fasta, ">tx{index}\n{sequence}").unwrap();
+                writeln!(gtf, "chr1\tx\ttranscript\t1\t700\t.\t+\t.\tgene_id \"G{}\"; transcript_id \"tx{index}\";", index / 2).unwrap();
+            }
+            write_reference_sources(&project, config, &fasta, &gtf);
+            config.resources.pool_root = root.path().join("pool").display().to_string();
+            config.resources.disk_headroom_mb = 64;
+            config.resources.cpu_threads = 2;
+            config.download.retries = 0;
+            config.quant.bootstraps = 4;
+            config.quant.preprocess = true;
+            config.deseq2.design = "~ condition".into();
+        });
+        let mut arguments = vec!["add"];
+        arguments.extend(RUNS);
+        success(&project, &arguments);
+        let runs: Vec<_> = RUNS
+            .iter()
+            .enumerate()
+            .map(|(index, run)| {
+                let path = format!("/{run}.fastq");
+                server.origin(&path, reads(&transcripts, index), Some("\"v1\""), 200);
+                RunRecord {
+                    remote_files: vec![server.remote(
+                        &project,
+                        &path,
+                        &format!("{run}.fastq"),
+                        true,
+                    )],
+                    metadata: [("condition".into(), ["A", "B"][index % 2].into())].into(),
+                    ..run_record(db.project_id(), "SRP900000", run, RunState::Resolved)
+                }
+            })
+            .collect();
+        let known = root.path().join("known.json");
+        fs::write(&known, serde_json::to_vec(&runs).unwrap()).unwrap();
+        success(&project, &["resolve", "--known", known.to_str().unwrap()]);
+        success(&project, &["refs", "prepare"]);
+        let queue = root.path().join("queue");
+        let fixture = Self {
+            root,
+            server,
+            queue,
+        };
+        success(&project, &["queue", "create", fixture.queue()]);
+        fixture
+    }
+
+    fn queue(&self) -> &str {
+        self.queue.to_str().unwrap()
+    }
+
+    fn project(&self) -> PathBuf {
+        self.root.path().join("project")
+    }
+
+    fn work(&self, options: &[&str]) -> Command {
+        let local = self.root.path().join("local");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_rnaa"));
+        command
+            .args(["queue", "work", self.queue(), "--local"])
+            .arg(local)
+            .args(["--cpu-threads", "2", "--memory", "4", "--disk", "8"])
+            .args(options)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for name in ["SLURM_JOB_ID", "SLURM_JOB_END_TIME"] {
+            command.env_remove(name);
+        }
+        command
+    }
+
+    fn status(&self) -> Value {
+        let output = checked_output(
+            self.root.path(),
+            &["queue", "status", self.queue(), "--json"],
+        );
+        serde_json::from_slice(&output.stdout).unwrap()
+    }
+
+    fn records(&self, ending: &str) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(self.queue.join("records"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.ends_with(ending))
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn logs(&self) -> String {
+        let mut text = String::new();
+        for entry in fs::read_dir(self.queue.join("logs")).unwrap() {
+            text += &fs::read_to_string(entry.unwrap().path()).unwrap();
+        }
+        text
+    }
+}
+
+#[track_caller]
+fn finish(child: std::process::Child, fixture: &Fixture) -> String {
+    let output = child.wait_with_output().unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(
+        output.status.success(),
+        "{text}\n{}\n{}",
+        String::from_utf8_lossy(&output.stderr),
+        fixture.logs()
+    );
+    text
+}
+
+/// Whether each collected run passes the trimming limits of the project.
+fn quality(project: &Path) -> Vec<bool> {
+    let db = rnaa_storage::Database::open(project).unwrap();
+    let decisions = db.eligibilities_for(RUNS.into_iter()).unwrap();
+    decisions
+        .into_values()
+        .map(|decision| decision.descriptor.eligible())
+        .collect()
+}
+
+#[test]
+fn two_workers_count_every_run_once_and_the_project_collects_them() {
+    let fixture = Fixture::new();
+    let project = fixture.project();
+    let broken = format!("/{}.fastq", RUNS[2]);
+    fixture
+        .server
+        .origin(&broken, b"nothing".to_vec(), Some("\"v2\""), 404);
+    let workers = [(); 2].map(|()| fixture.work(&["--connections", "4"]).spawn().unwrap());
+    // Without the failed run, nothing is left to wait for.
+    let output = workers.map(|worker| finish(worker, &fixture)).concat();
+    assert_eq!(output.matches("done\tSRR").count(), 4, "{output}");
+    assert_eq!(fixture.records(".done.json").len(), 4);
+    let status = fixture.status();
+    assert_eq!(status["done"], 4, "{status}");
+    assert_eq!(status["runs"], 5);
+    assert_eq!(status["failed"], 1, "{status}\n{}", fixture.logs());
+    assert_eq!(status["failures"][0]["run"], RUNS[2]);
+    assert!(status["workers"].as_array().unwrap().is_empty());
+    // The disk of the node is free again.
+    let local = fs::read_dir(fixture.root.path().join("local")).unwrap();
+    assert_eq!(local.count(), 0);
+
+    success(&project, &["queue", "collect", fixture.queue()]);
+    let output = checked_output(&project, &["queue", "collect", fixture.queue()]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("already_counted\t4"), "{text}");
+    let run = fixture.queue.join("runs").join(RUNS[0]);
+    let counts = fs::read_to_string(run.join("gene_counts.tsv")).unwrap();
+    assert!(counts.lines().count() > 10, "{counts}");
+    let sum = |text: &str, column: usize| -> f64 {
+        let rows = text.lines().skip(1);
+        rows.map(|row| row.split('\t').nth(column).unwrap().parse::<f64>().unwrap())
+            .sum()
+    };
+    let collected = rnaa_storage::ProjectPaths::new(&project).quant_run_dir(RUNS[0]);
+    let abundance = fs::read_to_string(collected.join("abundance.tsv")).unwrap();
+    assert!((sum(&abundance, 3) - sum(&counts, 2)).abs() < 1e-6);
+    assert!(collected.join("bootstrap_summary.h5").exists());
+    for name in ["abundance.h5", "bootstraps.h5", "manifests"] {
+        assert!(run.join(name).exists(), "{name}");
+    }
+
+    // Its trimming limits hold for them, and nothing is counted again.
+    let status = json_output(&project, &["status", "--json"]);
+    assert_eq!(status["state_counts"]["QUANT_DONE"], 4, "{status}");
+    assert_eq!(quality(&project), [true, true, false, true, true]);
+
+    // Put back by hand, the run goes on when its file is there.
+    let transcripts = reads(&["ACGTTGCA".repeat(40)], 1);
+    fixture
+        .server
+        .origin(&broken, transcripts, Some("\"v3\""), 200);
+    success(
+        fixture.root.path(),
+        &["queue", "retry", fixture.queue(), RUNS[2]],
+    );
+    assert_eq!(fixture.status()["waiting"], 1, "{}", fixture.status());
+}
+
+#[test]
+fn runs_of_a_lost_worker_are_taken_over_and_a_stopped_one_gives_them_back() {
+    let fixture = Fixture::new();
+    // Downloads never end while the origin is away, so both workers are at work.
+    let lost = "node-gone-1";
+    fs::write(
+        fixture.queue.join("claims/SRR9000001.1"),
+        format!("{lost}\n"),
+    )
+    .unwrap();
+    let old = SystemTime::now() - Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(fixture.queue.join("claims/SRR9000001.1"))
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    let mut worker = Worker(fixture.work(&[]).spawn().unwrap());
+    until(Duration::from_secs(120), "a counted run", || {
+        assert!(worker.0.try_wait().unwrap().is_none(), "{}", fixture.logs());
+        !fixture.records(".done.json").is_empty()
+    });
+    // Batch systems announce the end of a job this way.
+    let terminated = Command::new("kill")
+        .args(["-TERM", &worker.0.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(terminated.success());
+    worker.0.wait().unwrap();
+    let claimed = fs::read_dir(fixture.queue.join("claims")).unwrap().count();
+    let ended = fixture.records(".done.json").len() + fixture.records(".returned.json").len();
+    assert_eq!(claimed, ended + 1, "{:?}", fixture.records(""));
+
+    success(fixture.root.path(), &["queue", "stop", fixture.queue()]);
+    let output = finish(fixture.work(&[]).spawn().unwrap(), &fixture);
+    assert!(output.contains("worker_done\t0"), "{output}");
+    success(fixture.root.path(), &["queue", "retry", fixture.queue()]);
+    finish(fixture.work(&[]).spawn().unwrap(), &fixture);
+    let status = fixture.status();
+    assert_eq!(status["done"], 5, "{status}");
+    let first: Value = read_json(fixture.queue.join("records/SRR9000001.2.done.json"));
+    assert_eq!(first["attempt"], 2);
+}

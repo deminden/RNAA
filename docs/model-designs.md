@@ -162,8 +162,8 @@ With many batches or more than two conditions, three things decide what can be t
   these runs out, or remove `batch` from the design if the batches are comparable.
 - **Can a contrast be estimated?** In a model that can be fitted, every pair of levels can be compared. If no batch has
   both levels, the comparison is indirect: it goes through conditions that share a batch with each of them. The result is valid
-  under the model, but its standard error is larger and it relies on batch effects that add up. RNAA prints a note for such a contrast. Prefer the control of
-  the same batch.
+  under the model, but its standard error is larger and it relies on batch effects that add up. RNAA prints a note for such a contrast, and
+  writes `indirect` into the column `estimability` of its tables and into the manifest under `result_policies`. Prefer the control of the same batch.
 - **What is the reference?** RNAA tests only the contrasts that you name, so nothing is compared with a level that sorting put first. Without a contrast it lists
   the levels. `reference` under `[metadata.columns.NAME]` sets the baseline of the coefficients, which matters for the model matrix and not for named contrasts.
 

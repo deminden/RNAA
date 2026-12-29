@@ -49,15 +49,12 @@ impl std::error::Error for Refused {}
 pub(super) struct Split {
     pub block: u64,
     pub minimum: u64,
-    /// Time over which the speed at one number of connections is measured.
-    pub probe: Duration,
 }
 
 impl Split {
     pub const DEFAULT: Self = Self {
         block: 8 * 1024 * 1024,
         minimum: 64 * 1024 * 1024,
-        probe: Duration::from_secs(3),
     };
 
     /// Blocks kept ahead of the reader. The spare ones let the other
@@ -166,7 +163,6 @@ struct State {
     /// Connections that should work, and those that do.
     wanted: usize,
     working: usize,
-    received: u64,
     /// The server asked for less load since the count was last chosen.
     refused: bool,
 }
@@ -311,7 +307,6 @@ impl Shared {
                 .context("HTTP block is not claimed")?;
             slot.chunks.push_back(chunk);
             slot.complete = *start == end;
-            state.received += count as u64;
             drop(state);
             self.changed.notify_all();
         }
@@ -336,7 +331,7 @@ struct Parallel {
     used: usize,
     split: Split,
     /// Starts when the first response is closed, which competes until then.
-    tuner: Option<Tuner>,
+    tuner: Tuner,
 }
 
 impl Drop for Parallel {
@@ -397,7 +392,7 @@ impl Body {
             chunk: Vec::new(),
             used: 0,
             split,
-            tuner: None,
+            tuner: Tuner::default(),
         };
         parallel.connect(parts)?;
         Ok(Self {
@@ -414,16 +409,12 @@ impl Body {
         let (None, Some(parallel)) = (&self.first, &mut self.parallel) else {
             return Ok(());
         };
-        let (count, received, refused) = {
+        let (count, refused) = {
             let state = parallel.shared.lock();
-            (state.wanted, state.received, state.refused)
+            (state.wanted, state.refused)
         };
         let now = Instant::now();
-        let Some(next) = parallel
-            .tuner
-            .get_or_insert_with(|| Tuner::new(parallel.split.probe, now, count))
-            .next(now, count, limit, received, refused)
-        else {
+        let Some(next) = parallel.tuner.next(now, count, limit, refused) else {
             return Ok(());
         };
         if next > count && !budget.widen(parallel.split, next)? {
@@ -458,7 +449,6 @@ impl Body {
                     .min(buffer.len());
                 let count = response.read(&mut buffer[..limit])?;
                 self.first_left -= count as u64;
-                parallel.shared.lock().received += count as u64;
                 return Ok(count);
             }
             self.first = None;

@@ -12,6 +12,12 @@ one row per gene. The abundance file is the same with and without it, and reques
 without the option accept counts that have it.
 [Unique counts](operations.md#unique-counts-by-orientation)
 
+Two more files hold the [bootstraps](guide.md#genes-and-isoforms), 50 by default. `bootstrap_summary.h5` has
+`samples` (unsigned 32-bit `[1]`) and `mean` and `sd` (IEEE 64-bit `[n]`), in the order of `abundance.h5`. `bootstraps.h5` has every sample in
+the compressed HDF5 format of kallisto 0.52, about 95 MB for a human run. `quant.keep_bootstraps = false` leaves it out. The samples do not
+depend on the number of threads. Their random numbers come from `quant.bootstrap_seed` (42) and the name of the run, so that runs are independent of each other,
+and `run_info.json` has the resulting seed. The first 10 of 50 samples are those of a run with 10. Counts without bootstraps stay valid if they are asked for later.
+
 ## Format and identity
 
 `abundance.h5` uses **RNAA quant HDF5 schema 1**, identified in the quant request

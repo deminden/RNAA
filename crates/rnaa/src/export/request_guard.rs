@@ -34,6 +34,8 @@ fn sorted_contrasts(mut contrasts: Vec<ContrastSpec>) -> Vec<ContrastSpec> {
 #[derive(serde::Deserialize)]
 struct RecordedContrasts {
     contrasts: Vec<ContrastSpec>,
+    #[serde(default)]
+    isoforms: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -247,7 +249,10 @@ impl Guard {
         let saved = db
             .scientific_request(&head.request_sha256)?
             .context("DE scientific request missing")?;
-        let RecordedContrasts { contrasts } = serde_json::from_value(saved.parameters)
+        let RecordedContrasts {
+            contrasts,
+            isoforms,
+        } = serde_json::from_value(saved.parameters)
             .context("invalid recorded DE contrast selection")?;
         if head.stage == "deseq2" {
             let mut selected = contrasts.iter().collect::<Vec<_>>();
@@ -267,6 +272,7 @@ impl Guard {
             DeModel {
                 reference: &self.reference,
                 contrasts: &contrasts,
+                isoforms,
             },
             config,
             &head.stage,

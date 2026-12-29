@@ -230,7 +230,7 @@ mod tests {
             super::super::files::verify_publisher_file(source, &path, &md5, &Fence::never())
         };
         let verified = verify_cache(&remote)?.context("valid cache rejected")?;
-        use sha2::Sha256;
+        use rnaa_runtime::sha256::Sha256;
         assert_eq!(verified.checksum, hex::encode(Sha256::digest(body)));
         assert_eq!(verified.bytes, snapshot.bytes);
         remote.bytes = Some(snapshot.bytes + 1);

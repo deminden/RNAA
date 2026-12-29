@@ -234,7 +234,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
 fn split(mut available: usize, mut waiting: usize) -> Vec<usize> {
     let mut started = Vec::new();
     while waiting > 0 {
-        let threads = share(available, 5, 3, waiting, !started.is_empty());
+        let threads = share(available, 5, 3, waiting);
         if threads == 0 {
             break;
         }
@@ -252,10 +252,24 @@ fn waiting_archives_share_the_processors() {
     assert_eq!(split(6, 2), [3, 3]);
     assert_eq!(split(5, 2), [5]);
     assert_eq!(split(16, 6), [5, 5, 3, 3]);
-    // The last archive gets what it can use, and waits for it.
+    // The last archive gets what it can use of the idle ones.
     assert_eq!(split(8, 1), [5]);
-    assert_eq!(split(4, 1), [0; 0]);
+    assert_eq!(split(4, 1), [4]);
+    assert_eq!(split(2, 1), [0; 0]);
     // A small budget stays as it was.
-    assert_eq!(share(2, 2, 2, 5, false), 2);
-    assert_eq!(share(1, 2, 2, 5, true), 0);
+    assert_eq!(share(2, 2, 2, 5), 2);
+    assert_eq!(share(1, 2, 2, 5), 0);
+}
+
+#[test]
+fn idle_processors_go_to_the_runs_that_can_use_them() {
+    // One run alone gets the machine, and several share it.
+    assert_eq!(lend(8, 2, 1, false), 8);
+    assert_eq!(lend(8, 2, 3, false), 2);
+    assert_eq!(lend(8, 2, 2, false), 4);
+    assert_eq!(lend(64, 2, 1, false), MAX_RUN_THREADS);
+    // More was asked for in the configuration.
+    assert_eq!(lend(64, 24, 1, false), 24);
+    // Other work is waiting.
+    assert_eq!(lend(8, 2, 1, true), 2);
 }

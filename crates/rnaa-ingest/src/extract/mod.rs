@@ -60,6 +60,11 @@ pub fn cpu_threads(run: &RunRecord, preprocess: Option<usize>, budget: usize) ->
     wanted.min(budget).max(1)
 }
 
+/// The CPUs that are left for trimming when an extraction has `threads`.
+pub fn trimming_threads(threads: usize) -> usize {
+    threads.saturating_sub(TRIMMING_THREADS as usize)
+}
+
 /// The fewest CPUs with which an extraction is worth starting beside another: one
 /// thread decodes what two trim.
 pub fn fewest_cpu_threads(trims: bool, budget: usize) -> usize {

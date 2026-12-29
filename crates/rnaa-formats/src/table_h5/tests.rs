@@ -23,6 +23,8 @@ fn results() -> Result<Vec<u8>> {
         kind: TableKind::DeResults,
         ids: &["g\t1", "g2"],
         annotations: Some(&[("name\nline", "type\"1"), ("", "")]),
+        estimability: None,
+        stagewise: false,
         value: &|row, column| match (row, column) {
             (0, 1) => Some(-0.0),
             (0, 4) | (1, 5) => None,
@@ -58,6 +60,8 @@ fn export_memory_covers_long_annotations_after_the_first_offset_window() -> Resu
         kind: TableKind::DeResults,
         ids: &ids,
         annotations: Some(&annotations),
+        estimability: None,
+        stagewise: false,
         value: &|_, _| Some(1.0),
     })?;
     let file = frozen(&bytes)?;
@@ -151,6 +155,8 @@ fn all_empty_annotation_bytes_are_legal_and_size_factor_schema_is_distinct() -> 
         kind: TableKind::DeResults,
         ids: &["g"],
         annotations: Some(&[("", "")]),
+        estimability: None,
+        stagewise: false,
         value: &|_, _| Some(0.0),
     })?)?;
     export(&results, b'\t', true)?;
@@ -158,6 +164,8 @@ fn all_empty_annotation_bytes_are_legal_and_size_factor_schema_is_distinct() -> 
         kind: TableKind::SizeFactors,
         ids: &["sample1"],
         annotations: None,
+        estimability: None,
+        stagewise: false,
         value: &|_, _| Some(1.25),
     })?)?;
     let output = export(&reader, b'\t', false)?;
@@ -187,6 +195,8 @@ fn invalid_inputs_never_reach_the_output_stream() -> Result<()> {
                     kind,
                     ids: &ids,
                     annotations: None,
+                    estimability: None,
+                    stagewise: false,
                     value: &|_, _| number
                 },
                 &Fence::never()
@@ -236,6 +246,8 @@ fn cancellation_during_encoding_preserves_the_error_and_stops_the_sink() -> Resu
             kind: TableKind::SizeFactors,
             ids: &[&id],
             annotations: None,
+            estimability: None,
+            stagewise: false,
             value: &|_, _| Some(1.0),
         },
         &Fence::with_interval(&probe, Duration::ZERO),
@@ -324,6 +336,8 @@ fn long_quoted_utf8_labels_cross_windows_and_cancellation_interrupts_them() -> R
         kind: TableKind::SizeFactors,
         ids: &[&id],
         annotations: None,
+        estimability: None,
+        stagewise: false,
         value: &|_, _| Some(1.0),
     })?)?;
     let output = export(&reader, b',', false)?;
@@ -354,6 +368,8 @@ fn numerical_windows_preserve_order_and_missing_values_across_large_tables() -> 
         kind: TableKind::DeResults,
         ids: &ids,
         annotations: None,
+        estimability: None,
+        stagewise: false,
         value: &|row, column| {
             if column == 5 && row.is_multiple_of(17) {
                 None

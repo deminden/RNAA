@@ -22,11 +22,13 @@ fn assert_table_projection(table: &TableReader, path: &Path, delimiter: u8, anno
     let mut expected_header = vec![match kind {
         TableKind::DeResults => "gene_id",
         TableKind::SizeFactors => "sample",
+        TableKind::TranscriptResults => "transcript_id",
     }];
     if annotated {
         expected_header.extend(["gene_symbol", "gene_biotype"]);
     }
     expected_header.extend(kind.columns());
+    expected_header.extend(table.estimability().map(|_| "estimability"));
     let mut reader = csv::ReaderBuilder::new()
         .delimiter(delimiter)
         .from_path(path)
@@ -47,7 +49,8 @@ fn assert_table_projection(table: &TableReader, path: &Path, delimiter: u8, anno
                 assert_eq!(symbol, format!("Symbol{}", row.id));
             }
             let first_value = if annotated { 3 } else { 1 };
-            assert_eq!(record.len(), first_value + row.values.len());
+            let last = usize::from(table.estimability().is_some());
+            assert_eq!(record.len(), first_value + row.values.len() + last);
             for (cell, expected) in record.iter().skip(first_value).zip(row.values) {
                 match expected {
                     None => assert!(cell.is_empty()),
@@ -79,7 +82,7 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
         let dir = head.paths(&paths).unwrap().quant_run_dir(&head.subject);
         assert!(dir.join("abundance.h5").is_file());
         assert!(!dir.join("abundance.tsv").exists());
-        assert_eq!(db.generation_output_artifacts(head).unwrap().len(), 3);
+        assert_eq!(db.generation_output_artifacts(head).unwrap().len(), 5);
     }
     let tsv = export(root.path(), "transcripts", "tsv");
     let csv = export(root.path(), "transcripts", "csv");

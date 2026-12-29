@@ -5,7 +5,7 @@ cohorts in one Rust binary. RNAA resolves ENA/SRA accessions, downloads and
 optionally trims reads ([fasterp](https://github.com/drbh/fasterp)),
 pseudoaligns and quantifies them
 ([kallistors](https://crates.io/crates/kallistors)), imports transcripts to
-genes like tximport, normalises and tests with DESeq2's method
+genes like tximport, normalises and tests genes and isoforms with DESeq2's method
 ([rsdeseq2](https://crates.io/crates/rsdeseq2)), computes covariate-adjusted
 co-expression (mincorr) and annotates co-expression modules
 ([rsfgsea](https://crates.io/crates/rsfgsea)). No R, Python or external
@@ -20,7 +20,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.12.0, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.13.0, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 
@@ -65,6 +65,10 @@ Some things that public data often needs:
 - **Only counts, for many runs:** `rnaa run --until quant` counts runs while others download, and needs no design.
   [Counts of many runs](docs/operations.md#counts-of-many-runs)
 - **Check before a long job:** `rnaa run --dry-run` judges the runs, design, contrasts and disk, and changes nothing.
+- **Isoforms:** `deseq2` tests transcripts and their share within the gene too, using 50 bootstraps per run.
+  [Genes and isoforms](docs/guide.md#genes-and-isoforms)
+- **A cluster:** `rnaa queue` lets many batch jobs share one list of runs. [Queue](docs/queue.md)
+- **CAGE, QuantSeq and similar:** which results hold, and [what to set](docs/non-standard-assays.md).
 - **Files with fixed names for each run:** `rnaa export --per-run DIR`. [Export](docs/export.md)
 
 A complete public walkthrough with pinned checksums is [the yeast example](examples/public_yeast.md).
@@ -82,9 +86,10 @@ reference releases in `rnaa.lock.toml`. [Configuration precedence](docs/adr/0023
 | `refs prepare` | build or reuse a transcriptome reference and index |
 | `refs export`, `refs import` | use a prepared reference in other projects |
 | `download`, `quant` | fetch, extract, optionally trim (`--preprocess`) and quantify runs |
-| `normalize`, `deseq2` | gene import, size factors, VST, Wald contrasts |
+| `normalize`, `deseq2` | gene import, size factors, VST, Wald contrasts of genes and transcripts |
 | `corr` | [adjusted correlation](docs/correlation-resources.md) including Gaussian-rank, distance correlation and Chatterjee's ξ, with optional modules and enrichment |
 | `run` | all steps in one command, counting runs while others download; `--until quant` stops after counting |
+| `queue` | [many batch jobs](docs/queue.md) count the runs of one project |
 | `qc`, `status`, `doctor`, `jobs` | quality gates, progress, diagnostics, running jobs |
 | `export`, `survey` | tables with provenance; frozen survey bundles |
 | `report` | one Markdown summary of an export: samples, PCA, contrasts, edges, modules |
@@ -124,6 +129,7 @@ The validation README records agreement and remaining limits for each dataset.
 - [Example configuration](configs/rnaa.example.toml) with every setting
 - [Filters and sample metadata](docs/metadata-refresh.md), [reads from SRA archives](docs/sra-extraction.md)
 - [Glossary](docs/glossary.md) of storage and scheduling terms
+- [Many batch jobs on one list of runs](docs/queue.md), [assays that are not ordinary RNA-seq](docs/non-standard-assays.md)
 - [One reference for many projects](docs/shared-references.md)
 - [Export](docs/export.md), [survey](docs/survey.md), [model designs](docs/model-designs.md), [technical runs](docs/technical-runs.md)
 - [Resource reservations](docs/resource-reservations.md), [FASTQ preparation](docs/fastq-preparation.md), [shared storage](docs/shared-storage.md)

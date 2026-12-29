@@ -78,6 +78,26 @@ pub fn unique_inputs<'a>(
 
 pub const UNIQUE_ROLE: &str = "UNIQUE:";
 
+/// The bootstrap summaries of the runs that have one, as request inputs. Runs
+/// counted by RNAA before 0.13, and imported ones, have none.
+pub fn bootstrap_inputs<'a>(
+    runs: impl IntoIterator<Item = (&'a str, PathBuf)>,
+    fence: &Fence<'_>,
+) -> Result<Vec<ManifestArtifact>> {
+    let mut inputs = Vec::new();
+    for (run, dir) in runs {
+        fence.poll()?;
+        let path = dir.join(QuantArtifacts::BOOTSTRAP_SUMMARY);
+        if path.exists() {
+            let role = format!("{BOOTSTRAP_ROLE}{run}");
+            inputs.push(ManifestArtifact::snapshot_checked(&role, &path, fence)?);
+        }
+    }
+    Ok(inputs)
+}
+
+pub const BOOTSTRAP_ROLE: &str = "BOOTSTRAPS:";
+
 /// Upper bounds for transcript rows and decoded identifier bytes used in DE
 /// admission. Inspect the original artifact without retaining decoder state.
 pub fn bounds(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<(u64, u64)> {

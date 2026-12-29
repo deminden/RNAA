@@ -464,7 +464,7 @@ impl QuantResources {
                 Self::decoder_record_bytes(inputs, bounds),
                 bounds.max_mate_sequence_bytes,
             ) + crate::fastq::parallel_gzip_memory(paired, threads, super::worker_stack_bytes());
-        let terms = [
+        let mut terms = [
             ("match cache", runtime_cache + pairs),
             (
                 "repeated reads",
@@ -485,6 +485,11 @@ impl QuantResources {
                     + targets * 1024,
             ),
         ];
+        // Mapping releases its caches and reads before the samples are drawn.
+        let samples =
+            super::bootstraps::memory_bytes(index.bootstraps, targets, ec_classes_expected.into());
+        let released = terms[..4].iter().map(|(_, bytes)| bytes).sum::<u128>();
+        terms[4].1 = terms[4].1.max(samples.saturating_sub(released));
         let memory = terms.iter().map(|(_, bytes)| bytes).sum::<u128>();
         let (name, bytes) = terms
             .into_iter()

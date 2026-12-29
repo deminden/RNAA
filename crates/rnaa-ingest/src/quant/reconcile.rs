@@ -1,5 +1,5 @@
 //! Payload/scientific validity is distinct from current physical input admission.
-use super::{QuantReference, QuantSettings, SamplingThreads, quant_request};
+use super::{QuantReference, QuantSettings, SamplingThreads, bootstraps, quant_request};
 use anyhow::Result;
 use rnaa_storage::{
     ArtifactKind, Fence, ManifestArtifact, ProjectConfig, QuantArtifacts, RunRecord, StageManifest,
@@ -18,6 +18,7 @@ pub struct VerifiedQuantResult {
     request_sha256: String,
     paired_sampling_threads: Option<usize>,
     unique_counts: Option<String>,
+    bootstraps: Option<bootstraps::Settings>,
 }
 
 pub struct CountInputEvidence<'a> {
@@ -42,12 +43,17 @@ pub fn read_quant_result<'a>(
     let Some(manifest) = witness.read_json_checked::<StageManifest>(fence)? else {
         return Ok(None);
     };
+    let optional: Vec<_> = artifacts
+        .optional_paths()
+        .into_iter()
+        .filter_map(|(kind, path)| Some((kind, file_witness(path)?)))
+        .collect();
     let Some(settings) = verified_manifest_settings(
         &manifest,
         &artifacts.run_accession,
         request_sha256,
         [abundance, stats],
-        file_witness(&artifacts.unique_counts),
+        &optional,
     )?
     else {
         return Ok(None);
@@ -58,6 +64,7 @@ pub fn read_quant_result<'a>(
         request_sha256: request_sha256.into(),
         paired_sampling_threads: settings.paired_sampling_threads,
         unique_counts: settings.unique_counts,
+        bootstraps: settings.bootstraps,
     }))
 }
 
@@ -66,7 +73,7 @@ fn verified_manifest_settings(
     run: &str,
     request_sha256: &str,
     outputs: [&ManifestArtifact; 2],
-    unique: Option<&ManifestArtifact>,
+    optional: &[(ArtifactKind, &ManifestArtifact)],
 ) -> Result<Option<QuantSettings>> {
     #[derive(serde::Deserialize)]
     struct Payload<'a> {
@@ -83,22 +90,29 @@ fn verified_manifest_settings(
         || !manifest.decode_parameters::<Payload<'_>>().is_ok_and(|p| {
             p.engine == "kallistors" && p.payload_format == rnaa_formats::quant_h5::FORMAT
         })
-        || manifest.output_artifacts.len() != outputs.len() + usize::from(unique.is_some())
+        || manifest.output_artifacts.len() != outputs.len() + optional.len()
         || outputs[0].path == outputs[1].path
-        || !outputs.into_iter().chain(unique).all(|witness| {
-            witness.bytes > 0
-                && manifest
-                    .output_artifacts
-                    .iter()
-                    .any(|file| file.same_file_identity(witness))
-        })
+        || !outputs
+            .into_iter()
+            .chain(optional.iter().map(|(_, file)| *file))
+            .all(|witness| {
+                witness.bytes > 0
+                    && manifest
+                        .output_artifacts
+                        .iter()
+                        .any(|file| file.same_file_identity(witness))
+            })
     {
         return Ok(None);
     }
     Ok(manifest
         .verified_request::<QuantSettings>()?
         .filter(|request| {
-            request.parameters.has_unique_counts() == unique.is_some()
+            request
+                .parameters
+                .optional_outputs()
+                .iter()
+                .eq(optional.iter().map(|(kind, _)| kind))
                 && manifest
                     .tool_versions
                     .get("kallistors")
@@ -119,12 +133,18 @@ pub fn shared_quant_matches(source: &SharedResult, fence: &Fence<'_>) -> Result<
     let manifest = source.manifest(fence)?;
     let [abundance, stats] = QuantArtifacts::DATA_KINDS.map(|kind| source.artifact(kind));
     let head = source.head();
+    let artifacts = QuantArtifacts::in_directory(&head.subject, "".into());
+    let optional: Vec<_> = artifacts
+        .optional_paths()
+        .into_iter()
+        .filter_map(|(kind, _)| Some((kind, source.artifact(kind).ok()?)))
+        .collect();
     Ok(verified_manifest_settings(
         &manifest,
         &head.subject,
         &head.request_sha256,
         [abundance?, stats?],
-        source.artifact(ArtifactKind::QuantUniqueCounts).ok(),
+        &optional,
     )?
     .is_some())
 }
@@ -155,6 +175,10 @@ fn scientific_match(
             return Ok(false);
         };
         request.parameters.paired_sampling_threads = Some(threads);
+    }
+    // Isoform-level tests use the bootstraps that the runs happen to have.
+    if sampling == SamplingThreads::Recorded || !config.quant.recount_bootstraps {
+        request.parameters.bootstraps.clone_from(&result.bootstraps);
     }
     // Counts stay valid with and without the table of unique fragments. Only
     // a quantification that asks for the table needs it.
@@ -258,7 +282,9 @@ mod tests {
             artifact("ABUNDANCE.H5", "abundance.h5", "3"),
             artifact("RUN_INFO.JSON", "run_info.json", "4"),
         ];
-        let request = quant_request(&run, REFERENCE, &ProjectConfig::default(), &inputs);
+        let mut config = ProjectConfig::default();
+        config.quant.bootstraps = 0;
+        let request = quant_request(&run, REFERENCE, &config, &inputs);
         let digest = request.digest()?;
         let mut manifest = StageManifest::completed("quant", "RUN", "fixture".into());
         manifest.parameters = serde_json::json!({
@@ -270,7 +296,7 @@ mod tests {
         manifest.output_artifacts = outputs.to_vec();
         manifest.set_request(&request, &digest)?;
         let verify = |manifest: &StageManifest| {
-            verified_manifest_settings(manifest, "RUN", &digest, [&outputs[0], &outputs[1]], None)
+            verified_manifest_settings(manifest, "RUN", &digest, [&outputs[0], &outputs[1]], &[])
         };
         assert!(verify(&manifest)?.is_some());
 

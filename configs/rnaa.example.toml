@@ -12,6 +12,9 @@ fields = [
   "secondary_sample_accession",
   "experiment_accession",
   "library_layout",
+  "library_strategy",
+  "library_selection",
+  "library_source",
   "instrument_platform",
   "instrument_model",
   "fastq_ftp",
@@ -27,8 +30,9 @@ fields = [
 merge_strategy = "prefer_local"
 
 [download]
+connections = 0 # of all downloads together; 0 measures how many are worthwhile
 concurrency = 2 # files at the same time
-parts = 8 # connections for each large file, 1 to 64
+parts = 8 # connections for each large file at the start, 1 to 64; 1 does not divide files
 retries = 6
 backoff_seconds = [1, 2, 4, 8, 16, 32]
 connect_timeout_seconds = 30
@@ -75,13 +79,16 @@ wait_seconds = 300
 
 [quant]
 # Library strandedness and single-end fragment distribution assumptions.
+bootstrap_seed = 42 # another number gives independent samples; every run has random numbers of its own
 strand = "unstranded" # unstranded | forward | reverse | auto
 unique_counts = false # also count fragments of a single gene, by orientation
 read_summary = "compact" # what became of the reads: none | compact | full
 single_fragment_length = 200.0
 single_fragment_sd = 20.0
 worker_budget = 0 # 0 = auto (all available minus reserve), otherwise total CPU budget for preprocess+quant
-threads = 2 # max kallisto threads per run
+threads = 2 # mapping threads of each run; idle CPUs help with the later steps
+bootstraps = 50 # resampled counts of each run, for isoform tests; 0 = none, which counts about three times as fast
+keep_bootstraps = true # all samples, about 95 MB for a human run; false = only their mean and spread
 match_cache_mb = 64 # aggregate exact-match lookup cache across mapping threads per run, MiB
 fastq_max_line_mb = 1 # positive decoded line limit, including line terminator
 fastq_max_decoded_mb = 0 # total decoded bytes across all mates/lanes per run; 0 = unlimited
@@ -129,7 +136,9 @@ type = "factor"
 
 [deseq2]
 design = "~ batch + condition"
-counts_from_abundance = "lengthScaledTPM"
+counts_from_abundance = "lengthScaledTPM" # lengthScaledTPM | scaledTPM | no | raw (for CAGE and 3'-tag reads)
+stagewise = false # also adjust isoforms for the choice of their genes, as --stagewise does
+isoforms = true # also test transcripts and their usage; needs bootstraps
 # independent_filter_alpha = 0.10 # target significance level for fold-change result filtering
 # lfc_shrinkage = "ashr"       # optional posterior fold-change estimates
 

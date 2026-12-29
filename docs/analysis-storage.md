@@ -35,6 +35,10 @@ This is a narrow RNAA columnar contract, not a general expression-matrix schema:
   one UTF-8 string per row. Empty strings and empty annotation byte arrays are
   legal. IDs remain nonempty and unique at creation.
 
+- Results may add one dataset `estimability` with the UTF-8 bytes `direct` or `indirect` for the whole table. Files from before 0.13 do not have it.
+- `isoforms_<contrast>.h5` has kind 3: transcripts in rows, the DE columns, `overdispersion`, `usageLog2FoldChange`, `usagePvalue`, `usagePadj`,
+  `geneUsagePadj`, with `deseq2 --stagewise` also `stagewisePadj` and `usageStagewisePadj`, and the gene of each transcript. `isoform_counts.h5` is a matrix of the estimated counts of the tested transcripts, before the division by the overdispersion.
+
 Every dataset is one-dimensional, contiguous and unfiltered. Files contain
 scientific values and labels, without execution timestamps, calls or local paths.
 The writer buffers these few numerical output columns in binary, borrowing the

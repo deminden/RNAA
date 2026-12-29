@@ -85,6 +85,11 @@ pub fn received(bytes: u64) {
     RECEIVED.fetch_add(bytes, Ordering::Relaxed);
 }
 
+/// All bytes that this process has received.
+pub fn received_bytes() -> u64 {
+    RECEIVED.load(Ordering::Relaxed)
+}
+
 /// One open HTTP connection.
 pub struct Connection(());
 

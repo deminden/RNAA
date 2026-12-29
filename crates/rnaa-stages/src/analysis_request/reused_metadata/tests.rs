@@ -49,7 +49,7 @@ fn request(path: &Path, config: &ProjectConfig) -> Result<AnalysisRequest<DeOpti
         request: StageRequest::new(
             "deseq2",
             crate::deseq2::DE_ALGORITHM_VERSION,
-            DeOptions::for_design(&config.deseq2, contrasts, &plan, prepared.contract),
+            DeOptions::for_design(&config.deseq2, (contrasts, false), &plan, prepared.contract),
         ),
         inputs: vec![input.source().with_kind("SAMPLESHEET")],
         policy: None,

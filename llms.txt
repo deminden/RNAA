@@ -1,6 +1,6 @@
 # RNAA
 
-> RNA-seq analysis in one Rust binary: finds public runs in ENA/SRA or takes local FASTQ files, downloads, trims, quantifies, tests differential expression and computes co-expression. No R, Python or other tools are needed.
+> RNA-seq analysis in one Rust binary: finds public runs in ENA/SRA or takes local FASTQ files, downloads, trims, quantifies, tests differential expression of genes and isoforms and computes co-expression. No R, Python or other tools are needed.
 
 Install with `cargo install rnaa --locked`, or take a binary from https://github.com/deminden/RNAA/releases. Counts of public runs:
 
@@ -22,6 +22,8 @@ rnaa --root project export --per-run counts
 ## Topics
 
 - [Counts of many runs, references, failures](https://raw.githubusercontent.com/deminden/RNAA/main/docs/operations.md)
+- [Many cluster jobs on one list of runs](https://raw.githubusercontent.com/deminden/RNAA/main/docs/queue.md)
+- [CAGE, 3'-tag and other assays that are not ordinary RNA-seq](https://raw.githubusercontent.com/deminden/RNAA/main/docs/non-standard-assays.md)
 - [Filters and sample metadata](https://raw.githubusercontent.com/deminden/RNAA/main/docs/metadata-refresh.md)
 - [Designs and contrasts](https://raw.githubusercontent.com/deminden/RNAA/main/docs/model-designs.md)
 - [Exported files](https://raw.githubusercontent.com/deminden/RNAA/main/docs/export.md)

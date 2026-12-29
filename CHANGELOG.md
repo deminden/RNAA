@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.13.0
+
+Projects of 0.8.0 to 0.12.0 open unchanged and keep their references, reads and counts. New counts are the same as before, and come with bootstraps.
+**Counting human reads takes about three times as long because of them.** `quant.bootstraps = 0` counts as fast as 0.12.0.
+
+### Added
+
+- **`rnaa queue`: many batch jobs count the runs of one project.** Workers take runs from one list on shared storage, work on the disk of their node, and
+  write results and a record of each attempt to one place. Failed runs are tried again according to their class, runs of a dead node are
+  taken over, and `queue collect` brings the counts into the project. No database and no locks on the shared storage. [Queue](docs/queue.md)
+- **50 bootstraps for each run**, with kallistors 0.10.0. All samples are kept in kallisto's format, about 95 MB for a human run, and their mean and spread in
+  10 MB. Each run has random numbers of its own, so that uncertain splits do not agree between samples by construction. Counts from earlier releases
+  stay valid; `quant --bootstraps 50` counts them again to add the samples. `quant.bootstraps`, `quant.keep_bootstraps`, `quant.bootstrap_seed`.
+- **`deseq2` also tests transcripts**, and whether their share within the gene changes. Uncertain splits between similar transcripts count
+  less, as measured by the bootstraps. Gene results do not change. `--genes-only` or `deseq2.isoforms = false` leaves it out, and
+  `export --what isoforms` selects the tables. [Genes and isoforms](docs/guide.md#genes-and-isoforms)
+- **`deseq2 --stagewise`** adjusts isoforms for the choice of their genes, for those who select genes first and then isoforms within them. By default both
+  levels stay separate. [Genes first, then isoforms](docs/guide.md#genes-first-then-isoforms)
+- **`--connections N`** for all downloads together and **`--cpu-threads N`** for everything that computes. The older options `--concurrency`, `--parts`,
+  `--worker-budget`, `--workers` and `--threads` still work, and `--help` lists them under "Fine tuning".
+- **A column `estimability`** in the tables of `deseq2`: `direct`, or `indirect` if no batch has both levels. The manifest has it too.
+- **A warning if ENA lists an assay that the settings do not suit**, such as CAGE with counts scaled by transcript length.
+  `counts_from_abundance = "raw"` and `deseq2 --counts-from-abundance raw` test the counts without such scaling.
+  [Assays that are not ordinary RNA-seq](docs/non-standard-assays.md)
+
+### Changed
+
+- **RNAA finds the number of connections by measuring**, for all files together, and looks again every ten minutes. Before, each file searched for
+  itself. `download.connections` sets a fixed number.
+- **Reads extracted from archives are not hashed a second time**, and hashing is faster on processors without SHA instructions. One archive
+  that took 101 s to extract spent 53 s on this.
+- **Idle processors help the runs in work**, for extraction, trimming, abundance estimation and bootstraps. Counts do not depend on it.
+- **FASTQ files in the old Phred+64 encoding are converted** when they are trimmed. Before, RNAA only said so.
+- `resolve` always asks ENA for the library strategy, selection and source, also in older projects.
+- **The tables of `deseq2` have one more column at the end**, so `deseq2` computes once more when you run it.
+
 ## 0.12.0
 
 Projects of 0.8.0 to 0.11.0 open unchanged and keep their references, reads and counts. As after every release, `deseq2` and `corr` compute once more

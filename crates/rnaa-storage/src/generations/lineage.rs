@@ -5,9 +5,9 @@ use crate::error::{Condition, condition, tag};
 use crate::util::sha256_hex;
 use crate::{Database, Fence, ManifestArtifact};
 use anyhow::{Context, Result, bail};
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,

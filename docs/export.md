@@ -61,6 +61,8 @@ RNAA's internal directories:
 | File | Content |
 | --- | --- |
 | `abundance.h5` | Transcripts: estimated counts, TPM and lengths |
+| `bootstraps.h5` | Transcripts with all bootstrap samples, in kallisto's `abundance.h5` format; not with `keep_bootstraps = false` |
+| `bootstrap_summary.h5` | Mean and standard deviation of the bootstrap samples of each transcript |
 | `gene_counts.tsv` | Genes: `gene_id`, `gene_name`, `est_counts` and `tpm`, each the plain sum over the gene's transcripts in the project's reference |
 | `unique_counts.tsv` | Fragments of one gene only, with `--unique-counts` |
 | `run_info.json` | Mapping rates of the run |

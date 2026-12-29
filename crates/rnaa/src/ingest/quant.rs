@@ -576,7 +576,7 @@ pub(super) use reconcile::{ReconcileRuns, reconcile_quant};
 
 struct PreparedQuant {
     artifacts: QuantArtifacts,
-    /// Abundance, run statistics and manifest, then unique counts if requested.
+    /// Abundance, run statistics and manifest, then the optional files.
     records: Vec<ArtifactRecord>,
     shared_blob: Option<BlobPublication>,
     view_method: Option<rnaa_storage::shared_store::ViewMethod>,
@@ -611,6 +611,16 @@ fn prepare_quant_success(
         .as_ref()
         .map(|blob| blob.publish_record(&mut abundance, view_admission, fence))
         .transpose()?;
+    let optional = outputs
+        .map(|witness| {
+            let kind = artifacts
+                .optional_paths()
+                .into_iter()
+                .find_map(|(kind, path)| (witness.path() == path).then_some(kind))
+                .context("unexpected quantification output")?;
+            Ok(record(kind, witness))
+        })
+        .collect::<Result<Vec<_>>>()?;
     Ok(PreparedQuant {
         records: [
             abundance,
@@ -618,7 +628,7 @@ fn prepare_quant_success(
             record(ArtifactKind::Manifest, manifest),
         ]
         .into_iter()
-        .chain(outputs.map(|unique| record(ArtifactKind::QuantUniqueCounts, unique)))
+        .chain(optional)
         .collect(),
         artifacts,
         shared_blob,
@@ -693,10 +703,13 @@ fn finalize_existing_quant(
         return Err(Condition::InputChanged
             .with_message("selected count outputs have invalid registrations"));
     };
-    let unique = find_record(ArtifactKind::QuantUniqueCounts, &artifacts.unique_counts);
+    let optional = artifacts
+        .optional_paths()
+        .into_iter()
+        .filter_map(|(kind, path)| find_record(kind, path));
     let records = [abundance, run_info, manifest]
         .into_iter()
-        .chain(unique)
+        .chain(optional)
         .collect::<Vec<_>>();
     for &record in &records {
         publication::verify_output(&record.into(), fence)?;

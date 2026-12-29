@@ -22,7 +22,7 @@ use std::{
 };
 
 /// Decoding one archive does not keep more threads busy.
-pub const MAX_THREADS: usize = 4;
+pub const MAX_THREADS: usize = 6;
 /// Longest record and bases per read that the memory estimate allows for.
 /// Archives with longer reads are extracted to files first.
 const RECORD_BYTES: u64 = 4096;

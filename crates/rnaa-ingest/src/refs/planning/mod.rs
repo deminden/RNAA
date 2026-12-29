@@ -7,13 +7,13 @@ use super::annotation::scan_rows;
 use crate::bounded_line::read_line;
 use anyhow::{Context, Result};
 use flate2::bufread::MultiGzDecoder;
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{
     Fence, ManifestArtifact,
     config::RefsConfig,
     error::{Condition, tag},
     resources::{DiskRequest, ExecutionResources, ResourceRequest},
 };
-use sha2::{Digest, Sha256};
 use std::{
     fs::File,
     io::{BufRead, BufReader, Read},

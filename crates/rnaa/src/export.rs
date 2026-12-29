@@ -4,6 +4,7 @@ mod design;
 mod execution;
 mod inspection;
 mod per_run;
+pub(crate) use per_run::publish_run;
 mod publication;
 mod reader_inputs;
 mod recovery;
@@ -69,6 +70,8 @@ pub(crate) enum Selection {
     Normalized,
     Vst,
     De,
+    /// Isoform-level tests and counts.
+    Isoforms,
     Correlation,
 }
 impl Selection {
@@ -84,6 +87,8 @@ impl Selection {
                     | NormalizedCounts
                     | Vst
                     | DeTable
+                    | TranscriptDeTable
+                    | TranscriptCounts
                     | SizeFactors
                     | Samplesheet
                     | CorrEdges
@@ -97,6 +102,7 @@ impl Selection {
             Self::Normalized => kind == NormalizedCounts,
             Self::Vst => kind == Vst,
             Self::De => kind == DeTable,
+            Self::Isoforms => matches!(kind, TranscriptDeTable | TranscriptCounts),
             Self::Correlation => matches!(
                 kind,
                 CorrEdges | CorrDense | CorrModules | EnrichmentTable | AdjustedMatrix

@@ -11,6 +11,10 @@ use std::path::{Path, PathBuf};
 pub struct Deseq2Config {
     pub design: String,
     pub counts_from_abundance: CountMode,
+    /// Also test transcripts, if the runs have bootstrap samples.
+    pub isoforms: bool,
+    /// Also adjust the transcripts for the choice of their genes.
+    pub stagewise: bool,
     /// Target significance level for DESeq2 independent filtering.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub independent_filter_alpha: Option<f64>,
@@ -75,6 +79,8 @@ impl Default for Deseq2Config {
         Self {
             design: default_design(),
             counts_from_abundance: CountMode::default(),
+            isoforms: true,
+            stagewise: false,
             independent_filter_alpha: None,
             wald_threshold: None,
             lfc_shrinkage: None,

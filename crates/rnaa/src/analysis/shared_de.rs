@@ -47,6 +47,7 @@ pub(super) fn data_outputs(
     contrasts: &[ContrastSpec],
     default_lrt: bool,
     unique: bool,
+    isoforms: bool,
 ) -> Result<Vec<DataOutput>> {
     use rnaa_stages::deseq2::{MATRIX_OUTPUTS, UNIQUE_OUTPUTS, contrast_filename};
 
@@ -61,6 +62,14 @@ pub(super) fn data_outputs(
             .iter()
             .map(|contrast| (ArtifactKind::DeTable, contrast_filename(&contrast.name))),
     );
+    if isoforms {
+        use rnaa_stages::deseq2::isoforms;
+        outputs.push((ArtifactKind::TranscriptCounts, isoforms::COUNTS.into()));
+        outputs.extend(contrasts.iter().map(|contrast| {
+            let name = isoforms::table_name(&contrast.name);
+            (ArtifactKind::TranscriptDeTable, name)
+        }));
+    }
     if default_lrt {
         outputs.push((ArtifactKind::DeTable, contrast_filename("lrt")));
     }

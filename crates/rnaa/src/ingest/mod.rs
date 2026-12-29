@@ -9,6 +9,7 @@ pub(crate) mod retention;
 mod reuse;
 pub(crate) mod scheduler;
 mod settings;
+pub(crate) use settings::use_connections;
 mod source;
 pub(crate) mod usage;
 use crate::analysis::corr::cmd_corr;
@@ -247,7 +248,11 @@ fn run_command(
 ) -> Result<()> {
     let until = args.last_step();
     recover_interrupted_work(db)?;
-    let unresolved = resolve_runs(paths, db, config, command_defaults("resolve")?)?;
+    let unresolved = if args.no_resolve {
+        None
+    } else {
+        resolve_runs(paths, db, config, command_defaults("resolve")?)?
+    };
     let result = run_resolved(paths, db, config, scheduler, args, until);
     failures::with_unresolved(result, unresolved)
 }
@@ -274,6 +279,7 @@ fn run_resolved(
     } else {
         design::warn(paths, config);
     }
+    crate::assay::warn(db, config);
     // Resolution establishes or refreshes the cohort selected by this command.
     // Ingest reconciliation must not demand that cohort before run creates it.
     let (reference, mut preparation, missing) =

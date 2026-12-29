@@ -36,10 +36,15 @@ impl TableFormat {
             ArtifactKind::Counts | ArtifactKind::UniqueForward | ArtifactKind::UniqueReverse => {
                 (MatrixKind::Counts, true)
             }
-            ArtifactKind::NormalizedCounts | ArtifactKind::Vst => (MatrixKind::Expression, true),
+            ArtifactKind::NormalizedCounts | ArtifactKind::Vst | ArtifactKind::TranscriptCounts => {
+                (MatrixKind::Expression, true)
+            }
             ArtifactKind::AdjustedMatrix => (MatrixKind::Expression, false),
             ArtifactKind::CorrDense => (MatrixKind::DenseCorrelation, false),
             ArtifactKind::DeTable => return Self::Table(TableKind::DeResults),
+            ArtifactKind::TranscriptDeTable => {
+                return Self::Table(TableKind::TranscriptResults);
+            }
             ArtifactKind::SizeFactors => return Self::Table(TableKind::SizeFactors),
             ArtifactKind::QuantAbundanceH5 => return Self::Abundance,
             ArtifactKind::CorrEdges => return Self::Edges,
@@ -54,7 +59,7 @@ impl TableFormat {
             Self::Matrix {
                 annotated: true,
                 ..
-            } | Self::Table(TableKind::DeResults)
+            } | Self::Table(TableKind::DeResults | TableKind::TranscriptResults)
         )
     }
 
@@ -191,11 +196,9 @@ pub fn export_hdf5(
     };
     let reader = open_table(input, expected, fence)?;
     let shape = reader.shape();
+    let columns = reader.exported_columns() as u64;
     reader.export(outputs, fence)?;
-    Ok((
-        shape.rows,
-        1 + shape.kind.columns().len() as u64 + annotation_columns,
-    ))
+    Ok((shape.rows, 1 + columns + annotation_columns))
 }
 
 /// Write a native sample matrix as AnnData (samples x genes). The caller
@@ -232,6 +235,8 @@ mod tests {
                 kind: TableKind::SizeFactors,
                 ids: &["sample1"],
                 annotations: None,
+                estimability: None,
+                stagewise: false,
                 value: &|_, _| Some(1.25),
             },
             &Fence::never(),

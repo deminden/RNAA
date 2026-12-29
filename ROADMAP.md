@@ -3,9 +3,17 @@
 ## Next
 
 - Keep the project catalog on a local disk and the large files on shared storage, for clusters. Results are published with hard
-  links and locks that expect one filesystem, so this needs another way to publish.
-- Test transcripts and their usage between conditions with rsdeseq2, as an option. This needs
-  the uncertainty of each transcript estimate from resampled counts.
+  links and locks that expect one filesystem, so this needs another way to publish. The queue covers counting already.
+- Combine the bootstrap samples of a study into draws of the change in isoform shares for each contrast, so that the large files of
+  each run need not be kept.
+- Compress `abundance.h5`, whose transcript names take most of its space.
+
+## RNAA 0.13.0
+
+- Count with many batch jobs from one list. [Queue](docs/queue.md)
+- Test transcripts and their usage beside genes, with the uncertainty from bootstraps. [Genes and isoforms](docs/guide.md#genes-and-isoforms)
+- Simpler tuning: `--connections` and `--cpu-threads`, with connections found by measuring.
+- Say which assays and contrasts need care. [Assays](docs/non-standard-assays.md)
 
 ## RNAA 0.12.0
 

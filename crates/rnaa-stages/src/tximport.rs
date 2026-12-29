@@ -24,6 +24,17 @@ pub const IMPORT_ALGORITHM_VERSION: u32 = 4;
 /// Transcript positions in the first sample's file order.
 type TranscriptPositions = HashMap<String, usize>;
 
+/// The gene of each transcript, from the map that a request was made with.
+pub(crate) fn transcript_genes(
+    inputs: &[ManifestArtifact],
+    fence: &Fence<'_>,
+) -> Result<HashMap<String, String>> {
+    mapping::read(
+        crate::analysis_request::required_input(inputs, "TX2GENE")?,
+        fence,
+    )
+}
+
 fn gene_mapping(mapped: Vec<Option<&String>>) -> (Vec<String>, Vec<Option<usize>>) {
     let genes = mapped.iter().flatten().copied().collect::<BTreeSet<_>>();
     let positions = genes

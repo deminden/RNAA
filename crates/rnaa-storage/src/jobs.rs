@@ -17,9 +17,9 @@ use crate::{
     util::{now_ms, now_rfc3339},
 };
 use anyhow::{Context, Result, bail};
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};

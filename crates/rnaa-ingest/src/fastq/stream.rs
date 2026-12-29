@@ -4,12 +4,12 @@ use super::{FastqInputs, FastqLimits, FastqSummary, PackedBatch, layout::Lane, r
 use anyhow::{Context, Result, anyhow};
 pub(crate) use budget::{DecodeBudget, GrowthRefused, ScratchRelease, ShapeAdmission};
 use budget::{grow_shape, packed_growth_fits};
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{
     Fence,
     error::{Condition, tag},
     manifest::VerifiedArtifactReader,
 };
-use sha2::{Digest, Sha256};
 use std::{
     io::{self, BufRead, Read, Take},
     path::Path,

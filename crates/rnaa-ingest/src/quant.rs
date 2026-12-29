@@ -1,3 +1,4 @@
+mod bootstraps;
 mod external;
 mod index_group;
 mod index_plan;
@@ -40,9 +41,26 @@ pub struct QuantDestination<'a> {
 /// Keep the witnesses written into the manifest and the digest of that document.
 pub struct ProducedQuant {
     pub artifacts: QuantArtifacts,
-    /// Abundance, run statistics and manifest, then unique counts if requested.
+    /// Abundance, run statistics and manifest, then the optional files.
     pub outputs: Vec<ManifestArtifact>,
     input_artifacts: Vec<ManifestArtifact>,
+}
+
+/// The kinds of a manifest's optional outputs, or nothing if a file is not one.
+fn optional_outputs(
+    artifacts: &QuantArtifacts,
+    files: &[ManifestArtifact],
+) -> Option<BTreeSet<&'static str>> {
+    files
+        .iter()
+        .map(|file| {
+            artifacts
+                .optional_paths()
+                .into_iter()
+                .find(|(_, path)| file.path() == *path && file.checksum_type == "sha256")
+                .map(|(kind, _)| kind.as_str())
+        })
+        .collect()
 }
 
 impl ProducedQuant {
@@ -53,7 +71,7 @@ impl ProducedQuant {
         maximum: u64,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let [abundance, stats, unique @ ..] = manifest.output_artifacts.as_slice() else {
+        let [abundance, stats, optional @ ..] = manifest.output_artifacts.as_slice() else {
             anyhow::bail!("quantification requires abundance and run statistics witnesses");
         };
         anyhow::ensure!(
@@ -61,10 +79,8 @@ impl ProducedQuant {
                 && Path::new(&stats.path) == artifacts.run_info_json
                 && abundance.checksum_type == "sha256"
                 && stats.checksum_type == "sha256"
-                && unique.len() <= 1
-                && unique.iter().all(|file| {
-                    file.path() == artifacts.unique_counts && file.checksum_type == "sha256"
-                })
+                && optional_outputs(&artifacts, optional)
+                    .is_some_and(|known| known.len() == optional.len())
                 && manifest.matches_identity("quant", &artifacts.run_accession),
             "quantification producer manifest has an invalid output contract"
         );
@@ -97,7 +113,7 @@ impl ProducedQuant {
     }
 }
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -107,7 +123,7 @@ use rnaa_storage::Fence;
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::generations::Generation;
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
-use rnaa_storage::model::{QuantArtifacts, RunRecord};
+use rnaa_storage::model::{ArtifactKind, QuantArtifacts, RunRecord};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::references::ReferenceSelection;
 use rnaa_storage::util::now_rfc3339;
@@ -154,6 +170,9 @@ pub struct QuantSettings {
     /// The transcript-to-gene table that unique fragments were counted with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     unique_counts: Option<String>,
+    /// Counts of RNAA before 0.13 have no bootstraps and stay valid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bootstraps: Option<bootstraps::Settings>,
     single_fragment_length: Option<f64>,
     single_fragment_sd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -171,9 +190,23 @@ pub struct SettingDifference {
 }
 
 impl QuantSettings {
-    /// Whether the counts come with a table of unique fragments.
-    pub fn has_unique_counts(&self) -> bool {
-        self.unique_counts.is_some()
+    /// The optional files that come with the counts.
+    pub fn optional_outputs(&self) -> Vec<ArtifactKind> {
+        let bootstraps = self.bootstraps.as_ref();
+        [
+            (
+                ArtifactKind::QuantUniqueCounts,
+                self.unique_counts.is_some(),
+            ),
+            (ArtifactKind::QuantBootstrapSummary, bootstraps.is_some()),
+            (
+                ArtifactKind::QuantBootstraps,
+                bootstraps.is_some_and(|settings| settings.kept),
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(kind, present)| present.then_some(kind))
+        .collect()
     }
 
     /// Settings of `rnaa.toml` that differ from the ones these counts used.
@@ -260,6 +293,7 @@ pub fn quant_request<'a>(
                 .quant
                 .unique_counts
                 .then(|| reference.mapping.to_owned()),
+            bootstraps: bootstraps::Settings::of(&config.quant),
             single_fragment_length: single.then_some(config.quant.single_fragment_length),
             single_fragment_sd: single.then_some(config.quant.single_fragment_sd),
             paired_sampling_threads: paired.then_some(config.quant.threads.max(1)),

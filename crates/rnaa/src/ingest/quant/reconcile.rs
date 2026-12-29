@@ -108,14 +108,19 @@ fn reconcile_idle(
             }
         }
     }
-    let again = result.plans.iter().filter(|plan| plan.for_unique_counts);
+    let again = result.plans.iter().filter(|plan| plan.for_extras);
     let runs = again.count();
     if runs > 0 {
         // Restored reads are planned a second time in the same command.
         static NOTED: std::sync::Once = std::sync::Once::new();
         NOTED.call_once(|| {
+            let missing = match (config.quant.unique_counts, config.quant.recount_bootstraps) {
+                (true, true) => "unique counts or the requested bootstraps",
+                (true, false) => "unique counts",
+                _ => "the requested bootstraps",
+            };
             eprintln!(
-                "note: quantified runs without unique counts: {runs}. Counting them needs the \
+                "note: quantified runs without {missing}: {runs}. Counting them needs the \
                  reads again, which are downloaded if they are no longer on disk."
             );
         });
@@ -123,8 +128,8 @@ fn reconcile_idle(
     Ok(result)
 }
 
-/// Whether the selected counts are current apart from unique fragments.
-fn counts_without_unique(
+/// Whether the selected counts are current apart from unique fragments and bootstraps.
+fn counts_without_extras(
     project: ProjectCtx<'_>,
     run: &RunRecord,
     reference: &ReferenceSelection,
@@ -134,6 +139,7 @@ fn counts_without_unique(
     let (paths, selected) = paths.with_count_selection(db, &run.run_accession)?;
     let mut plain = config.clone();
     plain.quant.unique_counts = false;
+    plain.quant.recount_bootstraps = false;
     Ok(reconcile_current_quant_artifacts(
         ProjectCtx::new(&paths, db, &plain),
         selected.map(|head| (head, QuantArtifacts::for_run(&paths, &run.run_accession))),
@@ -177,6 +183,17 @@ fn reconcile_run(
         return Ok(Reconciliation::Unchanged);
     }
     let reference_guard = db.pin_reference(reference, config, ReferenceScope::Index)?;
+    // Counts from outside, such as those of a queue, have no reads here to repeat them.
+    if complete
+        && rnaa_ingest::quant::external_quant_matches(
+            run_accession,
+            &paths.quant_run_dir(run_accession),
+            &reference_guard.index,
+            fence,
+        )?
+    {
+        return Ok(Reconciliation::Unchanged);
+    }
     // QC/report admission is independent of the validity of already-produced counts.
     let purpose = if let Some(reconciled) = reconcile_current_quant_artifacts(
         ProjectCtx::new(&paths, db, config),
@@ -213,13 +230,13 @@ fn reconcile_run(
     };
     if let Some(plans) = plans {
         let mut plan = Plan::capture(db, config, &reference_guard, &run, purpose)?;
-        plan.for_unique_counts = purpose == Purpose::Counts
-            && config.quant.unique_counts
-            && counts_without_unique(project, &run, &reference_guard, fence)?;
-        if plan.for_unique_counts && complete && plan.action == Action::Blocked {
+        plan.for_extras = purpose == Purpose::Counts
+            && (config.quant.unique_counts || config.quant.recount_bootstraps)
+            && counts_without_extras(project, &run, &reference_guard, fence)?;
+        if plan.for_extras && complete && plan.action == Action::Blocked {
             tracing::warn!(
                 run = run_accession,
-                "its reads are unavailable, so it keeps its counts without unique fragments"
+                "its reads are unavailable, so it keeps its counts as they are"
             );
             return Ok(Reconciliation::Unchanged);
         }

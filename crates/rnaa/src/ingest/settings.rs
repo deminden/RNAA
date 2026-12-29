@@ -25,6 +25,7 @@ pub(super) fn quant(mut config: ProjectConfig, args: &QuantArgs) -> Result<Proje
         .unwrap_or(quant.preprocess_max_input_mb);
     quant.threads = positive_override(args.threads, "--threads")?.unwrap_or(quant.threads);
     apply_overrides(quant, &args.overrides)?;
+    use_cpu_threads(&mut config, &args.overrides)?;
     set_layout_policy(&mut config, &args.overrides);
     let quant = &mut config.quant;
     if args.preprocess {
@@ -52,6 +53,25 @@ pub(super) fn run(config: ProjectConfig, args: &RunArgs) -> Result<ProjectConfig
     quant(download(config, &args.download)?, &args.quant)
 }
 
+/// One number for all downloads, and as many files at a time as suit it.
+pub(crate) fn use_connections(config: &mut ProjectConfig, connections: usize) {
+    config.download.connections = connections;
+    // Files of common sizes gain little from more connections of their own.
+    config.download.concurrency = connections.div_ceil(8).clamp(1, 8);
+}
+
+/// One number for everything that computes in this command.
+fn use_cpu_threads(config: &mut ProjectConfig, args: &QuantOverrides) -> Result<()> {
+    if let Some(threads) = positive_override(args.cpu_threads, "--cpu-threads")? {
+        config.quant.worker_budget = threads;
+        // A lower limit for all commands together would win.
+        if config.resources.cpu_threads > 0 {
+            config.resources.cpu_threads = config.resources.cpu_threads.max(threads as u64);
+        }
+    }
+    Ok(())
+}
+
 fn set_layout_policy(config: &mut ProjectConfig, args: &QuantOverrides) {
     let policy = &mut config.extract.layout_mismatch;
     *policy = args.layout_mismatch.unwrap_or(*policy);
@@ -65,6 +85,8 @@ fn apply_overrides(quant: &mut QuantConfig, args: &QuantOverrides) -> Result<()>
     quant.match_cache_mb = args.match_cache_mb.unwrap_or(quant.match_cache_mb);
     quant.fastq_retention = args.fastq_retention.unwrap_or(quant.fastq_retention);
     quant.unique_counts |= args.unique_counts;
+    quant.bootstraps = args.bootstraps.unwrap_or(quant.bootstraps);
+    quant.recount_bootstraps = args.bootstraps.is_some_and(|samples| samples > 0);
     quant.read_summary = args.read_summary.unwrap_or(quant.read_summary);
     quant.cleanup = args.cleanup.unwrap_or(quant.cleanup);
     quant.cleanup_on = args.cleanup_on.unwrap_or(quant.cleanup_on);
@@ -76,6 +98,9 @@ pub(super) fn download(mut config: ProjectConfig, args: &DownloadOptions) -> Res
     config.download.order = args.order.unwrap_or(config.download.order);
     config.download.prefer = args.prefer.unwrap_or(config.download.prefer);
     config.download.fallback &= !args.no_fallback;
+    if let Some(connections) = positive_override(args.connections, "--connections")? {
+        use_connections(&mut config, connections);
+    }
     config.download.concurrency = args.concurrency.unwrap_or(config.download.concurrency);
     config.download.parts = args.parts.unwrap_or(config.download.parts);
     with_storage_limit(config, args.storage_limit.as_deref())
@@ -87,4 +112,50 @@ fn with_storage_limit(mut config: ProjectConfig, limit: Option<&str>) -> Result<
     }
     config.validate()?;
     Ok(config)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cli::{Cli, Commands};
+    use clap::Parser;
+
+    fn settings(options: &[&str], config: ProjectConfig) -> Result<ProjectConfig> {
+        let arguments = ["rnaa", "run"].iter().chain(options);
+        let Commands::Run(args) = Cli::try_parse_from(arguments)?.command else {
+            unreachable!("the command is run");
+        };
+        run(config, &args)
+    }
+
+    #[test]
+    fn one_number_each_for_downloads_and_processors() -> Result<()> {
+        let mut limited = ProjectConfig::default();
+        limited.resources.cpu_threads = 4;
+        let config = settings(&["--connections", "24", "--cpu-threads", "12"], limited)?;
+        assert_eq!(config.download.connections, 24);
+        assert_eq!(config.download.concurrency, 3);
+        assert_eq!(config.quant.worker_budget, 12);
+        assert_eq!(config.resources.cpu_threads, 12);
+        // No limit stays no limit, and the exact options win.
+        let config = settings(
+            &[
+                "--connections",
+                "200",
+                "--concurrency",
+                "2",
+                "--cpu-threads",
+                "3",
+            ],
+            ProjectConfig::default(),
+        )?;
+        assert_eq!(config.download.concurrency, 2);
+        assert_eq!(config.resources.cpu_threads, 0);
+        let config = settings(&["--connections", "1"], ProjectConfig::default())?;
+        assert_eq!(config.download.concurrency, 1);
+        for wrong in ["--connections", "--cpu-threads"] {
+            assert!(settings(&[wrong, "0"], ProjectConfig::default()).is_err());
+        }
+        Ok(())
+    }
 }

@@ -2,8 +2,8 @@
 use super::*;
 use crate::support::sra::plain_fastqs;
 use rnaa_ingest::extract::{ExtractOptions, ReadDemand, extract_owned, selected_archive};
+use rnaa_runtime::sha256::Sha256;
 use rnaa_storage::{ManifestArtifact, jobs::JobLease, manifest::file_checksum};
-use sha2::Sha256;
 
 fn content(mut files: Vec<ManifestArtifact>) -> Vec<(String, String)> {
     files.retain(|file| file.is_raw_fastq() || file.is_trimmed_fastq());

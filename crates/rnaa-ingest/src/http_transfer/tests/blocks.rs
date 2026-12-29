@@ -6,7 +6,6 @@ use std::{collections::BTreeSet, sync::Mutex};
 const SPLIT: Split = Split {
     block: 100_000,
     minimum: 1,
-    probe: Duration::from_secs(3),
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -267,10 +266,9 @@ fn ena_files_with_an_md5_alternate_between_https_and_http() {
     }
 }
 
-/// A server that sends each response slowly, and counts the open ones.
+/// A server that sends each response slowly, and the most that were open at once.
 struct SlowServer {
     server: RangeServer,
-    open: Arc<AtomicUsize>,
     most: Arc<AtomicUsize>,
 }
 
@@ -279,19 +277,16 @@ struct SlowServer {
 enum Limit {
     /// Each connection gets 1 MB/s.
     Connection,
-    /// All connections together get 4 MB/s.
-    Client,
     /// Each connection gets 1 MB/s, and more than four are refused.
     Refuses,
 }
 
 fn slow_server(body: Vec<u8>, limit: Limit) -> SlowServer {
     const PIECE: usize = 10_000;
-    let open = Arc::new(AtomicUsize::new(0));
     let most = Arc::new(AtomicUsize::new(0));
     let stop = Arc::new(AtomicBool::new(false));
-    let turn = Arc::new(Mutex::new(Instant::now()));
-    let (count, highest, stopping) = (Arc::clone(&open), Arc::clone(&most), Arc::clone(&stop));
+    let count = Arc::new(AtomicUsize::new(0));
+    let (highest, stopping) = (Arc::clone(&most), Arc::clone(&stop));
     let body = Arc::new(body);
     let (url, thread) = serve("/file", move |listener| {
         listener.set_nonblocking(true).unwrap();
@@ -303,7 +298,6 @@ fn slow_server(body: Vec<u8>, limit: Limit) -> SlowServer {
             };
             stream.set_nonblocking(false).unwrap();
             let (body, count, highest) = (body.clone(), count.clone(), highest.clone());
-            let turn = turn.clone();
             clients.push(thread::spawn(move || {
                 let request = crate::test_http::read_request(&mut stream).to_ascii_lowercase();
                 let now = count.fetch_add(1, Ordering::SeqCst) + 1;
@@ -329,15 +323,7 @@ fn slow_server(body: Vec<u8>, limit: Limit) -> SlowServer {
                     }
                     let mut due = Instant::now();
                     for piece in body[start..end].chunks(PIECE) {
-                        if limit == Limit::Client {
-                            let mut turn = turn.lock().unwrap();
-                            // A pause between two requests does not lower the total.
-                            let earliest = Instant::now() - Duration::from_millis(100);
-                            *turn = (*turn).max(earliest) + Duration::from_micros(2500);
-                            due = *turn;
-                        } else {
-                            due += Duration::from_millis(10);
-                        }
+                        due += Duration::from_millis(10);
                         thread::sleep(due.saturating_duration_since(Instant::now()));
                         if stream.write_all(piece).is_err() {
                             break;
@@ -359,7 +345,6 @@ fn slow_server(body: Vec<u8>, limit: Limit) -> SlowServer {
             stop,
             thread: Some(thread),
         },
-        open,
         most,
     }
 }
@@ -380,7 +365,6 @@ fn fetch_alone(server: &SlowServer, expected: &[u8]) -> Result<Network> {
             // Long enough that opening a connection for each block does not count.
             block: 400_000,
             minimum: 1,
-            probe: Duration::from_millis(400),
         },
         ..Target::new(&server.server.url, &part, None, Some(expected.len() as u64))
     };
@@ -401,19 +385,6 @@ fn one_file_alone_gets_the_connections_of_the_idle_slots() -> Result<()> {
     assert_eq!(network.bytes, expected.len() as u64);
     // One connection gets 1 MB/s. The first second uses two and then four.
     assert!(network.megabytes_per_second > 4.0, "{network:?}");
-    Ok(())
-}
-
-#[test]
-fn a_limit_for_the_client_stops_the_growth() -> Result<()> {
-    let expected = body().repeat(12);
-    let server = slow_server(expected.clone(), Limit::Client);
-    let open = Arc::clone(&server.open);
-    let network = fetch_alone(&server, &expected)?;
-    assert!(network.connections <= 4, "{network:?}");
-    // The response that was opened first can stay unread at the start.
-    assert!(server.most.load(Ordering::SeqCst) <= 6);
-    assert!(open.load(Ordering::SeqCst) <= 3);
     Ok(())
 }
 

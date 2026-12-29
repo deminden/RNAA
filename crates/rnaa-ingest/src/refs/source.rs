@@ -35,7 +35,7 @@ pub(super) fn transfer_path(
     source: &SourceSpec,
     subject: &str,
 ) -> Result<PathBuf> {
-    use sha2::{Digest, Sha256};
+    use rnaa_runtime::sha256::{Digest, Sha256};
     let key = hex::encode(Sha256::digest(serde_json::to_vec(&(
         &source.location,
         &source.md5,

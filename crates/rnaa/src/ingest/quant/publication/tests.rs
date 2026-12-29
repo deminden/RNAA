@@ -97,14 +97,8 @@ fn fixture(memory: u64, headroom: u64) -> Result<Fixture> {
     fs::create_dir_all(&output)?;
     // This boundary tests publication admission, not a numerical producer. The
     // actual native HDF5 and source validation are exercised by whole-CLI tests.
-    let artifacts = QuantArtifacts {
-        run_accession: "RUN1".into(),
-        abundance_h5: output.join("abundance.h5"),
-        run_info_json: output.join("run_info.json"),
-        unique_counts: output.join("unique_counts.tsv"),
-        manifest_path: output.join("manifest.json"),
-        out_dir: output,
-    };
+    let artifacts = QuantArtifacts::in_directory("RUN1", output);
+
     fs::write(&artifacts.abundance_h5, b"unchanged producer bytes")?;
     fs::write(&artifacts.run_info_json, b"{}")?;
     fs::write(&artifacts.manifest_path, b"{\"producer\":\"original\"}")?;

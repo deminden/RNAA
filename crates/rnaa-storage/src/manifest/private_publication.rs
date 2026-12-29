@@ -283,7 +283,7 @@ fn changed(path: &Path) -> anyhow::Error {
 #[cfg(all(test, target_os = "linux"))]
 #[test]
 fn anonymous_publication_binds_the_current_read_only_inode() -> Result<()> {
-    use sha2::{Digest, Sha256};
+    use rnaa_runtime::sha256::{Digest, Sha256};
     use std::{
         fs::OpenOptions,
         io::Write,
@@ -335,7 +335,7 @@ fn anonymous_publication_binds_the_current_read_only_inode() -> Result<()> {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
-    use sha2::{Digest, Sha256};
+    use rnaa_runtime::sha256::{Digest, Sha256};
     use std::{os::unix::fs::PermissionsExt, time::Duration};
 
     #[test]

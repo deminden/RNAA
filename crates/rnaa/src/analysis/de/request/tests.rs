@@ -50,6 +50,7 @@ fn native_de_formulas_and_encoded_requests_fit_the_preparation_contract() -> Res
             rnaa_stages::analysis_request::DeModel {
                 reference: &reference,
                 contrasts: &[],
+                isoforms: false,
             },
             &config,
             "normalize",

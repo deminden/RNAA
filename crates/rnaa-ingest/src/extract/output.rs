@@ -167,11 +167,9 @@ impl OutputFile {
                 self.path.display()
             )));
         }
-        Ok(ManifestArtifact::from_digest(
-            self.kind.as_str(),
-            &self.path,
-            digest,
-        ))
+        let artifact = ManifestArtifact::from_digest(self.kind.as_str(), &self.path, digest);
+        artifact.remember_written(&file, fence)?;
+        Ok(artifact)
     }
 }
 

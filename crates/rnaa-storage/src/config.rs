@@ -202,6 +202,8 @@ impl Default for ResolverConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DownloadConfig {
+    /// Connections of all downloads together; 0 finds the number by measuring.
+    pub connections: usize,
     pub concurrency: usize,
     /// Connections for one large file.
     pub parts: usize,
@@ -220,6 +222,7 @@ impl Default for DownloadConfig {
     fn default() -> Self {
         const TIMEOUT_SECONDS: u64 = 30;
         Self {
+            connections: 0,
             concurrency: 2,
             parts: 8,
             retries: 6,
@@ -238,6 +241,9 @@ impl DownloadConfig {
     pub fn validate(&self) -> anyhow::Result<()> {
         if !(1..=64).contains(&self.parts) {
             anyhow::bail!("download.parts must be between 1 and 64");
+        }
+        if self.connections > 512 {
+            anyhow::bail!("download.connections must be between 0 and 512");
         }
         if self.concurrency == 0
             || self.connect_timeout_seconds == 0
@@ -448,6 +454,9 @@ fn default_resolver_fields() -> Vec<String> {
         "secondary_sample_accession",
         "experiment_accession",
         "library_layout",
+        "library_strategy",
+        "library_selection",
+        "library_source",
         "instrument_platform",
         "instrument_model",
         "fastq_ftp",

@@ -101,7 +101,7 @@ mod tests {
     use super::*;
     use crate::error::{Condition, condition};
     use crate::util::json_size_checked;
-    use sha2::{Digest, Sha256};
+    use rnaa_runtime::sha256::{Digest, Sha256};
     use std::{
         cell::Cell,
         sync::atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -127,7 +127,7 @@ mod tests {
         let expected = serde_json::to_vec_pretty(&value)?;
         let encoding = json_pretty_encoding_checked(&value, &Fence::never())?;
         assert_eq!(encoding.bytes, expected.len() as u64);
-        use sha2::{Digest, Sha256};
+        use rnaa_runtime::sha256::{Digest, Sha256};
         assert_eq!(encoding.sha256, hex::encode(Sha256::digest(&expected)));
         std::fs::write(&path, "old")?;
         let error = write_json_pretty_fenced(

@@ -88,6 +88,8 @@ mod quant_index_group_integration;
 mod quant_resources_integration;
 #[path = "../quant_retention_integration.rs"]
 mod quant_retention_integration;
+#[path = "../queue_integration.rs"]
+mod queue_integration;
 #[path = "../real_read_integration.rs"]
 mod real_read_integration;
 #[path = "../recovery_crash_integration.rs"]

@@ -128,6 +128,12 @@ pub struct DeOptions {
     #[serde(flatten)]
     inference: DeInferenceOptions,
     pub(crate) contrasts: Vec<ContrastSpec>,
+    /// Whether transcripts are tested too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    isoforms: bool,
+    /// Whether they are also adjusted for the choice of their genes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    stagewise: bool,
     samples: Vec<String>,
     pub(crate) sample_plan: crate::sample_plan::SampleMembershipPlan,
     #[serde(with = "rnaa_analysis::design::scientific")]
@@ -139,9 +145,17 @@ impl DeOptions {
         &self.design_contract
     }
 
+    pub fn isoforms(&self) -> bool {
+        self.isoforms
+    }
+
+    pub fn stagewise(&self) -> bool {
+        self.stagewise
+    }
+
     fn for_design(
         config: &Deseq2Config,
-        contrasts: Vec<ContrastSpec>,
+        (contrasts, isoforms): (Vec<ContrastSpec>, bool),
         sample_plan: &crate::sample_plan::SamplePlan,
         design_contract: rnaa_analysis::design::DesignContract,
     ) -> Self {
@@ -153,6 +167,8 @@ impl DeOptions {
             counts_from_abundance: config.counts_from_abundance,
             inference: DeInferenceOptions::capture(config),
             contrasts,
+            isoforms,
+            stagewise: isoforms && config.stagewise,
             samples: design_contract.samples.clone(),
             sample_plan: sample_plan.membership(),
             design_contract,
@@ -162,6 +178,7 @@ impl DeOptions {
     fn matches_settings(&self, config: &Deseq2Config) -> bool {
         self.design == config.design
             && self.counts_from_abundance == config.counts_from_abundance
+            && self.stagewise == (self.isoforms && config.stagewise)
             && self.inference.matches(config)
     }
 }
@@ -180,6 +197,8 @@ fn de_engines() -> BTreeMap<String, String> {
 pub struct DeModel<'a> {
     pub reference: &'a ReferenceBundle,
     pub contrasts: &'a [ContrastSpec],
+    /// Test transcripts too, with the bootstrap samples of the runs.
+    pub isoforms: bool,
 }
 
 /// The caller admits the metadata plan and native model expansion before use.
@@ -194,6 +213,7 @@ pub fn deseq_request_with_plan(
     let DeModel {
         reference,
         contrasts,
+        isoforms,
     } = model;
     let design = &config.deseq2.design;
     config.validate()?;
@@ -228,12 +248,19 @@ pub fn deseq_request_with_plan(
         &mapping_sha256,
         fence,
     )?);
+    if isoforms {
+        let runs = sample_plan.samples.iter().flat_map(|sample| &sample.runs);
+        inputs.extend(crate::abundance::bootstrap_inputs(
+            runs.map(|run| (run.as_str(), paths.quant_run_dir(run))),
+            fence,
+        )?);
+    }
     let request = StageRequest::new(
         stage,
         crate::deseq2::DE_ALGORITHM_VERSION,
         DeOptions::for_design(
             &config.deseq2,
-            contrasts.to_vec(),
+            (contrasts.to_vec(), isoforms),
             &sample_plan,
             prepared.contract,
         ),
