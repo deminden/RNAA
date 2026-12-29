@@ -224,11 +224,9 @@ fn insufficient_lookup_capacity_fails_before_network_and_releases_claims() -> Re
 fn cancelled_lookup_wait_retains_no_metadata_prefix_or_network_work() -> Result<()> {
     let root = tempfile::tempdir()?;
     let resources = lookup_resources(root.path(), 128)?;
-    let blocker = resources.reserve(
-        "other-worker",
-        ResourceRequest::compute(1, 0),
-        &rnaa_storage::Fence::never(),
-    )?;
+    // Reservations of one command do not wait for each other.
+    let blocker =
+        crate::test_resources::another_command(&resources, ResourceRequest::compute(1, 0))?;
     let cancel_at = Instant::now() + Duration::from_millis(75);
     let probe = || {
         if Instant::now() >= cancel_at {
