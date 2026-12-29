@@ -82,7 +82,7 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
         let dir = head.paths(&paths).unwrap().quant_run_dir(&head.subject);
         assert!(dir.join("abundance.h5").is_file());
         assert!(!dir.join("abundance.tsv").exists());
-        assert_eq!(db.generation_output_artifacts(head).unwrap().len(), 5);
+        assert_eq!(db.generation_output_artifacts(head).unwrap().len(), 4);
     }
     let tsv = export(root.path(), "transcripts", "tsv");
     let csv = export(root.path(), "transcripts", "csv");

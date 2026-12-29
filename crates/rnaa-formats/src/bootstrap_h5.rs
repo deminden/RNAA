@@ -19,40 +19,59 @@ const CHUNK: u64 = 4 * WINDOW;
 #[derive(Debug, Clone, PartialEq)]
 pub struct BootstrapSummary {
     pub samples: u32,
+    /// Of the random numbers. RNAA 0.13.0 did not write it here.
+    pub seed: Option<u64>,
     pub mean: Vec<f64>,
     pub sd: Vec<f64>,
 }
 
-impl BootstrapSummary {
-    /// Summarize samples of equal length.
-    pub fn of(samples: &[Vec<f64>]) -> Result<Self> {
-        let transcripts = samples.first().map_or(0, Vec::len);
-        if samples.len() < 2 || samples.iter().any(|sample| sample.len() != transcripts) {
-            bail!("a bootstrap summary needs at least two samples of equal length");
+/// Mean and spread of samples that are added one at a time, so that they need not be in
+/// memory together. The result depends on their order only.
+#[derive(Default)]
+pub struct Spread {
+    samples: u32,
+    mean: Vec<f64>,
+    squares: Vec<f64>,
+}
+
+impl Spread {
+    pub fn add(&mut self, sample: &[f64]) -> Result<()> {
+        if self.samples == 0 {
+            self.mean = vec![0.0; sample.len()];
+            self.squares = vec![0.0; sample.len()];
         }
-        let count = samples.len() as f64;
-        let mut mean = vec![0.0; transcripts];
-        let mut sd = vec![0.0; transcripts];
-        for sample in samples {
-            for (mean, value) in mean.iter_mut().zip(sample) {
-                *mean += value / count;
-            }
+        if sample.len() != self.mean.len() {
+            bail!("bootstrap samples must be of equal length");
         }
-        for sample in samples {
-            for ((square, value), mean) in sd.iter_mut().zip(sample).zip(&mean) {
-                *square += (value - mean).powi(2);
-            }
+        self.samples += 1;
+        let count = f64::from(self.samples);
+        // The method of Welford.
+        for ((mean, squares), value) in self.mean.iter_mut().zip(&mut self.squares).zip(sample) {
+            let before = value - *mean;
+            *mean += before / count;
+            *squares += before * (value - *mean);
         }
-        for square in &mut sd {
-            *square = (*square / (count - 1.0)).sqrt();
-        }
-        Ok(Self {
-            samples: samples.len().try_into()?,
-            mean,
-            sd,
-        })
+        Ok(())
     }
 
+    pub fn finish(mut self) -> Result<BootstrapSummary> {
+        if self.samples < 2 {
+            bail!("a bootstrap summary needs at least two samples");
+        }
+        let freedom = f64::from(self.samples - 1);
+        for squares in &mut self.squares {
+            *squares = (*squares / freedom).max(0.0).sqrt();
+        }
+        Ok(BootstrapSummary {
+            samples: self.samples,
+            seed: None,
+            mean: self.mean,
+            sd: self.squares,
+        })
+    }
+}
+
+impl BootstrapSummary {
     fn validate(&self) -> Result<()> {
         let valid = |value: &f64| value.is_finite() && *value >= 0.0;
         if self.samples < 2
@@ -72,6 +91,9 @@ impl BootstrapSummary {
             .with_u32_data(&[2]);
         file.create_dataset("samples")
             .with_u32_data(&[self.samples]);
+        if let Some(seed) = self.seed {
+            file.create_dataset("seed").with_u64_data(&[seed]);
+        }
         for (name, values) in [("mean", &self.mean), ("sd", &self.sd)] {
             let values: Vec<_> = values.iter().map(|&value| value as f32).collect();
             let rows = (values.len() as u64).min(CHUNK);
@@ -97,6 +119,12 @@ impl BootstrapSummary {
         let samples = dataset(&file, "samples", integer(4), Some(1), bytes)?
             .data
             .read_u32_rows(0, 1)?[0];
+        let seed = if !old && file.dataset("seed").is_ok() {
+            let seed = dataset(&file, "seed", integer(8), Some(1), bytes)?.data;
+            Some(seed.read_u64_rows(0, 1)?[0])
+        } else {
+            None
+        };
         let column = |name: &str| -> Result<Vec<f64>> {
             let mut values = Vec::new();
             let mut windows = |rows: u64, read: &dyn Fn(u64, u64) -> Result<Vec<f64>>| {
@@ -130,6 +158,7 @@ impl BootstrapSummary {
         };
         let summary = Self {
             samples,
+            seed,
             mean: column("mean")?,
             sd: column("sd")?,
         };
@@ -146,8 +175,14 @@ mod tests {
     #[test]
     fn summaries_are_exact_and_read_back() -> Result<()> {
         let samples = [[1.0, 0.0, 5.0], [3.0, 0.0, 5.0], [5.0, 0.0, 8.0]].map(Vec::from);
-        let summary = BootstrapSummary::of(&samples)?;
+        let of = |samples: &[Vec<f64>]| -> Result<BootstrapSummary> {
+            let mut spread = Spread::default();
+            samples.iter().try_for_each(|sample| spread.add(sample))?;
+            spread.finish()
+        };
+        let mut summary = of(&samples)?;
         assert_eq!(summary.sd, [2.0, 0.0, 3_f64.sqrt()]);
+        summary.seed = Some(u64::MAX - 1);
         assert_eq!((summary.mean[0], summary.samples), (3.0, 3));
         let root = tempfile::tempdir()?;
         let path = root.path().join("summary.h5");
@@ -155,6 +190,7 @@ mod tests {
         let read = |path| BootstrapSummary::read(File::open(path)?, None, &Fence::never());
         let stored = read(&path)?;
         assert_eq!((&stored.mean, stored.samples), (&summary.mean, 3));
+        assert_eq!(stored.seed, summary.seed);
         assert_eq!(stored.sd[2], f64::from(3_f64.sqrt() as f32));
 
         // A file of 0.13.0.
@@ -165,11 +201,12 @@ mod tests {
         file.create_dataset("mean").with_f64_data(&summary.mean);
         file.create_dataset("sd").with_f64_data(&summary.sd);
         file.finish_to(File::create(&path)?)?;
+        summary.seed = None;
         assert_eq!(read(&path)?, summary);
 
-        assert!(BootstrapSummary::of(&samples[..1]).is_err());
+        assert!(of(&samples[..1]).is_err());
         let uneven = [vec![1.0], vec![1.0, 2.0]];
-        assert!(BootstrapSummary::of(&uneven).is_err());
+        assert!(of(&uneven).is_err());
         std::fs::write(&path, b"no HDF5")?;
         assert!(read(&path).is_err());
         Ok(())

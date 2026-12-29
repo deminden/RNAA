@@ -42,8 +42,7 @@ fn each_counted_run_gets_a_directory_with_its_tables_and_manifests() {
     assert_eq!(names(&out), ["RUN1"]);
     let files = [
         "abundance.h5",
-        "bootstrap_draws.h5",
-        "bootstrap_summary.h5",
+        "classes.kec",
         "fasterp.json",
         "gene_counts.tsv",
         "manifests",
@@ -74,7 +73,7 @@ fn each_counted_run_gets_a_directory_with_its_tables_and_manifests() {
     let head = generation_head(&db, OutputGroup::Quant, "RUN1");
     assert_eq!(description["quantification"], head.generation_id);
     assert_eq!(description["sample_accession"], "S1");
-    assert_eq!(description["files"].as_array().unwrap().len(), 10);
+    assert_eq!(description["files"].as_array().unwrap().len(), 9);
 
     let table = fs::read_to_string(run.join("gene_counts.tsv")).unwrap();
     let rows: Vec<Vec<_>> = table

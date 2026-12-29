@@ -198,6 +198,7 @@ struct Cohort {
     lrt: bool,
     /// Transcripts are tested too.
     isoforms: bool,
+    undrawn: super::isoforms::Undrawn,
     runs: Vec<rnaa_storage::RunRecord>,
     work: tempfile::TempDir,
     samplesheet: rnaa_stages::corr::MetadataInputPlan,
@@ -275,9 +276,12 @@ impl Cohort {
             &reference_guard.mapping.checksum,
             fence,
         )?;
-        let isoforms = stage == JobStage::Deseq2.as_str()
-            && !contrasts.is_empty()
-            && super::isoforms::possible(paths, &config, &runs, lrt)?;
+        let undrawn = if stage == JobStage::Deseq2.as_str() && !contrasts.is_empty() {
+            super::isoforms::possible(paths, &config, &runs, lrt, fence)?
+        } else {
+            None
+        };
+        let isoforms = undrawn.is_some();
         let data = super::shared_de::data_outputs(
             &contrasts,
             lrt && contrasts.is_empty(),
@@ -297,6 +301,7 @@ impl Cohort {
             data,
             lrt,
             isoforms,
+            undrawn: undrawn.unwrap_or_default(),
             runs,
             work,
             samplesheet,
@@ -395,6 +400,21 @@ impl Stage for DeCommand {
         let ctx = ProjectCtx::new(paths, db, config);
         let overhead = request::overhead(paths, &cohort, fence)?;
         let resident_bytes = admission_process_overhead();
+        let threads = |resources: &ExecutionResources| {
+            crate::resources::resolve_scheduler_budget(config)
+                .deseq2_threads
+                .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX))
+                .max(1)
+        };
+        // The request names the samples, so they come first.
+        let drawing = if cohort.undrawn.is_empty() {
+            None
+        } else {
+            let resources = ctx.open_resources(cohort.stage, attempt, None)?;
+            let ctx = ctx.with_execution(&resources, fence);
+            cohort.undrawn.draw(ctx, threads(&resources))?;
+            Some(resources)
+        };
         let has_history =
             db.has_generation_history(OutputGroup::De, cohort.stage, db.project_id())?;
         if has_history
@@ -403,12 +423,12 @@ impl Stage for DeCommand {
         {
             return Ok(Step::Complete(result));
         }
-        let resources = ctx.open_resources(cohort.stage, attempt, None)?;
+        let resources = match drawing {
+            Some(resources) => resources,
+            None => ctx.open_resources(cohort.stage, attempt, None)?,
+        };
         let ctx = ctx.with_execution(&resources, fence);
-        let threads = crate::resources::resolve_scheduler_budget(config)
-            .deseq2_threads
-            .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX))
-            .max(1);
+        let threads = threads(&resources);
         let (frozen, shape) =
             match request::prepare(ctx, &cohort, overhead, resident_bytes, has_history)? {
                 request::Prepared::Reused(result) => {

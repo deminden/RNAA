@@ -14,6 +14,8 @@ rnaa --root project export --per-run counts
 
 `rnaa run --dry-run` checks a long job first. `rnaa status` names the next step, and `rnaa status --json` is for programs. Results go to stdout as `name<TAB>value`, messages to stderr.
 
+Differential expression of genes and isoforms: `rnaa --root project deseq2 --design '~ condition' --contrast condition treated control`, then `rnaa --root project export --what de`. Counting keeps `classes.kec` for each run, from which `deseq2` draws the bootstraps for isoforms; the reads are not needed again. On a cluster: `rnaa queue create`, `queue work`, `queue status`, `queue collect`.
+
 ## Start here
 
 - [Guide](https://raw.githubusercontent.com/deminden/RNAA/main/docs/guide.md): commands by task, output files and columns, exit codes, common mistakes
@@ -21,6 +23,7 @@ rnaa --root project export --per-run counts
 
 ## Topics
 
+- [Genes, isoforms and bootstraps](https://raw.githubusercontent.com/deminden/RNAA/main/docs/guide.md#genes-and-isoforms)
 - [Counts of many runs, references, failures](https://raw.githubusercontent.com/deminden/RNAA/main/docs/operations.md)
 - [Many cluster jobs on one list of runs](https://raw.githubusercontent.com/deminden/RNAA/main/docs/queue.md)
 - [CAGE, 3'-tag and other assays that are not ordinary RNA-seq](https://raw.githubusercontent.com/deminden/RNAA/main/docs/non-standard-assays.md)

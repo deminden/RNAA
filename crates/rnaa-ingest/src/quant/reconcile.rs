@@ -19,6 +19,7 @@ pub struct VerifiedQuantResult {
     paired_sampling_threads: Option<usize>,
     unique_counts: Option<String>,
     bootstraps: Option<bootstraps::Settings>,
+    classes: bool,
 }
 
 pub struct CountInputEvidence<'a> {
@@ -65,6 +66,7 @@ pub fn read_quant_result<'a>(
         paired_sampling_threads: settings.paired_sampling_threads,
         unique_counts: settings.unique_counts,
         bootstraps: settings.bootstraps,
+        classes: settings.classes,
     }))
 }
 
@@ -180,6 +182,7 @@ fn scientific_match(
     if sampling == SamplingThreads::Recorded || !config.quant.recount_bootstraps {
         request.parameters.bootstraps.clone_from(&result.bootstraps);
     }
+    request.parameters.classes = result.classes;
     // Counts stay valid with and without the table of unique fragments. Only
     // a quantification that asks for the table needs it.
     if sampling == SamplingThreads::Recorded || !config.quant.unique_counts {
@@ -284,6 +287,7 @@ mod tests {
         ];
         let mut config = ProjectConfig::default();
         config.quant.bootstraps = 0;
+        config.quant.keep_classes = false;
         let request = quant_request(&run, REFERENCE, &config, &inputs);
         let digest = request.digest()?;
         let mut manifest = StageManifest::completed("quant", "RUN", "fixture".into());

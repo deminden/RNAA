@@ -10,7 +10,6 @@ use crate::support::quant::{fixture_sequence, record_raw};
 use anyhow::{Context, Result};
 use rnaa_storage::{
     Database, ProjectPaths, QuantArtifacts, RunState,
-    config::BootstrapFormat,
     generations::OutputGroup,
     util::{Sha256, file_checksum},
 };
@@ -135,7 +134,7 @@ fn a_named_number_of_bootstraps_counts_runs_without_them_again() -> Result<()> {
     success(root.path(), &["quant", "--bootstraps", "0"]);
     let plain = files(&paths, &db)?;
     let abundance = file_checksum::<Sha256>(&plain.abundance_h5)?;
-    assert!(!plain.bootstrap_draws.exists());
+    assert!(!plain.bootstrap_summary.exists() && plain.classes.exists());
     // The default does not repeat anything.
     let head = generation_head(&db, OutputGroup::Quant, "RUN1");
     success(root.path(), &["quant"]);
@@ -149,7 +148,7 @@ fn a_named_number_of_bootstraps_counts_runs_without_them_again() -> Result<()> {
         success(root.path(), &["quant", "--bootstraps", number]);
         let counted = files(&paths, &db)?;
         assert_eq!(samples(&counted).to_string(), number);
-        assert!(counted.bootstrap_draws.exists() && !counted.bootstraps.exists());
+        assert!(counted.bootstrap_summary.exists() && !counted.bootstraps.exists());
         assert_eq!(file_checksum::<Sha256>(&counted.abundance_h5)?, abundance);
         let head = generation_head(&db, OutputGroup::Quant, "RUN1");
         success(root.path(), &["quant", "--bootstraps", number]);
@@ -160,43 +159,42 @@ fn a_named_number_of_bootstraps_counts_runs_without_them_again() -> Result<()> {
 }
 
 #[test]
-fn compact_samples_become_the_file_of_kallisto_on_request() -> Result<()> {
-    let samples = |path: &Path| -> Result<Vec<Vec<f64>>> {
-        let file = hdf5_pure::File::open(path)?;
-        (0..6)
-            .map(|draw| Ok(file.dataset(&format!("bootstrap/bs{draw}"))?.read_f64()?))
-            .collect()
-    };
-    let mut files = Vec::new();
-    for format in [BootstrapFormat::Kallisto, BootstrapFormat::Compact] {
+fn samples_from_the_classes_are_those_that_come_with_the_counts() -> Result<()> {
+    // The strand filter and the reads of both orientations have parts of their own in the file.
+    for arguments in [
+        &["quant"][..],
+        &["quant", "--strand", "reverse"],
+        &["quant", "--strand", "auto", "--unique-counts"],
+        &["quant", "--strand", "forward", "--unique-counts"],
+    ] {
         let root = tempfile::tempdir()?;
         let (paths, db) = setup(root.path())?;
-        configure_project(&paths, &db, |config| {
-            config.quant.bootstrap_format = format;
-        });
-        success(root.path(), &["quant", "--bootstraps", "6"]);
-        let exported = root.path().join("runs");
-        let directory = exported.to_str().unwrap();
-        success(root.path(), &["export", "--per-run", directory]);
-        let run = exported.join("RUN1");
-        let compact = run.join("bootstrap_draws.h5").exists();
-        assert_eq!(compact, format == BootstrapFormat::Compact);
-        assert_eq!(run.join("bootstraps.h5").exists(), !compact);
-        if compact {
+        configure_project(&paths, &db, |config| config.quant.keep_bootstraps = true);
+        let mut exported = Vec::new();
+        for (name, extra) in [("plain", &[][..]), ("drawn", &["--bootstraps", "21"])] {
+            success(root.path(), &[arguments, extra].concat());
+            let directory = root.path().join(name);
+            let text = directory.to_str().unwrap();
+            success(root.path(), &["export", "--per-run", text]);
+            let run = directory.join("RUN1");
+            assert_eq!(run.join("bootstraps.h5").exists(), !extra.is_empty());
             let elsewhere = tempfile::tempdir()?;
-            success(elsewhere.path(), &["export", "--kallisto", directory]);
+            success(
+                elsewhere.path(),
+                &["export", "--kallisto", text, "--bootstraps", "21"],
+            );
+            let file = hdf5_pure::File::open(run.join("bootstraps.h5"))?;
+            let mut values = vec![
+                file.dataset("est_counts")?.read_f64()?,
+                file.dataset("aux/eff_lengths")?.read_f64()?,
+            ];
+            for draw in 0..21 {
+                values.push(file.dataset(&format!("bootstrap/bs{draw}"))?.read_f64()?);
+            }
+            assert!(file.dataset("bootstrap/bs21").is_err());
+            exported.push((values, fs::read(run.join("abundance.h5"))?));
         }
-        let file = hdf5_pure::File::open(run.join("bootstraps.h5"))?;
-        let values = |name: &str| file.dataset(name)?.read_f64();
-        assert_eq!(values("est_counts")?.iter().sum::<f64>(), 10.0);
-        files.push((
-            samples(&run.join("bootstraps.h5"))?,
-            values("aux/eff_lengths")?,
-        ));
-    }
-    assert_eq!(files[0].1, files[1].1);
-    for (exact, compact) in files[0].0.iter().flatten().zip(files[1].0.iter().flatten()) {
-        assert_eq!(f64::from(*exact as f32), *compact);
+        assert!(exported[0] == exported[1], "{arguments:?}");
     }
     Ok(())
 }

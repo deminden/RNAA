@@ -1,4 +1,5 @@
 //! `--dry-run`: judge from what the project knows whether a command can succeed.
+use crate::analysis::isoforms;
 use crate::cli::LastStep;
 use crate::design;
 use crate::progress::estimate_total_download_bytes;
@@ -9,7 +10,7 @@ use crate::storage::project_active_storage_bytes;
 use anyhow::{Result, bail};
 use rnaa_runtime::usage::{available_threads, gigabytes};
 use rnaa_storage::{
-    Database, ProjectConfig, ProjectPaths, RunRecord, filesystem, model::ContrastSpec,
+    Database, Fence, ProjectConfig, ProjectPaths, RunRecord, filesystem, model::ContrastSpec,
     state::RunState,
 };
 
@@ -247,5 +248,18 @@ pub(crate) fn deseq2(
         plan.design(config, checked);
     }
     plan.contrasts(&design::variables(paths, config, Some(&counted)), contrasts);
+    let runs: Vec<_> = runs
+        .into_iter()
+        .filter(|run| run.state == RunState::QuantDone)
+        .collect();
+    if config.deseq2.isoforms && !contrasts.is_empty() && !runs.is_empty() {
+        let lrt = config.deseq2.reduced_design.is_some();
+        let paths = paths.with_generation_heads(db)?;
+        let undrawn = isoforms::possible(&paths, config, &runs, lrt, &Fence::never())?;
+        plan.say(
+            "isoforms",
+            undrawn.map_or_else(|| "not tested".into(), |undrawn| undrawn.to_string()),
+        );
+    }
     plan.finish()
 }

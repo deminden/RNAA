@@ -93,8 +93,8 @@ fn scientific(config: &ProjectConfig) -> Result<serde_json::Value> {
     for name in [
         "worker_budget",
         "threads",
-        "paired_threads",
-        "mix_paired_threads",
+        "fragment_length_threads",
+        "mix_fragment_length_threads",
         "workers",
         "preprocess_threads",
         "match_cache_mb",
@@ -106,7 +106,7 @@ fn scientific(config: &ProjectConfig) -> Result<serde_json::Value> {
         quant[name] = serde_json::Value::Null;
     }
     Ok(serde_json::json!({
-        "paired_threads": config.quant.sampling_threads(),
+        "fragment_length_threads": config.quant.sampling_threads(),
         "refs": value["refs"], "quant": value["quant"], "extract": value["extract"],
     }))
 }
@@ -179,7 +179,7 @@ fn create(
     let reference = export_reference(db, config, &directory.join("reference"))?;
     // Workers with few CPUs then count paired-end runs like all others.
     let mut fixed = config.clone();
-    fixed.quant.paired_threads = config.quant.sampling_threads();
+    fixed.quant.fragment_length_threads = config.quant.sampling_threads();
     fixed.create_file(&directory.join("rnaa.toml"))?;
     queue.write_resolved(&runs)?;
     queue.write_units(&units)?;

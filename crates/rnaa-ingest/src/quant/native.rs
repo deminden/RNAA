@@ -5,9 +5,8 @@ use crate::fastq::{
     StreamingBounds,
 };
 use index_group::RunLease;
-use kallistors::pseudoalign::{
-    EcCounts, OrientationCounts, PseudoalignOptions, Strand, StrandSpecific,
-};
+use kallistors::classes::Fragments;
+use kallistors::pseudoalign::{EcCounts, OrientationCounts, PseudoalignOptions, Strand};
 use rnaa_runtime::metrics::{self, Counter};
 use rnaa_storage::{
     Fence,
@@ -111,8 +110,7 @@ impl QuantIndexGroup {
         }
         let mut effective = config.clone();
         let cpu_limit = usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX);
-        let paired = run.library_layout.of_reads() == rnaa_storage::LibraryLayout::Paired;
-        effective.quant.threads = config.quant.mapping_threads(paired, cpu_limit);
+        effective.quant.threads = config.quant.threads.clamp(1, cpu_limit);
         let plan = self.plan_run(run, &destination.inputs, &effective, admission, fence)?;
         let config = &effective;
         let artifacts = QuantArtifacts::for_run(destination.paths, &run.run_accession);
@@ -146,8 +144,8 @@ impl QuantIndexGroup {
         };
         let unique = genes
             .as_deref()
-            .zip(orientations)
-            .map(|(genes, orientations)| genes.count(&counts, &orientations));
+            .zip(orientations.as_ref())
+            .map(|(genes, orientations)| genes.count(&counts, orientations));
         let classes = genes
             .as_deref()
             .and_then(|genes| read_summary::Classes::of(&counts, genes, config.quant.read_summary));
@@ -155,8 +153,11 @@ impl QuantIndexGroup {
         let seed = settings
             .as_ref()
             .map(|settings| settings.seed_for(&run.run_accession));
-        let (result, observed, samples) =
-            em(&index, counts, paired, settings.as_ref().zip(seed), config)?;
+        let strand = library_orientation
+            .as_ref()
+            .and_then(|evidence| orientation::engine_filter(evidence.applied));
+        let (result, observed, mut input, options) =
+            em(&index, counts, paired, settings.is_some(), config)?;
         let reads = classes
             .zip(genes.as_deref())
             .map(|(classes, genes)| classes.finish(&result, genes));
@@ -180,17 +181,48 @@ impl QuantIndexGroup {
         let unique = unique.map(|unique| unique.summary);
         let call = format!("rnaa quant {}", run.run_accession);
         let mut optional: Vec<_> = unique_table.into_iter().collect();
-        if let (Some(samples), Some(settings)) = (&samples, &settings) {
+        if config.quant.keep_classes {
+            let mapped = classes::Mapped::new(input, orientations);
+            let info = classes::Info {
+                run: &run.run_accession,
+                processed: observed.processed,
+                strand,
+                fragments: match (paired, &observed.fragment_length_hist) {
+                    (true, lengths) => Fragments::Observed(lengths.clone().unwrap_or_default()),
+                    (false, _) => Fragments::Given {
+                        mean: config.quant.single_fragment_length,
+                        sd: config.quant.single_fragment_sd,
+                    },
+                },
+                config: &config.quant,
+                start_time: &start_time,
+            };
+            optional.push(writer.write("CLASSES.KEC", &artifacts.classes, |output| {
+                mapped.write(output, out_dir, &index, info)
+            })?);
+            input = mapped.into_input();
+        }
+        if let (Some(settings), Some(seed)) = (&settings, seed) {
+            let source = bootstraps::Source {
+                input: &input,
+                effective_lengths: &result.eff_lengths,
+                options: options.quant,
+                seed,
+            };
+            let threads = options.threads;
+            let samples = settings
+                .kept
+                .then(|| source.all(settings.samples, threads))
+                .transpose()?;
+            let summary = match &samples {
+                Some(samples) => source.summary_of(samples)?,
+                None => source.summary(settings.samples, threads, fence)?,
+            };
             let path = &artifacts.bootstrap_summary;
             optional.push(writer.write("BOOTSTRAP_SUMMARY.H5", path, |output| {
-                samples.summary.write(output, fence)
+                summary.write(output, fence)
             })?);
-            if settings.compact {
-                let path = &artifacts.bootstrap_draws;
-                optional.push(writer.write("BOOTSTRAP_DRAWS.H5", path, |output| {
-                    samples.write_compact(output, fence)
-                })?);
-            } else if settings.kept {
+            if let Some(samples) = &samples {
                 let version = format!("kallistors {}", rnaa_storage::engines::KALLISTORS);
                 let names: Vec<_> = index.transcript_names.iter().map(String::as_str).collect();
                 let values = bootstraps::Kallisto {
@@ -207,12 +239,12 @@ impl QuantIndexGroup {
                 };
                 optional.push(
                     writer.write("BOOTSTRAPS.H5", &artifacts.bootstraps, |output| {
-                        samples.write_kallisto(output, out_dir, values, config.quant.threads)
+                        bootstraps::write_kallisto(output, out_dir, values, samples, threads)
                     })?,
                 );
             }
         }
-        drop(samples);
+        drop((input, options));
         let abundance = write_abundance(&artifacts.abundance_h5, &index, &result, &writer)?;
         let stats = write_run_info(
             &artifacts.run_info_json,
@@ -314,6 +346,7 @@ impl QuantIndexGroup {
             self.acquire_scan(admission, crate::fastq::capture_request(paths)?, fence)?;
         let mut index_plan = self.preflight(fence)?;
         index_plan.bootstraps = config.quant.bootstraps;
+        index_plan.keep_bootstraps = config.quant.keep_bootstraps;
         if config.quant.strand == QuantStrand::Auto && !index_plan.positional {
             anyhow::bail!(
                 "automatic library orientation requires a quant index group configured for strandedness sampling"
@@ -354,14 +387,7 @@ impl QuantIndexGroup {
             live_memory,
         )?;
         let map = |estimate: resources::QuantResources, bounds| {
-            let index = self.acquire(
-                &estimate,
-                estimate
-                    .run_request(out_dir)
-                    .within_cpus(admission.limits()),
-                admission,
-                fence,
-            )?;
+            let index = self.acquire(&estimate, estimate.run_request(out_dir), admission, fence)?;
             streaming::map(
                 index,
                 plan,
@@ -410,8 +436,11 @@ fn pseudoalign(
     (admit_shape, release): (Option<&ShapeAdmission<'_>>, Option<&ScratchRelease<'_>>),
     fence: &Fence<'_>,
 ) -> Result<Option<(Mapped, FastqSummary, Option<orientation::Evidence>)>> {
+    // Without a setting, the sample is that of the threads in use.
+    let sampling = config.quant.fragment_length_threads;
     let options = PseudoalignOptions {
         match_cache_size: match_cache,
+        fragment_length_threads: (sampling > 0).then_some(sampling),
         reuse_repeated_reads: resources::reuses_repeated_reads(sources),
         ..Default::default()
     };
@@ -508,11 +537,7 @@ fn map_with_orientation<'a>(
     };
     // `Strand::Forward` and `Strand::Reverse` of the engine select k-mers by
     // their direction in the graph, not reads by library orientation.
-    options.strand_specific = match applied {
-        QuantStrand::Forward => Some(StrandSpecific::FR),
-        QuantStrand::Reverse => Some(StrandSpecific::RF),
-        _ => None,
-    };
+    options.strand_specific = orientation::engine_filter(applied);
     if options.strand_specific.is_some() && !evidence.position_annotations {
         anyhow::bail!("the reference index has no strand annotations; prepare the reference again");
     }
@@ -613,17 +638,25 @@ struct Observed {
     fragment_length_hist: Option<Vec<u32>>,
 }
 
-/// Estimate abundances from the equivalence-class counts, and how certain they are.
+/// What drawing samples needs beside the classes.
+struct EmOptions {
+    quant: kallistors::quant::QuantOptions,
+    threads: usize,
+    _idle: Option<rnaa_runtime::spare::Loan>,
+}
+
+/// Estimate abundances from the equivalence-class counts.
 fn em(
     index: &kallistors::pseudoalign::BifrostIndex,
     mapped: kallistors::pseudoalign::EcCounts,
     paired: bool,
-    bootstraps: Option<(&bootstraps::Settings, u64)>,
+    bootstraps: bool,
     config: &ProjectConfig,
 ) -> Result<(
     kallistors::quant::QuantResult,
     Observed,
-    Option<bootstraps::Bootstraps>,
+    kallistors::quant::EcCountsInput,
+    EmOptions,
 )> {
     let unique = kallistors::pseudoalign::unique_pseudoaligned_reads(&mapped);
     let kallistors::pseudoalign::EcCounts {
@@ -648,9 +681,12 @@ fn em(
         ..kallistors::quant::QuantOptions::default()
     };
     let threads = config.quant.threads.max(1);
-    // The sample of fragment lengths depends on the number of threads. The steps from
-    // here do not, except that one thread alone sums in another order.
-    let idle = (threads > 1 || bootstraps.is_some())
+    // One thread alone sums in another order than several.
+    let alone = match paired {
+        true if config.quant.fragment_length_threads > 0 => config.quant.sampling_threads() == 1,
+        _ => threads == 1,
+    };
+    let idle = (!alone || bootstraps)
         .then(|| rnaa_runtime::spare::borrow(16_usize.saturating_sub(threads)));
     let more = threads + idle.as_ref().map_or(0, |idle| idle.0);
     let phase = rnaa_runtime::metrics::phase("quant.em");
@@ -659,15 +695,10 @@ fn em(
         &index.transcript_lengths,
         fragment_length_hist.as_deref(),
         quant_options,
-        if threads > 1 { more } else { 1 },
+        if alone { 1 } else { more.max(2) },
     )
     .map_err(|err| anyhow::anyhow!("kallistors quantification failed: {err}"))?;
     drop(phase);
-    let samples = bootstraps
-        .map(|settings| {
-            bootstraps::Bootstraps::draw(settings, &ec_input, &result, quant_options, more)
-        })
-        .transpose()?;
     let observed = Observed {
         processed: reads_processed,
         aligned: reads_aligned,
@@ -675,7 +706,12 @@ fn em(
         bias,
         fragment_length_hist,
     };
-    Ok((result, observed, samples))
+    let options = EmOptions {
+        quant: quant_options,
+        threads: more,
+        _idle: idle,
+    };
+    Ok((result, observed, ec_input, options))
 }
 
 /// Settings and estimates for one run, fixed before its claim is acquired.

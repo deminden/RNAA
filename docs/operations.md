@@ -6,10 +6,10 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The current source uses rsdeseq2 0.14.2, kallistors 0.10.0, mincorr 0.5.1,
+The current source uses rsdeseq2 0.14.2, kallistors 0.11.0, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.13.0 and need `rnaa quant` first, with the original
+0.5.0 to 0.6.3 open in 0.14.0 and need `rnaa quant` first, with the original
 FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
 with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
@@ -222,8 +222,8 @@ that arrive while it works, but ends as soon as no run is ready.
   directory and its filesystem, and the time left. If no other task of RNAA could free it, the wait ends after a minute. Behind another command it ends if nothing changed there for
   `resources.wait_seconds`, and behind tasks of the same command only after twelve times as long, because these end by themselves. Tasks of one command never wait for its processors.
 - **Processors.** `--cpu-threads N` covers extraction, trimming and counting. RNAA divides them between the runs, and lends idle ones to a run that can
-  use them. `--threads`, `--workers` and `--worker-budget` remain for exact control. Paired-end runs are mapped by `quant.paired_threads` threads on every machine, because their
-  counts depend slightly on this number. RNAA does not count new ones with another number than the runs that the project has, unless `quant.mix_paired_threads = true`. If the job has fewer CPUs, RNAA prints the number that it uses. Downloads are
+  use them. `--threads`, `--workers` and `--worker-budget` remain for exact control. The counts do not depend on them, except in projects from before 0.14. Paired-end counts depend
+  slightly on how fragment lengths are sampled, which `quant.fragment_length_threads` fixes. RNAA does not count new ones with another number than the runs that the project has, unless `quant.mix_fragment_length_threads = true`. Downloads are
   extra, because they need little: about 6 processor-seconds for each GB, for TLS and for the checksums, which is 0.1 of a processor at 15 MB/s.
 
 At the end, `run` prints how well both were used:
@@ -920,7 +920,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.13.0. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.14.0. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly

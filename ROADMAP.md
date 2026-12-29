@@ -4,9 +4,13 @@
 
 - Keep the project catalog on a local disk and the large files on shared storage, for clusters. Results are published with hard
   links and locks that expect one filesystem, so this needs another way to publish. The queue covers counting already.
-- Combine the bootstrap samples of a study into draws of the change in isoform shares for each contrast, so that the large files of
-  each run need not be kept.
-- Compress `abundance.h5`, whose transcript names take most of its space.
+- Isoform switches from whole bootstrap samples: the change of each share in every draw of a contrast, from the kept classes.
+
+## RNAA 0.14.0
+
+- Draw bootstraps when an analysis needs them, from small files that every run keeps. [Genes and isoforms](docs/guide.md#genes-and-isoforms)
+- Count alike on any number of threads, and keep a queue at work when nodes or single runs fail. [Queue](docs/queue.md)
+- Look up many runs in seconds, and share one reference between projects without copies. [References](docs/shared-references.md)
 
 ## RNAA 0.13.0
 

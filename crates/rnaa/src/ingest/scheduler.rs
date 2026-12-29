@@ -489,15 +489,6 @@ impl<'a> Dispatch<'a> {
             .filter(|run| run.state == running_state)
             .count();
         for run in ready {
-            // Paired-end runs are mapped by a number of threads that is their own.
-            let paired = stage == JobStage::Quant && super::sampling::is_paired(run);
-            let threads = match paired {
-                true => {
-                    let cpus = self.budget.cpu_budget;
-                    self.ctx.config.quant.mapping_threads(true, cpus).min(cpus)
-                }
-                false => threads,
-            };
             if self.available_cpu < threads || running >= workers {
                 break;
             }

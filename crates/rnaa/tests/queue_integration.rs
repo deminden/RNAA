@@ -1,7 +1,7 @@
 //! Several workers count the runs of one queue, each once, as one project would.
 #![cfg(unix)]
 use crate::support::{
-    commands::{checked_output, json_output, success},
+    commands::{checked_output, command, json_output, success},
     download::Server,
     project::{TestProject, configure_project, run_record, write_reference_sources},
     quant::fixture_sequence,
@@ -35,8 +35,16 @@ struct Fixture {
 
 fn reads(transcripts: &[String], run: usize) -> Vec<u8> {
     let mut text = String::new();
-    for index in 0..1500 {
-        let transcript = &transcripts[(index * (run + 3) + index / 7) % transcripts.len()];
+    let mut state = run as u64 + 1;
+    for index in 0..6000 {
+        // Uneven, and different in each run, so that dispersions can be estimated.
+        let mut random = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            (state >> 33) as usize % transcripts.len()
+        };
+        let transcript = &transcripts[random().min(random())];
         let start = (index * 37) % (transcript.len() - 90);
         let read = &transcript[start..start + 90];
         writeln!(text, "@r{index}\n{read}\n+\n{}", "I".repeat(90)).unwrap();
@@ -52,7 +60,9 @@ impl Fixture {
         let server = Server::new();
         let (paths, db) = TestProject::new(&project).parts();
         let mut state = 71;
-        let transcripts: Vec<_> = (0..20).map(|_| fixture_sequence(700, &mut state)).collect();
+        let transcripts: Vec<_> = (0..200)
+            .map(|_| fixture_sequence(700, &mut state))
+            .collect();
         configure_project(&paths, &db, |config| {
             let (mut fasta, mut gtf) = (String::new(), String::new());
             for (index, sequence) in transcripts.iter().enumerate() {
@@ -64,7 +74,6 @@ impl Fixture {
             config.resources.disk_headroom_mb = 64;
             config.resources.cpu_threads = 2;
             config.download.retries = 0;
-            config.quant.bootstraps = 4;
             config.quant.preprocess = true;
             config.deseq2.design = "~ condition".into();
         });
@@ -167,6 +176,82 @@ fn finish(child: std::process::Child, fixture: &Fixture) -> String {
     text
 }
 
+/// Collected runs without their reads: samples come from the classes, from a summary, or a
+/// run has neither.
+fn test_isoforms(project: &Path) {
+    let analysis = [
+        "deseq2",
+        "--design",
+        "~ condition",
+        "--contrast",
+        "condition",
+        "B",
+        "A",
+    ];
+    let paths = rnaa_storage::ProjectPaths::new(project);
+    let counted = [RUNS[0], RUNS[1], RUNS[3], RUNS[4]];
+    let file = |run: usize, name: &str| paths.quant_run_dir(counted[run]).join(name);
+    let isoforms = || -> (Value, Vec<u8>) {
+        let db = rnaa_storage::Database::open(project).unwrap();
+        let paths = paths.with_generation_heads(&db).unwrap();
+        let results = paths.de_project_dir(db.project_id());
+        let manifest: Value = read_json(results.join("deseq2_manifest.json"));
+        let table = fs::read(results.join("isoforms_condition_B_vs_A.h5")).unwrap();
+        (manifest["parameters"]["isoforms"].clone(), table)
+    };
+    let plan = checked_output(project, &[&analysis[..], &["--dry-run"]].concat());
+    let plan = String::from_utf8_lossy(&plan.stdout).into_owned();
+    assert!(
+        plan.contains("after 64 bootstrap samples are drawn for each of 4 runs"),
+        "{plan}"
+    );
+
+    success(project, &analysis);
+    let (summary, from_classes) = isoforms();
+    for run in counted {
+        let drawn = &summary["bootstraps"][run];
+        assert_eq!(drawn["samples"], 64, "{summary}");
+        assert_eq!(drawn["source"], "classes");
+        assert!(drawn["seed"].is_string());
+    }
+
+    // The same numbers from a summary give the same tables.
+    let drawn = project.join("bootstraps");
+    let kept = fs::read_dir(drawn.join(counted[1]))
+        .unwrap()
+        .next()
+        .unwrap();
+    fs::copy(kept.unwrap().path(), file(1, "bootstrap_summary.h5")).unwrap();
+    success(project, &analysis);
+    let (summary, table) = isoforms();
+    assert_eq!(summary["bootstraps"][counted[1]]["source"], "summary");
+    assert_eq!(summary["bootstraps"][counted[0]]["source"], "classes");
+    assert!(table == from_classes);
+
+    // Classes of another run are refused, although nothing else is wrong with them.
+    let own = fs::read(file(2, "classes.kec")).unwrap();
+    fs::copy(file(3, "classes.kec"), file(2, "classes.kec")).unwrap();
+    let output = command(project, &analysis);
+    let error = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(!output.status.success());
+    assert!(
+        error.contains(&format!("the classes of {}", counted[2])),
+        "{error}"
+    );
+    fs::write(file(2, "classes.kec"), own).unwrap();
+
+    // A run may have neither, and another number of samples needs no reads.
+    fs::remove_file(file(0, "classes.kec")).unwrap();
+    let db = rnaa_storage::Database::open(project).unwrap();
+    configure_project(&paths, &db, |config| config.deseq2.bootstraps = Some(20));
+    success(project, &analysis);
+    let (summary, _) = isoforms();
+    assert_eq!(summary["bootstrapped_runs"], 3, "{summary}");
+    assert!(summary["bootstraps"][counted[0]].is_null());
+    assert_eq!(summary["bootstraps"][counted[1]]["samples"], 64);
+    assert_eq!(summary["bootstraps"][counted[2]]["samples"], 20);
+}
+
 /// Whether each collected run passes the trimming limits of the project.
 fn quality(project: &Path) -> Vec<bool> {
     let db = rnaa_storage::Database::open(project).unwrap();
@@ -215,15 +300,29 @@ fn two_workers_count_every_run_once_and_the_project_collects_them() {
     let collected = rnaa_storage::ProjectPaths::new(&project).quant_run_dir(RUNS[0]);
     let abundance = fs::read_to_string(collected.join("abundance.tsv")).unwrap();
     assert!((sum(&abundance, 3) - sum(&counts, 2)).abs() < 1e-6);
-    assert!(collected.join("bootstrap_summary.h5").exists());
-    for name in ["abundance.h5", "bootstrap_draws.h5", "manifests"] {
+    assert!(collected.join("classes.kec").exists());
+    for name in ["abundance.h5", "classes.kec", "manifests"] {
         assert!(run.join(name).exists(), "{name}");
     }
+
+    // One file of classes for the study, from runs that were counted elsewhere.
+    let classes = project.join("classes");
+    success(
+        &project,
+        &["export", "--classes", classes.to_str().unwrap()],
+    );
+    let merged: Vec<_> = fs::read_dir(&classes).unwrap().flatten().collect();
+    assert_eq!(merged.len(), 1);
+    let merged = kallistors::classes::ClassFile::open(&merged[0].path()).unwrap();
+    assert_eq!(merged.sample_names().len(), 4);
+    assert!(merged.reference().unwrap().is_some());
 
     // Its trimming limits hold for them, and nothing is counted again.
     let status = json_output(&project, &["status", "--json"]);
     assert_eq!(status["state_counts"]["QUANT_DONE"], 4, "{status}");
     assert_eq!(quality(&project), [true, true, false, true, true]);
+
+    test_isoforms(&project);
 
     // Put back by hand, the run goes on when its file is there.
     let transcripts = reads(&["ACGTTGCA".repeat(40)], 1);
@@ -266,6 +365,9 @@ fn runs_of_a_lost_worker_are_taken_over_and_a_stopped_one_gives_them_back() {
         .unwrap();
     assert!(terminated.success());
     worker.0.wait().unwrap();
+    // The end came in the middle of a counting command, which is accounted for.
+    let status = fixture.status();
+    assert!(status["unused_cpu_share"].is_number(), "{status}");
     let claimed = fs::read_dir(fixture.queue.join("claims")).unwrap().count();
     let ended = fixture.records(".done.json").len() + fixture.records(".returned.json").len();
     assert_eq!(claimed, ended + 1, "{:?}", fixture.records(""));

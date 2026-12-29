@@ -55,6 +55,7 @@ pub struct QuantIndexPlan {
     pub max_bitmap_payload_bytes: u64,
     /// Bootstrap samples that each run draws beside this index.
     pub bootstraps: u32,
+    pub keep_bootstraps: bool,
     pub transcripts: u64,
     pub transcript_name_bytes: u64,
     pub max_transcript_name_bytes: u64,

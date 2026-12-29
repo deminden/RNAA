@@ -28,6 +28,12 @@ pub use hfs_write::HfsWriteProof;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use private_publication::PrivatePublication;
 pub use reader::VerifiedArtifactReader;
+pub(crate) use written::keep_digest;
+
+#[cfg(all(test, unix))]
+pub(crate) fn remembered_digest(path: &Path) -> Option<String> {
+    digest_cache::lookup(path, Algorithm::Sha256, &path.metadata().ok()?)
+}
 
 mod file_digest {
     use super::*;

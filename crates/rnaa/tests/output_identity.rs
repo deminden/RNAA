@@ -241,6 +241,22 @@ fn run_pipeline(work: &Path, binary: &Path) -> Result<BTreeMap<String, String>> 
     if tables.is_empty() {
         bail!("export produced no tables");
     }
+    // The analysis drew the bootstrap samples from the classes of the runs. They are the
+    // same if they come with the counts.
+    let drawn = work.join("project/bootstraps");
+    assert_eq!(fs::read_dir(&drawn)?.count(), 6);
+    rnaa(&["quant", "--threads", "3", "--bootstraps", "48"])?;
+    fs::remove_dir_all(&drawn)?;
+    rnaa(&["deseq2", "--contrast", "condition", "B", "A"])?;
+    assert!(!drawn.exists());
+    let mut again = BTreeMap::new();
+    export(binary, &project, "topk", &mut again)?;
+    let mut compared = 0;
+    for (name, table) in again.iter().filter(|(name, _)| name.contains("isoforms")) {
+        assert_eq!(Some(table), tables.get(name), "{name}");
+        compared += 1;
+    }
+    assert!(compared > 0, "{:?}", again.keys());
     Ok(tables)
 }
 

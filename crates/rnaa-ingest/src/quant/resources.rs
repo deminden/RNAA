@@ -485,9 +485,17 @@ impl QuantResources {
                     + targets * 1024,
             ),
         ];
-        // Mapping releases its caches and reads before the samples are drawn.
-        let samples =
-            super::bootstraps::memory_bytes(index.bootstraps, targets, ec_classes_expected.into());
+        // Mapping releases its caches and reads before the classes are written, with a
+        // second set of their lists, and before the samples are drawn.
+        let classes_expected = u128::from(ec_classes_expected);
+        let samples = super::bootstraps::memory_bytes(
+            (index.bootstraps, index.keep_bootstraps),
+            // Idle ones are borrowed.
+            threads + 16,
+            targets,
+            classes_expected,
+        );
+        let samples = samples.max(classes_expected * 256);
         let released = terms[..4].iter().map(|(_, bytes)| bytes).sum::<u128>();
         terms[4].1 = terms[4].1.max(samples.saturating_sub(released));
         let memory = terms.iter().map(|(_, bytes)| bytes).sum::<u128>();
@@ -514,8 +522,12 @@ impl QuantResources {
         // Admit the larger phase plus its retained setup, not the sum of both
         // peaks. The run's unused allowance supports the load temporarily.
         let loading_claim = index_loading.max(index_resident + memory) - memory;
-        let output =
-            64 * MIB + u128::from(index.transcript_name_bytes) * 12 + targets * 4096 + inventory;
+        // The classes compress to a few bytes each.
+        let output = classes_expected * 64
+            + 64 * MIB
+            + u128::from(index.transcript_name_bytes) * 12
+            + targets * 4096
+            + inventory;
         Ok(Self {
             model: "kallistors-streaming-mapping-em-v4",
             index_loading_bytes: u64::try_from(index_loading)

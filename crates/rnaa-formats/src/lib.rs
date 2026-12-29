@@ -4,7 +4,6 @@ pub mod anndata;
 pub mod bootstrap_h5;
 mod chunked_h5;
 pub mod delimited;
-pub mod draws_h5;
 pub mod edge_h5;
 mod hdf_output;
 mod hdf_source;

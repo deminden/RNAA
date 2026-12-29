@@ -77,13 +77,6 @@ impl ResourceRequest {
         )
     }
 
-    /// Ask for no more CPUs than there are. Work whose result depends on its number of
-    /// threads starts them all the same.
-    pub fn within_cpus(mut self, limits: PoolLimits) -> Self {
-        self.cpu_threads = self.cpu_threads.min(limits.cpu_threads);
-        self
-    }
-
     pub fn disk_bytes(&self) -> Result<u64> {
         self.disks.iter().try_fold(0_u64, |sum, disk| {
             sum.checked_add(disk.bytes)

@@ -16,7 +16,7 @@ fn test_config(root: &Path) -> ProjectConfig {
     let mut config = ProjectConfig::default();
     config.resources.pool_root = root.join("pool").display().to_string();
     config.resources.cpu_threads = 12;
-    config.quant.paired_threads = 0;
+    config.quant.fragment_length_threads = 0;
     config.resources.memory_mb = 3072;
     config.resources.disk_headroom_mb = 0;
     config.resources.wait_seconds = 10;

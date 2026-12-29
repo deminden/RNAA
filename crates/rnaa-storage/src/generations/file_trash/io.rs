@@ -1,6 +1,7 @@
 use super::super::cleanup_paths::{self, DirectoryMode};
 use super::*;
 use crate::filesystem::sync_parent;
+use crate::manifest::keep_digest;
 #[cfg(unix)]
 use rnaa_runtime::file_identity::same_inode;
 #[cfg(unix)]
@@ -141,7 +142,7 @@ impl Database {
             // was flushed. Make the name durable before removing the source.
             sync_parent(to)?;
             self.verify_moved_pair(from, to, value, linked)?;
-            fs::remove_file(from)?;
+            keep_digest(to, to, || Ok(fs::remove_file(from)?))?;
         }
         if !source_exists || !destination_exists {
             self.verify_trash_file(to, value)?;
@@ -166,11 +167,11 @@ impl Database {
             }
         }
         self.verify_trash_file(from, value)?;
-        match fs::hard_link(from, to) {
+        keep_digest(from, to, || match fs::hard_link(from, to) {
             Ok(()) => Ok(true),
             Err(error) if error.kind() == std::io::ErrorKind::CrossesDevices => Ok(false),
             Err(error) => Err(error.into()),
-        }
+        })
     }
 
     pub(super) fn copy_cleanup_file(

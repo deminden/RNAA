@@ -57,6 +57,7 @@ fn import(source: &Path, exported: &Exported, target: &Path, fence: &Fence<'_>) 
     table.flush()?;
     for name in [
         QuantArtifacts::BOOTSTRAP_SUMMARY,
+        QuantArtifacts::CLASSES,
         QuantArtifacts::RUN_INFO,
         QuantArtifacts::UNIQUE_COUNTS,
         QuantArtifacts::EXTERNAL_TRIMMING,
@@ -121,13 +122,13 @@ pub(super) fn run(
         if exported.reference_index_sha256 != *index {
             bail!("{} was counted with another reference", unit.run);
         }
-        if !config.quant.mix_paired_threads
+        if !config.quant.mix_fragment_length_threads
             && let Some(threads) = sampling_threads(&source)?
             && threads != wanted
         {
             return Err(Condition::InvalidConfiguration.with_message(format_args!(
                 "{} was counted with {threads} mapping threads, and paired-end runs of this project use {wanted}, so that their counts differ slightly. \
-                 Set quant.paired_threads = {threads} in rnaa.toml if the project has no others, or quant.mix_paired_threads = true to accept both",
+                 Set quant.fragment_length_threads = {threads} in rnaa.toml if the project has no others, or quant.mix_fragment_length_threads = true to accept both",
                 unit.run
             )));
         }

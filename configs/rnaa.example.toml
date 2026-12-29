@@ -87,8 +87,11 @@ single_fragment_length = 200.0
 single_fragment_sd = 20.0
 worker_budget = 0 # 0 = auto (all available minus reserve), otherwise total CPU budget for preprocess+quant
 threads = 2 # mapping threads of each run; idle CPUs help with the later steps
-bootstraps = 50 # resampled counts of each run, for isoform tests; 0 = none, which counts about three times as fast
-keep_bootstraps = true # all samples, about 95 MB for a human run; false = only their mean and spread
+fragment_length_threads = 2 # paired-end reads: sample fragment lengths as this number of threads does, on every machine
+mix_fragment_length_threads = false # count paired-end runs also beside others with another number
+keep_classes = true # reads by set of transcripts, 2 to 4 MB for a human run; isoform tests draw bootstraps from them
+bootstraps = 0 # also draw this number with the counts of every run, which takes much longer
+keep_bootstraps = false # keep all of those, in kallisto's format, not only their mean and spread
 match_cache_mb = 64 # aggregate exact-match lookup cache across mapping threads per run, MiB
 fastq_max_line_mb = 1 # positive decoded line limit, including line terminator
 fastq_max_decoded_mb = 0 # total decoded bytes across all mates/lanes per run; 0 = unlimited
@@ -138,7 +141,8 @@ type = "factor"
 design = "~ batch + condition"
 counts_from_abundance = "lengthScaledTPM" # lengthScaledTPM | scaledTPM | no | raw (for CAGE and 3'-tag reads)
 stagewise = false # also adjust isoforms for the choice of their genes, as --stagewise does
-isoforms = true # also test transcripts and their usage; needs bootstraps
+isoforms = true # also test transcripts and their usage
+# bootstraps = 48 # drawn for each run; about 200 for all runs together if this is absent
 # independent_filter_alpha = 0.10 # target significance level for fold-change result filtering
 # lfc_shrinkage = "ashr"       # optional posterior fold-change estimates
 

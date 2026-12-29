@@ -97,6 +97,11 @@ pub(super) fn write_run_info(
             "single_fragment_sd": (!paired).then_some(config.quant.single_fragment_sd),
         },
     });
+    if let (true, Some(lengths)) = (paired, fragment_length_hist) {
+        let samples: u64 = lengths.iter().map(|&count| u64::from(count)).sum();
+        info["rnaa_quant"]["fragment_length_samples"] = samples.into();
+        info["rnaa_quant"]["fragment_length_threads"] = config.quant.sampling_threads().into();
+    }
     if let Some((_, seed)) = bootstraps {
         // Numbers of this size lose digits in programs that read them as floats.
         info["rnaa_quant"]["bootstrap_seed"] = seed.to_string().into();

@@ -3,13 +3,64 @@ use super::{ManifestArtifact, digest_cache, same_observation};
 use crate::{Fence, error::Condition};
 use anyhow::Result;
 use std::{
-    fs::File,
+    fs::{File, Metadata},
     path::Path,
     time::{Duration, Instant},
 };
 
 /// Longest wait until a new file's timestamp is older than the clock.
 const SETTLE: Duration = Duration::from_millis(100);
+
+/// The identity of a file once a later change would be seen in it.
+fn settled(
+    path: &Path,
+    observed: &Metadata,
+    fence: &Fence<'_>,
+) -> Result<Option<digest_cache::FileIdentity>> {
+    let until = Instant::now() + SETTLE;
+    loop {
+        fence.poll()?;
+        let started = digest_cache::DigestStart::now();
+        let identity = digest_cache::reusable_identity(path, observed, started);
+        if identity.is_some() || Instant::now() >= until {
+            return Ok(identity);
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// Give the file at `before` another name, or take one away, and keep its known digest
+/// for the name `after`. This changes only the time of its last status change, by which
+/// the digest would be forgotten, and files of many gigabytes would be read again.
+pub(crate) fn keep_digest<T>(
+    before: &Path,
+    after: &Path,
+    change: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    let algorithm = digest_cache::Algorithm::Sha256;
+    let known = File::open(before).ok().and_then(|file| {
+        let observed = file.metadata().ok()?;
+        let digest = digest_cache::lookup(before, algorithm, &observed)?;
+        Some((file, observed, digest))
+    });
+    let result = change()?;
+    let Some((file, earlier, digest)) = known else {
+        return Ok(result);
+    };
+    let observed = file.metadata()?;
+    let unchanged = earlier.len() == observed.len()
+        && earlier.modified()? == observed.modified()?
+        && after
+            .symlink_metadata()
+            .is_ok_and(|named| same_observation(&observed, &named));
+    if unchanged
+        && let Some(identity) = settled(after, &observed, &Fence::never())?
+        && same_observation(&observed, &file.metadata()?)
+    {
+        digest_cache::remember(after, algorithm, identity, &digest);
+    }
+    Ok(result)
+}
 
 impl ManifestArtifact {
     /// Protect a finished file and remember the digest computed while writing
@@ -27,16 +78,7 @@ impl ManifestArtifact {
             file.set_permissions(permissions)?;
         }
         let observed = file.metadata()?;
-        let until = Instant::now() + SETTLE;
-        let identity = loop {
-            fence.poll()?;
-            let started = digest_cache::DigestStart::now();
-            let identity = digest_cache::reusable_identity(path, &observed, started);
-            if identity.is_some() || Instant::now() >= until {
-                break identity;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        };
+        let identity = settled(path, &observed, fence)?;
         if observed.len() != self.bytes
             || !same_observation(&observed, &path.symlink_metadata()?)
             || !same_observation(&observed, &file.metadata()?)

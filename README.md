@@ -20,7 +20,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.13.0, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.14.0, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 
@@ -65,11 +65,34 @@ Some things that public data often needs:
 - **Only counts, for many runs:** `rnaa run --until quant` counts runs while others download, and needs no design.
   [Counts of many runs](docs/operations.md#counts-of-many-runs)
 - **Check before a long job:** `rnaa run --dry-run` judges the runs, design, contrasts and disk, and changes nothing.
-- **Isoforms:** `deseq2` tests transcripts and their share within the gene too, using 50 bootstraps per run.
-  [Genes and isoforms](docs/guide.md#genes-and-isoforms)
-- **A cluster:** `rnaa queue` lets many batch jobs share one list of runs. [Queue](docs/queue.md)
 - **CAGE, QuantSeq and similar:** which results hold, and [what to set](docs/non-standard-assays.md).
 - **Files with fixed names for each run:** `rnaa export --per-run DIR`. [Export](docs/export.md)
+
+## Genes, isoforms and bootstraps
+
+`rnaa deseq2` tests genes, and in the same command transcripts and their share within the gene. How reads split between similar
+transcripts is uncertain, so RNAA resamples the reads and weakens the evidence for transcripts that vary by this alone.
+
+| Step | What it keeps or does |
+| --- | --- |
+| `quant`, once for each run | Counts, and `classes.kec` with the reads by set of transcripts: 2 to 4 MB for a human run. No bootstraps |
+| `deseq2` | Draws about 200 bootstrap samples for all runs together from these files, and keeps their mean and spread for the next contrast |
+| `deseq2 --genes-only` | Draws nothing |
+| `export --kallisto DIR` | Writes all samples in kallisto's format, for sleuth, tximport or an analysis of your own |
+
+No step after `quant` needs the reads, so they can be deleted. [Genes and isoforms](docs/guide.md#genes-and-isoforms)
+
+## Many runs on a cluster
+
+```sh
+rnaa --root project queue create /shared/queue                          # runs, settings and reference
+sbatch --array=1-20 -c 8 --wrap "exec rnaa queue work /shared/queue"    # as many workers as you like
+rnaa queue status /shared/queue                                         # progress, failures, unused CPUs
+rnaa --root project queue collect /shared/queue                         # then deseq2, corr and export as usual
+```
+
+Workers share one list, need no database, and count alike with any number of threads. A failed run is tried again by its kind of failure. If a
+node is the problem and not the run, the run loses no attempt. [Queue](docs/queue.md)
 
 A complete public walkthrough with pinned checksums is [the yeast example](examples/public_yeast.md).
 

@@ -13,6 +13,9 @@ outputs, held by one job attempt at a time and proven by its fencing token.
 **Claim** (reserved resources). One admitted reservation in the resource pool,
 owned by a job attempt and released when the phase ends or the process dies.
 
+**Classes** (equivalence classes). How many reads fit each set of transcripts;
+all that estimating counts and drawing bootstraps needs of the reads. Kept in `classes.kec`.
+
 **Fence** (cancellation check). A probe that a long-running job is still the
 current owner of its work and has not been cancelled; work stops at the next
 probe after cancellation. Probes are rate-limited (`RNAA_CANCEL_PROBE_MS`), and

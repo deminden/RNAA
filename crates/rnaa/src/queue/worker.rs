@@ -10,7 +10,10 @@ use crate::{
     cli::QueueWorkArgs, export, failures::FailedRun, ingest::usage, run_state::is_ingest_failure,
 };
 use anyhow::{Context, Result, bail};
-use rnaa_storage::{Fence, RunState, signals::termination_requested, util::now_rfc3339};
+use rnaa_storage::{
+    Fence, RunState, error::find, generations::StoreBusy, resources::available_disk_bytes,
+    signals::termination_requested, util::now_rfc3339,
+};
 use std::{
     collections::{BTreeMap, HashMap},
     fs,
@@ -204,6 +207,7 @@ impl Work<'_> {
     /// Hand over what is counted, and record what failed.
     fn collect(&mut self) -> Result<()> {
         let fence = Fence::never();
+        let counting = self.child.is_some();
         for run in self.project.db.list_active_runs_for_progress()? {
             let accession = run.run_accession.clone();
             let Some(owned) = self.owned.get_mut(&accession) else {
@@ -227,6 +231,8 @@ impl Work<'_> {
                         self.sick = 0;
                     }
                     Ok(false) => {}
+                    // The command cleans up, which can take a while but ends.
+                    Err(error) if counting && find::<StoreBusy>(&error).is_some() => {}
                     Err(error) => {
                         let since = *owned.unpublished_since.get_or_insert_with(Instant::now);
                         tracing::warn!(run = accession, "its results were not written: {error:#}");
@@ -326,12 +332,14 @@ impl Work<'_> {
             .map(|(worker, life)| (worker.id, life))
             .collect();
         let snapshot = self.queue.snapshot()?;
-        let mut room = self.plan.limits.disk_mb.saturating_sub(
-            self.owned
-                .values()
-                .map(|owned| self.project.disk_mb(&owned.unit))
-                .sum(),
-        );
+        let in_work = self
+            .owned
+            .values()
+            .map(|owned| self.project.disk_mb(&owned.unit))
+            .sum();
+        // The files of finished runs, or of other programs, can still be there.
+        let free = available_disk_bytes(&self.plan.local)? / (1024 * 1024);
+        let mut room = self.plan.limits.disk_mb.min(free).saturating_sub(in_work);
         let mut supply = Supply::Ended;
         let mut taken = Vec::new();
         let mut too_large = 0;
@@ -476,8 +484,8 @@ impl Work<'_> {
     }
 
     fn stop(&mut self) {
-        if let Some(child) = self.child.take() {
-            child.stop();
+        if let Some(ended) = self.child.take().and_then(Counting::stop) {
+            self.note_effort(&ended);
         }
     }
 
@@ -500,6 +508,10 @@ impl Work<'_> {
 
     /// One look at everything.
     fn step(&mut self) -> Result<Supply> {
+        // Nothing can be read from the project between the two halves of an exchange.
+        if self.project.is_incomplete() {
+            self.project.exchange(self.queue)?;
+        }
         self.collect()?;
         let supply = self.feed()?;
         if !termination_requested() {
@@ -511,6 +523,7 @@ impl Work<'_> {
     fn work(&mut self) -> Result<()> {
         let mut waiting = None;
         let mut failing: Option<Instant> = None;
+        let mut told = String::new();
         loop {
             let supply = match self.step() {
                 Ok(supply) => {
@@ -523,7 +536,11 @@ impl Work<'_> {
                     if since.elapsed() > TOLERANCE {
                         return Err(error);
                     }
-                    tracing::warn!("trying again: {error:#}");
+                    let error = format!("{error:#}");
+                    if error != told {
+                        eprintln!("trying again: {error}");
+                        told = error;
+                    }
                     sleep(3 * TICK);
                     Supply::Open
                 }
@@ -651,6 +668,7 @@ pub(super) fn run(directory: &Path, args: &QueueWorkArgs) -> Result<()> {
         effort: Effort::default(),
     };
     let result = work.work();
+    work.stop();
     if let Err(error) = &result {
         let problem = one_line(&format!("{error:#}"));
         work.pulse.change(|worker| worker.problem = Some(problem));

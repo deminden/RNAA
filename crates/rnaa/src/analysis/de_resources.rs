@@ -94,7 +94,10 @@ impl Estimate {
                 continue;
             }
             // The isoform stage asks for its memory after the gene-level fit.
-            if input.kind.starts_with(abundance::BOOTSTRAP_ROLE) {
+            if [abundance::BOOTSTRAP_ROLE, abundance::CLASSES_ROLE]
+                .iter()
+                .any(|role| input.kind.starts_with(role))
+            {
                 isoforms = true;
                 continue;
             }

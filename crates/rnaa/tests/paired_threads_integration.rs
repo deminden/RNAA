@@ -1,9 +1,10 @@
-//! Paired-end counts depend on `quant.paired_threads`, and on nothing else.
+//! Paired-end counts depend on `quant.fragment_length_threads`, and on nothing else.
 #![cfg(unix)]
 use crate::joined_mates_integration::reverse_complement;
 use crate::support::commands::{command, success};
 use crate::support::project::{configure_project, write_reference_sources};
 use crate::support::quant::fixture_sequence;
+use crate::support::tables::read_json;
 use rnaa_storage::{
     Database, Fence, ManifestArtifact, ProjectPaths, QuantArtifacts,
     util::{Sha256, file_checksum},
@@ -90,8 +91,8 @@ fn project() -> (tempfile::TempDir, ProjectPaths, Database) {
 
 fn set(paths: &ProjectPaths, db: &Database, threads: usize, mix: bool) {
     configure_project(paths, db, |config| {
-        config.quant.paired_threads = threads;
-        config.quant.mix_paired_threads = mix;
+        config.quant.fragment_length_threads = threads;
+        config.quant.mix_fragment_length_threads = mix;
     });
 }
 
@@ -134,6 +135,11 @@ fn paired_counts_are_those_of_earlier_releases_on_every_machine() {
             set(&paths, &db, threads, false);
             success(root.path(), &["quant", options[0], options[1]]);
             let counted = counts(&paths, &db, "RUN1");
+            let selected = paths.with_generation_heads(&db).unwrap();
+            let info = QuantArtifacts::for_run(&selected, "RUN1").run_info_json;
+            let info: serde_json::Value = read_json(info);
+            assert_eq!(info["rnaa_quant"]["fragment_length_threads"], threads);
+            assert!(info["rnaa_quant"]["fragment_length_samples"].as_u64() > Some(1000));
             assert!(
                 agree(&counted, &parse(released)),
                 "{threads} {options:?} {counted:?}"
@@ -175,7 +181,10 @@ fn runs_sampled_in_another_way_are_not_mixed_by_accident() {
     let output = command(root.path(), &["quant"]);
     let text = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "{text}");
-    assert!(text.contains("Set quant.paired_threads = 2"), "{text}");
+    assert!(
+        text.contains("Set quant.fragment_length_threads = 2"),
+        "{text}"
+    );
     set(&paths, &db, 4, true);
     command(root.path(), &["quant"]);
     assert!(agree(&counts(&paths, &db, "RUN2"), &parse(RELEASED[1].1)));

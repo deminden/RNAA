@@ -6,7 +6,7 @@
 //! model again (Baldoni et al. 2024, <https://doi.org/10.1093/nar/gkad1167>).
 use super::{DeseqJob, contrast_results, matrices::Labels, output::Annotation, tables};
 use crate::{
-    abundance::BOOTSTRAP_ROLE,
+    abundance::{BOOTSTRAP_ROLE, CLASSES_ROLE},
     tximport::{QuantifiedSample, RunAbundance, transcript_genes},
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -58,11 +58,23 @@ pub(super) struct Summary<'a> {
     minimum_count: f64,
     /// Runs with bootstrap samples, of all runs.
     bootstrapped_runs: usize,
+    bootstraps: BTreeMap<String, Resampled>,
     runs: usize,
     /// Median variance inflation of the tested transcripts.
     median_overdispersion: f64,
     size_factors: &'static str,
     policies: BTreeMap<&'a str, results::ResultPolicy>,
+}
+
+/// The bootstrap samples of one run.
+#[derive(Serialize)]
+struct Resampled {
+    samples: u32,
+    /// `summary` if they were drawn with the counts, or `classes`.
+    source: &'static str,
+    /// A text, because many programs round numbers of this size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seed: Option<String>,
 }
 
 /// The transcripts of the index in the order of the first run.
@@ -77,6 +89,8 @@ struct Sample {
     counts: Vec<f64>,
     lengths: Vec<f64>,
     bootstraps: Option<ResampleSummary>,
+    /// By run.
+    resampled: Vec<(String, u32, Option<u64>)>,
 }
 
 impl Transcripts {
@@ -112,6 +126,7 @@ impl Transcripts {
         let (mut counts, mut rates, mut lengths) = (zeros(), zeros(), zeros());
         let (mut mean, mut variance) = (zeros(), zeros());
         let mut resamples = Some(u32::MAX);
+        let mut resampled = Vec::new();
         for run in runs {
             let mut order = Vec::with_capacity(n);
             crate::abundance::visit(&run.input, fence, |row| {
@@ -147,6 +162,7 @@ impl Transcripts {
                         "bootstraps of run {} do not fit its counts",
                         run.run_id
                     );
+                    resampled.push((run.run_id.clone(), summary.samples, summary.seed));
                     for ((&at, value), sd) in order.iter().zip(summary.mean).zip(summary.sd) {
                         mean[at] += value;
                         variance[at] += sd * sd;
@@ -173,6 +189,7 @@ impl Transcripts {
             counts,
             lengths,
             bootstraps,
+            resampled,
         })
     }
 }
@@ -364,7 +381,21 @@ pub(super) fn analyse<'a>(
     })?;
     let genes = transcript_genes(inputs, fence)?;
     let mut tested = Tested::select(transcripts, &genes, &samples)?;
-    drop((samples, genes));
+    let bootstraps = samples
+        .into_iter()
+        .flat_map(|sample| sample.resampled)
+        .map(|(run, samples, seed)| {
+            let role = format!("{CLASSES_ROLE}{run}");
+            let drawn = inputs.iter().any(|input| input.kind == role);
+            let resampled = Resampled {
+                samples,
+                source: if drawn { "classes" } else { "summary" },
+                seed: seed.map(|seed| seed.to_string()),
+            };
+            (run, resampled)
+        })
+        .collect();
+    drop(genes);
     allow(tested.names.len())?;
     impute_effective_lengths(&mut tested.lengths, &tested.annotated_lengths)?;
     let sample_names: Vec<_> = groups
@@ -447,6 +478,7 @@ pub(super) fn analyse<'a>(
         tested: names.len(),
         minimum_count: MIN_COUNT,
         bootstrapped_runs: summaries.len(),
+        bootstraps,
         runs,
         median_overdispersion: tested.median_overdispersion(),
         size_factors,

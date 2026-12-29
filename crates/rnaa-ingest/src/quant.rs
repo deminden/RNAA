@@ -1,5 +1,6 @@
 mod bootstraps;
 pub use bootstraps::{Kallisto, write_kallisto};
+pub mod classes;
 mod external;
 mod index_group;
 mod index_plan;
@@ -174,6 +175,9 @@ pub struct QuantSettings {
     /// Counts of RNAA before 0.13 have no bootstraps and stay valid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bootstraps: Option<bootstraps::Settings>,
+    /// Counts stay valid with and without the file of classes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    classes: bool,
     single_fragment_length: Option<f64>,
     single_fragment_sd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -202,12 +206,9 @@ impl QuantSettings {
             (ArtifactKind::QuantBootstrapSummary, bootstraps.is_some()),
             (
                 ArtifactKind::QuantBootstraps,
-                bootstraps.is_some_and(|settings| settings.kept && !settings.compact),
+                bootstraps.is_some_and(|settings| settings.kept),
             ),
-            (
-                ArtifactKind::QuantBootstrapDraws,
-                bootstraps.is_some_and(|settings| settings.kept && settings.compact),
-            ),
+            (ArtifactKind::QuantClasses, self.classes),
         ]
         .into_iter()
         .filter_map(|(kind, present)| present.then_some(kind))
@@ -299,6 +300,7 @@ pub fn quant_request<'a>(
                 .unique_counts
                 .then(|| reference.mapping.to_owned()),
             bootstraps: bootstraps::Settings::of(&config.quant),
+            classes: config.quant.keep_classes,
             single_fragment_length: single.then_some(config.quant.single_fragment_length),
             single_fragment_sd: single.then_some(config.quant.single_fragment_sd),
             paired_sampling_threads: paired.then_some(config.quant.sampling_threads()),

@@ -11,8 +11,12 @@ use std::path::{Path, PathBuf};
 pub struct Deseq2Config {
     pub design: String,
     pub counts_from_abundance: CountMode,
-    /// Also test transcripts, if the runs have bootstrap samples.
+    /// Also test transcripts, if the runs have bootstrap samples or classes to draw them from.
     pub isoforms: bool,
+    /// Samples to draw from the classes of each run. An absent value draws about 200
+    /// for all runs together.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bootstraps: Option<u32>,
     /// Also adjust the transcripts for the choice of their genes.
     pub stagewise: bool,
     /// Target significance level for DESeq2 independent filtering.
@@ -48,6 +52,16 @@ impl Deseq2Config {
             .flatten()
     }
 
+    /// Samples to draw for each of `runs` runs. How far uncertain splits inflate the
+    /// variance is estimated from all samples of all runs together.
+    pub fn draws(&self, runs: usize) -> u32 {
+        const TOGETHER: usize = 200;
+        // The engine computes this number at once.
+        const PART: usize = 16;
+        self.bootstraps
+            .unwrap_or((TOGETHER.div_ceil(runs.max(1))).next_multiple_of(PART) as u32)
+    }
+
     /// Reject settings the DE stage would reject, before any computation.
     pub fn validate(&self) -> Result<()> {
         Purpose::DifferentialExpression
@@ -56,6 +70,14 @@ impl Deseq2Config {
         let alpha = self.filter_alpha();
         if !(0.0 < alpha && alpha < 1.0) {
             anyhow::bail!("deseq2.independent_filter_alpha must be strictly between 0 and 1");
+        }
+        if self
+            .bootstraps
+            .is_some_and(|draws| !(2..=1000).contains(&draws))
+        {
+            anyhow::bail!(
+                "deseq2.bootstraps must be from 2 to 1000; deseq2.isoforms = false leaves the isoforms out"
+            );
         }
         if let Some(threshold) = self.wald_threshold
             && (!threshold.log2_fold_change.is_finite() || threshold.log2_fold_change < 0.0)
@@ -80,6 +102,7 @@ impl Default for Deseq2Config {
             design: default_design(),
             counts_from_abundance: CountMode::default(),
             isoforms: true,
+            bootstraps: None,
             stagewise: false,
             independent_filter_alpha: None,
             wald_threshold: None,

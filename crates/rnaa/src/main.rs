@@ -116,7 +116,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Doctor { json, .. } => return doctor::run(&root, json),
         Commands::Report(args) => return report::run(&root, args),
         Commands::Export(args) if !args.kallisto.is_empty() => {
-            return export::kallisto::run(&args.kallisto);
+            return export::kallisto::run(&args.kallisto, args.bootstraps);
         }
         Commands::Queue(args) if !queue::needs_project(&args) => return queue::run(args),
         command => command,

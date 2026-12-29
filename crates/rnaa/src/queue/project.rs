@@ -16,6 +16,7 @@ use std::{
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    time::{Duration, Instant},
 };
 
 /// The project on the local disk, and the commands that work on it.
@@ -78,7 +79,7 @@ impl Project {
         config.resources.cpu_threads = plan.limits.cpu_threads;
         config.resources.memory_mb = plan.limits.memory_mb;
         // A queue of 0.13.0 has only `threads`.
-        config.quant.paired_threads = config.quant.sampling_threads();
+        config.quant.fragment_length_threads = config.quant.sampling_threads();
         config.quant.worker_budget = plan.limits.cpu_threads.try_into()?;
         config.quant.cleanup = CleanupMode::All;
         config.quant.cleanup_on = CleanupWhen::Success;
@@ -154,6 +155,11 @@ impl Project {
         Ok(())
     }
 
+    /// Whether an exchange failed halfway.
+    pub fn is_incomplete(&self) -> bool {
+        self.unresolved
+    }
+
     fn inputs(&self) -> Result<HashSet<String>> {
         let inputs = self.db.list_inputs()?;
         Ok(inputs.into_iter().map(|input| input.input_id).collect())
@@ -187,6 +193,9 @@ impl Project {
     }
 }
 
+/// Slurm ends a job for good 30 seconds after its first signal.
+const LAST_WORDS: Duration = Duration::from_secs(12);
+
 /// The command that counts the runs of the project.
 pub(super) struct Counting {
     child: Child,
@@ -218,9 +227,23 @@ impl Counting {
         }))
     }
 
-    pub fn stop(mut self) {
+    /// Ask the command to end, so that it writes what it used, and end it if it does not.
+    pub fn stop(mut self) -> Option<Ended> {
+        #[cfg(unix)]
+        if let Ok(pid) = i32::try_from(self.child.id()) {
+            // SAFETY: the child was not waited for yet, so that the number is still its own.
+            unsafe { libc::kill(pid, libc::SIGTERM) };
+            let since = Instant::now();
+            while since.elapsed() < LAST_WORDS {
+                match self.ended() {
+                    Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+                    ended => return ended.ok().flatten(),
+                }
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
+        None
     }
 
     fn reason(&self, signal: Option<i32>, code: Option<i32>) -> String {

@@ -96,13 +96,13 @@ fn actual_download_blob_wait_rechecks_current_source_or_cancellation_before_repl
         )?;
         let pool = blocker.pool();
         assert!(!worker.is_finished());
-        let own: Vec<_> = pool
-            .snapshot()?
-            .reservations
-            .into_iter()
-            .filter(|reservation| reservation.owner.attempt_id == attempt)
-            .collect();
-        assert_eq!(own.len(), 1);
+        let mut own = Vec::new();
+        // A retry that began before can still be giving its claim back.
+        wait(|| {
+            own = pool.snapshot().unwrap().reservations;
+            own.retain(|reservation| reservation.owner.attempt_id == attempt);
+            own.len() == 1
+        });
         assert_eq!(own[0].requested.cpu_threads, 0);
         assert!(own[0].requested.memory_bytes < 8 * 1024 * 1024);
         let status = store.status()?;

@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
+
+Projects of 0.8.0 to 0.13.0 open unchanged and keep their references, reads and counts. New counts are the same as before. **New projects count human reads
+about twice as fast as with 0.13.0** (180 instead of 373 seconds for 3 runs with 8 threads), because bootstraps are drawn only when isoforms are tested.
+The first test of isoforms takes longer instead: 3.4 minutes for 6 human runs, and seconds for the next contrast.
 
 **The Linux program of 0.13.0 crashes on processors with AVX512 but without VNNI**, such as Intel Skylake servers (Xeon 6148, 6152, 5118), with
-"Illegal instruction". Programs from `cargo install` are not known to be affected. Counts of runs do not change.
+"Illegal instruction". Programs from `cargo install` are not known to be affected.
 
 ### Fixed
 
@@ -12,24 +16,34 @@
   Waits for memory or disk behind tasks that go on are not given up either. If one is, the failure is `temporary` and no longer `needs_resources`.
 - **A failed download no longer ends `run` for all others** if the run was taken out of the project meanwhile, as queue workers do.
 - **A queue worker can try a run again on which it failed before.** Such attempts had nothing to do and ended without a result.
+- **Cleaning up reads the FASTQ files no more than once.** It read them again after each step of their way through the trash, and on a machine with slow checksums
+  a queue worker gave up a counted run meanwhile. Workers now wait for the cleanup, and take no new run for which the disk has no room yet.
+- **A queue worker goes on after a failure between adding and resolving runs.** It could only stop. A worker that is told to end now still records how much it used.
 - Cleaning up no longer fails because a run has no counts yet. The record of a cancelled job says who or what asked for it.
 
 ### Added
 
-- **`quant.paired_threads`**, 2 in new projects. Paired-end counts depend slightly on the number of mapping threads, through the sample of fragment lengths,
-  in this and all earlier releases. The number no longer changes with `--threads` or with the CPUs of a machine. **Projects from before this setting behave as before**, and
+- **Bootstraps from kept read classes**, with kallistors 0.11.0. Counting keeps `classes.kec`, 2 to 4 MB for a human run, and `deseq2` draws samples from it for
+  the runs of its design, if it tests isoforms. They are the same samples as if they were drawn with the counts, and another number of them needs no reads.
+  `quant.keep_classes`. [Genes and isoforms](docs/guide.md#genes-and-isoforms)
+- **`deseq2.bootstraps`**, the number of samples for each run. Without it, about 200 are drawn for all runs together. The manifest has the number, seed and source for each run.
+- **`rnaa export --classes DIR`** writes the classes of all runs into one file for each study, for kallistors.
+- **`quant.fragment_length_threads`**, 2 in new projects. Paired-end counts depend slightly on the sample of fragment lengths, which followed the number of
+  mapping threads in this and all earlier releases. Now it follows this setting, whatever `--threads` and the CPUs of a machine are. **Projects from before this setting behave as before**, and
   count like it if it is set to the `--threads` that they used. RNAA refuses to count or collect paired-end runs with another number than those that the
-  project has, unless `quant.mix_paired_threads = true`. Single-end counts do not depend on it.
+  project has, unless `quant.mix_fragment_length_threads = true`. Single-end counts do not depend on it.
 - **Queue workers that cannot count stop**, with the reason in `queue status`, and use up no attempts of their runs (outcome `worker_failed`).
 - **`queue status` and the metrics of `queue work` show how well workers used their threads and their network.** Records have the seconds of each step.
 - **`resolve` asks for many runs at once**: 153 runs took 30 seconds instead of 27 minutes. It prints how far it is, and repeats what failed for a while.
 - **`refs import` takes another project**, and references share their files on one file system. So does `queue create`.
-- **`rnaa export --kallisto DIR`** writes the bootstrap samples in kallisto's format, for sleuth and tximport.
+- **`rnaa export --kallisto DIR --bootstraps N`** writes all bootstrap samples of runs in kallisto's format, for sleuth, tximport and analyses of your own.
 
 ### Changed
 
-- **Files of a run are smaller.** New projects keep the bootstrap samples in `bootstrap_draws.h5`, one table with 32-bit numbers. `quant.bootstrap_format = "kallisto"`
-  keeps `bootstraps.h5`, and older projects go on with it. Transcript names in `abundance.h5` are compressed. RNAA before this release cannot read the new files; this one reads all old files.
+- **New projects have `quant.bootstraps = 0`** and draw when an analysis needs samples, as above. Projects that name a number in `rnaa.toml`, as those of 0.13 do, go on drawing with the counts.
+  `quant.keep_bootstraps` is `false`, because all samples can be drawn again.
+- **Files of a run are smaller**, 45 instead of 195 MB for a human run. Transcript names in `abundance.h5` are compressed. RNAA before this release cannot read the new files; this one reads all old files.
+  Workers of this release finish a queue that 0.13.0 made. Use this release for `queue collect` then, too.
 - `bootstrap_summary.h5` has 32-bit numbers, so that new results of isoform tests can differ from those of 0.13.0 in the seventh digit.
 
 ## 0.13.0

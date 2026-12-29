@@ -26,6 +26,7 @@ Details are in the [operations reference](operations.md). `rnaa COMMAND --help` 
 | Take the counts | `rnaa export --per-run DIR` |
 | Count with many jobs of a cluster | `rnaa queue create DIR`, then `rnaa queue work DIR` in each job. [Queue](queue.md) |
 | Test genes and isoforms (`normalize` is not needed before it) | `rnaa deseq2 --design '~ batch + condition' --contrast condition treated control` |
+| Get all bootstrap samples, for sleuth or your own analysis | `rnaa export --per-run DIR`, then `rnaa export --kallisto DIR` |
 | Do everything | `rnaa run`, up to co-expression |
 | Take all tables | `rnaa export`, then `rnaa report` for a summary in Markdown |
 | Use more or fewer resources | `--connections N` for downloads, `--cpu-threads N` for everything else |
@@ -75,7 +76,7 @@ If you put the design into `rnaa.toml` under `[deseq2]`, `rnaa run` uses it too.
 
 `deseq2` tests genes, and in the same command the transcripts of these genes. Both use the same samples, design and contrasts.
 
-- **Why bootstraps.** The split of reads between similar transcripts is uncertain. RNAA resamples the reads of each run 50 times and
+- **Why bootstraps.** The split of reads between similar transcripts is uncertain. RNAA resamples the reads of each run and
   measures how much each transcript varies from this alone. The counts of a transcript are divided by that excess before DESeq2 tests them, so uncertain transcripts need
   stronger evidence. Gene tests do not need this and do not change.
 - **Separate tests.** Genes and transcripts get a fit of their own, and each table its own adjustment for multiple testing. If you first pick
@@ -84,19 +85,29 @@ If you put the design into `rnaa.toml` under `[deseq2]`, `rnaa run` uses it too.
 - **Two questions per transcript.** `log2FoldChange` and `padj` ask whether the transcript changes. `usageLog2FoldChange` and `usagePadj` ask whether its share
   within the gene changes. `geneUsagePadj` has one value for each gene: does any share change?
 - **Which transcripts.** Those with at least 10 reads in all samples together, after that division.
-- **Costs.** Bootstraps take most of the counting time: with human reads, counting took about three times as long as without. Each
-  sample takes about 105 MB more, because all 50 bootstrap samples are kept, in kallisto's format.
+- **Costs.** Counting draws no bootstraps. It keeps `classes.kec`, 2 to 4 MB for each human run: how many reads fit each set of transcripts. The
+  first `deseq2` that tests isoforms draws the samples from it and needs no reads. That takes 2 to 4 processor-seconds for each sample of a human run: for 6 runs, 3.4 minutes with 8 threads of a Xeon 6252, and 8 seconds for the next contrast. It keeps their mean and spread under
+  `bootstraps/` in the project, so that other contrasts and designs with the same number of runs do not draw again.
+- **How many.** About 200 for all runs together, because the excess of a transcript is estimated from all of them: 48 for each of 6 runs, 16 for each of 13 or more.
+  With 6 human runs, p-values from 48 samples differed from those of 100 no more than those of 100 with another seed did.
 
 | Setting | Effect |
 | --- | --- |
-| `keep_bootstraps = false` under `[quant]` | Only the summary is kept, a few MB for each human sample. `deseq2` needs no more |
-| `bootstraps = 0` under `[quant]`, `--bootstraps 0` | No bootstraps and no isoform tests; counting is as fast as before 0.13 |
-| `isoforms = false` under `[deseq2]`, `deseq2 --genes-only` | Bootstraps, but no isoform tests |
+| `bootstraps = 100` under `[deseq2]` | This number for each run. The next `deseq2` draws them, without counting again |
+| `deseq2 --genes-only`, `isoforms = false` under `[deseq2]` | No isoform tests, and nothing is drawn |
+| `quant --bootstraps N`, `bootstraps = N` under `[quant]` | Samples are drawn with the counts of every run, which takes much longer. `deseq2` uses them, whatever its own number is |
+| `keep_bootstraps = true` under `[quant]` | Those samples are all kept, in kallisto's format, about 95 MB for 50. Otherwise only their mean and spread |
 
-Counts from RNAA before 0.13 stay valid and have no bootstraps. `deseq2` then tests genes only and says so. To add them, name the number:
-`rnaa quant --bootstraps 50` counts such runs again, and downloads their reads if they are gone.
+**Projects made before 0.14** have `bootstraps = 50` in their `rnaa.toml`, and go on drawing with the counts. Put `bootstraps = 0` under `[quant]` to draw when an analysis needs them.
+Counts of all releases stay valid. Runs from before 0.13 have neither samples nor classes, and if no run has any, `deseq2` tests genes only
+and says so. `rnaa quant --bootstraps 50` counts such runs again, and downloads their reads if they are gone.
 
-**Draws of your own analysis.** Each sample in `bootstrap_draws.h5` is one estimate of all transcripts together, so it keeps how isoforms of a gene trade reads.
+**Classes for other uses.** `rnaa export --classes DIR` writes one file for each study, which has each set of transcripts once.
+[kallistors](https://github.com/deminden/kallistors/blob/main/docs/class-files.md) quantifies from it, with or without bootstraps.
+
+**Draws of your own analysis.** `rnaa export --kallisto results/ --bootstraps 50` writes `bootstraps.h5`, in kallisto's format, for each run that
+`rnaa export --per-run results/` or a queue wrote. They are the samples that counting would have drawn. sleuth and tximport read the file:
+copy it as `abundance.h5` into a directory for each sample. Each sample in it is one estimate of all transcripts together, so it keeps how isoforms of a gene trade reads.
 For shares or switches, compute the result for sample 1 of all runs, then sample 2, and so on. Add up the runs of a library first, sample by sample. The mean
 and spread of single transcripts, as in `bootstrap_summary.h5`, cannot replace this. `quant.bootstrap_seed` gives independent repeats.
 More samples do not replace biological replicates.
@@ -114,9 +125,6 @@ At most the chosen share of the selected genes then has any wrong result, for th
 `independent_filter_alpha` under `[deseq2]`, 0.1 by default. **Use the columns only with this limit**: it decides which genes are in the first
 selection, and transcripts of all other genes have no value. The method is that of [Van den Berge et al. 2017](https://doi.org/10.1186/s13059-017-1277-0).
 
-sleuth and tximport read the samples in the format of kallisto. `rnaa export --kallisto results/` writes `bootstraps.h5` beside the compact file of each run that
-`rnaa export --per-run results/` or a queue wrote. Copy it as `abundance.h5` into a directory for each sample. With `bootstrap_format = "kallisto"` under `[quant]`, RNAA writes only this file from the start.
-
 Isoform tests do not suit CAGE and 3'-tag libraries. [Assays that are not ordinary RNA-seq](non-standard-assays.md)
 
 ## What the files contain
@@ -128,9 +136,9 @@ Isoform tests do not suit CAGE and 3'-tag libraries. [Assays that are not ordina
 | `gene_counts.tsv` | `gene_id`, `gene_name`, `est_counts`, `tpm`. Counts are estimates and can be fractions |
 | `unique_counts.tsv` | `gene_id`, `unique_forward`, `unique_reverse`; only with `--unique-counts` |
 | `abundance.h5` | transcripts: length, effective length, estimated counts, TPM |
-| `bootstrap_draws.h5` | all bootstrap samples: `draws` has a row for each sample, and a column for each transcript that `transcripts` numbers from 0, in the order of `abundance.h5` |
-| `bootstraps.h5` | the same in kallisto's format, with `export --kallisto` |
-| `bootstrap_summary.h5` | mean and standard deviation of the bootstrap samples of each transcript |
+| `classes.kec` | reads by the set of transcripts that they fit, for kallistors; with `--unique-counts` for both strands too |
+| `bootstraps.h5` | all bootstrap samples in kallisto's format, with `export --kallisto` |
+| `bootstrap_summary.h5` | only with `quant --bootstraps`: mean and standard deviation of the bootstrap samples of each transcript |
 | `run_info.json` | reads and mapping rates |
 | `rnaa_run.json` | run, sample, reference, sizes and checksums |
 

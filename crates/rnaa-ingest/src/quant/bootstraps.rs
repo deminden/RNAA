@@ -5,9 +5,9 @@ use kallistors::quant::{
     BootstrapOptions, EcCountsInput, H5QuantOutput, PreparedH5, QuantOptions, QuantResult,
     bootstrap_counts_grouped, write_abundance_h5,
 };
-use rnaa_formats::bootstrap_h5::BootstrapSummary;
+use rnaa_formats::bootstrap_h5::{BootstrapSummary, Spread};
 use rnaa_runtime::sha256::{Digest, Sha256};
-use rnaa_storage::config::{BootstrapFormat, QuantConfig};
+use rnaa_storage::config::QuantConfig;
 use std::io::Write;
 
 /// What was asked for. The counts themselves do not depend on it.
@@ -17,9 +17,6 @@ pub(super) struct Settings {
     seed: u64,
     /// Whether every sample is kept, or only their mean and spread.
     pub kept: bool,
-    /// Whether they are kept in the format of RNAA and not in that of kallisto.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub compact: bool,
 }
 
 impl Settings {
@@ -28,7 +25,6 @@ impl Settings {
             samples: config.bootstraps,
             seed: config.bootstrap_seed,
             kept: config.keep_bootstraps,
-            compact: config.keep_bootstraps && config.bootstrap_format == BootstrapFormat::Compact,
         })
     }
 
@@ -36,57 +32,91 @@ impl Settings {
     /// reads cannot tell apart would be split alike in all runs, and a difference
     /// between samples would look more certain than it is.
     pub fn seed_for(&self, run: &str) -> u64 {
-        let digest = Sha256::digest(format!("{} {run}", self.seed));
-        u64::from_le_bytes(digest[..8].try_into().expect("a digest has 32 bytes"))
+        seed_for(self.seed, run)
     }
 }
 
-/// Bytes for the samples of `transcripts` and for the reads of each class in
-/// every sample.
-pub(super) fn memory_bytes(samples: u32, transcripts: u128, classes: u128) -> u128 {
-    // A second set of samples holds the compressed file.
-    u128::from(samples) * (transcripts * 16 + classes * 4)
+pub(super) fn seed_for(seed: u64, run: &str) -> u64 {
+    let digest = Sha256::digest(format!("{seed} {run}"));
+    u64::from_le_bytes(digest[..8].try_into().expect("a digest has 32 bytes"))
 }
 
-pub(super) struct Bootstraps {
-    samples: Vec<Vec<f64>>,
-    pub summary: BootstrapSummary,
+/// Samples that are in memory together if only their mean and spread are wanted. The
+/// engine computes 16 at once, so more of them use more threads.
+fn part(threads: usize) -> usize {
+    16 * threads.div_ceil(4).clamp(1, 4)
 }
 
-impl Bootstraps {
-    /// Resample the reads of the equivalence classes.
-    pub fn draw(
-        (settings, seed): (&Settings, u64),
-        input: &EcCountsInput,
-        result: &QuantResult,
-        options: QuantOptions,
-        threads: usize,
-    ) -> Result<Self> {
-        let _phase = rnaa_runtime::metrics::phase("quant.bootstrap");
+/// Bytes for drawing from `classes` for `transcripts`.
+pub(super) fn memory_bytes(
+    (samples, kept): (u32, bool),
+    threads: usize,
+    transcripts: u128,
+    classes: u128,
+) -> u128 {
+    let together = match kept {
+        true => samples as usize,
+        false => part(threads).min(samples as usize),
+    };
+    // A second set of samples holds the compressed file or the sums.
+    (together as u128 + 2) * (transcripts * 16 + classes * 4)
+}
+
+/// What the samples of a run are drawn from. Nothing else decides them.
+pub(super) struct Source<'a> {
+    pub input: &'a EcCountsInput,
+    pub effective_lengths: &'a [f64],
+    pub options: QuantOptions,
+    pub seed: u64,
+}
+
+impl Source<'_> {
+    fn draw(&self, first: usize, samples: usize, threads: usize) -> Result<Vec<Vec<f64>>> {
         let bootstrap = BootstrapOptions {
-            samples: settings.samples as usize,
-            seed,
+            first,
+            samples,
+            seed: self.seed,
             ..Default::default()
         };
-        let samples =
-            bootstrap_counts_grouped(input, &result.eff_lengths, bootstrap, options, threads)
-                .map_err(|error| anyhow::anyhow!("kallistors bootstrap failed: {error}"))?;
-        let summary = BootstrapSummary::of(&samples)?;
-        Ok(Self { samples, summary })
+        let lengths = self.effective_lengths;
+        bootstrap_counts_grouped(self.input, lengths, bootstrap, self.options, threads)
+            .map_err(|error| anyhow::anyhow!("kallistors bootstrap failed: {error}"))
     }
 
-    pub fn write_compact(&self, output: &mut dyn Write, fence: &Fence<'_>) -> Result<()> {
-        rnaa_formats::draws_h5::Draws::of(&self.samples)?.write(output, fence)
+    pub fn all(&self, samples: u32, threads: usize) -> Result<Vec<Vec<f64>>> {
+        let _phase = rnaa_runtime::metrics::phase("quant.bootstrap");
+        self.draw(0, samples as usize, threads)
     }
 
-    pub fn write_kallisto(
+    /// The mean and spread of the samples, a few of which are in memory at a time.
+    pub fn summary(
         &self,
-        output: &mut dyn Write,
-        directory: &Path,
-        run: Kallisto<'_>,
+        samples: u32,
         threads: usize,
-    ) -> Result<()> {
-        write_kallisto(output, directory, run, &self.samples, threads)
+        fence: &Fence<'_>,
+    ) -> Result<BootstrapSummary> {
+        let _phase = rnaa_runtime::metrics::phase("quant.bootstrap");
+        let samples = samples as usize;
+        let mut spread = Spread::default();
+        for first in (0..samples).step_by(part(threads)) {
+            fence.poll()?;
+            let count = part(threads).min(samples - first);
+            let drawn = self.draw(first, count, threads)?;
+            drawn.iter().try_for_each(|sample| spread.add(sample))?;
+        }
+        self.finish(spread)
+    }
+
+    pub fn summary_of(&self, samples: &[Vec<f64>]) -> Result<BootstrapSummary> {
+        let mut spread = Spread::default();
+        samples.iter().try_for_each(|sample| spread.add(sample))?;
+        self.finish(spread)
+    }
+
+    fn finish(&self, spread: Spread) -> Result<BootstrapSummary> {
+        let mut summary = spread.finish()?;
+        summary.seed = Some(self.seed);
+        Ok(summary)
     }
 }
 
@@ -176,23 +206,19 @@ mod tests {
             },
             counts: vec![500, 300, 40],
         };
-        let lengths = vec![800.0; 3];
-        let result = QuantResult {
-            est_counts: vec![0.0; 3],
-            tpm: vec![0.0; 3],
-            eff_lengths: lengths,
-            post_bias: None,
+        let source = Source {
+            input: &input,
+            effective_lengths: &[800.0; 3],
+            options: Default::default(),
+            seed: seed_for(base, run),
         };
-        let settings = Settings {
-            samples,
-            seed: base,
-            kept: true,
-            compact: false,
-        };
-        let seed = settings.seed_for(run);
-        Bootstraps::draw((&settings, seed), &input, &result, Default::default(), 1)
-            .unwrap()
-            .samples
+        let drawn = source.all(samples, 1).unwrap();
+        // In parts and with any number of threads, nothing changes.
+        for threads in [1, 3, 8] {
+            let summary = source.summary(samples, threads, &Fence::never()).unwrap();
+            assert_eq!(summary, source.summary_of(&drawn).unwrap());
+        }
+        drawn
     }
 
     #[test]

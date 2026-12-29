@@ -24,7 +24,6 @@ are usually listed as ordinary `RNA-Seq`, so there is no warning for them: the p
 [quant]
 strand = "auto"         # such libraries are stranded; this finds out how
 preprocess = true       # poly(A) tails and adapters are common in tag reads
-bootstraps = 0          # only isoform tests need them
 
 [deseq2]
 counts_from_abundance = "raw"

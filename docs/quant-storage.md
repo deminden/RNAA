@@ -12,21 +12,23 @@ one row per gene. The abundance file is the same with and without it, and reques
 without the option accept counts that have it.
 [Unique counts](operations.md#unique-counts-by-orientation)
 
-Two more files hold the [bootstraps](guide.md#genes-and-isoforms), 50 by default. `bootstrap_summary.h5` has
-`samples` (unsigned 32-bit `[1]`) and `mean` and `sd` (IEEE 32-bit `[n]`, compressed), in the order of `abundance.h5`. RNAA 0.13.0 wrote 64-bit numbers, which are still read.
-`bootstrap_draws.h5` has every sample:
+`classes.kec` has the equivalence classes of the reads, in the [class files](https://github.com/deminden/kallistors/blob/main/docs/class-files.md) of kallistors, 2 to 4 MB for a human run. The
+sample in it has the name of the run, the strand filter, the fragment lengths, and notes with the versions, the seed and how fragment lengths were sampled. With `--unique-counts`, it has the
+counts of both strands too. `quant.keep_classes = false` leaves the file out.
 
-| Dataset | Type and shape | Meaning |
-| --- | --- | --- |
-| `rnaa_draws_schema` | unsigned 32-bit `[1]` | Value `1` |
-| `n_transcripts` | unsigned 32-bit `[1]` | Transcripts of the reference |
-| `transcripts` | unsigned 32-bit `[m]` | Rows of `abundance.h5` that have a count in any sample, from 0 |
-| `draws` | IEEE 32-bit `[samples, m]` | Estimated counts. All other transcripts have 0 in every sample |
+An analysis of isoforms draws the [bootstraps](guide.md#genes-and-isoforms) from it and keeps `bootstraps/RUN/KEY-N.h5` in the project for `N` samples. The key covers the
+classes, the abundance file and the seed. If the file is deleted, the next analysis makes the same one again. The manifest of the analysis lists the number, seed and source of the samples of each run.
+A file with the classes of another run or index is refused.
 
-`quant.bootstrap_format = "kallisto"` writes `bootstraps.h5` instead, in the compressed HDF5 format of kallisto 0.52, and projects from before this setting go on with it.
-`rnaa export --kallisto` makes it from the compact file, with counts of 32-bit precision. `quant.keep_bootstraps = false` leaves both out. The samples do not
-depend on the number of threads. Their random numbers come from `quant.bootstrap_seed` (42) and the name of the run, so that runs are independent of each other,
-and `run_info.json` has the resulting seed. The first 10 of 50 samples are those of a run with 10. Counts without bootstraps stay valid if they are asked for later.
+These files, and `bootstrap_summary.h5` of runs that were counted with `--bootstraps N`, have `samples` (unsigned 32-bit `[1]`), `seed` (unsigned 64-bit `[1]`) and `mean` and `sd` (IEEE 32-bit `[n]`, compressed), in
+the order of `abundance.h5`. RNAA 0.13.0 wrote 64-bit numbers and no seed, which are still read. With `quant.keep_bootstraps = true`, `bootstraps.h5` has all samples in the compressed HDF5 format of kallisto 0.52.
+`rnaa export --kallisto` writes the same file from the classes.
+
+**Samples depend only on the classes, the effective lengths and the seed**, not on when they are drawn or on the number of threads. The seed comes from `quant.bootstrap_seed` (42) and the name of the run, so that runs are
+independent of each other. The first 10 of 50 samples are those of 10.
+
+**Paired-end counts depend slightly on the sample of fragment lengths.** kallisto takes more fragments with more threads. `quant.fragment_length_threads` fixes this, whatever the number of threads is, and
+`run_info.json` has it and the number of fragments. To repeat counts that were made with 4 threads by RNAA before 0.14, use 4. Without the setting, as in projects from before it, the threads in use decide.
 
 ## Format and identity
 

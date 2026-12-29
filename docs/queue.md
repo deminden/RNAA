@@ -28,10 +28,10 @@ The settings under `[refs]`, `[download]`, `[extract]` and `[quant]` of the proj
 project, so they do not look it up again. The reference is built once. On the file system of the project, the queue shares its files, so that several queues need no more space.
 `rnaa refs import OTHER_PROJECT` gives a second project the same reference, again without a copy.
 
-**Paired-end counts depend slightly on `quant.paired_threads`**, the mapping threads of each paired-end run (2 by default), through the sample of
-fragment lengths. `queue create` fixes the number, so that workers of any size count alike. To count like earlier runs, use the number that they had. In projects made before
+**Paired-end counts depend slightly on `quant.fragment_length_threads`** (2 by default). RNAA samples fragment lengths as this number of mapping threads did in
+earlier releases, however many threads there are. `queue create` fixes the number, so that workers of any size count alike. To count like earlier runs, use the number of mapping threads that they had. In projects made before
 this setting, that is `quant.threads`, or `--threads`. `queue collect` refuses runs that were counted with another number than the project has, unless
-`quant.mix_paired_threads = true`. Single-end counts do not depend on it.
+`quant.mix_fragment_length_threads = true`. Single-end counts do not depend on it.
 
 `queue create` again with the same directory adds the project's new runs, also while workers are busy, and takes over
 corrected metadata such as a layout. It refuses other settings or another reference, because the counts would not fit together.
@@ -61,7 +61,8 @@ Ask for 4 to 8 threads. With fewer, the trimming of one large run holds up all o
 80 to 88% of the time, so more workers would have finished sooner.
 
 `rnaa queue status` shows the share for your queue as `unused_cpu`. If it is above a third, use fewer threads for each worker or more connections.
-Bootstraps take most of the time of a run: about 2 processor-seconds for each sample of a human run with 250,000 transcripts or more.
+If a queue draws bootstraps with the counts, they take most of the time of a run: 2 to 4 processor-seconds for each sample of a human run with 250,000 transcripts or more.
+Queues from new projects do not. Their runs keep [the classes of the reads](guide.md#genes-and-isoforms), from which `deseq2` draws the samples that it needs, also after `queue collect`.
 
 ### A worker that cannot count
 
@@ -86,7 +87,7 @@ A worker whose disk cannot hold a download leaves that run to others, and stops 
 
 | Path in the queue | Content |
 | --- | --- |
-| `runs/RUN/` | What `rnaa export --per-run` writes: abundances, gene counts, bootstraps, reports, manifests |
+| `runs/RUN/` | What `rnaa export --per-run` writes: abundances, gene counts, read classes, reports, manifests |
 | `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, why, and the seconds of each step |
 | `workers/WORKER.json` | What a worker did: attempts by outcome, how well it used its threads and its network, and why it stopped |
 | `logs/WORKER.log` | Output of the commands of one worker |
@@ -119,7 +120,7 @@ that the worker as a whole is too small.
 
 `queue collect` checks each file against its checksum and the reference against the project's. It can run while workers are busy, and again later for the rest.
 `quant` and `run` do not count collected runs again.
-The project then holds the abundances, unique counts, the summary of the bootstraps and the trimming reports, which its own `[quant.qc_gate]`
+The project then holds the abundances, unique counts, the read classes or the summary of the bootstraps, and the trimming reports, which its own `[quant.qc_gate]`
 judges. It treats them as counts from outside: manifests and all bootstraps stay in the queue.
 
 ## Why there is no database on the shared storage

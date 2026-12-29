@@ -9,6 +9,11 @@ use std::{
     time::Duration,
 };
 
+/// Another command cleans up. The same work can be done afterwards.
+#[derive(Debug, thiserror::Error)]
+#[error("generation maintenance is busy; retry")]
+pub struct StoreBusy;
+
 fn lock_file(db_path: &Path) -> Result<File> {
     let root = fs::canonicalize(
         db_path
@@ -41,7 +46,7 @@ fn read_lock_checked(db_path: &Path, fence: &Fence<'_>) -> Result<File> {
             Ok(())
         },
     )?
-    .context("generation maintenance is busy; retry")?;
+    .ok_or(StoreBusy)?;
     fence.poll()?;
     Ok(lock)
 }

@@ -24,6 +24,15 @@ pub(super) struct Evidence {
     pub fragment_lengths: BTreeMap<i64, u32>,
 }
 
+/// How the engine keeps reads of one library orientation.
+pub(super) fn engine_filter(strand: QuantStrand) -> Option<StrandSpecific> {
+    match strand {
+        QuantStrand::Forward => Some(StrandSpecific::FR),
+        QuantStrand::Reverse => Some(StrandSpecific::RF),
+        QuantStrand::Unstranded | QuantStrand::Auto => None,
+    }
+}
+
 impl Evidence {
     pub(super) fn warn_if_conflicting(&self, run: &str, requested: QuantStrand) {
         if matches!(

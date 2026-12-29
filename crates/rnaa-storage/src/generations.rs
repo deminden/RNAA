@@ -36,7 +36,7 @@ pub use bindings::{GenerationInputBinding, SelectedGeneration};
 pub(crate) use inspection::CatalogReadBudget;
 pub use inspection::{GenerationInspectionLimits, GenerationMetadataPlan};
 pub use lineage::{GenerationDependency, GenerationLineage};
-pub use pins::GenerationStorePin;
+pub use pins::{GenerationStorePin, StoreBusy};
 mod gc;
 pub use gc::{GenerationGcEntry, GenerationGcReport};
 pub use gc::{UnpublishedCleanupEntry, UnpublishedCleanupReport};

@@ -250,9 +250,9 @@ pub fn deseq_request_with_plan(
     )?);
     if isoforms {
         let runs = sample_plan.samples.iter().flat_map(|sample| &sample.runs);
+        let runs: Vec<_> = runs.map(String::as_str).collect();
         inputs.extend(crate::abundance::bootstrap_inputs(
-            runs.map(|run| (run.as_str(), paths.quant_run_dir(run))),
-            fence,
+            paths, config, &runs, fence,
         )?);
     }
     let request = StageRequest::new(

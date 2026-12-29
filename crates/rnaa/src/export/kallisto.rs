@@ -1,15 +1,19 @@
-//! The bootstrap samples of exported runs in the file format of kallisto.
+//! Bootstrap samples for exported runs in the file format of kallisto.
+use crate::analysis::isoforms;
 use anyhow::{Context, Result};
-use rnaa_formats::draws_h5::Draws;
-use rnaa_ingest::quant::{Kallisto, write_kallisto};
+use rnaa_ingest::quant::{Kallisto, classes::RunClasses, write_kallisto};
 use rnaa_storage::{Fence, ManifestArtifact, QuantArtifacts};
 use std::{
-    fs::{self, File},
+    fs,
     path::{Path, PathBuf},
 };
 
-/// Write `bootstraps.h5` into each directory of a run that has only the compact samples.
-pub(crate) fn run(directories: &[PathBuf]) -> Result<()> {
+/// Write `bootstraps.h5` into each directory of a run that has only its classes.
+pub(crate) fn run(directories: &[PathBuf], samples: u32) -> Result<()> {
+    anyhow::ensure!(
+        (1..=1000).contains(&samples),
+        "--bootstraps must be from 1 to 1000"
+    );
     let mut written = 0;
     for directory in directories {
         let runs = if directory.join(QuantArtifacts::ABUNDANCE_H5).exists() {
@@ -20,49 +24,53 @@ pub(crate) fn run(directories: &[PathBuf]) -> Result<()> {
             let mut runs = entries
                 .map(|entry| Ok(entry?.path()))
                 .collect::<Result<Vec<_>>>()?;
-            runs.retain(|run| run.join(QuantArtifacts::BOOTSTRAP_DRAWS).exists());
+            runs.retain(|run| run.join(QuantArtifacts::CLASSES).exists());
             runs.sort();
             runs
         };
         if runs.is_empty() {
             anyhow::bail!(
-                "{} has no run with bootstrap samples from `rnaa export --per-run` or a queue",
-                directory.display()
+                "{} has no run with {} from `rnaa export --per-run` or a queue",
+                directory.display(),
+                QuantArtifacts::CLASSES
             );
         }
         for run in runs {
             let target = run.join(QuantArtifacts::BOOTSTRAPS);
-            if !target.exists() {
-                convert(&run, &target)
-                    .with_context(|| format!("cannot convert {}", run.display()))?;
-                written += 1;
+            if target.exists() {
+                eprintln!("note: {} exists and is kept", target.display());
+                continue;
             }
+            draw(&run, &target, samples)
+                .with_context(|| format!("no bootstraps for {}", run.display()))?;
+            written += 1;
         }
     }
     println!("written\t{written}");
     Ok(())
 }
 
-fn convert(run: &Path, target: &Path) -> Result<()> {
+fn draw(run: &Path, target: &Path, samples: u32) -> Result<()> {
     let fence = &Fence::never();
-    let samples = File::open(run.join(QuantArtifacts::BOOTSTRAP_DRAWS))?;
-    let samples = Draws::read(samples, None, fence)?.samples();
+    let read = |name: &str| -> Result<serde_json::Value> {
+        Ok(serde_json::from_slice(&fs::read(run.join(name))?)?)
+    };
+    let info = read(QuantArtifacts::RUN_INFO)?;
+    let description = read(super::per_run::DESCRIPTION)?;
+    let accession = description["run_accession"].as_str().unwrap_or_default();
     let abundance = run.join(QuantArtifacts::ABUNDANCE_H5);
     let abundance = ManifestArtifact::snapshot_checked("ABUNDANCE.H5", &abundance, fence)?;
-    let (mut names, mut lengths) = (Vec::new(), Vec::new());
-    let (mut effective_lengths, mut counts) = (Vec::new(), Vec::new());
+    let mut counts = Vec::new();
     rnaa_stages::abundance::visit(&abundance, fence, |row| {
-        names.push(row.target_id.to_owned());
-        lengths.push(row.length as u32);
-        effective_lengths.push(row.eff_length);
         counts.push(row.est_counts);
         Ok(())
     })?;
-    if samples.iter().any(|sample| sample.len() != counts.len()) {
-        anyhow::bail!("the bootstrap samples belong to another reference");
-    }
-    let info: serde_json::Value =
-        serde_json::from_slice(&fs::read(run.join(QuantArtifacts::RUN_INFO))?)?;
+    let (transcripts, effective_lengths) = isoforms::transcripts(&abundance, &info, fence)?;
+    let (names, lengths) = (transcripts.names.clone(), transcripts.lengths.clone());
+    let classes = RunClasses::read(&run.join(QuantArtifacts::CLASSES), accession, transcripts)?;
+    let seed = classes.seed.context("the classes name no seed")?;
+    let threads = rnaa_runtime::usage::available_threads();
+    let samples = classes.draw((samples, seed), &effective_lengths, threads)?;
     let text = |name: &str| info[name].as_str().unwrap_or_default();
     let histogram: Option<Vec<u32>> =
         serde_json::from_value(info["rnaa_quant"]["fragment_length_hist"].clone())?;
@@ -83,14 +91,13 @@ fn convert(run: &Path, target: &Path) -> Result<()> {
         call: text("call"),
         start_time: text("start_time"),
     };
-    let threads = rnaa_runtime::usage::available_threads();
     write_kallisto(staged.as_file_mut(), run, values, &samples, threads)?;
     staged.persist(target)?;
     Ok(())
 }
 
 /// The umask of the user still applies.
-fn like_others() -> fs::Permissions {
+pub(super) fn like_others() -> fs::Permissions {
     use std::os::unix::fs::PermissionsExt;
     fs::Permissions::from_mode(0o666)
 }

@@ -1,4 +1,5 @@
 //! Export sealed analysis generations as independent, provenance-bound tables.
+mod classes;
 mod cohort;
 mod design;
 mod execution;
@@ -238,8 +239,12 @@ pub(crate) fn run(
     config: &ProjectConfig,
     args: ExportArgs,
 ) -> Result<()> {
-    if let Some(directory) = args.per_run {
-        return export_per_run(paths, db, config, &directory);
+    let exports: [(_, DirectoryExport); 2] =
+        [(&args.per_run, per_run::run), (&args.classes, classes::run)];
+    for (directory, write) in exports {
+        if let Some(directory) = directory {
+            return export_directory(paths, db, config, (directory, write));
+        }
     }
     let selection = args.what;
     let validation = Validation::from(args.validation);
@@ -269,18 +274,25 @@ pub(crate) fn run(
     )
 }
 
-fn export_per_run(
+type DirectoryExport = fn(
+    ProjectCtx<'_>,
+    &rnaa_storage::resources::ExecutionResources,
+    &Path,
+    &rnaa_storage::Fence<'_>,
+) -> Result<()>;
+
+fn export_directory(
     paths: &ProjectPaths,
     db: &Database,
     config: &ProjectConfig,
-    directory: &Path,
+    (directory, write): (&Path, DirectoryExport),
 ) -> Result<()> {
     let mut lease = lifecycle::wait_for_project(db, JobStage::Export)?;
     let owned = lease.database();
     let result = (|| {
         let project = ProjectCtx::new(paths, &owned, config);
         let resources = project.open_resources("export", lease.attempt_id(), None)?;
-        per_run::run(project, &resources, directory, &owned.job_fence())
+        write(project, &resources, directory, &owned.job_fence())
     })();
     lease.finish_result(result, |_| JobOutcome::Succeeded)?;
     println!("export\t{}", directory.display());

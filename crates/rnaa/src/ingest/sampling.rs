@@ -24,7 +24,7 @@ pub(super) fn require_same(
     config: &ProjectConfig,
     again: &HashSet<&str>,
 ) -> Result<()> {
-    if config.quant.mix_paired_threads {
+    if config.quant.mix_fragment_length_threads {
         return Ok(());
     }
     let wanted = config.quant.sampling_threads();
@@ -60,7 +60,7 @@ pub(super) fn require_same(
     Err(Condition::InvalidConfiguration.with_message(format_args!(
         "{} paired-end run(s) of this project were counted with {threads} mapping threads, and {} more would be counted with {wanted}. \
          Their sample of fragment lengths differs, and so do the counts, slightly. \
-         Set quant.paired_threads = {threads} in rnaa.toml to go on as before, or quant.mix_paired_threads = true to accept both",
+         Set quant.fragment_length_threads = {threads} in rnaa.toml to go on as before, or quant.mix_fragment_length_threads = true to accept both",
         others.values().sum::<usize>(),
         open.len(),
     )))

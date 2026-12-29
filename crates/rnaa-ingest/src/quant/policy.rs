@@ -31,6 +31,7 @@ fn matches(
         && (policy != InputPolicy::Quantify
             || expected.quant.unique_counts == current.quant.unique_counts
                 && expected.quant.bootstraps == current.quant.bootstraps
+                && expected.quant.keep_classes == current.quant.keep_classes
                 && expected.quant.keep_bootstraps == current.quant.keep_bootstraps
                 && expected.quant.bootstrap_seed == current.quant.bootstrap_seed)
         && (policy != InputPolicy::Quantify
@@ -40,7 +41,7 @@ fn matches(
 }
 
 fn same_sampling_threads(expected: &ProjectConfig, current: &ProjectConfig) -> bool {
-    if expected.quant.paired_threads > 0 || current.quant.paired_threads > 0 {
+    if expected.quant.fragment_length_threads > 0 || current.quant.fragment_length_threads > 0 {
         return expected.quant.sampling_threads() == current.quant.sampling_threads();
     }
     if expected.quant.threads == current.quant.threads

@@ -85,7 +85,7 @@ pub(crate) fn trash_deadline_ms(now: i64, days: u64) -> Result<i64> {
         .context("trash retention does not fit a purge deadline")
 }
 
-pub(crate) fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
+pub fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 

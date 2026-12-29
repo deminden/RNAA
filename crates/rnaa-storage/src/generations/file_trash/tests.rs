@@ -126,6 +126,37 @@ fn move_verification_requires_both_names_to_keep_the_authenticated_inode() -> Re
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn a_move_to_the_trash_keeps_the_known_digest() -> Result<()> {
+    use crate::manifest::remembered_digest as known;
+    let (_root, db, _, _) = setup()?;
+    let values = prepare(&db)?;
+    let value = &values[0];
+    let from = db.original_file_path(value, false)?;
+    // Once the time stamps have settled, the first check makes the digest known.
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    db.verify_trash_file(&from, value)?;
+    if known(&from).is_none() {
+        return Ok(()); // This filesystem cannot show later changes.
+    }
+    db.move_cleanup_file(value, false)?;
+    let to = db.file_trash_path(&value.trash_id, false)?;
+    assert!(!from.exists());
+    assert_eq!(known(&to).as_deref(), Some(value.source.checksum.as_str()));
+
+    // Other bytes of the same length are still noticed.
+    let mut bytes = fs::read(&to)?;
+    bytes[0] ^= 1;
+    let mut permissions = fs::metadata(&to)?.permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o600);
+    fs::set_permissions(&to, permissions)?;
+    fs::write(&to, bytes)?;
+    assert_eq!(known(&to), None);
+    assert!(db.verify_trash_file(&to, value).is_err());
+    Ok(())
+}
+
 #[test]
 fn cleanup_copy_authenticates_the_consumed_bytes_and_replaces_partial_staging() -> Result<()> {
     let (_root, db, _, _) = setup()?;

@@ -14,7 +14,7 @@ use std::{
     io::{BufRead, BufReader, BufWriter, Write},
 };
 
-const DESCRIPTION: &str = "rnaa_run.json";
+pub(super) const DESCRIPTION: &str = "rnaa_run.json";
 const GENE_COUNTS: &str = "gene_counts.tsv";
 const EXCLUDED: &str = "excluded";
 const EXCLUDED_TABLE: &str = "excluded_runs.tsv";
@@ -119,7 +119,7 @@ fn sources(
                         QuantArtifacts::UNIQUE_COUNTS,
                         QuantArtifacts::BOOTSTRAP_SUMMARY,
                         QuantArtifacts::BOOTSTRAPS,
-                        QuantArtifacts::BOOTSTRAP_DRAWS,
+                        QuantArtifacts::CLASSES,
                         QuantArtifacts::RUN_INFO,
                     ]
                     .into_iter()

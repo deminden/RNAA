@@ -90,9 +90,7 @@ impl Admission<'_> {
         {
             // The mapper has yet to write its payload, so the disk promise is unspent.
             let output = &self.reservation.snapshot().requested.disks[0].path;
-            let request = estimate
-                .run_request(output)
-                .within_cpus(self.reservation.snapshot().limits);
+            let request = estimate.run_request(output);
             if self
                 .reservation
                 .try_resize_retaining_disk(request)?
@@ -125,9 +123,7 @@ impl Admission<'_> {
             }
         }
         let output = &self.reservation.snapshot().requested.disks[0].path;
-        let request = estimate
-            .run_request(output)
-            .within_cpus(self.reservation.snapshot().limits);
+        let request = estimate.run_request(output);
         // Serial mapping has no workers running while the decoder waits.
         let idle_cpu_threads = u64::from(estimate.threads == 1);
         let denied = self.reservation.try_grow_memory(

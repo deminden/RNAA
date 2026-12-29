@@ -134,7 +134,7 @@ fn failed_native_replacement_preserves_outputs_and_retention_follows_atomic_comp
     let root = temp.path();
     let first = generation_head(&db, OutputGroup::Quant, "RUN1");
     let old_files = registered_outputs(&db, &first);
-    assert_eq!(old_files.len(), 5);
+    assert_eq!(old_files.len(), 4);
     success(root, &["quant", "--threads", "2"]);
     assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), first);
     let raw = paths.raw_run_dir("RUN1").join("RUN1.fastq");
@@ -155,7 +155,7 @@ fn failed_native_replacement_preserves_outputs_and_retention_follows_atomic_comp
     assert_verified_generation(&db, OutputGroup::Quant, "RUN1");
     assert_output_bytes(&old_files);
     let artifacts = db.list_artifacts_for_run(Some("RUN1")).unwrap();
-    assert_eq!(artifacts.len(), 5);
+    assert_eq!(artifacts.len(), 4);
     assert!(
         artifacts
             .iter()

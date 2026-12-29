@@ -16,7 +16,7 @@ mod de_inputs;
 mod de_resources;
 pub(crate) mod geneset;
 pub(crate) mod inputs;
-mod isoforms;
+pub(crate) mod isoforms;
 pub(crate) mod producer;
 mod publication;
 mod reuse;

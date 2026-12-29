@@ -425,8 +425,9 @@ pub(crate) struct QuantOverrides {
     /// to that gene only.
     #[arg(long, default_value_t = false)]
     pub(crate) unique_counts: bool,
-    /// Bootstrap samples per run, for isoform-level tests (default 50); 0 for none.
-    /// Runs that were counted without this number of samples are counted again.
+    /// Draw this number of bootstrap samples with the counts, and count runs without them
+    /// again. Tests of isoforms do not need it: `deseq2` draws samples from the read
+    /// classes that counting keeps.
     #[arg(long)]
     pub(crate) bootstraps: Option<u32>,
     /// What to record about mapped and dropped reads (default compact).
@@ -480,8 +481,7 @@ pub(crate) struct QuantArgs {
     /// Fragment length standard deviation for single-end reads (default 20).
     #[arg(long)]
     pub(crate) single_fragment_sd: Option<f64>,
-    /// Mapping threads per single-end run (default 2; idle threads are used too).
-    /// Paired-end runs use `quant.paired_threads`, because their counts depend on it.
+    /// Mapping threads per run (default 2; idle threads are used too).
     #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) threads: Option<usize>,
     /// Runs quantified at the same time; derived from the CPU budget by default.
@@ -714,10 +714,17 @@ pub(crate) struct ExportArgs {
     /// and unique counts, run_info.json and the manifests, with fixed names.
     #[arg(long, value_name = "DIR", conflicts_with_all = ["format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
     pub(crate) per_run: Option<PathBuf>,
-    /// Write bootstraps.h5, which sleuth and tximport read, beside the compact samples
-    /// of runs from --per-run or `rnaa queue`. Needs no project.
-    #[arg(long, value_name = "RUN_DIR", num_args = 1.., conflicts_with_all = ["per_run", "format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
+    /// Write the read classes of all counted runs into DIR, one file per study. kallistors
+    /// quantifies from them, and RNAA draws bootstrap samples from the same data.
+    #[arg(long, value_name = "DIR", conflicts_with_all = ["per_run", "format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
+    pub(crate) classes: Option<PathBuf>,
+    /// Write bootstraps.h5, which sleuth and tximport read, for runs from --per-run or
+    /// `rnaa queue`, with samples from their read classes. Needs no project.
+    #[arg(long, value_name = "RUN_DIR", num_args = 1.., conflicts_with_all = ["per_run", "classes", "format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
     pub(crate) kallisto: Vec<PathBuf>,
+    /// Number of samples for --kallisto.
+    #[arg(long, default_value_t = 50, requires = "kallisto")]
+    pub(crate) bootstraps: u32,
     #[command(flatten)]
     pub(crate) validation: ExportValidationArgs,
 }

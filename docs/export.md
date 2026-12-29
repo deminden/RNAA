@@ -61,8 +61,8 @@ RNAA's internal directories:
 | File | Content |
 | --- | --- |
 | `abundance.h5` | Transcripts: estimated counts, TPM and lengths |
-| `bootstrap_draws.h5` | All bootstrap samples in one table; not with `keep_bootstraps = false`. `rnaa export --kallisto DIR` makes `bootstraps.h5` from it, in kallisto's `abundance.h5` format |
-| `bootstrap_summary.h5` | Mean and standard deviation of the bootstrap samples of each transcript |
+| `classes.kec` | Reads by the set of transcripts that they fit. `rnaa export --kallisto DIR` draws `bootstraps.h5` from it, in kallisto's `abundance.h5` format |
+| `bootstrap_summary.h5` | Only of runs counted with `--bootstraps N`: mean and standard deviation of the bootstrap samples of each transcript |
 | `gene_counts.tsv` | Genes: `gene_id`, `gene_name`, `est_counts` and `tpm`, each the plain sum over the gene's transcripts in the project's reference |
 | `unique_counts.tsv` | Fragments of one gene only, with `--unique-counts` |
 | `run_info.json` | Mapping rates of the run |
