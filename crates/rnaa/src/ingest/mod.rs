@@ -7,6 +7,7 @@ pub(crate) mod quant;
 pub(crate) mod recovery;
 pub(crate) mod retention;
 mod reuse;
+pub(crate) mod sampling;
 pub(crate) mod scheduler;
 mod settings;
 pub(crate) use settings::use_connections;
@@ -319,7 +320,7 @@ fn run_resolved(
                 && handle.is_finished()
             {
                 let handle = download_handle.take().expect("download handle present");
-                finish_downloads(db, handle)?;
+                finish_downloads(handle)?;
                 refresh_samplesheet(paths, db)?;
                 did_work = true;
             }
@@ -355,12 +356,12 @@ fn run_resolved(
 }
 
 /// Runs whose download failed are reported at the end; the others go on.
-fn finish_downloads(db: &Database, handle: download::DownloadWorker) -> Result<()> {
+fn finish_downloads(handle: download::DownloadWorker) -> Result<()> {
     let Err(error) = handle.finish() else {
         return Ok(());
     };
-    let runs = db.list_active_runs_for_progress()?;
-    if !runs.iter().any(|run| run.state == RunState::DownloadFailed) {
+    // The project may not have the run any more, so its states cannot tell.
+    if error.downcast_ref::<download::FailedRuns>().is_none() {
         return Err(error);
     }
     tracing::warn!("{error:#}");
@@ -417,6 +418,11 @@ fn prepare_counts(
         recovery.observed.extend(refreshed.observed);
         recovery.plans = refreshed.plans;
     }
+    let again = recovery.plans.iter().filter(|plan| {
+        plan.action != recovery::Action::Blocked
+            && (matches!(mode, CountRecovery::Pipeline) || !plan.action.requires_download())
+    });
+    sampling::require_same(db, config, &again.map(|plan| plan.run.as_str()).collect())?;
     let blocked_runs = recovery
         .plans
         .iter()
@@ -527,8 +533,13 @@ mod tests {
         db.upsert_run(&run)?;
         let pipeline = Arc::default();
         let handle = download::spawn_worker_for(db.clone(), paths, config, pipeline)?;
-        finish_downloads(&db, handle)?;
+        while !handle.is_finished() {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         assert_eq!(db.run_state("RUN1")?, Some(RunState::DownloadFailed));
+        // A queue worker takes a failed run out of the project while others go on.
+        db.set_run_state("RUN1", RunState::Resolved, None)?;
+        finish_downloads(handle)?;
         Ok(())
     }
 }

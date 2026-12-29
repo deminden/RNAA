@@ -89,14 +89,14 @@ If you put the design into `rnaa.toml` under `[deseq2]`, `rnaa run` uses it too.
 
 | Setting | Effect |
 | --- | --- |
-| `keep_bootstraps = false` under `[quant]` | Only the summary is kept, 10 MB for each human sample. `deseq2` needs no more |
+| `keep_bootstraps = false` under `[quant]` | Only the summary is kept, a few MB for each human sample. `deseq2` needs no more |
 | `bootstraps = 0` under `[quant]`, `--bootstraps 0` | No bootstraps and no isoform tests; counting is as fast as before 0.13 |
 | `isoforms = false` under `[deseq2]`, `deseq2 --genes-only` | Bootstraps, but no isoform tests |
 
 Counts from RNAA before 0.13 stay valid and have no bootstraps. `deseq2` then tests genes only and says so. To add them, name the number:
 `rnaa quant --bootstraps 50` counts such runs again, and downloads their reads if they are gone.
 
-**Draws of your own analysis.** Each sample in `bootstraps.h5` is one estimate of all transcripts together, so it keeps how isoforms of a gene trade reads.
+**Draws of your own analysis.** Each sample in `bootstrap_draws.h5` is one estimate of all transcripts together, so it keeps how isoforms of a gene trade reads.
 For shares or switches, compute the result for sample 1 of all runs, then sample 2, and so on. Add up the runs of a library first, sample by sample. The mean
 and spread of single transcripts, as in `bootstrap_summary.h5`, cannot replace this. `quant.bootstrap_seed` gives independent repeats.
 More samples do not replace biological replicates.
@@ -114,7 +114,8 @@ At most the chosen share of the selected genes then has any wrong result, for th
 `independent_filter_alpha` under `[deseq2]`, 0.1 by default. **Use the columns only with this limit**: it decides which genes are in the first
 selection, and transcripts of all other genes have no value. The method is that of [Van den Berge et al. 2017](https://doi.org/10.1186/s13059-017-1277-0).
 
-`bootstraps.h5` can be read by sleuth and tximport if you copy it as `abundance.h5` into a directory for each sample.
+sleuth and tximport read the samples in the format of kallisto. `rnaa export --kallisto results/` writes `bootstraps.h5` beside the compact file of each run that
+`rnaa export --per-run results/` or a queue wrote. Copy it as `abundance.h5` into a directory for each sample. With `bootstrap_format = "kallisto"` under `[quant]`, RNAA writes only this file from the start.
 
 Isoform tests do not suit CAGE and 3'-tag libraries. [Assays that are not ordinary RNA-seq](non-standard-assays.md)
 
@@ -127,7 +128,8 @@ Isoform tests do not suit CAGE and 3'-tag libraries. [Assays that are not ordina
 | `gene_counts.tsv` | `gene_id`, `gene_name`, `est_counts`, `tpm`. Counts are estimates and can be fractions |
 | `unique_counts.tsv` | `gene_id`, `unique_forward`, `unique_reverse`; only with `--unique-counts` |
 | `abundance.h5` | transcripts: length, effective length, estimated counts, TPM |
-| `bootstraps.h5` | the same in kallisto's format with all bootstrap samples |
+| `bootstrap_draws.h5` | all bootstrap samples: `draws` has a row for each sample, and a column for each transcript that `transcripts` numbers from 0, in the order of `abundance.h5` |
+| `bootstraps.h5` | the same in kallisto's format, with `export --kallisto` |
 | `bootstrap_summary.h5` | mean and standard deviation of the bootstrap samples of each transcript |
 | `run_info.json` | reads and mapping rates |
 | `rnaa_run.json` | run, sample, reference, sizes and checksums |

@@ -55,3 +55,17 @@ pub(crate) fn hold_disk_headroom(
         &Fence::never(),
     )
 }
+
+/// A claim of another command in the same pool.
+pub(crate) fn another_command(
+    resources: &rnaa_storage::resources::ExecutionResources,
+    request: ResourceRequest,
+) -> Result<ResourceReservation> {
+    ResourcePool::open(resources.pool().root())?.reserve(
+        resources.limits(),
+        owner("/another", "other", "other", None),
+        request,
+        Duration::ZERO,
+        &Fence::never(),
+    )
+}

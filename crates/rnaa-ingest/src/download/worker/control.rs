@@ -121,7 +121,7 @@ impl Control {
         rnaa_runtime::test_wait::reached("download cancellation started");
         let mut errors = Vec::new();
         for (attempt, db) in attempts {
-            if let Err(error) = db.cancel_job(&attempt) {
+            if let Err(error) = db.cancel_job_because(&attempt, "because its command ended early") {
                 errors.push(format!("{attempt}: {error:#}"));
             }
         }

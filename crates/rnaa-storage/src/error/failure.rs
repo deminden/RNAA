@@ -53,6 +53,8 @@ impl Failure {
                 resource: Some(name.into()),
                 ..class(FailureClass::NeedsResources)
             },
+            // Any worker can repeat it, not only a larger one.
+            Some(Need::Turn) => class(FailureClass::Temporary),
             None if disk_is_full(error) => Self {
                 resource: Some("disk".into()),
                 ..class(FailureClass::NeedsResources)

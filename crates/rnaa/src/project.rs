@@ -451,7 +451,14 @@ fn cmd_refs_import(
     mut config: ProjectConfig,
     directory: &std::path::Path,
 ) -> Result<()> {
-    let exported = ExportedReference::open(directory, &rnaa_storage::Fence::never())?;
+    let fence = &rnaa_storage::Fence::never();
+    let exported = if ProjectPaths::new(directory).config_path.exists()
+        && !directory.join("reference.json").exists()
+    {
+        ExportedReference::of_project(directory, paths, fence)?
+    } else {
+        ExportedReference::open(directory, fence)?
+    };
     let before = config.refs.clone();
     exported.apply(&mut config.refs)?;
     config.validate()?;

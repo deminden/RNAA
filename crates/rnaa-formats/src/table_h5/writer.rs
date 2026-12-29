@@ -46,15 +46,26 @@ pub fn write(output: impl Write, values: TableValues<'_>, fence: &Fence<'_>) -> 
         file.create_dataset(super::ESTIMABILITY)
             .with_u8_data(estimability.as_bytes());
     }
-    let mut payload =
-        hdf_output::add_strings(&mut file, "ids", values.ids.iter().copied().map(Ok), fence)?;
+    let mut payload = hdf_output::add_strings(
+        &mut file,
+        "ids",
+        hdf_output::Packing::None,
+        values.ids.iter().copied().map(Ok),
+        fence,
+    )?;
     if let Some(annotations) = values.annotations {
         for (name, column) in [("symbols", 0), ("biotypes", 1)] {
             let labels = annotations
                 .iter()
                 .map(|&(symbol, biotype)| Ok([symbol, biotype][column]));
             payload = payload
-                .checked_add(hdf_output::add_strings(&mut file, name, labels, fence)?)
+                .checked_add(hdf_output::add_strings(
+                    &mut file,
+                    name,
+                    hdf_output::Packing::None,
+                    labels,
+                    fence,
+                )?)
                 .context("table size overflow")?;
         }
     }

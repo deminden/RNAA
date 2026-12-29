@@ -53,33 +53,61 @@ pub(super) fn keep_downloaded(
     Ok(())
 }
 
+/// Finds the archives of runs.
+pub(super) trait Lookup {
+    /// Runs that `find` will be asked for next.
+    fn ask_ahead(&self, _runs: &[&str]) -> Result<()> {
+        Ok(())
+    }
+
+    fn find(&self, run: &str) -> Result<Option<RemoteFile>>;
+}
+
+impl<F: Fn(&str) -> Result<Option<RemoteFile>>> Lookup for F {
+    fn find(&self, run: &str) -> Result<Option<RemoteFile>> {
+        self(run)
+    }
+}
+
+/// Whether the known files of a run may not be enough.
+fn is_wanted(run: &RunRecord, preference: DownloadPreference) -> bool {
+    use crate::download::fastq_recovery_available;
+    // Local runs have no remote source.
+    run.state != rnaa_storage::RunState::Verified
+        && !run
+            .remote_files
+            .iter()
+            .any(|file| file.kind == RemoteFileKind::Sra)
+        && !(preference == DownloadPreference::Fastq
+            && fastq_recovery_available(run, DownloadPreference::Fastq))
+        && matches!(
+            run.library_layout,
+            LibraryLayout::Single | LibraryLayout::Paired | LibraryLayout::PairedJoined
+        )
+}
+
 pub(super) fn extend(
     runs: &mut [RunRecord],
     preference: DownloadPreference,
-    lookup: &impl Fn(&str) -> Result<Option<RemoteFile>>,
+    lookup: &impl Lookup,
     fence: &Fence<'_>,
 ) -> Result<Vec<(String, anyhow::Error)>> {
-    use crate::download;
     let mut failures = Vec::new();
+    let wanted: Vec<_> = runs
+        .iter()
+        .filter(|run| is_wanted(run, preference))
+        .map(|run| run.run_accession.as_str())
+        .collect();
+    wanted.iter().try_for_each(|run| accession(run))?;
+    if wanted.len() > 1 {
+        lookup.ask_ahead(&wanted)?;
+    }
     for run in runs {
         fence.check()?;
-        // Local runs have no remote source.
-        if run.state == rnaa_storage::RunState::Verified
-            || run
-                .remote_files
-                .iter()
-                .any(|f| f.kind == RemoteFileKind::Sra)
-            || preference == DownloadPreference::Fastq
-                && download::fastq_recovery_available(run, DownloadPreference::Fastq)
-            || !matches!(
-                run.library_layout,
-                LibraryLayout::Single | LibraryLayout::Paired | LibraryLayout::PairedJoined
-            )
-        {
+        if !is_wanted(run, preference) {
             continue;
         }
-        accession(&run.run_accession)?;
-        let archive = match lookup(&run.run_accession) {
+        let archive = match lookup.find(&run.run_accession) {
             Ok(archive) => archive,
             Err(error) => {
                 fence.check_now()?;

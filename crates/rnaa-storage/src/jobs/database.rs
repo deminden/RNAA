@@ -231,9 +231,14 @@ impl Database {
     }
 
     pub fn cancel_job(&self, attempt: &str) -> Result<bool> {
+        self.cancel_job_because(attempt, "by `rnaa jobs cancel`")
+    }
+
+    /// Ask a job to stop. Its record says who or what asked.
+    pub fn cancel_job_because(&self, attempt: &str, reason: &str) -> Result<bool> {
         let cancelled = self.write(|connection| Ok(connection.execute(
-            "UPDATE job_attempts SET cancel_requested = 1 WHERE project_id = ?1 AND attempt_id = ?2 AND state = 'RUNNING'",
-            params![self.project_id(), attempt],
+            "UPDATE job_attempts SET cancel_requested = 1, last_error = ?3 WHERE project_id = ?1 AND attempt_id = ?2 AND state = 'RUNNING'",
+            params![self.project_id(), attempt, format!("cancellation requested {reason}")],
         )? == 1))?;
         rnaa_runtime::throttle::invalidate_all();
         Ok(cancelled)

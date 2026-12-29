@@ -255,7 +255,7 @@ impl QuantResources {
     ) -> Result<(Self, StreamingBounds, MatchCacheAllocation)> {
         let threads = cache.workers();
         let capacity = limits.memory_bytes;
-        let cpu_slots = limits.cpu_threads / threads.max(1) as u64;
+        let cpu_slots = (limits.cpu_threads / threads.max(1) as u64).max(1);
         let batch_records = mapper_batch_records(input.paired());
         let (usual, ceiling) = input_bounds(input, batch_records);
         let widened = allow_packed_growth(usual, ceiling, batch_records);

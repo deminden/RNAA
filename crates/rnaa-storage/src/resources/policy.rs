@@ -110,7 +110,8 @@ impl ExecutionResources {
             config.validate()?;
             owner.validate()?;
             let limits = config.limits()?;
-            let pool = ResourcePool::open(&config.pool_path()?)?;
+            let mut pool = ResourcePool::open(&config.pool_path()?)?;
+            pool.scheduled = true;
             Ok(Self {
                 pool,
                 limits,

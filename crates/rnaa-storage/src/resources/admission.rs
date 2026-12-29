@@ -6,7 +6,7 @@ use super::{
 use crate::filesystem::{LockMode, poll_delay, wait_for_file_lock};
 use crate::{
     Fence,
-    error::{Condition, Need, needs},
+    error::{Condition, needs},
 };
 use anyhow::{Context, Result, bail};
 use std::{
@@ -47,6 +47,8 @@ pub(super) fn denied(
                 requested,
                 available,
                 live_reservations: usage.reservations.len(),
+                own_reservations: super::own::count(usage),
+                mark: usage.mark(),
                 path: None,
             }));
         }
@@ -66,6 +68,8 @@ pub(super) fn denied(
                 requested,
                 available,
                 live_reservations: usage.reservations.len(),
+                own_reservations: super::own::count(usage),
+                mark: usage.mark(),
                 path: Some(disk.path.clone()),
             }));
         }
@@ -175,7 +179,7 @@ impl ResourcePool {
                     waiting.started().elapsed().as_secs_f64(),
                     claims[0].owner.stage,
                     wait.live_reservations
-                )), Need::resource(wait.resource)));
+                )), wait.need()));
             };
             fence.poll()?;
             if let WaitPolicy::Bundle(on_wait) = &mut policy {
@@ -329,10 +333,18 @@ impl ResourceReservation {
                     .iter()
                     .position(|row| row.reservation_id == self.snapshot.reservation_id)
                     .context("resource reservation lost its catalog record")?;
-                if live.remove(position) != *self.snapshot {
+                if live.remove(position) != *self.entry {
                     bail!("resource reservation changed outside its owner");
                 }
                 let usage = PoolSnapshot::from_rows(live)?;
+                let mut entry = [ReservationClaim {
+                    owner: self.snapshot.owner.clone(),
+                    request: request.clone(),
+                }];
+                if self.pool.scheduled {
+                    super::own::narrow(&usage, self.snapshot.limits, &mut entry);
+                }
+                let [ReservationClaim { request: entry, .. }] = entry;
                 let prior = &self.snapshot.requested.disks;
                 let disk_covered = retain_disk
                     && prior.len() == request.disks.len()
@@ -340,25 +352,27 @@ impl ResourceReservation {
                         .iter()
                         .zip(&request.disks)
                         .all(|(held, next)| held.path == next.path && held.bytes >= next.bytes);
-                let compute = ResourceRequest::compute(request.cpu_threads, request.memory_bytes);
+                let compute = ResourceRequest::compute(entry.cpu_threads, entry.memory_bytes);
                 if let Some(wait) = denied(
                     &usage,
                     self.snapshot.limits,
-                    if disk_covered { &compute } else { request },
+                    if disk_covered { &compute } else { &entry },
                     &platform::available_disk_bytes,
                 )? {
                     return Ok(Admission::Wait(wait));
                 }
                 let mut snapshot = self.snapshot.clone();
                 snapshot.requested = std::mem::take(request);
+                let mut row = snapshot.clone();
+                row.requested = entry;
                 transaction.execute_cached(
                     "UPDATE reservations SET descriptor_json=?1 WHERE reservation_id=?2",
-                    rusqlite::params![serde_json::to_string(&snapshot)?, snapshot.reservation_id],
+                    rusqlite::params![serde_json::to_string(&row)?, row.reservation_id],
                 )?;
-                Ok(Admission::Granted(snapshot))
+                Ok(Admission::Granted((snapshot, row)))
             })?;
         match resized {
-            Admission::Granted(snapshot) => self.snapshot = snapshot,
+            Admission::Granted((snapshot, row)) => (self.snapshot, self.entry) = (snapshot, row),
             Admission::Wait(wait) => return Ok(Some(wait)),
         }
         Ok(None)

@@ -52,7 +52,7 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
         &config,
         &Fence::never(),
         |_| fetched(),
-        |run| {
+        |run: &str| {
             calls.set(calls.get() + 1);
             Ok(Some(RemoteFile {
                 url: format!("https://archive.example/{run}"),
@@ -84,7 +84,7 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
             &config,
             &Fence::never(),
             |_| fetched(),
-            |_| {
+            |_: &str| {
                 if changed_selectors {
                     db.add_input("condition=changed", InputType::FilterInclude)?;
                     Ok(None)
@@ -127,7 +127,9 @@ fn one_accession_that_cannot_be_used_leaves_the_others() -> Result<()> {
         _ => Err(Condition::ResourceRefused.with_message("no memory")),
     };
     let resolve = || {
-        resolver.resolve_project_owned(&db, &paths, &config, &Fence::never(), fetched, |_| Ok(None))
+        resolver.resolve_project_owned(&db, &paths, &config, &Fence::never(), fetched, |_: &str| {
+            Ok(None)
+        })
     };
     db.add_input("SRR1", InputType::Run)?;
     db.add_input("SRR2", InputType::Run)?;
@@ -161,7 +163,7 @@ fn one_accession_that_cannot_be_used_leaves_the_others() -> Result<()> {
     };
     let fence = Fence::never();
     let error = resolver
-        .resolve_project_owned(&db, &paths, &config, &fence, failing, |_| Ok(None))
+        .resolve_project_owned(&db, &paths, &config, &fence, failing, |_: &str| Ok(None))
         .unwrap_err();
     assert!(
         format!("{error:#}").contains("nothing was changed"),

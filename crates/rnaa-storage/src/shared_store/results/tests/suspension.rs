@@ -12,7 +12,10 @@ fn source_verification_waits_for_cpu_without_retaining_a_metadata_prefix() -> Re
     let mut lease = normalization_lease(&consumer)?;
     let owned = lease.database();
     let resources = execution(root.path(), lease.attempt_id(), "pool")?;
-    let held = match resources.try_reserve("blocker", ResourceRequest::compute(1, 0))? {
+    let other = crate::resources::ResourcePool::open(resources.pool().root())?;
+    let blocker = crate::resources::ReservationOwner::new(root.path(), "blocker", "other", None);
+    let request_cpu = ResourceRequest::compute(1, 0);
+    let held = match other.try_reserve(resources.limits(), blocker, request_cpu)? {
         Admission::Granted(held) => held,
         Admission::Wait(_) => panic!("unexpected CPU blocker wait"),
     };

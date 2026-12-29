@@ -17,6 +17,7 @@ use std::{
 // attempting another catalog transaction while this admission owns the lock.
 struct Pending {
     snapshot: Box<ReservationSnapshot>,
+    entry: Box<ReservationSnapshot>,
     file: File,
 }
 impl ResourcePool {
@@ -58,11 +59,16 @@ impl ResourcePool {
         let catalog = self.catalog()?;
         let pending = self.with_live_rows(&catalog, |transaction, live| {
             let usage = PoolSnapshot::from_rows(live)?;
+            let mut entries = claims.clone();
+            if self.scheduled {
+                super::own::narrow(&usage, limits, &mut entries);
+                total.cpu_threads = entries.iter().map(|entry| entry.request.cpu_threads).sum();
+            }
             if let Some(wait) = denied(&usage, limits, &total, probe)? {
                 return Ok(Admission::Wait(wait));
             }
             let mut pending = Vec::with_capacity(claims.len());
-            for claim in claims {
+            for (claim, entry) in claims.into_iter().zip(entries) {
                 let id = uuid::Uuid::new_v4().to_string();
                 let path = self.owner_path(&id)?;
                 let mut options = OpenOptions::new();
@@ -84,11 +90,19 @@ impl ResourcePool {
                     owner_file_identity: super::files::identity(&file.metadata()?)?,
                     boot_session: super::platform::boot_session().to_owned(),
                 });
+                let entry = Box::new(ReservationSnapshot {
+                    requested: entry.request,
+                    ..(*snapshot).clone()
+                });
                 transaction.execute_cached(
                     "INSERT INTO reservations(reservation_id,descriptor_json) VALUES(?1,?2)",
-                    rusqlite::params![snapshot.reservation_id, serde_json::to_string(&snapshot)?],
+                    rusqlite::params![snapshot.reservation_id, serde_json::to_string(&entry)?],
                 )?;
-                pending.push(Pending { snapshot, file });
+                pending.push(Pending {
+                    snapshot,
+                    entry,
+                    file,
+                });
             }
             Ok(Admission::Granted(pending))
         })?;
@@ -101,10 +115,16 @@ impl ResourcePool {
         Ok(pending.map(|pending| {
             pending
                 .into_iter()
-                .map(|p| ResourceReservation {
-                    pool: self.clone(),
-                    snapshot: p.snapshot,
-                    owner_file: Some(p.file),
+                .map(|p| {
+                    if self.scheduled {
+                        super::own::add(&p.snapshot.reservation_id);
+                    }
+                    ResourceReservation {
+                        pool: self.clone(),
+                        snapshot: p.snapshot,
+                        entry: p.entry,
+                        owner_file: Some(p.file),
+                    }
                 })
                 .collect()
         }))

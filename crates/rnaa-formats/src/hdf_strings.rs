@@ -1,18 +1,31 @@
 //! Shared representation of contiguous UTF-8 offsets and bytes in native HDF5.
 use crate::{
-    hdf_output::BYTE_WINDOW,
+    hdf_output::{BYTE_WINDOW, STRING_CHUNK},
     hdf_source::{HdfSource, MAX_RAW_READ, dataset, integer},
 };
 use anyhow::{Context, Result, bail};
-use hdf5_pure::Source;
+use hdf5_pure::{Dataset, Source};
 use rnaa_runtime::Fence;
-use std::ops::Range;
+use std::{
+    ops::Range,
+    sync::{Mutex, PoisonError},
+};
+
+/// Where the text is.
+enum Bytes {
+    At(u64),
+    Deflated {
+        data: Dataset,
+        /// The part that was used last, with its number.
+        part: Mutex<(u64, Vec<u8>)>,
+    },
+}
 
 const OFFSET_WINDOW: u64 = BYTE_WINDOW as u64 / 8;
 
 pub(crate) struct StringArray {
     offsets: u64,
-    bytes: u64,
+    bytes: Bytes,
     pub rows: u64,
     pub len: u64,
 }
@@ -38,9 +51,39 @@ impl StringArray {
         )?;
         Ok(Self {
             offsets: offsets.address,
-            bytes: bytes.address,
+            bytes: Bytes::At(bytes.address),
             rows,
             len: bytes.len,
+        })
+    }
+
+    /// Text that was written with `Packing::Deflate`.
+    pub fn open_deflated(
+        file: &hdf5_pure::File,
+        name: &str,
+        rows: u64,
+        source: &HdfSource,
+    ) -> Result<Self> {
+        let count = rows
+            .checked_add(1)
+            .context("native HDF5 string count overflow")?;
+        let offsets = format!("{name}_offsets");
+        let offsets = dataset(file, &offsets, integer(8), Some(count), source.len())?;
+        let data = file.dataset(&format!("{name}_bytes"))?;
+        let shape = data.shape()?;
+        let &[len] = shape.as_slice() else {
+            bail!("invalid native HDF5 string bytes");
+        };
+        // Deflate makes nothing smaller than a thousandth of its size.
+        if data.datatype()? != integer(1) || len / 1100 > source.len() {
+            bail!("invalid native HDF5 string bytes");
+        }
+        let part = Mutex::new((u64::MAX, Vec::new()));
+        Ok(Self {
+            offsets: offsets.address,
+            bytes: Bytes::Deflated { data, part },
+            rows,
+            len,
         })
     }
 
@@ -64,7 +107,31 @@ impl StringArray {
     }
 
     fn read_bytes(&self, source: &HdfSource, start: u64, count: u64) -> Result<Vec<u8>> {
-        source.read_exact_at(self.bytes + start, count.try_into()?)
+        let (data, part) = match &self.bytes {
+            Bytes::At(address) => {
+                return source.read_exact_at(address + start, count.try_into()?);
+            }
+            Bytes::Deflated { data, part } => (data, part),
+        };
+        let mut part = part.lock().unwrap_or_else(PoisonError::into_inner);
+        let end = start
+            .checked_add(count)
+            .filter(|end| *end <= self.len)
+            .context("native HDF5 string exceeds its bytes")?;
+        let mut bytes = Vec::with_capacity(count.try_into()?);
+        let mut at = start;
+        while at < end {
+            let number = at / STRING_CHUNK;
+            let first = number * STRING_CHUNK;
+            if part.0 != number {
+                let length = STRING_CHUNK.min(self.len - first);
+                *part = (number, source.decode(data.read_u8_rows(first, length))?);
+            }
+            let until = end.min(first + part.1.len() as u64);
+            bytes.extend_from_slice(&part.1[(at - first) as usize..(until - first) as usize]);
+            at = until;
+        }
+        Ok(bytes)
     }
 
     pub fn max_width(&self, source: &HdfSource, fence: &Fence<'_>) -> Result<u64> {
@@ -213,18 +280,22 @@ impl StringArray {
             return Ok(false);
         }
         // Opening the array checked that its complete offset table fits the file.
-        for (left, right, length) in [
-            (self.offsets, other.offsets, (self.rows + 1) * 8),
-            (self.bytes, other.bytes, self.len),
-        ] {
-            for range in windows(0..length, fence) {
-                let bytes = range?;
-                let count = (bytes.end - bytes.start) as usize;
-                if source.read_exact_at(left + bytes.start, count)?
-                    != source.read_exact_at(right + bytes.start, count)?
-                {
-                    return Ok(false);
-                }
+        for range in windows(0..(self.rows + 1) * 8, fence) {
+            let range = range?;
+            let count = (range.end - range.start) as usize;
+            if source.read_exact_at(self.offsets + range.start, count)?
+                != source.read_exact_at(other.offsets + range.start, count)?
+            {
+                return Ok(false);
+            }
+        }
+        for range in windows(0..self.len, fence) {
+            let range = range?;
+            let count = range.end - range.start;
+            if self.read_bytes(source, range.start, count)?
+                != other.read_bytes(source, range.start, count)?
+            {
+                return Ok(false);
             }
         }
         Ok(true)

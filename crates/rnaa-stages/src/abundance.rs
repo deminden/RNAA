@@ -120,7 +120,7 @@ fn open_hdf5(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<QuantReader>
     QuantReader::open(file, Some(&observed), fence)
 }
 
-pub(crate) fn visit(
+pub fn visit(
     input: &ManifestArtifact,
     fence: &Fence<'_>,
     row: impl FnMut(QuantRow<'_>) -> Result<()>,

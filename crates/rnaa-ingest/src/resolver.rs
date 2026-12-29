@@ -4,6 +4,7 @@ mod rows;
 mod runinfo;
 mod selectors;
 mod sra;
+mod together;
 
 pub(crate) use overrides::layout_is_set;
 use overrides::{
@@ -16,8 +17,9 @@ use selectors::{
     FieldPredicate, InputSelectors, check_selectors, filter_runs_by_selectors, missing_fields,
     parse_filter_predicates, split_inputs, warn,
 };
+use together::Answers;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::Path;
 use std::str::FromStr;
@@ -26,7 +28,7 @@ use crate::local::LocalRun;
 use anyhow::{Context, Result, anyhow, bail};
 use csv::ReaderBuilder;
 use reqwest::blocking::Client;
-use reqwest::header::{ACCEPT, USER_AGENT};
+use reqwest::header::{ACCEPT, CONTENT_TYPE, USER_AGENT};
 use rnaa_storage::Database;
 use rnaa_storage::Fence;
 use rnaa_storage::config::{MetadataMergeStrategy, ProjectConfig};
@@ -47,6 +49,7 @@ use rnaa_storage::util::{normalize_url, now_rfc3339, sanitize_basename, write_js
 use serde_json::{Map, Value, json};
 
 const ENA_FILE_REPORT_URL: &str = "https://www.ebi.ac.uk/ena/portal/api/filereport";
+const ENA_SEARCH_URL: &str = "https://www.ebi.ac.uk/ena/portal/api/search";
 const ENA_FIELDS_URL: &str =
     "https://www.ebi.ac.uk/ena/portal/api/returnFields?result=read_run&format=json";
 
@@ -65,6 +68,36 @@ struct ResolveParameters<'a> {
     exclude_filters: &'a [String],
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     unresolved: &'a [UnresolvedInput],
+}
+
+/// The archives of NCBI for the runs that ENA has none of.
+struct Archives<'a> {
+    client: &'a Client,
+    resources: rnaa_storage::resources::ExecutionResources,
+    answers: Answers<Option<RemoteFile>>,
+    fence: &'a Fence<'a>,
+}
+
+impl Archives<'_> {
+    fn ask(&self, run: &str) -> Result<Option<RemoteFile>> {
+        sra::lookup(self.client, &self.resources, run, sra::ENDPOINT, self.fence)
+    }
+}
+
+impl sra::Lookup for Archives<'_> {
+    fn ask_ahead(&self, runs: &[&str]) -> Result<()> {
+        self.answers.ask(
+            "archives",
+            runs,
+            together::NCBI_REQUESTS,
+            self.fence,
+            |run| self.ask(run),
+        )
+    }
+
+    fn find(&self, run: &str) -> Result<Option<RemoteFile>> {
+        self.answers.take(run).unwrap_or_else(|| self.ask(run))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -113,6 +146,21 @@ impl EnaResolver {
         let fence = owned.job_fence();
         let extended = self.with_filter_fields(&owned, &fence, || self.fetch_field_names());
         let result = extended.and_then(|resolver| {
+            let answers = resolver.ask_ahead(&owned, &fence)?;
+            let archives = Archives {
+                client: &self.client,
+                resources: rnaa_storage::resources::ExecutionResources::open(
+                    &config.resources,
+                    rnaa_storage::resources::ReservationOwner::new(
+                        fs::canonicalize(&paths.root)?,
+                        "resolve.sra-source",
+                        lease.attempt_id(),
+                        None,
+                    ),
+                )?,
+                answers: Answers::default(),
+                fence: &fence,
+            };
             resolver.resolve_project_owned(
                 &owned,
                 paths,
@@ -123,25 +171,11 @@ impl EnaResolver {
                         let run = LocalRun::load(paths, &input.input_id)?;
                         return Ok(vec![run.record(db.project_id())]);
                     }
-                    retry::resolve(
-                        input,
-                        || resolver.fetch_input(&input.input_id),
-                        || runinfo::fetch(&self.client, &input.input_id),
-                        &fence,
-                    )
+                    answers
+                        .take(&input.input_id)
+                        .unwrap_or_else(|| resolver.ask(input, &fence))
                 },
-                |run| {
-                    let resources = rnaa_storage::resources::ExecutionResources::open(
-                        &config.resources,
-                        rnaa_storage::resources::ReservationOwner::new(
-                            fs::canonicalize(&paths.root)?,
-                            "resolve.sra-source",
-                            lease.attempt_id(),
-                            Some(run),
-                        ),
-                    )?;
-                    sra::lookup(&self.client, &resources, run, sra::ENDPOINT, &fence)
-                },
+                archives,
             )
         });
         lease.finish_result(result, |_| rnaa_storage::jobs::JobOutcome::Succeeded)
@@ -176,9 +210,86 @@ impl EnaResolver {
                     ..run.clone()
                 }])
             },
-            |_| Ok(None),
+            |_: &str| Ok(None),
         );
         lease.finish_result(result, |_| rnaa_storage::jobs::JobOutcome::Succeeded)
+    }
+
+    fn ask(&self, input: &InputRecord, fence: &Fence<'_>) -> Result<Vec<RunRecord>> {
+        retry::resolve(
+            input,
+            || self.fetch_input(&input.input_id),
+            || runinfo::fetch(&self.client, &input.input_id),
+            fence,
+        )
+    }
+
+    /// Ask ENA for all accessions of the project before they are looked at in order.
+    fn ask_ahead(&self, db: &Database, fence: &Fence<'_>) -> Result<Answers<Vec<RunRecord>>> {
+        let answers = Answers::default();
+        let inputs = db.list_inputs()?;
+        let selectors = split_inputs(&inputs);
+        let filters = [
+            &selectors.include_filters_raw,
+            &selectors.exclude_filters_raw,
+        ];
+        let remote: Vec<_> = selectors
+            .query_inputs
+            .iter()
+            .filter(|input| input.input_type != InputType::Local)
+            .collect();
+        // A mistake in the filters is reported before anything is asked for.
+        if remote.len() < 2
+            || filters
+                .iter()
+                .any(|raw| parse_filter_predicates(raw).is_err())
+        {
+            return Ok(answers);
+        }
+        let runs: Vec<_> = remote
+            .iter()
+            .filter(|input| input.input_type == InputType::Run)
+            .map(|input| input.input_id.as_str())
+            .collect();
+        if runs.len() > 1 {
+            let fetch = |list: &str| self.fetch_many(list);
+            for (id, run) in together::many_runs(&runs, db.project_id(), fence, fetch)? {
+                answers.put(&id, vec![run]);
+            }
+        }
+        let missing: HashMap<_, _> = remote
+            .iter()
+            .filter(|input| !answers.has(&input.input_id))
+            .map(|input| (input.input_id.as_str(), **input))
+            .collect();
+        let ids: Vec<_> = missing.keys().copied().collect();
+        answers.ask("resolve", &ids, together::ENA_REQUESTS, fence, |id| {
+            self.ask(missing[id], fence)
+        })?;
+        Ok(answers)
+    }
+
+    fn fetch_many(&self, runs: &str) -> Result<String> {
+        // The address would be too long for so many runs.
+        let mut form = reqwest::Url::parse(ENA_SEARCH_URL)?;
+        form.query_pairs_mut()
+            .append_pair("result", "read_run")
+            .append_pair("format", "json")
+            .append_pair("limit", "0")
+            .append_pair("includeAccessionType", "run")
+            .append_pair("includeAccessions", runs)
+            .append_pair("fields", &self.fields.join(","));
+        self.client
+            .post(ENA_SEARCH_URL)
+            .header(USER_AGENT, concat!("RNAA/", env!("CARGO_PKG_VERSION")))
+            .header(ACCEPT, "application/json")
+            .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(form.query().unwrap_or_default().to_owned())
+            .send()
+            .and_then(reqwest::blocking::Response::error_for_status)
+            .context("ENA search request failed")?
+            .text()
+            .context("failed to read ENA response body")
     }
 
     /// The archive of a run whose FASTQ files could not be downloaded.
@@ -287,7 +398,7 @@ impl EnaResolver {
         config: &ProjectConfig,
         fence: &Fence<'_>,
         resolve_input: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,
-        resolve_archive: impl Fn(&str) -> Result<Option<RemoteFile>>,
+        archives: impl sra::Lookup,
     ) -> Result<ResolvedProject> {
         let measurement = rnaa_runtime::metrics::Measurement::start();
         let started_at = now_rfc3339();
@@ -357,7 +468,7 @@ impl EnaResolver {
                 && crate::download::sra_selected(&stored, preference);
             Ok(current.then_some(stored))
         })?;
-        let mut lookups = sra::extend(&mut runs, config.download.prefer, &resolve_archive, fence)?;
+        let mut lookups = sra::extend(&mut runs, config.download.prefer, &archives, fence)?;
         sra::keep_archives(&mut runs, &mut lookups, |run| {
             let downloaded = db.generation_head(OutputGroup::Download, run)?.is_some();
             Ok(db.get_run_for_ingest(run)?.map(|run| (run, downloaded)))

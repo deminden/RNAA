@@ -53,7 +53,7 @@ fn observe_download(db: &Database, fence: &Fence<'_>) -> Result<DownloadObservat
 }
 pub use pipeline::Pipeline;
 pub(crate) use storage::wait as wait_for_active_storage;
-pub use worker::{DownloadWorker, run_worker, spawn_worker, spawn_worker_for};
+pub use worker::{DownloadWorker, FailedRuns, run_worker, spawn_worker, spawn_worker_for};
 
 const DOWNLOAD_READY: &[RunState] = &[RunState::Resolved, RunState::DownloadFailed];
 

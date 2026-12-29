@@ -25,7 +25,8 @@ SQLite and for zlib-ng, which fasterp 0.4.0 brings. RNAA itself, its engines and
 
 Downloads over HTTPS need a processor with AVX2, ADX, BMI2 and AES instructions (Intel Broadwell of 2014
 or AMD Zen of 2017, and later), or an ARM64 processor with AES and SHA-2 instructions. Older ones get an error that
-names the missing instruction. They can quantify reads that are already on disk with an
+names the missing instruction. AVX512 is used where the processor has it. (The program of release 0.13.0 stops with "Illegal instruction" on processors that have AVX512 but
+not VNNI, such as the Xeon 6152; use a later one there, or `cargo install rnaa`.) They can quantify reads that are already on disk with an
 [imported reference](shared-references.md).
 The release report records the executable's actual dynamic dependencies; no
 static-linking claim is made.

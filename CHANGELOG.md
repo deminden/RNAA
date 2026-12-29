@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+**The Linux program of 0.13.0 crashes on processors with AVX512 but without VNNI**, such as Intel Skylake servers (Xeon 6148, 6152, 5118), with
+"Illegal instruction". Programs from `cargo install` are not known to be affected. Counts of runs do not change.
+
+### Fixed
+
+- **The crash above.** The build tool compiled one C library for newer processors than intended. The release build now checks the library.
+- **Tasks of one worker no longer wait for each other's processors**, which could fail a run after five minutes, for example at the checksum of its download.
+  Waits for memory or disk behind tasks that go on are not given up either. If one is, the failure is `temporary` and no longer `needs_resources`.
+- **A failed download no longer ends `run` for all others** if the run was taken out of the project meanwhile, as queue workers do.
+- **A queue worker can try a run again on which it failed before.** Such attempts had nothing to do and ended without a result.
+- Cleaning up no longer fails because a run has no counts yet. The record of a cancelled job says who or what asked for it.
+
+### Added
+
+- **`quant.paired_threads`**, 2 in new projects. Paired-end counts depend slightly on the number of mapping threads, through the sample of fragment lengths,
+  in this and all earlier releases. The number no longer changes with `--threads` or with the CPUs of a machine. **Projects from before this setting behave as before**, and
+  count like it if it is set to the `--threads` that they used. RNAA refuses to count or collect paired-end runs with another number than those that the
+  project has, unless `quant.mix_paired_threads = true`. Single-end counts do not depend on it.
+- **Queue workers that cannot count stop**, with the reason in `queue status`, and use up no attempts of their runs (outcome `worker_failed`).
+- **`queue status` and the metrics of `queue work` show how well workers used their threads and their network.** Records have the seconds of each step.
+- **`resolve` asks for many runs at once**: 153 runs took 30 seconds instead of 27 minutes. It prints how far it is, and repeats what failed for a while.
+- **`refs import` takes another project**, and references share their files on one file system. So does `queue create`.
+- **`rnaa export --kallisto DIR`** writes the bootstrap samples in kallisto's format, for sleuth and tximport.
+
+### Changed
+
+- **Files of a run are smaller.** New projects keep the bootstrap samples in `bootstrap_draws.h5`, one table with 32-bit numbers. `quant.bootstrap_format = "kallisto"`
+  keeps `bootstraps.h5`, and older projects go on with it. Transcript names in `abundance.h5` are compressed. RNAA before this release cannot read the new files; this one reads all old files.
+- `bootstrap_summary.h5` has 32-bit numbers, so that new results of isoform tests can differ from those of 0.13.0 in the seventh digit.
+
 ## 0.13.0
 
 Projects of 0.8.0 to 0.12.0 open unchanged and keep their references, reads and counts. New counts are the same as before, and come with bootstraps.

@@ -13,6 +13,12 @@ const NOTEWORTHY: Duration = Duration::from_secs(5);
 const REPEAT: Duration = Duration::from_secs(60);
 /// Without another reservation only something outside RNAA can free capacity.
 const ALONE: Duration = Duration::from_secs(60);
+/// Tasks of the same command end by themselves, but one can count for long before
+/// anything in its claim changes. Only work that hangs stays quiet for so many
+/// times the configured wait.
+const OWN_PATIENCE: u32 = 12;
+/// Even if others come and go, a wait ends after this many times the configured one.
+const MOST_PATIENCE: u32 = 48;
 
 static LAST_LINE: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -21,14 +27,18 @@ pub struct CapacityWait {
     started: Instant,
     timeout: Duration,
     alone: Option<Instant>,
+    /// The last change among the other tasks, and when it was seen.
+    moved: (u64, Instant),
 }
 
 impl CapacityWait {
     pub fn new(timeout: Duration) -> Self {
+        let started = Instant::now();
         Self {
-            started: Instant::now(),
+            started,
             timeout,
             alone: None,
+            moved: (0, started),
         }
     }
 
@@ -37,7 +47,7 @@ impl CapacityWait {
     }
 
     pub fn is_over(&self) -> bool {
-        self.started.elapsed() >= self.timeout
+        self.started.elapsed() >= OWN_PATIENCE * self.timeout
     }
 
     /// Time left for this shortage. None is left once it is time to give up.
@@ -48,7 +58,16 @@ impl CapacityWait {
         } else {
             self.alone.get_or_insert(now);
         }
-        let mut remaining = self.timeout.saturating_sub(now - self.started);
+        if self.moved.0 != wait.mark {
+            self.moved = (wait.mark, now);
+        }
+        let patience = match wait.own_reservations {
+            0 => self.timeout,
+            _ => OWN_PATIENCE * self.timeout,
+        };
+        let mut remaining = patience
+            .saturating_sub(now - self.moved.1)
+            .min((MOST_PATIENCE * self.timeout).saturating_sub(now - self.started));
         if let Some(alone) = self.alone {
             remaining = remaining.min(ALONE.saturating_sub(now - alone));
         }
@@ -79,7 +98,7 @@ fn line(stage: &str, wait: &AdmissionWait, remaining: Duration) -> String {
         count => format!("{count} other task(s) of RNAA hold the rest"),
     };
     format!(
-        "waiting: {stage} {wait}; {helper}. Gives up in {} s",
+        "waiting: {stage} {wait}; {helper}. Gives up in {} s if nothing changes",
         remaining.as_secs().max(1)
     )
 }
@@ -117,6 +136,8 @@ mod tests {
             requested: 52_300_000_000,
             available: 3_100_000_000,
             live_reservations,
+            own_reservations: 0,
+            mark: 1,
             path: Some("/nonexistent/project".into()),
         }
     }
@@ -135,6 +156,31 @@ mod tests {
                 .remaining("extract", &shortage(1))
                 .is_none()
         );
+    }
+
+    #[test]
+    fn a_wait_behind_work_that_goes_on_is_not_given_up() {
+        let timeout = Duration::from_secs(300);
+        let late = Instant::now() - 2 * timeout;
+        let mut wait = CapacityWait::new(timeout);
+        (wait.started, wait.moved) = (late, (1, late));
+        assert!(wait.remaining("quant", &shortage(1)).is_none());
+        // The other task took a step, or belongs to this command.
+        let moved = AdmissionWait {
+            mark: 2,
+            ..shortage(1)
+        };
+        assert!(wait.remaining("quant", &moved).is_some());
+        wait.moved = (1, late);
+        let own = AdmissionWait {
+            own_reservations: 1,
+            ..shortage(1)
+        };
+        assert!(wait.remaining("quant", &own).is_some());
+        wait.started = Instant::now() - MOST_PATIENCE * timeout;
+        assert!(wait.remaining("quant", &own).is_none());
+        assert_eq!(own.need(), crate::error::Need::Turn);
+        assert_ne!(shortage(0).need(), crate::error::Need::Turn);
     }
 
     #[test]

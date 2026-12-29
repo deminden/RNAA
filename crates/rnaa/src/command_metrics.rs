@@ -28,7 +28,7 @@ struct Report<'a> {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     downloads: Vec<TransferRecord>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    utilisation: Option<crate::ingest::usage::Record>,
+    utilisation: Option<serde_json::Value>,
 }
 
 impl CommandMetrics {

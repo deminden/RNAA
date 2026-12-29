@@ -348,9 +348,10 @@ pub(crate) enum RefsCommand {
         /// New or empty directory.
         directory: PathBuf,
     },
-    /// Use a reference from `rnaa refs export`, without network or index building.
+    /// Use the reference of another project or from `rnaa refs export`, without network
+    /// or index building.
     Import {
-        /// Directory written by `rnaa refs export`.
+        /// The other project, or a directory written by `rnaa refs export`.
         directory: PathBuf,
     },
 }
@@ -479,7 +480,8 @@ pub(crate) struct QuantArgs {
     /// Fragment length standard deviation for single-end reads (default 20).
     #[arg(long)]
     pub(crate) single_fragment_sd: Option<f64>,
-    /// Mapping threads per run (default 2; idle threads are used too).
+    /// Mapping threads per single-end run (default 2; idle threads are used too).
+    /// Paired-end runs use `quant.paired_threads`, because their counts depend on it.
     #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) threads: Option<usize>,
     /// Runs quantified at the same time; derived from the CPU budget by default.
@@ -712,6 +714,10 @@ pub(crate) struct ExportArgs {
     /// and unique counts, run_info.json and the manifests, with fixed names.
     #[arg(long, value_name = "DIR", conflicts_with_all = ["format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
     pub(crate) per_run: Option<PathBuf>,
+    /// Write bootstraps.h5, which sleuth and tximport read, beside the compact samples
+    /// of runs from --per-run or `rnaa queue`. Needs no project.
+    #[arg(long, value_name = "RUN_DIR", num_args = 1.., conflicts_with_all = ["per_run", "format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
+    pub(crate) kallisto: Vec<PathBuf>,
     #[command(flatten)]
     pub(crate) validation: ExportValidationArgs,
 }

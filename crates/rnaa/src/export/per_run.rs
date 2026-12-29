@@ -119,6 +119,7 @@ fn sources(
                         QuantArtifacts::UNIQUE_COUNTS,
                         QuantArtifacts::BOOTSTRAP_SUMMARY,
                         QuantArtifacts::BOOTSTRAPS,
+                        QuantArtifacts::BOOTSTRAP_DRAWS,
                         QuantArtifacts::RUN_INFO,
                     ]
                     .into_iter()

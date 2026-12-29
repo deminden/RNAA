@@ -101,6 +101,9 @@ impl Server {
             },
         );
     }
+    pub fn body(&self, path: &str) -> Vec<u8> {
+        self.origins.lock().unwrap()[path].body.clone()
+    }
     pub fn count(&self, method: &str) -> usize {
         self.listener.count(method)
     }

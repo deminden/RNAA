@@ -13,29 +13,39 @@ without the option accept counts that have it.
 [Unique counts](operations.md#unique-counts-by-orientation)
 
 Two more files hold the [bootstraps](guide.md#genes-and-isoforms), 50 by default. `bootstrap_summary.h5` has
-`samples` (unsigned 32-bit `[1]`) and `mean` and `sd` (IEEE 64-bit `[n]`), in the order of `abundance.h5`. `bootstraps.h5` has every sample in
-the compressed HDF5 format of kallisto 0.52, about 95 MB for a human run. `quant.keep_bootstraps = false` leaves it out. The samples do not
+`samples` (unsigned 32-bit `[1]`) and `mean` and `sd` (IEEE 32-bit `[n]`, compressed), in the order of `abundance.h5`. RNAA 0.13.0 wrote 64-bit numbers, which are still read.
+`bootstrap_draws.h5` has every sample:
+
+| Dataset | Type and shape | Meaning |
+| --- | --- | --- |
+| `rnaa_draws_schema` | unsigned 32-bit `[1]` | Value `1` |
+| `n_transcripts` | unsigned 32-bit `[1]` | Transcripts of the reference |
+| `transcripts` | unsigned 32-bit `[m]` | Rows of `abundance.h5` that have a count in any sample, from 0 |
+| `draws` | IEEE 32-bit `[samples, m]` | Estimated counts. All other transcripts have 0 in every sample |
+
+`quant.bootstrap_format = "kallisto"` writes `bootstraps.h5` instead, in the compressed HDF5 format of kallisto 0.52, and projects from before this setting go on with it.
+`rnaa export --kallisto` makes it from the compact file, with counts of 32-bit precision. `quant.keep_bootstraps = false` leaves both out. The samples do not
 depend on the number of threads. Their random numbers come from `quant.bootstrap_seed` (42) and the name of the run, so that runs are independent of each other,
 and `run_info.json` has the resulting seed. The first 10 of 50 samples are those of a run with 10. Counts without bootstraps stay valid if they are asked for later.
 
 ## Format and identity
 
-`abundance.h5` uses **RNAA quant HDF5 schema 1**, identified in the quant request
+`abundance.h5` uses **RNAA quant HDF5 schema 2**, identified in the quant request
 and manifest as `rnaa-quant-hdf5-v1`. This is an RNAA format, distinct from the
 historical kallisto HDF5 schema. The latter lacks the TPM dataset needed to
 preserve RNAA's exact import behavior.
 
 | Dataset | Type and shape | Meaning |
 | --- | --- | --- |
-| `rnaa_schema` | unsigned 32-bit `[1]` | Value `1` |
+| `rnaa_schema` | unsigned 32-bit `[1]` | Value `2`; `1` in files of 0.13.0 and earlier, which differ only in `ids_bytes` |
 | `lengths` | unsigned 32-bit `[n]` | Transcript lengths |
 | `eff_lengths` | IEEE 64-bit `[n]` | Exact effective lengths |
 | `est_counts` | IEEE 64-bit `[n]` | Exact fractional counts |
 | `tpm` | IEEE 64-bit `[n]` | Exact quantifier TPM |
 | `ids_offsets` | unsigned 64-bit `[n+1]` | UTF-8 byte boundaries, from zero to identifier byte count |
-| `ids_bytes` | unsigned 8-bit `[identifier byte count]` | Concatenated transcript IDs in engine order |
+| `ids_bytes` | unsigned 8-bit `[identifier byte count]` | Concatenated transcript IDs in engine order, compressed with deflate since schema 2 |
 
-Numeric datasets are little-endian, allocated, contiguous and unfiltered. Readers
+All other datasets are little-endian, allocated, contiguous and unfiltered. Readers
 reject other ranks, types, layouts, filters and unsupported schema versions before
 allocating value arrays. Each ID must be nonempty UTF-8, at most 64 KiB, without
 NUL, tab or line delimiters. Offsets must be monotonic and within the ID dataset.

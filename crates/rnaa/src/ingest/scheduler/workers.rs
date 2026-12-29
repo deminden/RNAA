@@ -108,7 +108,10 @@ impl Drop for Workers {
         // cancellation first for every sibling, then retain their ownership and
         // resource lifetimes until all actual work has stopped.
         for task in &self.tasks {
-            if let Err(error) = task.db.cancel_job(&task.attempt_id) {
+            if let Err(error) = task
+                .db
+                .cancel_job_because(&task.attempt_id, "because its command ended early")
+            {
                 tracing::warn!(attempt=%task.attempt_id,%error,"cannot request worker cancellation during scheduler shutdown");
             }
         }

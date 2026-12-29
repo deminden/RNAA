@@ -10,6 +10,7 @@
 //! - `records/RUN.N.retry`: the run was put back by hand
 //! - `runs/RUN/`: the results of a run
 //! - `workers/ID.json`: written again and again while a worker lives
+use crate::ingest::usage::RunSeconds;
 use anyhow::{Context, Result, bail};
 use rnaa_storage::{RunRecord, error::FailureClass};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -60,16 +61,19 @@ pub(super) enum Outcome {
     Temporary,
     /// The worker ended before the run did. This is not held against the run.
     Returned,
+    /// The worker could not count, whatever the run. Another one can take it.
+    WorkerFailed,
 }
 
 impl Outcome {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Done,
         Self::PermanentData,
         Self::NeedsSetting,
         Self::NeedsResources,
         Self::Temporary,
         Self::Returned,
+        Self::WorkerFailed,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -80,6 +84,7 @@ impl Outcome {
             Self::NeedsResources => "needs_resources",
             Self::Temporary => "temporary",
             Self::Returned => "returned",
+            Self::WorkerFailed => "worker_failed",
         }
     }
 }
@@ -115,6 +120,9 @@ pub(super) struct Record {
     pub claimed_at: String,
     pub finished_at: String,
     pub seconds: f64,
+    /// Seconds of each step in this attempt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<RunSeconds>,
     pub download_bytes: u64,
 }
 
@@ -148,6 +156,15 @@ pub(super) struct Worker {
     pub done: u64,
     pub failed: u64,
     pub finished: bool,
+    /// Why it stopped although there was work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// Attempts by their outcome.
+    #[serde(default)]
+    pub attempts: BTreeMap<String, u64>,
+    /// Like the block of that name in the metrics of `run`, without its runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub utilisation: Option<serde_json::Value>,
 }
 
 /// What the last sign of a worker says about it.
@@ -182,13 +199,19 @@ pub(super) struct Attempts {
     retry: bool,
     /// Attempts whose worker gave the run back.
     returned: u32,
+    /// Attempts whose worker could not count.
+    excused: u32,
 }
+
+/// A run that ends every worker must not go round for ever.
+const MOST_EXCUSED: u32 = 6;
 
 impl Attempts {
     /// Attempts that count against the run. One that ended without a word does, as
     /// the run may have been the reason.
     pub fn used(&self) -> u32 {
-        self.last.saturating_sub(self.returned)
+        self.last
+            .saturating_sub(self.returned + self.excused.min(MOST_EXCUSED))
     }
 
     pub fn outcome(&self) -> Option<Outcome> {
@@ -201,11 +224,15 @@ pub(super) struct Queue {
 }
 
 /// One look at the names of all claims and records.
-pub(super) struct Snapshot(HashMap<String, Attempts>);
+pub(super) struct Snapshot {
+    runs: HashMap<String, Attempts>,
+    /// All attempts that ended, by outcome.
+    pub outcomes: BTreeMap<&'static str, u64>,
+}
 
 impl Snapshot {
     pub fn of(&self, run: &str) -> Attempts {
-        self.0.get(run).cloned().unwrap_or_default()
+        self.runs.get(run).cloned().unwrap_or_default()
     }
 }
 
@@ -330,6 +357,7 @@ impl Queue {
 
     pub fn snapshot(&self) -> Result<Snapshot> {
         let mut attempts = HashMap::<String, Attempts>::new();
+        let mut outcomes = BTreeMap::new();
         // Records first: a claim that is seen without its record is then old news
         // at worst, never a record without its claim.
         for name in names(&self.directory("records"))? {
@@ -342,13 +370,18 @@ impl Queue {
                     .into_iter()
                     .find(|known| known.as_str() == text)
             });
+            if let Some(outcome) = outcome {
+                *outcomes.entry(outcome.as_str()).or_default() += 1;
+            }
             entry.returned += u32::from(outcome == Some(Outcome::Returned));
+            entry.excused += u32::from(outcome == Some(Outcome::WorkerFailed));
             if number > entry.last {
                 *entry = Attempts {
                     last: number,
                     outcome: None,
                     retry: false,
                     returned: entry.returned,
+                    excused: entry.excused,
                 };
             }
             if number == entry.last {
@@ -370,7 +403,10 @@ impl Queue {
                 entry.retry = false;
             }
         }
-        Ok(Snapshot(attempts))
+        Ok(Snapshot {
+            runs: attempts,
+            outcomes,
+        })
     }
 
     fn claim_path(&self, run: &str, attempt: u32) -> PathBuf {
@@ -405,6 +441,7 @@ impl Queue {
             claimed_at: String::new(),
             finished_at: String::new(),
             seconds: 0.0,
+            steps: None,
             download_bytes: 0,
         })
     }
@@ -429,6 +466,7 @@ impl Queue {
         match attempts.outcome {
             Some(Outcome::Done) => State::Done,
             Some(Outcome::Returned) => State::Waiting,
+            Some(Outcome::WorkerFailed) if attempts.used() < most => State::Waiting,
             Some(outcome @ Outcome::Temporary) if attempts.used() < most => State::Failed(outcome),
             Some(outcome) => State::Given(outcome),
             None => {
@@ -642,6 +680,7 @@ mod tests {
             claimed_at: String::new(),
             finished_at: String::new(),
             seconds: 1.0,
+            steps: None,
             download_bytes: 1,
         }
     }
@@ -703,6 +742,14 @@ mod tests {
         assert!(!free("R1", limits, 1_000_000));
         queue.put_back("R1", &look("R1", &living).0)?;
         assert!(free("R1", limits, 0));
+
+        // A worker that cannot count uses up no attempts, unless every one ends so.
+        for attempt in 1..=MOST_EXCUSED + 3 {
+            queue.finish(&record("R4", attempt, Outcome::WorkerFailed))?;
+            assert!(free("R4", limits, 0), "{attempt}");
+        }
+        queue.finish(&record("R4", MOST_EXCUSED + 4, Outcome::WorkerFailed))?;
+        assert_eq!(look("R4", &living).1, State::Given(Outcome::WorkerFailed));
 
         // More memory or disk is worth another attempt, the same is not.
         queue.finish(&record("R2", 1, Outcome::NeedsResources))?;

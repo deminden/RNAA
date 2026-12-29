@@ -49,15 +49,11 @@ pub struct ExportedReference {
     files: Vec<ManifestArtifact>,
 }
 
-/// Copy the selected reference of a project into a new directory.
+/// Copy the selected reference of a project into a new directory. Files that nobody
+/// can write to are shared instead, where the file system allows it.
 pub fn export_reference(db: &Database, config: &ProjectConfig, directory: &Path) -> Result<String> {
     let fence = &db.job_fence();
-    let selected = db
-        .selected_reference()?
-        .context("this project has no prepared reference; run `rnaa refs prepare` first")?;
-    let outputs = db
-        .verified_generation_outputs(&selected.generation, fence)?
-        .context("the prepared reference failed verification; run `rnaa refs prepare`")?;
+    let (document, outputs) = describe(db, config, fence)?;
     if fs::read_dir(directory).is_ok_and(|mut entries| entries.next().is_some()) {
         return Err(Condition::InvalidInput.with_message(format_args!(
             "{} is not empty; export to a new directory",
@@ -65,6 +61,48 @@ pub fn export_reference(db: &Database, config: &ProjectConfig, directory: &Path)
         )));
     }
     fs::create_dir_all(directory)?;
+    for (entry, file) in document.files.iter().zip(&outputs) {
+        let name = &entry.name;
+        let target = directory.join(name);
+        if share_file(file.path(), &target)? {
+            continue;
+        }
+        // A new file gets the user's default permissions, so others can read it.
+        fs::File::create_new(&target)
+            .map_err(anyhow::Error::from)
+            .and_then(|mut copy| {
+                file.copy_into(&mut copy, fence)?;
+                // Others can then share it instead of making another copy.
+                let mut permissions = copy.metadata()?.permissions();
+                permissions.set_readonly(true);
+                Ok(copy.set_permissions(permissions)?)
+            })
+            .with_context(|| format!("cannot export {name}"))?;
+    }
+    ManifestArtifact::write_json_checked(
+        DOCUMENT,
+        &directory.join(DOCUMENT),
+        &document,
+        None,
+        fence,
+    )?;
+    #[cfg(unix)]
+    fs::set_permissions(directory.join(DOCUMENT), usual_permissions(directory)?)?;
+    Ok(document.reference_id)
+}
+
+/// The selected reference of a project and its files, which were checked.
+fn describe(
+    db: &Database,
+    config: &ProjectConfig,
+    fence: &Fence<'_>,
+) -> Result<(Document, Vec<ManifestArtifact>)> {
+    let selected = db
+        .selected_reference()?
+        .context("this project has no prepared reference; run `rnaa refs prepare` first")?;
+    let outputs = db
+        .verified_generation_outputs(&selected.generation, fence)?
+        .context("the prepared reference failed verification; run `rnaa refs prepare`")?;
     let mut files = Vec::new();
     for file in &outputs {
         let name = if file.kind == ArtifactKind::Manifest.as_str() {
@@ -73,11 +111,6 @@ pub fn export_reference(db: &Database, config: &ProjectConfig, directory: &Path)
             let name = file.path().file_name().and_then(|name| name.to_str());
             name.context("reference file has no name")?
         };
-        // A new file gets the user's default permissions, so others can read it.
-        fs::File::create_new(directory.join(name))
-            .map_err(Into::into)
-            .and_then(|mut copy| file.copy_into(&mut copy, fence))
-            .with_context(|| format!("cannot export {name}"))?;
         files.push(ExportedFile {
             kind: file.kind.clone(),
             name: name.into(),
@@ -85,7 +118,6 @@ pub fn export_reference(db: &Database, config: &ProjectConfig, directory: &Path)
             sha256: file.checksum.clone(),
         });
     }
-    let custom = !config.refs.custom_cdna.is_empty();
     let manifest: StageManifest = outputs
         .iter()
         .find(|file| file.kind == ArtifactKind::Manifest.as_str())
@@ -105,20 +137,33 @@ pub fn export_reference(db: &Database, config: &ProjectConfig, directory: &Path)
         release: release.into(),
         index_k: config.refs.index_k,
         include_alt: config.refs.include_alt,
-        custom,
+        custom: !config.refs.custom_cdna.is_empty(),
         files,
     };
-    ManifestArtifact::write_json_checked(
-        DOCUMENT,
-        &directory.join(DOCUMENT),
-        &document,
-        None,
-        fence,
-    )?;
-    Ok(selected.reference_id)
+    Ok((document, outputs))
 }
 
 impl ExportedReference {
+    /// The reference that another project prepared, laid beside those of this one.
+    /// Projects on one file system then share its files.
+    pub fn of_project(root: &Path, paths: &ProjectPaths, fence: &Fence<'_>) -> Result<Self> {
+        let config = ProjectConfig::load(&ProjectPaths::new(root).config_path)?;
+        let db = Database::open(root)?;
+        let selected = db
+            .selected_reference()?
+            .with_context(|| format!("{} has no prepared reference", root.display()))?;
+        let request = &selected.generation.request_sha256;
+        let name = format!("{}-{}", selected.reference_id, &request[..12]);
+        let directory = paths.root.join("refs/imported").join(name);
+        if !directory.join(DOCUMENT).exists() {
+            if directory.exists() {
+                fs::remove_dir_all(&directory)?;
+            }
+            export_reference(&db, &config, &directory)?;
+        }
+        Self::open(&directory, fence)
+    }
+
     /// Read a directory and check each file against its size and SHA-256.
     pub fn open(directory: &Path, fence: &Fence<'_>) -> Result<Self> {
         let invalid = |message: String| Condition::InvalidInput.with_message(message);
@@ -212,6 +257,36 @@ impl ExportedReference {
         )
         .context("the exported manifest does not describe its sources")
     }
+}
+
+/// Those that a new file of this user gets.
+#[cfg(unix)]
+fn usual_permissions(directory: &Path) -> Result<fs::Permissions> {
+    use std::os::unix::fs::PermissionsExt;
+    let file = tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o666))
+        .tempfile_in(directory)?;
+    Ok(file.as_file().metadata()?.permissions())
+}
+
+/// Use the same file at a second place, which takes no space. A file that somebody
+/// could change is only cloned.
+fn share_file(source: &Path, target: &Path) -> Result<bool> {
+    if clone_file(source, target)? {
+        return Ok(true);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(source)?.permissions().mode();
+        let directory = target.parent().context("file has no directory")?;
+        let usual = usual_permissions(directory)?.mode();
+        // It must be as readable as a new file would be.
+        let readable = usual & 0o444 & !mode == 0;
+        Ok(mode & 0o222 == 0 && readable && fs::hard_link(source, target).is_ok())
+    }
+    #[cfg(not(unix))]
+    Ok(false)
 }
 
 /// Clone a file where the file system can, which takes no space. Sealing checks
@@ -345,7 +420,7 @@ impl<'a> Stage for Import<'a> {
         for (kind, path) in payloads {
             let file = exported.file(kind)?;
             fs::create_dir_all(path.parent().context("reference file has no directory")?)?;
-            if !clone_file(file.path(), path)? {
+            if !share_file(file.path(), path)? {
                 file.copy_to(path, fence)?;
             }
             ready.generation.protect_payload_files([path], fence)?;

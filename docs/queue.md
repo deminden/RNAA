@@ -25,7 +25,13 @@ rnaa --root project deseq2 --design '~ condition' --contrast condition treated c
 ```
 
 The settings under `[refs]`, `[download]`, `[extract]` and `[quant]` of the project hold for all workers. Workers know every run from the
-project, so they do not look it up again. The reference is built once and copied.
+project, so they do not look it up again. The reference is built once. On the file system of the project, the queue shares its files, so that several queues need no more space.
+`rnaa refs import OTHER_PROJECT` gives a second project the same reference, again without a copy.
+
+**Paired-end counts depend slightly on `quant.paired_threads`**, the mapping threads of each paired-end run (2 by default), through the sample of
+fragment lengths. `queue create` fixes the number, so that workers of any size count alike. To count like earlier runs, use the number that they had. In projects made before
+this setting, that is `quant.threads`, or `--threads`. `queue collect` refuses runs that were counted with another number than the project has, unless
+`quant.mix_paired_threads = true`. Single-end counts do not depend on it.
 
 `queue create` again with the same directory adds the project's new runs, also while workers are busy, and takes over
 corrected metadata such as a layout. It refuses other settings or another reference, because the counts would not fit together.
@@ -48,12 +54,41 @@ this, the signal has to reach it: start it with `exec`, as above, or as the last
 On one node, one worker with 32 CPUs needs less memory than four with 8, because the index of the reference is loaded once per worker:
 about 2 GB for human transcripts. Several smaller workers use the free places of a busy cluster better.
 
+### Threads for each worker
+
+Ask for 4 to 8 threads. With fewer, the trimming of one large run holds up all others. With more, one worker often waits for its downloads. In a load test with
+153 runs and 100 bootstraps, four workers with 4 threads each had 2.4 of them at work on average, and all idle for 2 to 4% of the time. Their network was idle for
+80 to 88% of the time, so more workers would have finished sooner.
+
+`rnaa queue status` shows the share for your queue as `unused_cpu`. If it is above a third, use fewer threads for each worker or more connections.
+Bootstraps take most of the time of a run: about 2 processor-seconds for each sample of a human run with 250,000 transcripts or more.
+
+### A worker that cannot count
+
+If a worker cannot count anything, for example because the processor of the node lacks an instruction or the job has too little memory, its runs go back with the outcome
+`worker_failed`. This does not use up one of their attempts. It then tries single runs, and stops after three failures in a row, or at once if the program does not suit the processor:
+
+```text
+$ rnaa queue status /shared/me/queue
+runs            153
+done            121
+...
+attempts        121 done, 3 temporary, 9 worker_failed
+unused_cpu      31% (14.2 h)
+worker_stopped  sonic55.compute-1498921-755205  sonic55.compute  no run can be counted on this machine: `rnaa run` was killed, which often means ...
+```
+
+A worker whose disk cannot hold a download leaves that run to others, and stops if nothing else is left.
+
+`logs/WORKER.log` has the details. Exclude the node or give the job more memory, and start another worker.
+
 ## Results
 
 | Path in the queue | Content |
 | --- | --- |
 | `runs/RUN/` | What `rnaa export --per-run` writes: abundances, gene counts, bootstraps, reports, manifests |
-| `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, and why |
+| `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, why, and the seconds of each step |
+| `workers/WORKER.json` | What a worker did: attempts by outcome, how well it used its threads and its network, and why it stopped |
 | `logs/WORKER.log` | Output of the commands of one worker |
 | `resolved.tsv`, `rnaa.toml`, `reference/` | What the workers start from |
 
@@ -67,13 +102,18 @@ A directory in `runs/` appears only when it is complete.
 | `needs_resources` | Tried again by a worker with at least half as much memory or disk again. Start a larger one for them |
 | `needs_setting` | Waits for you. `needs` in the record names the setting |
 | `permanent_data` | Not tried again |
+| `worker_failed` | Taken by another worker at once. The first six of a run do not count as attempts |
 
 If a node dies, its runs are taken over after 15 minutes, and a worker without other work waits for them. Such an attempt counts, so a run that kills its worker cannot do so for ever.
 
 `rnaa queue retry QUEUE` puts failed runs back, except those with `permanent_data`; `rnaa queue retry QUEUE RUN...` takes any run. `rnaa queue stop
 QUEUE` lets workers finish what they have and take no more, until the next `retry`.
 
-`rnaa queue status --json` has the same numbers for scripts, and `failures` with the last record of each failed run.
+A run that is interrupted because its command ends is no failure: the same worker goes on with it. A wait for processors or memory behind other tasks is `temporary`, and `needs_resources` means
+that the worker as a whole is too small.
+
+`rnaa queue status --json` has the same numbers for scripts, `failures` with the last record of each failed run, and `ended_workers`. `rnaa --metrics-json FILE queue work` writes the same
+`utilisation` block as for `rnaa run`, for all runs of the worker.
 
 ## Collected counts
 

@@ -5,7 +5,7 @@ use crate::{
     hdf_source::{self as source, ReadMode, dataset, float, integer, scalar},
 };
 use anyhow::{Result, bail};
-use hdf5_pure::{FileBuilder, Source};
+use hdf5_pure::{DeflateLevel, FileBuilder, Source};
 use rnaa_runtime::Fence;
 use std::{
     fs::{File, Metadata},
@@ -13,6 +13,7 @@ use std::{
 };
 
 const WINDOW: u64 = 64 * 1024;
+const CHUNK: u64 = 4 * WINDOW;
 
 /// Mean and standard deviation of each transcript's estimated count.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,11 +69,18 @@ impl BootstrapSummary {
         self.validate()?;
         let mut file = FileBuilder::new();
         file.create_dataset("rnaa_bootstrap_schema")
-            .with_u32_data(&[1]);
+            .with_u32_data(&[2]);
         file.create_dataset("samples")
             .with_u32_data(&[self.samples]);
-        file.create_dataset("mean").with_f64_data(&self.mean);
-        file.create_dataset("sd").with_f64_data(&self.sd);
+        for (name, values) in [("mean", &self.mean), ("sd", &self.sd)] {
+            let values: Vec<_> = values.iter().map(|&value| value as f32).collect();
+            let rows = (values.len() as u64).min(CHUNK);
+            file.create_dataset(name)
+                .with_f32_data(&values)
+                .with_chunks(&[rows])
+                .with_shuffle()
+                .with_deflate(DeflateLevel::One);
+        }
         hdf_output::finish(file, output, None, fence)
     }
 
@@ -80,28 +88,50 @@ impl BootstrapSummary {
     pub fn read(file: File, observed: Option<&Metadata>, fence: &Fence<'_>) -> Result<Self> {
         let (file, source) = source::open(file, observed, ReadMode::Contiguous, fence)?;
         let bytes = source.len();
-        if scalar(&file, "rnaa_bootstrap_schema", bytes)? != 1 {
-            bail!("unsupported bootstrap summary schema");
-        }
+        // RNAA 0.13.0 wrote 64-bit numbers without compression.
+        let old = match scalar(&file, "rnaa_bootstrap_schema", bytes)? {
+            1 => true,
+            2 => false,
+            _ => bail!("unsupported bootstrap summary schema"),
+        };
         let samples = dataset(&file, "samples", integer(4), Some(1), bytes)?
             .data
             .read_u32_rows(0, 1)?[0];
-        let mean = dataset(&file, "mean", float(), None, bytes)?;
-        let transcripts = mean.len;
-        let sd = dataset(&file, "sd", float(), Some(transcripts), bytes)?;
-        let column = |data: hdf5_pure::Dataset| -> Result<Vec<f64>> {
-            let mut values = Vec::with_capacity(transcripts.try_into()?);
-            for start in (0..transcripts).step_by(WINDOW as usize) {
-                fence.poll()?;
-                let rows = WINDOW.min(transcripts - start);
-                values.extend(source.decode(data.read_f64_rows(start, rows))?);
+        let column = |name: &str| -> Result<Vec<f64>> {
+            let mut values = Vec::new();
+            let mut windows = |rows: u64, read: &dyn Fn(u64, u64) -> Result<Vec<f64>>| {
+                for start in (0..rows).step_by(WINDOW as usize) {
+                    fence.poll()?;
+                    values.extend(read(start, WINDOW.min(rows - start))?);
+                }
+                anyhow::Ok(())
+            };
+            if old {
+                let column = dataset(&file, name, float(), None, bytes)?;
+                windows(column.len, &|start, rows| {
+                    source.decode(column.data.read_f64_rows(start, rows))
+                })?;
+            } else {
+                let column = file.dataset(name)?;
+                let shape = column.shape()?;
+                let &[rows] = shape.as_slice() else {
+                    bail!("invalid bootstrap summary");
+                };
+                // No compressed zero takes less than a thousandth of its size.
+                if rows / 1024 > bytes {
+                    bail!("invalid bootstrap summary");
+                }
+                windows(rows, &|start, rows| {
+                    let values = source.decode(column.read_f32_rows(start, rows))?;
+                    Ok(values.into_iter().map(f64::from).collect())
+                })?;
             }
             Ok(values)
         };
         let summary = Self {
             samples,
-            mean: column(mean.data)?,
-            sd: column(sd.data)?,
+            mean: column("mean")?,
+            sd: column("sd")?,
         };
         source.finish_read(fence)?;
         summary.validate()?;
@@ -123,6 +153,18 @@ mod tests {
         let path = root.path().join("summary.h5");
         summary.write(File::create(&path)?, &Fence::never())?;
         let read = |path| BootstrapSummary::read(File::open(path)?, None, &Fence::never());
+        let stored = read(&path)?;
+        assert_eq!((&stored.mean, stored.samples), (&summary.mean, 3));
+        assert_eq!(stored.sd[2], f64::from(3_f64.sqrt() as f32));
+
+        // A file of 0.13.0.
+        let mut file = FileBuilder::new();
+        file.create_dataset("rnaa_bootstrap_schema")
+            .with_u32_data(&[1]);
+        file.create_dataset("samples").with_u32_data(&[3]);
+        file.create_dataset("mean").with_f64_data(&summary.mean);
+        file.create_dataset("sd").with_f64_data(&summary.sd);
+        file.finish_to(File::create(&path)?)?;
         assert_eq!(read(&path)?, summary);
 
         assert!(BootstrapSummary::of(&samples[..1]).is_err());

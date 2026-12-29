@@ -382,7 +382,7 @@ impl JobIdentity {
         }
         let job = connection
             .query_row(
-                "SELECT a.stage, a.run_accession, a.cancel_requested FROM job_attempts a
+                "SELECT a.stage, a.run_accession, a.cancel_requested, a.last_error FROM job_attempts a
                  JOIN job_resources r ON r.project_id = a.project_id AND r.resource = a.resource
                  WHERE a.attempt_id = ?1 AND a.owner = ?2 AND a.fencing_token = ?3
                  AND r.fencing_token = a.fencing_token AND a.state = 'RUNNING'",
@@ -392,6 +392,7 @@ impl JobIdentity {
                         row.get::<_, JobStage>(0)?,
                         row.get::<_, Option<String>>(1)?,
                         row.get::<_, bool>(2)?,
+                        row.get::<_, Option<String>>(3)?,
                     ))
                 },
             )
@@ -399,7 +400,7 @@ impl JobIdentity {
             .context("attempt no longer owns the job")?;
         let status = if job.2 { "CANCELLED" } else { outcome.as_str() };
         let detail = if job.2 {
-            Some("cancellation requested".to_string())
+            job.3.or_else(|| Some("cancellation requested".into()))
         } else if let Some(message) = message {
             Some(message.to_string())
         } else if status == "FAILED" {

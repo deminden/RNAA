@@ -111,7 +111,8 @@ impl QuantIndexGroup {
         }
         let mut effective = config.clone();
         let cpu_limit = usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX);
-        effective.quant.threads = config.quant.threads.max(1).min(cpu_limit);
+        let paired = run.library_layout.of_reads() == rnaa_storage::LibraryLayout::Paired;
+        effective.quant.threads = config.quant.mapping_threads(paired, cpu_limit);
         let plan = self.plan_run(run, &destination.inputs, &effective, admission, fence)?;
         let config = &effective;
         let artifacts = QuantArtifacts::for_run(destination.paths, &run.run_accession);
@@ -184,13 +185,19 @@ impl QuantIndexGroup {
             optional.push(writer.write("BOOTSTRAP_SUMMARY.H5", path, |output| {
                 samples.summary.write(output, fence)
             })?);
-            if settings.kept {
+            if settings.compact {
+                let path = &artifacts.bootstrap_draws;
+                optional.push(writer.write("BOOTSTRAP_DRAWS.H5", path, |output| {
+                    samples.write_compact(output, fence)
+                })?);
+            } else if settings.kept {
                 let version = format!("kallistors {}", rnaa_storage::engines::KALLISTORS);
                 let names: Vec<_> = index.transcript_names.iter().map(String::as_str).collect();
                 let values = bootstraps::Kallisto {
                     names: &names,
                     lengths: &index.transcript_lengths,
-                    result: &result,
+                    counts: &result.est_counts,
+                    effective_lengths: &result.eff_lengths,
                     processed: observed.processed,
                     fragment_lengths: observed.fragment_length_hist.as_deref(),
                     index_version: index.index_version,
@@ -347,7 +354,14 @@ impl QuantIndexGroup {
             live_memory,
         )?;
         let map = |estimate: resources::QuantResources, bounds| {
-            let index = self.acquire(&estimate, estimate.run_request(out_dir), admission, fence)?;
+            let index = self.acquire(
+                &estimate,
+                estimate
+                    .run_request(out_dir)
+                    .within_cpus(admission.limits()),
+                admission,
+                fence,
+            )?;
             streaming::map(
                 index,
                 plan,

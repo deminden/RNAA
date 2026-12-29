@@ -1,9 +1,11 @@
 //! Bring the counts of a queue into a project, to analyse them there.
 use super::files::{Outcome, Queue, read_json};
+use crate::ingest::sampling;
 use anyhow::{Context, Result, bail};
 use rnaa_ingest::quant::declare_external_quant_batch;
 use rnaa_storage::{
     Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, QuantArtifacts, RunState,
+    error::Condition,
 };
 use std::{
     collections::HashMap,
@@ -66,6 +68,18 @@ fn import(source: &Path, exported: &Exported, target: &Path, fence: &Fence<'_>) 
     Ok(())
 }
 
+/// How a paired-end run was mapped, by its manifest.
+fn sampling_threads(source: &Path) -> Result<Option<usize>> {
+    let path = source.join("manifests/quant.json");
+    if !path.exists() {
+        return Ok(None);
+    }
+    let manifest: serde_json::Value = read_json(&path)?;
+    Ok(sampling::recorded(
+        &manifest["parameters"]["request"]["parameters"],
+    ))
+}
+
 pub(super) fn run(
     paths: &ProjectPaths,
     db: &Database,
@@ -87,6 +101,7 @@ pub(super) fn run(
         .collect();
     let snapshot = queue.snapshot()?;
     let fence = &Fence::never();
+    let wanted = config.quant.sampling_threads();
     let (mut collected, mut present, mut foreign, mut open) = (0, 0, 0, 0);
     for unit in queue.units()? {
         let Some(run) = runs.get(&unit.run) else {
@@ -105,6 +120,16 @@ pub(super) fn run(
         let exported: Exported = read_json(&source.join("rnaa_run.json"))?;
         if exported.reference_index_sha256 != *index {
             bail!("{} was counted with another reference", unit.run);
+        }
+        if !config.quant.mix_paired_threads
+            && let Some(threads) = sampling_threads(&source)?
+            && threads != wanted
+        {
+            return Err(Condition::InvalidConfiguration.with_message(format_args!(
+                "{} was counted with {threads} mapping threads, and paired-end runs of this project use {wanted}, so that their counts differ slightly. \
+                 Set quant.paired_threads = {threads} in rnaa.toml if the project has no others, or quant.mix_paired_threads = true to accept both",
+                unit.run
+            )));
         }
         let target = paths.quant_run_dir(&unit.run);
         import(&source, &exported, &target, fence)

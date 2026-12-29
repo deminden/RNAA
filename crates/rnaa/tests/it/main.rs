@@ -70,6 +70,8 @@ mod normalize_corr_module_workflow;
 mod normalize_integration;
 #[path = "../output_identity.rs"]
 mod output_identity;
+#[path = "../paired_threads_integration.rs"]
+mod paired_threads_integration;
 #[path = "../per_run_export_integration.rs"]
 mod per_run_export_integration;
 #[path = "../preparation_admission_integration.rs"]

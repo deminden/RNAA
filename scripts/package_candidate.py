@@ -224,6 +224,32 @@ def build_command(host, glibc):
     return ["cargo", "zigbuild"], f"{host}.{glibc}"
 
 
+def limit_instructions(env, host):
+    """Keep zig from using VNNI in the AVX512 code of zlib-ng.
+
+    zlib-ng asks for `-mtune=cascadelake`, which only schedules instructions with GCC and Clang. zig reads it as
+    a processor to compile for, so code chosen for every AVX512 processor stops with an illegal instruction on
+    those without VNNI, such as Skylake servers.
+    """
+    if host.startswith("x86_64"):
+        name = f'CFLAGS_{host.replace("-", "_")}'
+        env[name] = f'{env.get(name, env.get("CFLAGS", ""))} -mno-avx512vnni'.strip()
+
+
+def verify_instructions(target_dir, host):
+    if not host.startswith("x86_64"):
+        return
+    libraries = list((target_dir / host / "release/build").glob("libz-ng-sys*/**/out/lib/libz-ng.a"))
+    if not libraries:
+        raise ValueError("The build has no libz-ng.a to check; update verify_instructions")
+    for library in libraries:
+        listing = subprocess.run(["objdump", "-d", str(library)], check=True, capture_output=True, text=True).stdout
+        if "vpmaddwd" not in listing:
+            raise ValueError(f"{library} could not be read as x86-64 code")
+        if found := re.search(r"\bvpdp\w+", listing):
+            raise ValueError(f"{library.name} uses {found[0]}, which AVX512 processors without VNNI cannot run")
+
+
 def build_from_snapshot(root, sources, host, target_dir, glibc=None):
     env = os.environ.copy()
     flags = env.get("CARGO_ENCODED_RUSTFLAGS", "").split("\x1f") if env.get("CARGO_ENCODED_RUSTFLAGS") else []
@@ -233,8 +259,12 @@ def build_from_snapshot(root, sources, host, target_dir, glibc=None):
         flags.append(f"--remap-path-prefix={source}={replacement}")
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
     build, target = build_command(host, glibc)
+    if glibc:
+        limit_instructions(env, host)
     subprocess.run([*build, "--release", "--all-features", "--locked", "-p", "rnaa",
                     "--target", target, "--target-dir", str(target_dir)], cwd=root, check=True, env=env)
+    if glibc:
+        verify_instructions(target_dir, host)
     verify_frozen_source(root, sources)
     return target_dir / host / "release" / ("rnaa.exe" if os.name == "nt" else "rnaa")
 

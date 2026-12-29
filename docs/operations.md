@@ -219,10 +219,11 @@ that arrive while it works, but ends as soon as no run is ready.
   `utilisation.peak_memory_bytes`. It includes the reference index, which all runs share, and the runs that were counted at the same time. Request a quarter more than one
   representative job used, and set `resources.memory_mb` to three quarters of the request if RNAA should not detect it itself.
 - **Waiting.** If a task waits for memory or disk for more than five seconds, a line that starts with `waiting:` gives the needed and the usable amount, the
-  directory and its filesystem, and the time left. If no other task of RNAA could free it, the wait ends after a minute, otherwise after
-  `resources.wait_seconds`.
+  directory and its filesystem, and the time left. If no other task of RNAA could free it, the wait ends after a minute. Behind another command it ends if nothing changed there for
+  `resources.wait_seconds`, and behind tasks of the same command only after twelve times as long, because these end by themselves. Tasks of one command never wait for its processors.
 - **Processors.** `--cpu-threads N` covers extraction, trimming and counting. RNAA divides them between the runs, and lends idle ones to a run that can
-  use them. `--threads`, `--workers` and `--worker-budget` remain for exact control. If the job has fewer CPUs, RNAA prints the number that it uses. Downloads are
+  use them. `--threads`, `--workers` and `--worker-budget` remain for exact control. Paired-end runs are mapped by `quant.paired_threads` threads on every machine, because their
+  counts depend slightly on this number. RNAA does not count new ones with another number than the runs that the project has, unless `quant.mix_paired_threads = true`. If the job has fewer CPUs, RNAA prints the number that it uses. Downloads are
   extra, because they need little: about 6 processor-seconds for each GB, for TLS and for the checksums, which is 0.1 of a processor at 15 MB/s.
 
 At the end, `run` prints how well both were used:

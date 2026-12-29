@@ -3,6 +3,7 @@ mod cohort;
 mod design;
 mod execution;
 mod inspection;
+pub(crate) mod kallisto;
 mod per_run;
 pub(crate) use per_run::publish_run;
 mod publication;

@@ -1,6 +1,7 @@
-//! RNAA quantification schema 1: exact numerical values, with no execution metadata.
+//! RNAA quantification: exact numerical values, with no execution metadata. Schema 2
+//! compresses the identifiers of schema 1, which took three quarters of a file.
 //!
-//! Contiguous, unfiltered datasets make decoded sizes explicit before any value
+//! Contiguous, unfiltered values make decoded sizes explicit before any value
 //! allocation. UTF-8 identifiers use offsets rather than a padded string matrix.
 //! This is an RNAA contract, not the historical kallisto HDF5 schema (which omits TPM).
 use crate::{
@@ -124,8 +125,9 @@ pub fn write(output: impl Write, values: QuantValues<'_>, fence: &Fence<'_>) -> 
         Ok(id)
     });
     let mut file = FileBuilder::new();
-    file.create_dataset("rnaa_schema").with_u32_data(&[1]);
-    let label_bytes = hdf_output::add_strings(&mut file, "ids", ids, fence)?;
+    file.create_dataset("rnaa_schema").with_u32_data(&[2]);
+    let packing = hdf_output::Packing::Deflate;
+    let label_bytes = hdf_output::add_strings(&mut file, "ids", packing, ids, fence)?;
     file.create_dataset("lengths").with_u32_data(values.lengths);
     file.create_dataset("eff_lengths")
         .with_f64_data(values.effective_lengths);
@@ -170,15 +172,17 @@ impl QuantReader {
     pub fn open(file: File, observed: Option<&Metadata>, fence: &Fence<'_>) -> Result<Self> {
         let (file, source) = source::open(file, observed, ReadMode::Contiguous, fence)?;
         let bytes = source.len();
-        if scalar(&file, "rnaa_schema", bytes)? != 1 {
-            bail!("unsupported RNAA native quant HDF5 schema");
-        }
+        let open_ids = match scalar(&file, "rnaa_schema", bytes)? {
+            1 => StringArray::open,
+            2 => StringArray::open_deflated,
+            _ => bail!("unsupported RNAA native quant HDF5 schema"),
+        };
         let lengths = dataset(&file, "lengths", integer(4), None, bytes)?;
         let n = lengths.len;
         if n == 0 {
             bail!("native quant HDF5 contains no transcripts");
         }
-        let ids = StringArray::open(&file, "ids", n, &source)?;
+        let ids = open_ids(&file, "ids", n, &source)?;
         let identifier_bytes = ids.len;
         if identifier_bytes < n
             || identifier_bytes

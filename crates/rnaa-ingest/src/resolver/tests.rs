@@ -44,7 +44,7 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
         &config,
         &Fence::never(),
         |_| fetch("control"),
-        |_| Ok(None),
+        |_: &str| Ok(None),
     )?;
     let cohort = db.active_cohort()?.unwrap();
     let publication = db.metadata_publication()?.unwrap();
@@ -56,7 +56,7 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
         &config,
         &Fence::never(),
         |_| fetch("source-update"),
-        |_| Ok(None),
+        |_: &str| Ok(None),
     );
     assert_eq!(
         condition(&failure.unwrap_err()),
@@ -82,7 +82,7 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
             &config,
             &Fence::never(),
             |_| fetch("source-update"),
-            |_| Ok(None),
+            |_: &str| Ok(None),
         )?;
     assert_ne!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
     assert!(
@@ -102,9 +102,14 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
     let (_root, paths, config, db, resolver) = study_fixture(ProjectConfig::default())?;
     let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
     let fetch = |_: &InputRecord| EnaResolver::parse_report_rows(fixture, db.project_id());
-    let first =
-        resolver
-            .resolve_project_owned(&db, &paths, &config, &Fence::never(), fetch, |_| Ok(None))?;
+    let first = resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        &Fence::never(),
+        fetch,
+        |_: &str| Ok(None),
+    )?;
     assert_eq!(first.runs.len(), 2);
     let excluded = first.runs[0].sample_accession.as_deref().unwrap();
     db.add_input(excluded, InputType::SampleExclude)?;
@@ -112,9 +117,14 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
         condition(&db.list_active_runs_for_progress().unwrap_err()),
         Some(Condition::InputChanged)
     );
-    let second =
-        resolver
-            .resolve_project_owned(&db, &paths, &config, &Fence::never(), fetch, |_| Ok(None))?;
+    let second = resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        &Fence::never(),
+        fetch,
+        |_: &str| Ok(None),
+    )?;
     assert_eq!(second.runs.len(), 1);
     assert_eq!(db.list_runs()?.len(), 2);
     assert_eq!(
@@ -125,9 +135,14 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
         second.runs[0].sample_accession.as_deref().unwrap(),
         InputType::SampleExclude,
     )?;
-    let empty =
-        resolver
-            .resolve_project_owned(&db, &paths, &config, &Fence::never(), fetch, |_| Ok(None))?;
+    let empty = resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        &Fence::never(),
+        fetch,
+        |_: &str| Ok(None),
+    )?;
     assert!(empty.runs.is_empty());
     assert!(db.list_active_runs_for_progress()?.is_empty());
     assert_eq!(db.list_runs()?.len(), 2);
@@ -153,7 +168,7 @@ fn changed_selectors_during_fetch_prevent_resolution_publication() -> Result<()>
                 db.project_id(),
             )
         },
-        |_| Ok(None),
+        |_: &str| Ok(None),
     );
     assert_eq!(
         condition(&result.unwrap_err()),
@@ -312,7 +327,7 @@ fn runs_read_from_their_archive_keep_it_until_other_files_are_listed() -> Result
     sra::keep_downloaded(&mut kept, |_| Ok(Some(stored.clone())))?;
     assert_eq!(kept[0].remote_files, stored.remote_files);
     let mut fresh = current.clone();
-    sra::keep_downloaded(&mut fresh, |_| Ok(None))?;
+    sra::keep_downloaded(&mut fresh, |_: &str| Ok(None))?;
     assert_eq!(fresh[0].remote_files, current[0].remote_files);
     let mut changed = listed("other_2.fastq.gz")?;
     let expected = changed[0].remote_files.clone();
@@ -508,7 +523,7 @@ fn resolved_with(
     let body = serde_json::to_string(&rows)?;
     let fetch = |_: &InputRecord| EnaResolver::parse_report_rows(&body, db.project_id());
     let project =
-        resolver.resolve_project_owned(&db, &paths, &config, &fence, fetch, |_| Ok(None))?;
+        resolver.resolve_project_owned(&db, &paths, &config, &fence, fetch, |_: &str| Ok(None))?;
     Ok((resolver, project))
 }
 

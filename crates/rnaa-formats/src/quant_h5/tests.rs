@@ -161,11 +161,62 @@ fn historical_schema_and_malformed_shapes_are_rejected() -> Result<()> {
 }
 
 #[test]
+fn both_schemas_of_identifiers_are_read_in_any_window() -> Result<()> {
+    // More text than one compressed part holds.
+    let names: Vec<_> = (0..9000)
+        .map(|n| format!("{n}|{}", "x".repeat(n % 97)))
+        .collect();
+    let ids: Vec<_> = names.iter().map(String::as_str).collect();
+    let ones = vec![1.0; ids.len()];
+    let mut new = Vec::new();
+    write(
+        &mut new,
+        QuantValues {
+            ids: &ids,
+            lengths: &vec![100; ids.len()],
+            effective_lengths: &ones,
+            counts: &ones,
+            tpm: &ones,
+        },
+        &Fence::never(),
+    )?;
+    let mut old = FileBuilder::new();
+    old.create_dataset("rnaa_schema").with_u32_data(&[1]);
+    let packing = crate::hdf_output::Packing::None;
+    let labels = ids.iter().copied().map(Ok);
+    crate::hdf_output::add_strings(&mut old, "ids", packing, labels, &Fence::never())?;
+    old.create_dataset("lengths")
+        .with_u32_data(&vec![100; ids.len()]);
+    for name in ["eff_lengths", "est_counts", "tpm"] {
+        old.create_dataset(name).with_f64_data(&ones);
+    }
+    let old = old.finish()?;
+    let text = names.concat().len();
+    assert!(
+        new.len() + text * 3 / 4 < old.len(),
+        "{} {}",
+        new.len(),
+        old.len()
+    );
+    for bytes in [new, old] {
+        let reader = QuantReader::open(frozen(&bytes)?, None, &Fence::never())?;
+        assert_eq!(reader.shape().identifier_bytes, text as u64);
+        let mut read = Vec::new();
+        reader.visit(&Fence::never(), |row| {
+            read.push(row.target_id.to_owned());
+            Ok(())
+        })?;
+        assert_eq!(read, names);
+    }
+    Ok(())
+}
+
+#[test]
 fn invalid_offsets_types_and_compressed_layouts_fail_closed() -> Result<()> {
     for invalid in ["offsets", "type", "compressed", "values", "schema", "shape"] {
         let mut file = FileBuilder::new();
         file.create_dataset("rnaa_schema")
-            .with_u32_data(&[if invalid == "schema" { 2 } else { 1 }]);
+            .with_u32_data(&[if invalid == "schema" { 3 } else { 1 }]);
         file.create_dataset("lengths").with_u32_data(&[10, 20]);
         file.create_dataset("ids_offsets")
             .with_u64_data(if invalid == "offsets" {

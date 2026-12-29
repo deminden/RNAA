@@ -5,7 +5,7 @@ use rnaa_runtime::usage::{Usage, Window, gigabytes, speed};
 use rnaa_storage::jobs::{JobAttempt, JobStage};
 use rnaa_storage::process_memory::current_process_peak_rss as peak_memory;
 use rnaa_storage::{Database, RunRecord};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashSet},
     sync::Mutex,
@@ -15,10 +15,10 @@ use std::{
 const WORTH_A_NOTE: f64 = 60.0;
 
 /// Kept for `--metrics-json`.
-static LAST: Mutex<Option<Record>> = Mutex::new(None);
+static LAST: Mutex<Option<serde_json::Value>> = Mutex::new(None);
 
 #[derive(Debug, Serialize)]
-pub(crate) struct Record {
+struct Record {
     #[serde(flatten)]
     usage: Usage,
     /// The most resident memory of this process so far, including the reference index.
@@ -31,7 +31,7 @@ pub(crate) struct Record {
 
 /// Seconds of one run in this command. Trimming that takes place while an archive is
 /// decoded counts as extraction.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct RunSeconds {
     downloading: f64,
     /// Between the steps, for a processor, memory or disk space.
@@ -41,8 +41,23 @@ pub(crate) struct RunSeconds {
     mapping: f64,
 }
 
-pub(crate) fn take_record() -> Option<Record> {
+pub(crate) fn take_record() -> Option<serde_json::Value> {
     LAST.lock().ok()?.take()
+}
+
+/// What `--metrics-json` reports as `utilisation`.
+pub(crate) fn keep_record(record: Option<serde_json::Value>) {
+    if let Ok(mut last) = LAST.lock() {
+        *last = record;
+    }
+}
+
+/// Seconds of the steps of one run since a time.
+pub(crate) fn of_run(db: &Database, run: &str, since: &str) -> Option<RunSeconds> {
+    let since = DateTime::parse_from_rfc3339(since).ok()?.to_utc();
+    let mut attempts = db.list_job_attempts(usize::MAX).ok()?;
+    attempts.retain(|job| job.run_accession.as_deref() == Some(run));
+    run_seconds(&attempts, since).remove(run)
 }
 
 pub(super) struct Observation {
@@ -61,14 +76,12 @@ impl Observation {
     pub(super) fn finish(self, db: &Database, budget_threads: usize) -> Result<Usage> {
         let usage = self.window.close(budget_threads);
         let attempts = db.list_job_attempts(usize::MAX)?;
-        if let Ok(mut last) = LAST.lock() {
-            *last = Some(Record {
-                usage: usage.clone(),
-                peak_memory_bytes: peak_memory(),
-                steps: step_seconds(&attempts, self.started),
-                runs: run_seconds(&attempts, self.started),
-            });
-        }
+        keep_record(Some(serde_json::to_value(Record {
+            usage: usage.clone(),
+            peak_memory_bytes: peak_memory(),
+            steps: step_seconds(&attempts, self.started),
+            runs: run_seconds(&attempts, self.started),
+        })?));
         // An automatic number of connections has already been lowered.
         let fixed = db.catalog_config()?.download.connections > 0;
         if let Some(limit) = usage.network.limit.as_ref().filter(|_| fixed) {

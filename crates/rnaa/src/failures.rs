@@ -14,6 +14,8 @@ pub(crate) struct FailedRun<'a> {
     pub(crate) stage: String,
     pub(crate) cause: String,
     pub(crate) failure: Failure,
+    /// Its process ended or was told to, which says nothing about the run.
+    pub(crate) interrupted: bool,
 }
 
 impl<'a> FailedRun<'a> {
@@ -33,8 +35,12 @@ impl<'a> FailedRun<'a> {
         }
         .into();
         let failure = db.run_failure(&run.run_accession, &cause)?;
+        let interrupted = job
+            .as_ref()
+            .is_some_and(|job| matches!(job.state.as_str(), "CANCELLED" | "INTERRUPTED"));
         Ok(Self {
             run,
+            interrupted,
             stage,
             cause,
             failure,

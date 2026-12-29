@@ -1,4 +1,5 @@
 //! Where a queue stands, and putting failed runs back.
+use super::effort::unused;
 use super::files::{Life, Limits, Outcome, Queue, Record, State, Worker};
 use anyhow::{Result, bail};
 use rnaa_runtime::usage::gigabytes;
@@ -29,7 +30,15 @@ struct Report {
     /// From the results of the last day; absent without any.
     #[serde(skip_serializing_if = "Option::is_none")]
     hours_left: Option<f64>,
+    /// Attempts that ended, by outcome.
+    attempts: BTreeMap<&'static str, u64>,
+    /// Part of the CPU time of ended counting commands that no step used, and in hours.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unused_cpu_share: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unused_cpu_hours: Option<f64>,
     workers: Vec<Worker>,
+    ended_workers: Vec<Worker>,
     failures: Vec<Record>,
 }
 
@@ -42,6 +51,11 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         .collect();
     let snapshot = queue.snapshot()?;
     let units = queue.units()?;
+    let (ended, active): (Vec<_>, Vec<_>) = workers
+        .into_iter()
+        .partition(|(_, life)| *life == Life::Gone);
+    let [ended_workers, workers] =
+        [ended, active].map(|workers| workers.into_iter().map(|(worker, _)| worker).collect());
     let mut report = Report {
         schema_version: 1,
         runs: units.len(),
@@ -55,10 +69,11 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         download_bytes_left: 0,
         stopped: queue.stop_file().exists(),
         hours_left: None,
-        workers: workers
-            .into_iter()
-            .filter_map(|(worker, life)| (life != Life::Gone).then_some(worker))
-            .collect(),
+        attempts: snapshot.outcomes.clone(),
+        unused_cpu_share: None,
+        unused_cpu_hours: None,
+        workers,
+        ended_workers,
         failures: Vec::new(),
     };
     let mut recent = Vec::new();
@@ -85,6 +100,10 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
             }
         }
         report.download_bytes_left += left;
+    }
+    let both = report.workers.iter().chain(&report.ended_workers);
+    if let Some((share, hours)) = unused(both.filter_map(|worker| worker.utilisation.as_ref())) {
+        (report.unused_cpu_share, report.unused_cpu_hours) = (Some(share), Some(hours));
     }
     report.hours_left = hours_left(&recent, now, report.download_bytes_left);
     Ok(report)
@@ -141,6 +160,24 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
         report.workers.len(),
         sum(|limits| limits.cpu_threads)
     );
+    if !report.attempts.is_empty() {
+        let list: Vec<_> = report
+            .attempts
+            .iter()
+            .map(|(outcome, attempts)| format!("{attempts} {outcome}"))
+            .collect();
+        println!("attempts\t{}", list.join(", "));
+    }
+    if let (Some(share), Some(hours)) = (report.unused_cpu_share, report.unused_cpu_hours) {
+        println!("unused_cpu\t{:.0}% ({hours:.1} h)", 100.0 * share);
+    }
+    let stopped = report.ended_workers.iter().rev();
+    for (worker, problem) in stopped
+        .filter_map(|worker| Some((worker, worker.problem.as_deref()?)))
+        .take(NAMED)
+    {
+        println!("worker_stopped\t{}\t{}\t{problem}", worker.id, worker.node);
+    }
     for record in report.failures.iter().take(NAMED) {
         println!(
             "failed\t{}\t{}\t{}\t{}",

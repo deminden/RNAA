@@ -48,6 +48,8 @@ impl Drop for CatalogTurn {
 pub struct ResourcePool {
     pub(super) root: PathBuf,
     pub(super) memory_pressure: Option<Arc<dyn Fn() -> Result<bool> + Send + Sync>>,
+    /// Whether a scheduler divides the CPUs among the tasks of this command.
+    pub(super) scheduled: bool,
 }
 
 impl std::fmt::Debug for ResourcePool {
@@ -82,6 +84,7 @@ impl ResourcePool {
         let pool = Self {
             root: fs::canonicalize(root)?,
             memory_pressure: None,
+            scheduled: false,
         };
         let owners = pool.root.join("owners");
         if let Ok(metadata) = owners.symlink_metadata()

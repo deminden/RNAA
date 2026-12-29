@@ -40,6 +40,9 @@ fn matches(
 }
 
 fn same_sampling_threads(expected: &ProjectConfig, current: &ProjectConfig) -> bool {
+    if expected.quant.paired_threads > 0 || current.quant.paired_threads > 0 {
+        return expected.quant.sampling_threads() == current.quant.sampling_threads();
+    }
     if expected.quant.threads == current.quant.threads
         && expected.quant.worker_budget == current.quant.worker_budget
     {

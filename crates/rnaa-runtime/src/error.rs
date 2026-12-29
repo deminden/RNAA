@@ -45,6 +45,8 @@ pub enum Need {
     Setting(&'static str),
     /// `cpu`, `memory` or `disk`.
     Resource(&'static str),
+    /// Nothing: other work had what this one needs, and it can be repeated.
+    Turn,
 }
 
 impl Need {

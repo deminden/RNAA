@@ -77,6 +77,13 @@ impl ResourceRequest {
         )
     }
 
+    /// Ask for no more CPUs than there are. Work whose result depends on its number of
+    /// threads starts them all the same.
+    pub fn within_cpus(mut self, limits: PoolLimits) -> Self {
+        self.cpu_threads = self.cpu_threads.min(limits.cpu_threads);
+        self
+    }
+
     pub fn disk_bytes(&self) -> Result<u64> {
         self.disks.iter().try_fold(0_u64, |sum, disk| {
             sum.checked_add(disk.bytes)
@@ -229,6 +236,19 @@ impl PoolSnapshot {
         value.reservations = reservations;
         Ok(value)
     }
+
+    pub(super) fn mark(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut mark = DefaultHasher::new();
+        for row in &self.reservations {
+            row.reservation_id.hash(&mut mark);
+            row.requested.memory_bytes.hash(&mut mark);
+            for disk in &row.requested.disks {
+                disk.bytes.hash(&mut mark);
+            }
+        }
+        mark.finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -237,10 +257,28 @@ pub struct AdmissionWait {
     pub requested: u64,
     pub available: u64,
     pub live_reservations: usize,
+    /// How many of these this command holds.
+    #[serde(skip)]
+    pub own_reservations: usize,
+    /// Changes whenever a task of RNAA starts, ends or uses up its share.
+    #[serde(skip)]
+    pub mark: u64,
     /// Where disk space is missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<PathBuf>,
 }
+
+impl AdmissionWait {
+    /// Other work ends by itself. Without any, more capacity is needed.
+    pub fn need(&self) -> crate::error::Need {
+        if self.live_reservations > 0 {
+            crate::error::Need::Turn
+        } else {
+            crate::error::Need::resource(self.resource)
+        }
+    }
+}
+
 pub enum Admission<T = super::ResourceReservation> {
     Granted(T),
     Wait(AdmissionWait),

@@ -405,6 +405,10 @@ fn paired_counts_reuse_requires_the_same_effective_sampling_threads() -> anyhow:
     let root = tempfile::tempdir()?;
     let (paths, db) = quant_support::setup_runs(root.path(), 1, false);
     register_paired_reads(root.path(), &paths, &db, &[([100; 2], 24)]);
+    // As in projects from before `quant.paired_threads`.
+    crate::support::project::configure_project(&paths, &db, |config| {
+        config.quant.paired_threads = 0;
+    });
     let config_text = fs::read(&paths.config_path)?;
     let run = |threads, budget, expected_threads| -> anyhow::Result<_> {
         success(

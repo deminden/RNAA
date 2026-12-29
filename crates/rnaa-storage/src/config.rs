@@ -1,5 +1,5 @@
 mod quant;
-pub use quant::{PreprocessQcGate, QuantConfig, QuantStrand};
+pub use quant::{BootstrapFormat, PreprocessQcGate, QuantConfig, QuantStrand};
 mod analysis;
 use analysis::validate_path;
 pub use analysis::{

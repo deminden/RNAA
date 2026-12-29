@@ -108,7 +108,7 @@ pub(super) fn resolve(
     Ok(from_ncbi.into_iter().collect())
 }
 
-fn pause(wait: Duration, fence: &Fence<'_>) -> Result<()> {
+pub(super) fn pause(wait: Duration, fence: &Fence<'_>) -> Result<()> {
     let until = Instant::now() + wait;
     while Instant::now() < until {
         fence.poll()?;

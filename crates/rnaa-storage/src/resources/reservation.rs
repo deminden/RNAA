@@ -4,7 +4,10 @@ use std::fs::File;
 
 pub struct ResourceReservation {
     pub(super) pool: ResourcePool,
+    /// What the holder may use.
     pub(super) snapshot: Box<ReservationSnapshot>,
+    /// The entry in the catalog, which can have fewer CPUs; see `own`.
+    pub(super) entry: Box<ReservationSnapshot>,
     pub(super) owner_file: Option<File>,
 }
 impl ResourceReservation {
@@ -37,13 +40,14 @@ impl ResourceReservation {
             "DELETE FROM reservations WHERE reservation_id=?1 AND descriptor_json=?2",
             rusqlite::params![
                 self.snapshot.reservation_id,
-                serde_json::to_string(&self.snapshot)?
+                serde_json::to_string(&self.entry)?
             ],
         )?;
         if deleted != 1 {
             bail!("resource reservation changed outside its owner; release is held");
         }
         drop(self.owner_file.take());
+        super::own::remove(&self.snapshot.reservation_id);
         super::files::remove_owner(&path, self.snapshot.owner_file_identity)?;
         Ok(())
     }

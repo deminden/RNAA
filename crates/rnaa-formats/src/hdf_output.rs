@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use hdf5_pure::FileBuilder;
+use hdf5_pure::{DeflateLevel, FileBuilder};
 use rnaa_runtime::{
     Fence,
     encoding::{WritePolicy, encode_fenced},
@@ -7,6 +7,17 @@ use rnaa_runtime::{
 use std::io::Write;
 
 pub(crate) const BYTE_WINDOW: usize = 64 * 1024;
+/// Text that is decompressed at a time.
+pub(crate) const STRING_CHUNK: u64 = 256 * 1024;
+
+/// How the text of a string array is stored.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Packing {
+    /// For arrays of which single strings are read.
+    None,
+    /// For arrays that are read from the beginning to the end.
+    Deflate,
+}
 
 pub(crate) fn encode_strings<'a>(
     strings: impl Iterator<Item = Result<&'a str>>,
@@ -38,6 +49,7 @@ pub(crate) fn encode_strings<'a>(
 pub(crate) fn add_strings<'a>(
     file: &mut FileBuilder,
     name: &str,
+    packing: Packing,
     strings: impl Iterator<Item = Result<&'a str>>,
     fence: &Fence<'_>,
 ) -> Result<u64> {
@@ -48,8 +60,12 @@ pub(crate) fn add_strings<'a>(
         .context("HDF5 string size overflow")?;
     file.create_dataset(&format!("{name}_offsets"))
         .with_u64_data(&offsets);
-    file.create_dataset(&format!("{name}_bytes"))
-        .with_u8_data(&bytes);
+    let data = file.create_dataset(&format!("{name}_bytes"));
+    data.with_u8_data(&bytes);
+    if packing == Packing::Deflate && !bytes.is_empty() {
+        data.with_chunks(&[STRING_CHUNK.min(bytes.len() as u64)])
+            .with_deflate(DeflateLevel::One);
+    }
     Ok(size)
 }
 

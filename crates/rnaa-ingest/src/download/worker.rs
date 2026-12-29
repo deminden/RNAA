@@ -51,10 +51,7 @@ fn run_worker_controlled(
             let failures = run_batch(&db, &paths, &config, runs, pipeline.clone(), control)?;
             if !forever {
                 if let Some(error) = failures.first {
-                    return Err(error.context(format!(
-                        "download failed for {} requested run(s)",
-                        failures.count
-                    )));
+                    return Err(error.context(FailedRuns(failures.count)));
                 }
                 return wait_for_other_workers(&db, control);
             }
@@ -78,7 +75,7 @@ fn wait_for_other_workers(db: &Database, control: &Control) -> Result<()> {
                 .filter(|run| run.state == RunState::DownloadFailed)
                 .count();
             if failed > 0 {
-                bail!("download failed for {failed} requested run(s)");
+                return Err(FailedRuns(failed).into());
             }
             return Ok(());
         }
@@ -94,6 +91,18 @@ impl Drop for Working {
         self.0.fetch_sub(1, Ordering::Release);
     }
 }
+
+/// The downloads of some runs failed, and nothing else did.
+#[derive(Debug)]
+pub struct FailedRuns(pub usize);
+
+impl std::fmt::Display for FailedRuns {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "download failed for {} requested run(s)", self.0)
+    }
+}
+
+impl std::error::Error for FailedRuns {}
 
 #[derive(Default)]
 struct Failures {

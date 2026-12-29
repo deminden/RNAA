@@ -52,6 +52,11 @@ impl Database {
             let mut members = Vec::new();
             let start = entries.len();
             let plan = self.prepare_trash_group(run, options);
+            // Such reads are kept, which is no error unless this run was asked for.
+            let uncounted = options.run.is_none()
+                && self
+                    .selected_live_generation(OutputGroup::Quant, run)?
+                    .is_none();
             for candidate in candidates {
                 let result = plan
                     .as_ref()
@@ -67,9 +72,10 @@ impl Database {
                         entry
                     }
                     Err(reason) => {
-                        report
-                            .errors
-                            .push(format!("{}: {reason}", candidate.record.path));
+                        if !uncounted {
+                            let path = &candidate.record.path;
+                            report.errors.push(format!("{path}: {reason}"));
+                        }
                         FileCleanupEntry {
                             trash_id: None,
                             operation_id: None,

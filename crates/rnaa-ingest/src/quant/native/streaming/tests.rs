@@ -231,8 +231,10 @@ fn late_fastq_growth_yields_cpu_and_waits_for_it_without_reopening_the_decoder()
     let (mut reservation, estimate) = fixture.reserve()?;
     let capacity = resources.limits().memory_bytes;
     let bytes = capacity - estimate.run_memory_bytes;
-    let mut blocker =
-        Some(resources.reserve("other", ResourceRequest::compute(0, bytes), &fence)?);
+    let mut blocker = Some(crate::test_resources::another_command(
+        resources,
+        ResourceRequest::compute(0, bytes),
+    )?);
     let timeout = resources.timeout();
     let cpu_threads = resources.limits().cpu_threads;
     let (signal, observed) = mpsc::channel();

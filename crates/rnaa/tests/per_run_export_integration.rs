@@ -42,8 +42,8 @@ fn each_counted_run_gets_a_directory_with_its_tables_and_manifests() {
     assert_eq!(names(&out), ["RUN1"]);
     let files = [
         "abundance.h5",
+        "bootstrap_draws.h5",
         "bootstrap_summary.h5",
-        "bootstraps.h5",
         "fasterp.json",
         "gene_counts.tsv",
         "manifests",

@@ -7,7 +7,7 @@ use kallistors::quant::{
 };
 use rnaa_formats::bootstrap_h5::BootstrapSummary;
 use rnaa_runtime::sha256::{Digest, Sha256};
-use rnaa_storage::config::QuantConfig;
+use rnaa_storage::config::{BootstrapFormat, QuantConfig};
 use std::io::Write;
 
 /// What was asked for. The counts themselves do not depend on it.
@@ -17,6 +17,9 @@ pub(super) struct Settings {
     seed: u64,
     /// Whether every sample is kept, or only their mean and spread.
     pub kept: bool,
+    /// Whether they are kept in the format of RNAA and not in that of kallisto.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub compact: bool,
 }
 
 impl Settings {
@@ -25,6 +28,7 @@ impl Settings {
             samples: config.bootstraps,
             seed: config.bootstrap_seed,
             kept: config.keep_bootstraps,
+            compact: config.keep_bootstraps && config.bootstrap_format == BootstrapFormat::Compact,
         })
     }
 
@@ -71,7 +75,10 @@ impl Bootstraps {
         Ok(Self { samples, summary })
     }
 
-    /// Write kallisto's own file format, which other programs read.
+    pub fn write_compact(&self, output: &mut dyn Write, fence: &Fence<'_>) -> Result<()> {
+        rnaa_formats::draws_h5::Draws::of(&self.samples)?.write(output, fence)
+    }
+
     pub fn write_kallisto(
         &self,
         output: &mut dyn Write,
@@ -79,39 +86,53 @@ impl Bootstraps {
         run: Kallisto<'_>,
         threads: usize,
     ) -> Result<()> {
-        let staged = tempfile::NamedTempFile::new_in(directory)?;
-        let zeros = vec![0.0; run.result.est_counts.len()];
-        let empty = QuantResult {
-            est_counts: zeros.clone(),
-            tpm: Vec::new(),
-            eff_lengths: run.result.eff_lengths.clone(),
-            post_bias: None,
-        };
-        let engine = |error| anyhow::anyhow!("writing the bootstraps failed: {error}");
-        let placeholders = vec![zeros.as_slice(); self.samples.len()];
-        // The samples are compressed by all threads and added to the rest.
-        let prepared = PreparedH5::new(run.output(&empty, &placeholders)).map_err(engine)?;
-        if let Some(prepared) = prepared {
-            rayon::ThreadPoolBuilder::new()
-                .num_threads(threads)
-                .build()?
-                .install(|| prepared.write(staged.path(), &run.result.est_counts, &self.samples))
-                .map_err(engine)?;
-        } else {
-            let samples: Vec<_> = self.samples.iter().map(Vec::as_slice).collect();
-            write_abundance_h5(staged.path(), run.output(run.result, &samples)).map_err(engine)?;
-        }
-        std::io::copy(&mut fs::File::open(staged.path())?, output)?;
-        Ok(())
+        write_kallisto(output, directory, run, &self.samples, threads)
     }
+}
+
+/// Write kallisto's own file format, which other programs read.
+pub fn write_kallisto(
+    output: &mut dyn Write,
+    directory: &Path,
+    run: Kallisto<'_>,
+    samples: &[Vec<f64>],
+    threads: usize,
+) -> Result<()> {
+    let staged = tempfile::NamedTempFile::new_in(directory)?;
+    let zeros = vec![0.0; run.counts.len()];
+    let result = |counts: &[f64]| QuantResult {
+        est_counts: counts.to_vec(),
+        tpm: Vec::new(),
+        eff_lengths: run.effective_lengths.to_vec(),
+        post_bias: None,
+    };
+    let engine = |error| anyhow::anyhow!("writing the bootstraps failed: {error}");
+    let placeholders = vec![zeros.as_slice(); samples.len()];
+    // The samples are compressed by all threads and added to the rest.
+    let empty = result(&zeros);
+    let prepared = PreparedH5::new(run.output(&empty, &placeholders)).map_err(engine)?;
+    if let Some(prepared) = prepared {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()?
+            .install(|| prepared.write(staged.path(), run.counts, samples))
+            .map_err(engine)?;
+    } else {
+        let samples: Vec<_> = samples.iter().map(Vec::as_slice).collect();
+        let counts = result(run.counts);
+        write_abundance_h5(staged.path(), run.output(&counts, &samples)).map_err(engine)?;
+    }
+    std::io::copy(&mut fs::File::open(staged.path())?, output)?;
+    Ok(())
 }
 
 /// The other values in kallisto's file.
 #[derive(Clone, Copy)]
-pub(super) struct Kallisto<'a> {
+pub struct Kallisto<'a> {
     pub names: &'a [&'a str],
     pub lengths: &'a [u32],
-    pub result: &'a QuantResult,
+    pub counts: &'a [f64],
+    pub effective_lengths: &'a [f64],
     pub processed: u64,
     pub fragment_lengths: Option<&'a [u32]>,
     pub index_version: u64,
@@ -166,6 +187,7 @@ mod tests {
             samples,
             seed: base,
             kept: true,
+            compact: false,
         };
         let seed = settings.seed_for(run);
         Bootstraps::draw((&settings, seed), &input, &result, Default::default(), 1)

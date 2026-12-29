@@ -1,4 +1,5 @@
 mod bootstraps;
+pub use bootstraps::{Kallisto, write_kallisto};
 mod external;
 mod index_group;
 mod index_plan;
@@ -201,7 +202,11 @@ impl QuantSettings {
             (ArtifactKind::QuantBootstrapSummary, bootstraps.is_some()),
             (
                 ArtifactKind::QuantBootstraps,
-                bootstraps.is_some_and(|settings| settings.kept),
+                bootstraps.is_some_and(|settings| settings.kept && !settings.compact),
+            ),
+            (
+                ArtifactKind::QuantBootstrapDraws,
+                bootstraps.is_some_and(|settings| settings.kept && settings.compact),
             ),
         ]
         .into_iter()
@@ -296,7 +301,7 @@ pub fn quant_request<'a>(
             bootstraps: bootstraps::Settings::of(&config.quant),
             single_fragment_length: single.then_some(config.quant.single_fragment_length),
             single_fragment_sd: single.then_some(config.quant.single_fragment_sd),
-            paired_sampling_threads: paired.then_some(config.quant.threads.max(1)),
+            paired_sampling_threads: paired.then_some(config.quant.sampling_threads()),
             preprocess: config.quant.preprocess,
             payload_format: rnaa_formats::quant_h5::FORMAT.into(),
         },

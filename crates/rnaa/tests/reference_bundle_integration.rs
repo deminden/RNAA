@@ -69,6 +69,22 @@ fn an_imported_reference_gives_the_same_index_and_counts_without_building_it() {
     let references = db.generation_heads_for_group(OutputGroup::Refs).unwrap();
     assert_eq!(references.len(), 1);
     assert!(db.verify_generation_head(&references[0]).unwrap());
+
+    // Another project will do as well, and its files need no second copy.
+    let (third, _, db) = temporary_project(empty);
+    let output = import(third.path(), first.path());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(index(&db), expected_index);
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let file = db.selected_reference().unwrap().unwrap().index;
+        let links = fs::metadata(file.path()).unwrap().nlink();
+        let exported = fs::metadata(bundle.join("kallisto.index")).unwrap();
+        // The file system of the test may share blocks in another way.
+        assert!(links == 1 || links >= 3 && exported.nlink() == links);
+    }
 }
 
 #[test]

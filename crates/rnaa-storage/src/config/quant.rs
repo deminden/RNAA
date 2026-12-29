@@ -11,6 +11,10 @@ pub struct QuantConfig {
     pub bootstraps: u32,
     /// Keep every bootstrap sample, not only their mean and spread.
     pub keep_bootstraps: bool,
+    /// The file with every bootstrap sample. A project from before this setting goes on
+    /// with that of kallisto.
+    #[serde(default = "BootstrapFormat::of_kallisto")]
+    pub bootstrap_format: BootstrapFormat,
     /// Together with the name of a run, it decides the run's random numbers.
     pub bootstrap_seed: u64,
     /// Counts without these samples are made again. Only a command that names their
@@ -23,6 +27,13 @@ pub struct QuantConfig {
     pub single_fragment_sd: f64,
     pub worker_budget: usize,
     pub threads: usize,
+    /// Mapping threads of each paired-end run, on every machine. The sample of
+    /// fragment lengths depends on them, and so do the counts, slightly. A project
+    /// from before this setting has 0: `threads`, as far as the machine has them.
+    #[serde(default)]
+    pub paired_threads: usize,
+    /// Count paired-end runs also if others in the project had other `paired_threads`.
+    pub mix_paired_threads: bool,
     /// Aggregate exact-match lookup cache across mapping threads for one run, MiB.
     pub match_cache_mb: usize,
     pub fastq_max_line_mb: usize,
@@ -39,6 +50,22 @@ pub struct QuantConfig {
     pub cleanup_on: CleanupWhen,
 }
 
+/// How the bootstrap samples of a run are kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BootstrapFormat {
+    /// `bootstrap_draws.h5`: one table with 32-bit numbers, for transcripts with reads.
+    Compact,
+    /// `bootstraps.h5`: the format that sleuth and tximport read, half as large again.
+    Kallisto,
+}
+
+impl BootstrapFormat {
+    fn of_kallisto() -> Self {
+        Self::Kallisto
+    }
+}
+
 impl Default for QuantConfig {
     fn default() -> Self {
         Self {
@@ -46,6 +73,7 @@ impl Default for QuantConfig {
             unique_counts: false,
             bootstraps: 50,
             keep_bootstraps: true,
+            bootstrap_format: BootstrapFormat::Compact,
             // The default of kallisto.
             bootstrap_seed: 42,
             recount_bootstraps: false,
@@ -54,6 +82,8 @@ impl Default for QuantConfig {
             single_fragment_sd: 20.0,
             worker_budget: 0,
             threads: 2,
+            paired_threads: 2,
+            mix_paired_threads: false,
             match_cache_mb: 64,
             fastq_max_line_mb: 1,
             fastq_max_decoded_mb: 0,
@@ -124,6 +154,23 @@ impl std::str::FromStr for QuantStrand {
 }
 
 impl QuantConfig {
+    /// Threads that map a paired-end run on a machine with enough CPUs.
+    pub fn sampling_threads(&self) -> usize {
+        match self.paired_threads {
+            0 => self.threads.max(1),
+            fixed => fixed,
+        }
+    }
+
+    /// Threads that map a run beside others, with at most `available` CPUs.
+    pub fn mapping_threads(&self, paired: bool, available: usize) -> usize {
+        if paired && self.paired_threads > 0 {
+            self.paired_threads
+        } else {
+            self.threads.clamp(1, available.max(1))
+        }
+    }
+
     /// CPU slots the scheduler may use after leaving the default host reserve.
     pub fn scheduler_cpu_budget(&self, available: usize) -> usize {
         match self.worker_budget {

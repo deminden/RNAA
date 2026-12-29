@@ -75,8 +75,10 @@ fn memory_pressure_can_release_a_cache_outside_admission_locks() -> Result<()> {
         }
     });
     let fence = &Fence::never();
+    let other = reserve(&pool, limits, "another command", request(1, 0))?;
+    waiting(resources.try_reserve("scan", request(1, 0))?, "CPU");
+    drop(other);
     let mut work = resources.reserve("scan", request(1, mib / 8), fence)?;
-    waiting(resources.try_reserve("peer", request(1, 0))?, "CPU");
     assert!(cache.lock().unwrap().is_some());
     assert!(work.try_resize(request(1, mib / 2))?.is_none());
     assert!(cache.lock().unwrap().is_none());

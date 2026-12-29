@@ -178,7 +178,7 @@ fn cancellation_after_discovery_cannot_attach_a_source() -> Result<()> {
     let result = extend(
         &mut runs,
         DownloadPreference::Sra,
-        &|_| {
+        &|_: &str| {
             cancelled.store(true, Ordering::Relaxed);
             parse(&descriptor())
         },
@@ -316,7 +316,7 @@ fn the_archive_of_another_run_is_a_problem_of_this_run_only() -> Result<()> {
     keep_archives(&mut runs, &mut failures, known)?;
     assert_eq!(runs[0].remote_files, stored.remote_files);
     let mut runs = [moved.clone()];
-    keep_archives(&mut runs, &mut failures, |_| {
+    keep_archives(&mut runs, &mut failures, |_: &str| {
         Ok(Some((stored.clone(), false)))
     })?;
     assert_eq!(runs[0].remote_files, moved.remote_files);

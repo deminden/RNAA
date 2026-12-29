@@ -32,11 +32,12 @@ kallistors, the import is refused and names the reason. An imported reference th
 same identity as one that is prepared here. Counts made with either have the same request
 and the same values, and a shared store can exchange them.
 
-**Copy or link.** The project gets its own copy of the files. RNAA seals and re-checks the
-inputs of all results in the project. A link to a shared directory would let a change there
-invalidate every project at once, and mapping would depend on the shared disk.
-The import uses copy-on-write where the file system has it (APFS, Btrfs, XFS), which
-takes no space. Elsewhere it reads the 2.2 GB twice, to check and to copy them.
+**Copy or link.** The project gets files of its own, so that nothing depends on a directory that somebody can delete. On one
+file system they take no space: RNAA clones them, or gives the same file a second name. It does the latter only if the file is write-protected,
+as those of references are, because a change in one place would then be a change in all. RNAA re-checks the inputs of
+results in any case. Between file systems it copies.
+
+**From another project.** `rnaa refs import OTHER_PROJECT` does the same without an export. The reference is then also under `refs/imported/` in the new project.
 
 **Your own transcripts.** A reference from `custom_cdna` and `custom_gtf` can be exported too. RNAA
 checks such source files before each use, so the project's settings then point to the files in

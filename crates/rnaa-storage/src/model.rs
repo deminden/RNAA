@@ -289,6 +289,7 @@ catalog_enum! {
         QuantUniqueCounts => "UNIQUE_COUNTS",
         QuantBootstrapSummary => "BOOTSTRAP_SUMMARY",
         QuantBootstraps => "BOOTSTRAPS",
+        QuantBootstrapDraws => "BOOTSTRAP_DRAWS",
         Counts => "COUNTS",
         UniqueForward => "UNIQUE_FORWARD",
         UniqueReverse => "UNIQUE_REVERSE",
@@ -471,6 +472,8 @@ pub struct QuantArtifacts {
     pub bootstrap_summary: PathBuf,
     /// Every bootstrap sample, in the file format of kallisto.
     pub bootstraps: PathBuf,
+    /// The same samples in the compact format of RNAA.
+    pub bootstrap_draws: PathBuf,
     pub manifest_path: PathBuf,
 }
 
@@ -480,6 +483,7 @@ impl QuantArtifacts {
     pub const UNIQUE_COUNTS: &str = "unique_counts.tsv";
     pub const BOOTSTRAP_SUMMARY: &str = "bootstrap_summary.h5";
     pub const BOOTSTRAPS: &str = "bootstraps.h5";
+    pub const BOOTSTRAP_DRAWS: &str = "bootstrap_draws.h5";
     pub const MANIFEST: &str = "rnaa_quant_manifest.json";
     pub const EXTERNAL_ABUNDANCE: &str = "abundance.tsv";
     /// Trimming report that came with counts from outside.
@@ -500,17 +504,19 @@ impl QuantArtifacts {
             unique_counts: out_dir.join(Self::UNIQUE_COUNTS),
             bootstrap_summary: out_dir.join(Self::BOOTSTRAP_SUMMARY),
             bootstraps: out_dir.join(Self::BOOTSTRAPS),
+            bootstrap_draws: out_dir.join(Self::BOOTSTRAP_DRAWS),
             manifest_path: out_dir.join(Self::MANIFEST),
             out_dir,
         }
     }
 
     /// Files that a run has only if they were asked for.
-    pub fn optional_paths(&self) -> [(ArtifactKind, &Path); 3] {
+    pub fn optional_paths(&self) -> [(ArtifactKind, &Path); 4] {
         [
             (ArtifactKind::QuantUniqueCounts, &self.unique_counts),
             (ArtifactKind::QuantBootstrapSummary, &self.bootstrap_summary),
             (ArtifactKind::QuantBootstraps, &self.bootstraps),
+            (ArtifactKind::QuantBootstrapDraws, &self.bootstrap_draws),
         ]
     }
 
