@@ -132,7 +132,8 @@ fn custom_metadata_waits_without_cpu_and_rejects_changed_sources_or_catalogs() {
 
 #[test]
 fn small_metadata_preparation_retries_with_admission_after_catalog_refusal() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    // The catalog holds many paths, and long ones would exceed the allowance.
+    let root = tempfile::tempdir_in(fs::canonicalize("/tmp")?)?;
     let (_paths, db, previous) = support::native::correlation_baseline(root.path(), None);
     let admissions = || -> anyhow::Result<usize> {
         Ok(db
