@@ -179,6 +179,11 @@ impl Project {
             .max(self.config.download.concurrency)
     }
 
+    /// A command that writes to the same log.
+    pub fn beside(&self) -> Result<Command> {
+        Self::command(&self.root, &self.log)
+    }
+
     /// Whether an exchange failed halfway.
     pub fn is_incomplete(&self) -> bool {
         self.unresolved
@@ -290,23 +295,23 @@ impl Counting {
                     .into()
             }
             Some(signal) => format!("`rnaa run` crashed with signal {signal}"),
-            None => match (self.last_error(), code) {
+            None => match (last_error(&self.log, self.from), code) {
                 (Some(error), Some(1..)) => format!("`rnaa run` ended with: {error}"),
                 _ => "`rnaa run` ended without a result".into(),
             },
         }
     }
+}
 
-    /// The last error that the command printed.
-    fn last_error(&self) -> Option<String> {
-        let mut log = File::open(&self.log).ok()?;
-        log.seek(SeekFrom::Start(self.from)).ok()?;
-        let mut text = Vec::new();
-        log.read_to_end(&mut text).ok()?;
-        let text = String::from_utf8_lossy(&text);
-        let line = text.lines().rfind(|line| line.starts_with("error: "))?;
-        Some(line["error: ".len()..].chars().take(600).collect())
-    }
+/// The last error that a command printed to its log, whose part begins at `from`.
+pub(super) fn last_error(log: &Path, from: u64) -> Option<String> {
+    let mut log = File::open(log).ok()?;
+    log.seek(SeekFrom::Start(from)).ok()?;
+    let mut text = Vec::new();
+    log.read_to_end(&mut text).ok()?;
+    let text = String::from_utf8_lossy(&text);
+    let line = text.lines().rfind(|line| line.starts_with("error: "))?;
+    Some(line["error: ".len()..].chars().take(600).collect())
 }
 
 /// How a counting command ended.

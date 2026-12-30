@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(super) fn check_number(samples: u32) -> Result<()> {
+pub(crate) fn check_number(samples: u32) -> Result<()> {
     anyhow::ensure!(
         (1..=1000).contains(&samples),
         "--bootstraps must be from 1 to 1000"

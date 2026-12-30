@@ -142,15 +142,31 @@ It is off by default. Workers before 0.15.0 do not know it.
 
 `rnaa queue work QUEUE1 QUEUE2 ...` goes to the next queue when nothing is left in one, and passes those without work. Workers of earlier releases ignore the order.
 
+## Bootstrap samples
+
+```bash
+rnaa --root project queue create /shared/me/queue --draws 100 --draw-seed 7
+```
+
+lets the workers also draw 100 bootstrap samples of each counted run. The command works for a queue that exists too, also when it is finished. `rnaa queue draw` runs beside the counting
+with the lowest priority, so that it gets the processors that counting leaves free. A worker without runs to count draws those that others counted. Only the read classes are needed, and no index.
+
+`draws/RUN.h5` and `draws/RUN.json` are the same files as those of [`rnaa export --draws`](export.md) for one run. The seed of a run is the first 8 bytes, as a little-endian number, of the SHA-256
+of `<seed> <run>`, and `kallistors quant --from-classes` with it gives the same samples. Without `--draw-seed`, the seed is `quant.bootstrap_seed`, and the samples are those of the project.
+
+`queue status` shows how many runs have their samples. If the samples of a run cannot be drawn, its counts stay as they are, `draws/RUN.failed` has the reason, and `queue retry` lets workers try again.
+Workers before 0.15.0 only count.
+
 ## Results
 
 | Path in the queue | Content |
 | --- | --- |
 | `runs/RUN/` | What `rnaa export --per-run` writes: abundances, gene counts, read classes, reports, manifests |
+| `draws/RUN.h5`, `draws/RUN.json` | Bootstrap samples, if the queue wants them |
 | `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, why, and the seconds of each step |
 | `workers/WORKER.json` | What a worker did: attempts by outcome, how well it used its threads and its network, and why it stopped |
 | `logs/WORKER.log` | Output of the commands of one worker |
-| `resolved.tsv`, `rnaa.toml`, `reference/` | What the workers start from |
+| `resolved.tsv`, `rnaa.toml`, `options.json`, `reference/` | What the workers start from |
 
 A directory in `runs/` appears only when it is complete.
 

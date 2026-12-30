@@ -11,6 +11,16 @@ pub(super) struct Options {
     /// at most this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub complete_groups: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draws: Option<Draws>,
+}
+
+/// Bootstrap samples that workers draw of each counted run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Draws {
+    pub samples: u32,
+    /// The seed of a run follows from it and the accession, as in a project.
+    pub seed: u64,
 }
 
 fn path(queue: &Queue) -> PathBuf {

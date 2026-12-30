@@ -54,6 +54,11 @@ impl Work<'_> {
         };
         self.queue.finish(&record)?;
         self.owned.remove(run);
+        if outcome == Outcome::Done
+            && let Some(drawer) = &mut self.drawer
+        {
+            drawer.own.push(run.into());
+        }
         if outcome != Outcome::Returned {
             let reason = record.reason.as_deref().unwrap_or_default();
             println!(

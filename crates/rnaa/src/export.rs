@@ -283,7 +283,8 @@ pub(crate) fn run(
     )
 }
 
-pub(crate) use draws::parse_shard;
+pub(crate) use draws::{bytes_of_run, draw_run, parse_shard};
+pub(crate) use kallisto::check_number;
 
 type DirectoryExport<'a> = dyn Fn(
         ProjectCtx<'_>,

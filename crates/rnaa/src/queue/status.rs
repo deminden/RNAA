@@ -1,7 +1,7 @@
 //! Where a queue stands, and putting failed runs back.
 use super::effort::{unused, waited_for};
 use super::files::{Life, Limits, Outcome, Queue, Record, State, Worker};
-use super::live;
+use super::{draws, live};
 use anyhow::{Result, bail};
 use rnaa_runtime::usage::gigabytes;
 use serde::Serialize;
@@ -41,6 +41,9 @@ struct Report {
     /// Hours in which a worker received nothing, by the reason.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     network_waited_hours: BTreeMap<String, f64>,
+    /// Bootstrap samples, if the queue wants some.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    draws: Option<draws::Report>,
     /// By the group of the runs, if `queue prioritize` named groups.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     groups: BTreeMap<String, Group>,
@@ -114,6 +117,7 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         unused_cpu_share: None,
         unused_cpu_hours: None,
         network_waited_hours: BTreeMap::new(),
+        draws: None,
         groups: BTreeMap::new(),
         waiting_workers,
         slow_workers,
@@ -122,6 +126,7 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         failures: Vec::new(),
     };
     let mut recent = Vec::new();
+    let mut done = Vec::new();
     let grouped = units.iter().any(|unit| !unit.place.group.is_empty());
     for unit in &units {
         let attempts = snapshot.of(&unit.run);
@@ -136,6 +141,7 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
             State::Running | State::Uncertain => report.running += 1,
             State::Done => {
                 report.done += 1;
+                done.push(unit.run.as_str());
                 report.download_bytes_done += std::mem::take(&mut left);
                 if let Some(record) = queue.finished(&unit.run, &attempts) {
                     recent.push((record, unit.bytes));
@@ -151,6 +157,7 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         }
         report.download_bytes_left += left;
     }
+    report.draws = draws::Report::of(queue, done.into_iter())?;
     let both = report.workers.iter().chain(&report.ended_workers);
     let used = both.filter_map(|worker| worker.utilisation.as_ref());
     report.network_waited_hours = waited_for(used.clone());
@@ -200,6 +207,9 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
             "; about {hours:.1} h left at this speed"
         ))
     );
+    if let Some(draws) = &report.draws {
+        draws.print(NAMED);
+    }
     let sum = |value: fn(&Limits) -> u64| -> u64 {
         report
             .workers
@@ -359,5 +369,9 @@ pub(super) fn retry(directory: &Path, runs: &[String]) -> Result<()> {
         std::fs::remove_file(queue.stop_file())?;
     }
     println!("put_back\t{back}");
+    let draws = draws::retry(&queue, runs)?;
+    if draws > 0 {
+        println!("draws_put_back\t{draws}");
+    }
     Ok(())
 }

@@ -1,6 +1,6 @@
 //! Taking runs from the queue.
 use super::*;
-use crate::queue::{options::Options, order};
+use crate::queue::order;
 
 /// Why no file arrives.
 #[derive(Clone, Copy)]
@@ -36,13 +36,22 @@ pub(super) enum Supply {
 }
 
 impl Work<'_> {
-    /// Take runs while downloads would soon run out, and the disk has room.
-    pub(super) fn feed(&mut self) -> Result<Supply> {
-        if self.draining
+    /// Whether this worker begins nothing new.
+    pub(super) fn ends(&self) -> bool {
+        self.draining
             || self.queue.stop_file().exists()
             || self.plan.until.is_some_and(|until| Instant::now() >= until)
             || termination_requested()
-        {
+    }
+
+    pub(super) fn living(&self, now: SystemTime) -> Result<BTreeMap<String, Life>> {
+        let workers = self.queue.workers(now)?.into_iter();
+        Ok(workers.map(|(worker, life)| (worker.id, life)).collect())
+    }
+
+    /// Take runs while downloads would soon run out, and the disk has room.
+    pub(super) fn feed(&mut self) -> Result<Supply> {
+        if self.ends() {
             self.note_idle(Shortage::NoRuns);
             return Ok(Supply::Ended);
         }
@@ -81,12 +90,7 @@ impl Work<'_> {
             return Ok(Supply::Open);
         }
         let now = self.queue.now()?;
-        let living: BTreeMap<_, _> = self
-            .queue
-            .workers(now)?
-            .into_iter()
-            .map(|(worker, life)| (worker.id, life))
-            .collect();
+        let living = self.living(now)?;
         let snapshot = self.queue.snapshot()?;
         let in_work = self
             .owned

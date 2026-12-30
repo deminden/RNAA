@@ -2,7 +2,8 @@
 //! long as there are any, and hands their results to the shared storage.
 use super::{
     effort::Effort,
-    files::{Attempts, Description, Outcome, Queue, Record, State, Unit, VERSION, Worker},
+    files::{Attempts, Description, Life, Outcome, Queue, Record, State, Unit, VERSION, Worker},
+    options::Options,
     plan::Plan,
     project::{Counting, Ended, Project},
     pulse::Pulse,
@@ -15,9 +16,11 @@ use crate::{
     run_state::is_ingest_failure,
 };
 use anyhow::{Context, Result, bail};
+mod draws;
 mod feed;
 mod look;
 mod results;
+use draws::Drawer;
 use feed::{Shortage, Supply};
 use results::{Cause, one_line};
 use rnaa_storage::{
@@ -33,7 +36,7 @@ use std::{
     fs,
     path::PathBuf,
     process::Command,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 const TICK: Duration = Duration::from_secs(3);
@@ -93,6 +96,8 @@ struct Work<'a> {
     effort: Effort,
     shortage: (Shortage, Instant),
     draining: bool,
+    /// If the queue wants bootstrap samples.
+    drawer: Option<Drawer>,
     /// Runs that were given back, but may still arrive.
     unwanted: Vec<String>,
 }
@@ -193,9 +198,12 @@ impl Work<'_> {
         }
         self.collect()?;
         self.drain()?;
-        let supply = self.feed()?;
+        let mut supply = self.feed()?;
         if !termination_requested() {
             self.count()?;
+            if self.draw() && supply == Supply::Ended {
+                supply = Supply::Open;
+            }
         }
         self.tell();
         Ok(supply)
@@ -257,6 +265,7 @@ impl Work<'_> {
 impl Drop for Work<'_> {
     /// Give back what is not finished, and leave nothing on the node.
     fn drop(&mut self) {
+        self.stop_drawing();
         self.stop();
         for run in self.running() {
             let cause = Cause::of("the worker ended first");
@@ -336,6 +345,7 @@ fn work_on(
     let log = queue.directory("logs").join(format!("{id}.log"));
     let project = Project::create(queue, &plan, &log)
         .inspect_err(|_| drop(fs::remove_dir_all(&plan.local)))?;
+    let drawer = Options::read(queue)?.draws.map(Drawer::new);
     let mut work = Work {
         queue,
         most_attempts: description.max_attempts,
@@ -352,6 +362,7 @@ fn work_on(
         effort: Effort::default(),
         shortage: (Shortage::None, Instant::now()),
         draining: false,
+        drawer,
         unwanted: Vec::new(),
     };
     let result = work.work();

@@ -19,6 +19,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+#[path = "queue_integration/draws.rs"]
+mod draws;
 #[path = "queue_integration/live.rs"]
 mod live;
 

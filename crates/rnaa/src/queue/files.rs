@@ -10,7 +10,7 @@
 //! - `records/RUN.N.retry`: the run was put back by hand
 //! - `runs/RUN/`: the results of a run
 //! - `workers/ID.json`: written again and again while a worker lives
-use super::live::Live;
+use super::{draws::Shelf, live::Live, options::Options};
 use crate::ingest::usage::RunSeconds;
 use anyhow::{Context, Result, bail};
 use rnaa_storage::{RunRecord, error::FailureClass};
@@ -293,9 +293,19 @@ impl Queue {
         let workers = self.workers(self.now()?)?.into_iter();
         let living = workers.map(|(worker, life)| (worker.id, life)).collect();
         let snapshot = self.snapshot()?;
+        let shelf = match Options::read(self)?.draws {
+            Some(_) => Some(Shelf::look(self)?),
+            None => None,
+        };
         Ok(self.listed()?.iter().any(|unit| {
-            let state = self.state(&unit.run, &snapshot.of(&unit.run), &living, most_attempts);
-            !matches!(state, State::Done | State::Running | State::Given(_))
+            let run = &unit.run;
+            match self.state(run, &snapshot.of(run), &living, most_attempts) {
+                State::Done => shelf
+                    .as_ref()
+                    .is_some_and(|shelf| shelf.is_free(self, run, &living)),
+                State::Running | State::Given(_) => false,
+                _ => true,
+            }
         }))
     }
 
@@ -656,7 +666,7 @@ fn split(name: &str) -> Option<(&str, u32, &str)> {
     Some((run, number.parse().ok()?, rest))
 }
 
-fn names(directory: &Path) -> Result<Vec<String>> {
+pub(super) fn names(directory: &Path) -> Result<Vec<String>> {
     let entries =
         fs::read_dir(directory).with_context(|| format!("cannot list {}", directory.display()))?;
     let mut found = Vec::new();

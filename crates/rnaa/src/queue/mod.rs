@@ -1,6 +1,7 @@
 //! `rnaa queue`: many batch jobs share one list of runs on network storage.
 mod collect;
 mod drain;
+mod draws;
 mod effort;
 mod files;
 mod live;
@@ -15,6 +16,7 @@ mod worker;
 use crate::cli::{QueueArgs, QueueCommand};
 use anyhow::{Context, Result, bail};
 use files::{DEFAULT_ATTEMPTS, Description, Queue, Unit, VERSION};
+use options::Draws;
 use rnaa_ingest::refs::export_reference;
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, RemoteFileKind, RunRecord, config::DownloadPreference,
@@ -39,6 +41,11 @@ pub(crate) fn run(args: QueueArgs) -> Result<()> {
             file,
             complete_groups,
         } => order::arrange(&directory, file.as_deref(), complete_groups),
+        QueueCommand::Draw {
+            directory,
+            run,
+            threads,
+        } => draws::draw(&directory, &run, threads),
         QueueCommand::Status { directory, json } => status::run(&directory, json),
         QueueCommand::Retry { directory, runs } => status::retry(&directory, &runs),
         QueueCommand::Drain {
@@ -80,9 +87,16 @@ pub(crate) fn run_in_project(
             max_attempts,
             priority,
             complete_groups,
+            draws,
+            draw_seed,
         } => {
             let directory = absolute(&directory)?;
             create(db, config, &directory, max_attempts)?;
+            if let Some(samples) = draws {
+                let seed = draw_seed.unwrap_or(config.quant.bootstrap_seed);
+                draws::want(&Queue::open(&directory)?.0, Draws { samples, seed })?;
+                println!("draws\t{samples} of each run with seed {seed}");
+            }
             order::arrange(&directory, priority.as_deref(), complete_groups)
         }
         QueueCommand::Collect { directory } => {

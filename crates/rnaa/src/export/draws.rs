@@ -331,6 +331,38 @@ fn write<Claim>(
     Ok(())
 }
 
+/// Samples of one run from its directory, as `RUN.h5` and `RUN.json` in `target`.
+pub(crate) fn draw_run(
+    run: &str,
+    source: &Path,
+    target: &Path,
+    (samples, seed): (u32, u64),
+    threads: usize,
+) -> Result<()> {
+    let files = QuantArtifacts::in_directory(run, source.into());
+    anyhow::ensure!(
+        files.classes.exists(),
+        "{run} has no read classes to draw from"
+    );
+    let sample = Sample {
+        name: run.into(),
+        file: target.join(format!("{run}.h5")),
+        runs: vec![(files, Some(seed))],
+    };
+    let wanted = Wanted {
+        samples,
+        shard: None,
+        cache: None,
+    };
+    write_sample(&sample, (&wanted, None), threads).map(drop)
+}
+
+/// Memory that this takes at most.
+pub(crate) fn bytes_of_run(source: &Path, samples: u32) -> Result<u64> {
+    let classes = source.join(QuantArtifacts::CLASSES);
+    draws::bytes_each([classes.as_path()], (samples, true))
+}
+
 /// The complete file of a sample, and whether it was there before.
 fn write_sample(
     sample: &Sample,

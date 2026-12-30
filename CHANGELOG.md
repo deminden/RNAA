@@ -7,6 +7,7 @@
 - **`queue status` shows what each worker does now:** MB/s over the last ten minutes, connections, runs that arrive, wait or are counted, threads, free disk, and what it waits for. A note names a worker whose files arrive more than five times slower than those of the others.
 - **`rnaa queue drain QUEUE WORKER...`** and `SIGUSR1` let one worker end: it gives back at once what it has not begun and finishes the rest. `--now-if-under 0.3` gives back downloads too that have just begun.
 - **`rnaa queue prioritize QUEUE --complete-groups[=WITHIN]`** lets workers finish groups that are begun before they begin new ones of equal, or nearly equal, priority. It is off by default.
+- **Queues draw bootstrap samples.** With `queue create --draws 100 --draw-seed 7`, workers draw them for each counted run with processors that counting leaves free, and write them to `draws/` in the form of `export --draws`. `queue status` shows what is left. A failed draw never fails a count.
 
 ### Fixed
 

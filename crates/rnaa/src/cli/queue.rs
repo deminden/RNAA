@@ -24,6 +24,21 @@ pub(crate) enum QueueCommand {
         /// Finish groups that are begun before new ones, as for `queue prioritize`.
         #[arg(long, value_name = "WITHIN", num_args = 0..=1, require_equals = true, default_missing_value = "0", value_parser = parse_within)]
         complete_groups: Option<Within>,
+        /// Also draw so many bootstrap samples of each counted run, with processors that
+        /// counting leaves free. They go to `draws/`, in the form of `rnaa export --draws`.
+        #[arg(long, value_name = "N")]
+        draws: Option<u32>,
+        /// Their seed (default: `quant.bootstrap_seed`).
+        #[arg(long, value_name = "SEED", requires = "draws")]
+        draw_seed: Option<u64>,
+    },
+    /// Draw the bootstrap samples of one run of a queue.
+    #[command(hide = true)]
+    Draw {
+        directory: PathBuf,
+        run: String,
+        #[arg(long, default_value_t = 1)]
+        threads: usize,
     },
     /// Say which runs come first, also while workers are active.
     ///

@@ -26,6 +26,9 @@ pub(super) struct Live {
     /// Why no file arrives, if none does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waits_for: Option<String>,
+    /// The run whose bootstrap samples it draws.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drawing: Option<String>,
 }
 
 impl Live {
@@ -127,7 +130,7 @@ pub(super) fn print(workers: &[Worker]) {
             ],
         };
         println!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{}{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{}{}{}",
             worker.id,
             received.join("\t"),
             live.connections,
@@ -139,6 +142,11 @@ pub(super) fn print(workers: &[Worker]) {
             worker.limits.cpu_threads,
             live.free_disk_mb / 1024,
             live.waits_for.as_deref().unwrap_or("-"),
+            if live.drawing.is_some() {
+                " (drawing)"
+            } else {
+                ""
+            },
             if worker.draining { " (draining)" } else { "" },
         );
     }
