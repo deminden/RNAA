@@ -1,10 +1,11 @@
 //! The measured speed of a running download, for `rnaa status` in another process.
 use anyhow::Result;
 use chrono::{DateTime, Utc};
-use rnaa_runtime::usage::{RecentSpeed, recent_speed};
+use rnaa_runtime::usage::{self, RecentSpeed, recent_speed};
 use rnaa_storage::paths::ProjectPaths;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     fs,
     path::PathBuf,
     time::{Duration, Instant},
@@ -22,6 +23,12 @@ pub struct LiveSpeed {
     /// Files that may arrive at once.
     #[serde(default)]
     pub files: usize,
+    /// Connections that are open.
+    #[serde(default)]
+    pub connections: usize,
+    /// Bytes that are here of each run that is being fetched.
+    #[serde(default)]
+    pub arrived: BTreeMap<String, u64>,
     #[serde(flatten)]
     pub speed: RecentSpeed,
 }
@@ -36,6 +43,8 @@ impl LiveSpeed {
             started_ms: started_at.timestamp_millis(),
             updated_ms: Utc::now().timestamp_millis(),
             files,
+            connections: usage::connections(),
+            arrived: usage::arrivals::arrived(),
             speed,
         }
     }

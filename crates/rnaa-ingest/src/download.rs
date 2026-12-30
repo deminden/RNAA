@@ -190,6 +190,7 @@ fn process_run_controlled(
     if !db.run_is_active(run)? {
         return Ok(());
     }
+    let _fetching = rnaa_runtime::usage::arrivals::Fetching::begin(run);
     let mut attempts = 1..=3;
     loop {
         let result = attempt_run(db, paths, config, run, control, shared);

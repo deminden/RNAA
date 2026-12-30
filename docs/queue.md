@@ -48,7 +48,7 @@ corrected metadata such as a layout. It refuses other settings or another refere
 | `--connections N` | Found by measuring |
 | `--max-hours H` | None. In a Slurm job, no run is started in its last 20 minutes |
 
-A worker downloads ahead while it counts, starts as many runs as its disk holds, and ends when nothing is left for it. If the job is cancelled
+A worker downloads ahead while it counts, starts as many runs as its disk holds, and ends when nothing is left for it. It deletes the reads of a run as soon as the run is counted. If the job is cancelled
 or reaches its end, it gives its unfinished runs back at once. For
 this, the signal has to reach it: start it with `exec`, as above, or as the last command of the script with `exec`. It deletes its files on the node when it ends.
 
@@ -61,7 +61,7 @@ Ask for 4 to 8 threads. With fewer, the trimming of one large run holds up all o
 153 runs and 100 bootstraps, four workers with 4 threads each had 2.4 of them at work on average, and all idle for 2 to 4% of the time. Their network was idle for
 80 to 88% of the time, so more workers would have finished sooner.
 
-`rnaa queue status` shows the share for your queue as `unused_cpu`. If it is above a third, use fewer threads for each worker or more connections.
+`rnaa queue status` shows the share for your queue as `unused_cpu`. If it is above a third, use fewer threads for each worker. It covers ended commands. The [lines of the workers](#what-the-workers-do-now) say what happens now.
 If a queue draws bootstraps with the counts, they take most of the time of a run: 2 to 4 processor-seconds for each sample of a human run with 250,000 transcripts or more.
 Queues from new projects do not. Their runs keep [the classes of the reads](guide.md#genes-and-isoforms), from which `deseq2` draws the samples that it needs, also after `queue collect`.
 
@@ -86,6 +86,28 @@ worker_stopped  sonic55.compute-1498921-755205  sonic55.compute  no run can be c
 A worker whose disk cannot hold a download leaves that run to others, and stops if nothing else is left.
 
 `logs/WORKER.log` has the details. Exclude the node or give the job more memory, and start another worker.
+
+## What the workers do now
+
+`rnaa queue status` has a line for each active worker, which is at most half a minute old:
+
+| Column | Meaning |
+| --- | --- |
+| `speed` | MB/s in the last ten minutes, while a file arrived |
+| `receiving` | The part of these minutes in which a file arrived |
+| `connections` | Open now |
+| `not_begun`, `downloading`, `ready`, `counting` | Its runs. `ready` ones wait for processors or memory |
+| `threads` | Threads at work, of those that it has |
+| `free_disk` | On the disk of its node |
+| `waits_for` | Why no file arrives, if none does. The reasons are those of `network_waited_for` below |
+
+`workers_wait` counts these reasons over all workers. If a worker receives its files more than five times slower than the median of the others, a note names it:
+
+```text
+note: sonic52 fetches 4.6 MB/s, others 36 MB/s; consider another node
+```
+
+The network of a node can be slow for all of its programs, and then no setting of RNAA helps. With `--json`, the same is under `live` of each worker, `waiting_workers` and `slow_workers`.
 
 ## Order and groups
 

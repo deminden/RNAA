@@ -377,6 +377,7 @@ pub(super) fn write_body(
         {
             checkpoint(&mut output, &mut saved, &hash.sha256, written)?;
             budget.progress(written)?;
+            rnaa_runtime::usage::arrivals::file_has(written);
             last_checkpoint = Instant::now();
         }
     }

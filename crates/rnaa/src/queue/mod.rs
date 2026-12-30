@@ -2,6 +2,7 @@
 mod collect;
 mod effort;
 mod files;
+mod live;
 mod order;
 mod plan;
 mod project;

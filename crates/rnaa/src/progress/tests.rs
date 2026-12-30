@@ -371,6 +371,7 @@ fn the_speed_of_a_running_command_is_the_same_everywhere() {
             RecentSpeed {
                 bytes_per_second: 10e6,
                 seconds,
+                receiving_seconds: seconds,
                 received_bytes: 3_000_000_000,
             },
             2,

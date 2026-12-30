@@ -19,6 +19,9 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+#[path = "queue_integration/live.rs"]
+mod live;
+
 const RUNS: [&str; 5] = [
     "SRR9000001",
     "SRR9000002",

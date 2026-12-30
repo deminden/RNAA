@@ -32,6 +32,9 @@ pub struct Activity {
     pub done: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total: Option<u64>,
+    /// Threads that count reads now.
+    #[serde(default)]
+    pub threads: usize,
 }
 
 type Step = (String, Option<(u64, u64)>);
@@ -96,6 +99,7 @@ impl Recorder {
             step: String::new(),
             done: None,
             total: None,
+            threads: 0,
         };
         let target = path.clone();
         let (stop, stopped) = channel();
@@ -106,6 +110,7 @@ impl Recorder {
                     record.step = name;
                     (record.done, record.total) = progress.unzip();
                 }
+                record.threads = rnaa_runtime::usage::PROCESSORS.level();
                 record.updated_ms = now_ms();
                 let written = serde_json::to_vec(&record)
                     .map_err(anyhow::Error::from)

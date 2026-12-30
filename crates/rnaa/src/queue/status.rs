@@ -1,6 +1,7 @@
 //! Where a queue stands, and putting failed runs back.
 use super::effort::{unused, waited_for};
 use super::files::{Life, Limits, Outcome, Queue, Record, State, Worker};
+use super::live;
 use anyhow::{Result, bail};
 use rnaa_runtime::usage::gigabytes;
 use serde::Serialize;
@@ -43,6 +44,12 @@ struct Report {
     /// By the group of the runs, if `queue prioritize` named groups.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     groups: BTreeMap<String, Group>,
+    /// Active workers by what they wait for now, while no file arrives for them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    waiting_workers: BTreeMap<String, usize>,
+    /// Workers that receive their files much slower than the others.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    slow_workers: Vec<live::Slow>,
     workers: Vec<Worker>,
     ended_workers: Vec<Worker>,
     failures: Vec<Record>,
@@ -88,6 +95,8 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         .partition(|(_, life)| *life == Life::Gone);
     let [ended_workers, workers] =
         [ended, active].map(|workers| workers.into_iter().map(|(worker, _)| worker).collect());
+    let workers: Vec<Worker> = workers;
+    let (waiting_workers, slow_workers) = live::look(&workers);
     let mut report = Report {
         schema_version: 1,
         runs: units.len(),
@@ -106,6 +115,8 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         unused_cpu_hours: None,
         network_waited_hours: BTreeMap::new(),
         groups: BTreeMap::new(),
+        waiting_workers,
+        slow_workers,
         workers,
         ended_workers,
         failures: Vec::new(),
@@ -201,6 +212,15 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
         report.workers.len(),
         sum(|limits| limits.cpu_threads)
     );
+    if !report.waiting_workers.is_empty() {
+        let mut list: Vec<_> = report.waiting_workers.iter().collect();
+        list.sort_by_key(|(_, workers)| std::cmp::Reverse(**workers));
+        let list: Vec<_> = list
+            .into_iter()
+            .map(|(reason, workers)| format!("{workers} for {reason}"))
+            .collect();
+        println!("workers_wait\t{}", list.join(", "));
+    }
     if !report.attempts.is_empty() {
         let list: Vec<_> = report
             .attempts
@@ -239,6 +259,7 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
             group.failed
         );
     }
+    live::print(&report.workers);
     let stopped = report.ended_workers.iter().rev();
     for (worker, problem) in stopped
         .filter_map(|worker| Some((worker, worker.problem.as_deref()?)))
@@ -285,6 +306,9 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
             "note: no worker is active; start some with `rnaa queue work {}`",
             directory.display()
         );
+    }
+    for slow in &report.slow_workers {
+        eprintln!("note: {slow}");
     }
     if report
         .failed_by_class

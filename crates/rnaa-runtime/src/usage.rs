@@ -1,4 +1,6 @@
 //! How much a command used the processors and the network, and how long each idled.
+pub mod arrivals;
+
 use serde::{Deserialize, Serialize};
 use std::{
     sync::{
@@ -60,6 +62,11 @@ impl Meter {
         Entered(self)
     }
 
+    /// The level now.
+    pub fn level(&self) -> usize {
+        self.read().count
+    }
+
     fn read(&self) -> Level {
         self.change(|count| count)
     }
@@ -88,6 +95,11 @@ pub fn received(bytes: u64) {
 /// All bytes that this process has received.
 pub fn received_bytes() -> u64 {
     RECEIVED.load(Ordering::Relaxed)
+}
+
+/// Connections that are open now.
+pub fn connections() -> usize {
+    CONNECTIONS.load(Ordering::Relaxed)
 }
 
 /// One open HTTP connection.
@@ -155,6 +167,9 @@ pub struct RecentSpeed {
     pub bytes_per_second: f64,
     /// The time that the speed was measured over.
     pub seconds: f64,
+    /// The part of it in which a file arrived.
+    #[serde(default)]
+    pub receiving_seconds: f64,
     /// All that this process has received, with files that are not complete.
     pub received_bytes: u64,
 }
@@ -168,7 +183,7 @@ pub fn recent_speed() -> RecentSpeed {
 }
 
 fn recent(samples: &[Sample], received_bytes: u64) -> RecentSpeed {
-    let (mut seconds, mut bytes) = (0.0, 0.0);
+    let (mut seconds, mut receiving, mut bytes) = (0.0, 0.0, 0.0);
     for (index, sample) in samples.iter().enumerate().rev() {
         // Sampling starts again at zero with every batch of downloads.
         let before = index
@@ -176,6 +191,9 @@ fn recent(samples: &[Sample], received_bytes: u64) -> RecentSpeed {
             .map_or(0.0, |last| samples[last].seconds);
         let length = sample.seconds - if before < sample.seconds { before } else { 0.0 };
         seconds += length;
+        if sample.connections > 0 || sample.megabytes_per_second > 0.0 {
+            receiving += length;
+        }
         bytes += length * sample.megabytes_per_second * 1e6;
         if seconds >= RECENT_SECONDS {
             break;
@@ -184,6 +202,7 @@ fn recent(samples: &[Sample], received_bytes: u64) -> RecentSpeed {
     RecentSpeed {
         bytes_per_second: if seconds > 0.0 { bytes / seconds } else { 0.0 },
         seconds,
+        receiving_seconds: receiving,
         received_bytes,
     }
 }
@@ -386,6 +405,7 @@ mod tests {
             9,
         );
         assert_eq!((speed.seconds, speed.bytes_per_second), (20.0, 12.5e6));
+        assert_eq!(speed.receiving_seconds, 20.0);
         let speed = recent(&[sample(700.0, 90.0), sample(1400.0, 1.0)], 9);
         assert_eq!((speed.seconds, speed.bytes_per_second), (700.0, 1e6));
         // A second batch of downloads.

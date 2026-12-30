@@ -15,6 +15,11 @@ use crate::{
     run_state::is_ingest_failure,
 };
 use anyhow::{Context, Result, bail};
+mod feed;
+mod look;
+mod results;
+use feed::{Shortage, Supply};
+use results::{Cause, one_line};
 use rnaa_storage::{
     Fence, RunState, error::find, generations::StoreBusy, resources::available_disk_bytes,
     signals::termination_requested, util::now_rfc3339,
@@ -85,332 +90,7 @@ struct Work<'a> {
     shortage: (Shortage, Instant),
 }
 
-/// Why no file arrives.
-#[derive(Clone, Copy)]
-enum Shortage {
-    None,
-    /// The claimed runs are here and wait for processors or memory.
-    Counting,
-    Disk,
-    NoRuns,
-    /// The project on the local disk is to be made anew.
-    NewProject,
-}
-
-impl Shortage {
-    fn reason(self) -> Option<&'static str> {
-        match self {
-            Self::None => None,
-            Self::Counting => Some("counting"),
-            Self::Disk => Some("disk"),
-            Self::NoRuns => Some("no_runs_left"),
-            Self::NewProject => Some("new_project"),
-        }
-    }
-}
-
-/// Whether more runs can come.
-#[derive(PartialEq)]
-enum Supply {
-    Open,
-    /// Some runs are to be tried again soon.
-    Later,
-    Ended,
-}
-
 impl Work<'_> {
-    fn finish(&mut self, run: &str, outcome: Outcome, cause: Cause) -> Result<()> {
-        let Some(owned) = self.owned.get(run) else {
-            return Ok(());
-        };
-        let record = Record {
-            schema_version: VERSION,
-            run: run.into(),
-            attempt: owned.attempt,
-            outcome,
-            stage: cause.stage,
-            reason: cause.reason,
-            needs: cause.needs,
-            worker: self.id.clone(),
-            limits: self.plan.limits,
-            rnaa_version: env!("CARGO_PKG_VERSION").into(),
-            claimed_at: owned.claimed_at.clone(),
-            finished_at: now_rfc3339(),
-            steps: usage::of_run(&self.project.db, run, &owned.claimed_at),
-            seconds: (owned.claimed.elapsed().as_secs_f64() * 10.0).round() / 10.0,
-            download_bytes: owned.unit.bytes,
-        };
-        self.queue.finish(&record)?;
-        self.owned.remove(run);
-        if outcome != Outcome::Returned {
-            let reason = record.reason.as_deref().unwrap_or_default();
-            println!(
-                "{}\t{run}\t{:.0} s\t{reason}",
-                outcome.as_str(),
-                record.seconds
-            );
-        }
-        let runs = self.running();
-        self.pulse.change(|worker| {
-            worker.runs = runs;
-            *worker.attempts.entry(outcome.as_str().into()).or_default() += 1;
-            match outcome {
-                Outcome::Done => worker.done += 1,
-                Outcome::Returned | Outcome::WorkerFailed => {}
-                _ => worker.failed += 1,
-            }
-        });
-        Ok(())
-    }
-
-    fn running(&self) -> Vec<String> {
-        let mut runs: Vec<_> = self.owned.keys().cloned().collect();
-        runs.sort();
-        runs
-    }
-
-    /// Hand over what is counted, and record what failed.
-    fn collect(&mut self) -> Result<()> {
-        let fence = Fence::never();
-        let counting = self.child.is_some();
-        for run in self.project.db.list_active_runs_for_progress()? {
-            let accession = run.run_accession.clone();
-            let Some(owned) = self.owned.get_mut(&accession) else {
-                continue;
-            };
-            if !is_ingest_failure(run.state) {
-                owned.failed_since = None;
-            }
-            if run.state == RunState::QuantDone {
-                if !self.queue.still_owns(&accession, owned.attempt) {
-                    // This worker was silent for long, and another has the run.
-                    self.owned.remove(&accession);
-                    continue;
-                }
-                let target = self.queue.directory("runs");
-                // The run is still in use while its reads are deleted.
-                match export::publish_run(&self.project.db, &run, &target, &fence) {
-                    Ok(true) => {
-                        if fragments::all(&self.project.db)?.contains_key(&accession) {
-                            let run = accession.clone();
-                            self.pulse
-                                .change(|worker| worker.assumed_fragment_lengths.push(run));
-                        }
-                        self.finish(&accession, Outcome::Done, Cause::default())?;
-                        self.fruitless = 0;
-                        self.sick = 0;
-                    }
-                    Ok(false) => {}
-                    // The command cleans up, which can take a while but ends.
-                    Err(error) if counting && find::<StoreBusy>(&error).is_some() => {}
-                    Err(error) => {
-                        let since = *owned.unpublished_since.get_or_insert_with(Instant::now);
-                        tracing::warn!(run = accession, "its results were not written: {error:#}");
-                        if since.elapsed() > TOLERANCE {
-                            let cause = Cause {
-                                stage: Some("export".into()),
-                                reason: Some(one_line(&format!("{error:#}"))),
-                                needs: None,
-                            };
-                            self.finish(&accession, Outcome::Temporary, cause)?;
-                            self.project.failed.push(accession);
-                        }
-                    }
-                }
-            } else if is_ingest_failure(run.state) {
-                let since = *owned.failed_since.get_or_insert_with(Instant::now);
-                if since.elapsed() >= SETTLED {
-                    let found = FailedRun::read(&self.project.db, &run)?;
-                    if found.interrupted {
-                        // The command ended, not the run. The next one goes on with it.
-                        owned.failed_since = None;
-                        continue;
-                    }
-                    let failure = &found.failure;
-                    let needs = failure.setting.clone().or_else(|| failure.resource.clone());
-                    let layout = failure.layout.as_ref().map_or_else(String::new, |advice| {
-                        let layout = advice
-                            .suggested_layout
-                            .map_or("none", |layout| layout.as_str());
-                        format!("; suggested layout: {layout}")
-                    });
-                    let cause = Cause {
-                        stage: Some(found.stage.clone()),
-                        reason: Some(format!("{}{layout}", one_line(&found.cause))),
-                        needs,
-                    };
-                    let outcome = failure.class.into();
-                    self.finish(&accession, outcome, cause)?;
-                    // It is the run that failed, and not the command.
-                    self.fruitless = 0;
-                    self.project.failed.push(accession);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Take runs while downloads would soon run out, and the disk has room.
-    fn feed(&mut self) -> Result<Supply> {
-        if self.queue.stop_file().exists()
-            || self.plan.until.is_some_and(|until| Instant::now() >= until)
-            || termination_requested()
-        {
-            self.note_idle(Shortage::NoRuns);
-            return Ok(Supply::Ended);
-        }
-        if self.project.runs >= RUNS_PER_PROJECT {
-            if !self.owned.is_empty() {
-                self.note_idle(Shortage::NewProject);
-                return Ok(Supply::Open);
-            }
-            self.stop();
-            self.project = Project::create(self.queue, &self.plan, &self.project.log)?;
-        }
-        let states: HashMap<_, _> = self
-            .project
-            .db
-            .list_active_runs_for_progress()
-            .unwrap_or_default()
-            .into_iter()
-            .map(|run| (run.run_accession, run.state))
-            .collect();
-        let arriving = self
-            .owned
-            .keys()
-            .filter(|run| {
-                matches!(
-                    states.get(*run),
-                    None | Some(RunState::Resolved | RunState::Downloading)
-                )
-            })
-            .count();
-        let files = self.project.files_at_once();
-        let most = match self.sick {
-            0 => files + 2 + self.plan.limits.cpu_threads as usize / 4,
-            _ => 1,
-        };
-        let wanted = (files + 1)
-            .saturating_sub(arriving)
-            .min(most.saturating_sub(self.owned.len()));
-        if wanted == 0 {
-            self.note_idle(match arriving {
-                0 => Shortage::Counting,
-                _ => Shortage::None,
-            });
-            return Ok(Supply::Open);
-        }
-        let now = self.queue.now()?;
-        let living: BTreeMap<_, _> = self
-            .queue
-            .workers(now)?
-            .into_iter()
-            .map(|(worker, life)| (worker.id, life))
-            .collect();
-        let snapshot = self.queue.snapshot()?;
-        let in_work = self
-            .owned
-            .values()
-            .map(|owned| self.project.disk_mb(&owned.unit))
-            .sum();
-        // The files of finished runs, or of other programs, can still be there.
-        let free = available_disk_bytes(&self.plan.local)? / (1024 * 1024);
-        let mut room = self.plan.limits.disk_mb.min(free).saturating_sub(in_work);
-        let mut supply = Supply::Ended;
-        let mut taken = Vec::new();
-        let mut too_large = 0;
-        let mut shortage = Shortage::NoRuns;
-        for unit in self.queue.units()? {
-            if taken.len() == wanted {
-                break;
-            }
-            let attempts = snapshot.of(&unit.run);
-            let state = self
-                .queue
-                .state(&unit.run, &attempts, &living, self.most_attempts);
-            if self.owned.contains_key(&unit.run) {
-                supply = Supply::Open;
-                continue;
-            }
-            if self.given_back.get(&unit.run).is_some_and(|n| *n >= AGAIN) {
-                continue;
-            }
-            if !self
-                .queue
-                .is_free(&unit.run, &attempts, &state, self.plan.limits, now)
-            {
-                let soon = matches!(
-                    state,
-                    State::Failed(_) | State::Uncertain | State::Abandoned
-                );
-                if soon && supply == Supply::Ended {
-                    supply = Supply::Later;
-                }
-                continue;
-            }
-            // Its download alone is more than this disk can ever hold.
-            if unit.bytes / (1024 * 1024) >= self.plan.limits.disk_mb {
-                too_large += 1;
-                continue;
-            }
-            supply = Supply::Open;
-            let needed = self.project.disk_mb(&unit);
-            // A run that is larger than the whole allowance can still work alone.
-            if needed > room && !(self.owned.is_empty() && taken.is_empty()) {
-                shortage = Shortage::Disk;
-                continue;
-            }
-            if let Some(attempt) = self.claim(&unit, &attempts)? {
-                room = room.saturating_sub(needed);
-                taken.push(unit.run.clone());
-                self.owned.insert(
-                    unit.run.clone(),
-                    Owned {
-                        unit,
-                        attempt,
-                        claimed: Instant::now(),
-                        claimed_at: now_rfc3339(),
-                        failed_since: None,
-                        unpublished_since: None,
-                    },
-                );
-            }
-        }
-        self.note_idle(match arriving + taken.len() {
-            0 => shortage,
-            _ => Shortage::None,
-        });
-        if too_large > 0 && supply == Supply::Ended && self.owned.is_empty() {
-            self.problem = Some(format!(
-                "{} has {} GB for this worker, too little for the {too_large} run(s) that are left",
-                self.plan.local.display(),
-                self.plan.limits.disk_mb / 1024,
-            ));
-        }
-        if !taken.is_empty() {
-            let runs = self.running();
-            self.pulse.change(|worker| worker.runs = runs);
-            self.project.runs += taken.len();
-            self.project.incoming.extend(taken);
-            self.project.exchange(self.queue)?;
-        }
-        Ok(supply)
-    }
-
-    /// Add the time since the last look, if nothing arrived then for this reason.
-    fn note_idle(&mut self, shortage: Shortage) {
-        let now = Instant::now();
-        let (before, since) = std::mem::replace(&mut self.shortage, (shortage, now));
-        if let Some(reason) = before.reason() {
-            let seconds = now.duration_since(since).as_secs_f64();
-            self.effort.waited(reason, seconds);
-        }
-    }
-
-    fn claim(&self, unit: &Unit, attempts: &Attempts) -> Result<Option<u32>> {
-        self.queue.claim(&unit.run, attempts, &self.id)
-    }
-
     /// Keep one counting command at work while there is something to count.
     fn count(&mut self) -> Result<()> {
         if let Some(child) = &mut self.child {
@@ -509,6 +189,7 @@ impl Work<'_> {
         if !termination_requested() {
             self.count()?;
         }
+        self.tell();
         Ok(supply)
     }
 
@@ -565,35 +246,12 @@ impl Work<'_> {
     }
 }
 
-#[derive(Clone, Default)]
-struct Cause {
-    stage: Option<String>,
-    reason: Option<String>,
-    needs: Option<String>,
-}
-
-/// One line, without a cause that an error repeats.
-fn one_line(text: &str) -> String {
-    let mut text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let repeated = text
-        .match_indices(": ")
-        .map(|(at, _)| at)
-        .find(|&at| text[..at].ends_with(&text[at + 2..]));
-    if let Some(at) = repeated {
-        text.truncate(at);
-    }
-    text
-}
-
 impl Drop for Work<'_> {
     /// Give back what is not finished, and leave nothing on the node.
     fn drop(&mut self) {
         self.stop();
         for run in self.running() {
-            let cause = Cause {
-                reason: Some("the worker ended first".into()),
-                ..Cause::default()
-            };
+            let cause = Cause::of("the worker ended first");
             if let Err(error) = self.finish(&run, Outcome::Returned, cause) {
                 tracing::warn!(%error, run, "a run could not be given back; another worker takes it after a while");
             }
@@ -663,14 +321,7 @@ fn work_on(
             started_at: now_rfc3339(),
             limits,
             rnaa_version: env!("CARGO_PKG_VERSION").into(),
-            runs: Vec::new(),
-            done: 0,
-            failed: 0,
-            finished: false,
-            problem: None,
-            attempts: BTreeMap::new(),
-            assumed_fragment_lengths: Vec::new(),
-            utilisation: None,
+            ..Worker::default()
         },
     )?;
     let log = queue.directory("logs").join(format!("{id}.log"));
@@ -716,21 +367,4 @@ fn node_name() -> String {
     name.map(|name| name.trim().to_owned())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "node".into())
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn a_repeated_cause_is_told_once() {
-        for (text, line) in [
-            ("a:\n b", "a: b"),
-            (
-                "failed: no disk: 3 GB: no disk: 3 GB",
-                "failed: no disk: 3 GB",
-            ),
-            ("x: y: z", "x: y: z"),
-        ] {
-            assert_eq!(super::one_line(text), line);
-        }
-    }
 }

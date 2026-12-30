@@ -2,6 +2,10 @@
 
 ## 0.15.0
 
+### Added
+
+- **`queue status` shows what each worker does now:** MB/s over the last ten minutes, connections, runs that arrive, wait or are counted, threads, free disk, and what it waits for. A note names a worker whose files arrive more than five times slower than those of the others.
+
 ### Fixed
 
 - **Queue workers no longer fill the disks of their nodes.** The archive and trimmed reads of a run were only deleted when no other run was being decoded or counted, or when the command ended. A busy

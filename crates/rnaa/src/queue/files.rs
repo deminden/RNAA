@@ -10,6 +10,7 @@
 //! - `records/RUN.N.retry`: the run was put back by hand
 //! - `runs/RUN/`: the results of a run
 //! - `workers/ID.json`: written again and again while a worker lives
+use super::live::Live;
 use crate::ingest::usage::RunSeconds;
 use anyhow::{Context, Result, bail};
 use rnaa_storage::{RunRecord, error::FailureClass};
@@ -144,7 +145,7 @@ impl Limits {
 }
 
 /// What a worker says about itself; `workers/ID.json`.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(super) struct Worker {
     pub id: String,
     pub node: String,
@@ -169,6 +170,9 @@ pub(super) struct Worker {
     /// Like the block of that name in the metrics of `run`, without its runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub utilisation: Option<serde_json::Value>,
+    /// What it does now. Workers before 0.15.0 do not tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<Live>,
 }
 
 /// What the last sign of a worker says about it.

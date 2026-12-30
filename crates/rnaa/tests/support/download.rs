@@ -24,8 +24,14 @@ struct Origin {
     etag: Option<String>,
     status: u16,
 }
-/// Bytes of a file that arrive before the server waits, or `usize::MAX` for all.
-type Holds = Arc<Mutex<BTreeMap<String, usize>>>;
+/// How the server sends a file.
+#[derive(Clone, Copy)]
+struct Pace {
+    /// Bytes that arrive before the server waits, or `usize::MAX` for all.
+    until: usize,
+    bytes_per_second: usize,
+}
+type Holds = Arc<Mutex<BTreeMap<String, Pace>>>;
 
 pub struct Server {
     pub base: String,
@@ -115,7 +121,18 @@ impl Server {
     }
     /// Send only the first `bytes` of a file, until `release`.
     pub fn hold(&self, path: &str, bytes: usize) {
-        self.holds.lock().unwrap().insert(path.into(), bytes);
+        self.pace(path, bytes, usize::MAX);
+    }
+    /// Send a file slowly.
+    pub fn trickle(&self, path: &str, bytes_per_second: usize) {
+        self.pace(path, usize::MAX, bytes_per_second);
+    }
+    fn pace(&self, path: &str, until: usize, bytes_per_second: usize) {
+        let pace = Pace {
+            until,
+            bytes_per_second,
+        };
+        self.holds.lock().unwrap().insert(path.into(), pace);
     }
     pub fn release(&self, path: &str) {
         self.hold(path, usize::MAX);
@@ -156,7 +173,10 @@ impl Server {
 fn send_held(mut stream: std::net::TcpStream, body: &[u8], holds: &Holds, path: &str) {
     let mut sent = 0;
     while sent < body.len() {
-        let allowed = holds.lock().unwrap()[path].min(body.len());
+        let pace = holds.lock().unwrap()[path];
+        let allowed = (sent.saturating_add(pace.bytes_per_second / 5))
+            .min(pace.until)
+            .min(body.len());
         let next = allowed.max((sent + 1).min(body.len() - 1)).max(sent + 1);
         let next = if allowed == body.len() { allowed } else { next };
         if stream.write_all(&body[sent..next]).is_err() {

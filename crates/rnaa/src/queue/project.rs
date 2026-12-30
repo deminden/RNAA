@@ -8,6 +8,7 @@ use anyhow::{Result, bail};
 use rnaa_ingest::download::LiveSpeed;
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, RunState,
+    activity::Activity,
     config::{CleanupMode, CleanupWhen, DownloadPreference},
 };
 use serde_json::Value;
@@ -160,10 +161,21 @@ impl Project {
         Ok(())
     }
 
+    /// What the counting command receives now.
+    pub fn speed(&self) -> Option<LiveSpeed> {
+        LiveSpeed::read(&ProjectPaths::new(&self.root))
+    }
+
+    /// Threads that the counting command uses now.
+    pub fn threads_used(&self) -> usize {
+        let known = Activity::read(&ProjectPaths::new(&self.root));
+        known.map_or(0, |known| known.threads)
+    }
+
     /// Files that the counting command fetches at once now.
     pub fn files_at_once(&self) -> usize {
-        let live = LiveSpeed::read(&ProjectPaths::new(&self.root));
-        live.map_or(0, |live| live.files)
+        self.speed()
+            .map_or(0, |live| live.files)
             .max(self.config.download.concurrency)
     }
 

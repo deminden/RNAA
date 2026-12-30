@@ -36,6 +36,7 @@ use reqwest::{
 };
 use rnaa_runtime::metrics::{self, Counter};
 use rnaa_runtime::sha256::{Digest, Sha256};
+use rnaa_runtime::usage;
 use rnaa_storage::{
     Fence, RemoteFile, config::DownloadConfig, manifest::ManifestArtifact,
     resources::ResourceReservation, util::write_json_pretty_fenced,
@@ -202,6 +203,7 @@ pub(crate) fn download(
             &mut route,
         ) {
             Ok(Some(mut completed)) => {
+                usage::arrivals::file_is_complete(completed.checkpoint.committed_bytes);
                 let network = route.network(started);
                 metrics::record_transfer(metrics::TransferRecord {
                     file: url.to_owned(),
