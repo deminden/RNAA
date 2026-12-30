@@ -5,6 +5,7 @@ use crate::fastq::{
     CheckedFastq, DecodeBudget, FastqInputs, FastqSummary, ScratchRelease, ShapeAdmission,
     StreamingBounds,
 };
+pub use estimate::ASSUMED_FRAGMENTS;
 use estimate::*;
 use index_group::RunLease;
 use kallistors::classes::Fragments;
@@ -189,8 +190,12 @@ impl QuantIndexGroup {
                 run: &run.run_accession,
                 processed: observed.processed,
                 strand,
-                fragments: match (paired, &observed.fragment_length_hist) {
-                    (true, lengths) => Fragments::Observed(lengths.clone().unwrap_or_default()),
+                fragments: match (paired, observed.fragment_lengths()) {
+                    (true, Some(lengths)) => Fragments::Observed(lengths.to_vec()),
+                    (true, None) => Fragments::Given {
+                        mean: options.quant.mean_fragment_length,
+                        sd: options.quant.fragment_length_sd,
+                    },
                     (false, _) => Fragments::Given {
                         mean: config.quant.single_fragment_length,
                         sd: config.quant.single_fragment_sd,

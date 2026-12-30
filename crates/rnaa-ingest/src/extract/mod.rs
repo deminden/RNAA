@@ -68,10 +68,15 @@ pub fn trimming_threads(threads: usize) -> usize {
 }
 
 /// The fewest CPUs with which an extraction is worth starting beside another: one
-/// thread decodes what two trim.
+/// thread decodes what two trim. A small budget would then have no room for counts, so
+/// that the steps of all runs follow each other while CPUs idle.
 pub fn fewest_cpu_threads(trims: bool, budget: usize) -> usize {
-    (if trims { 3 } else { 2 }).min(budget).max(1)
+    let fewest = if trims && budget > SMALL_BUDGET { 3 } else { 2 };
+    fewest.min(budget).max(1)
 }
+
+/// CPUs that are too few for two extractions at once.
+pub const SMALL_BUDGET: usize = 4;
 
 /// What an extraction with this many CPUs reserves at most, unless its archive has
 /// references above 4 GB.

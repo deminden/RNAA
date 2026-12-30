@@ -96,6 +96,7 @@ If you put the design into `rnaa.toml` under `[deseq2]`, `rnaa run` uses it too.
 | Setting | Effect |
 | --- | --- |
 | `bootstraps = 100` under `[deseq2]` | This number for each run. The next `deseq2` draws them, without counting again |
+| `deseq2 --bootstrap-cache DIR` | Projects share the drawn samples. [Drawing once](#drawing-once-for-several-projects) |
 | `deseq2 --genes-only`, `isoforms = false` under `[deseq2]` | No isoform tests, and nothing is drawn |
 | `quant --bootstraps N`, `bootstraps = N` under `[quant]` | Samples are drawn with the counts of every run, which takes much longer. `deseq2` uses them, whatever its own number is |
 | `keep_bootstraps = true` under `[quant]` | Those samples are all kept, in kallisto's format, about 95 MB for 50. Otherwise only their mean and spread |
@@ -115,6 +116,36 @@ More draws do not replace biological replicates.
 
 **sleuth and tximport** read kallisto's format. `rnaa export --kallisto results/ --bootstraps 50` writes `bootstraps.h5` for each run that
 `rnaa export --per-run results/` or a queue wrote. Copy it as `abundance.h5` into a directory for each run.
+
+### Outliers
+
+As in DESeq2, one extreme count must not decide a test. This is the same for genes and isoforms:
+
+- **From 7 samples in a group on**, such a count is replaced by what the other samples suggest, and the gene or transcript is fitted again. The groups are those of the whole design:
+  with `~ batch + condition`, 7 samples must share batch and condition. The tables of counts keep the original numbers, and `deseq2_manifest.json` says how many were fitted again.
+- **In groups of 3 to 6 samples**, a gene or transcript with such a count gets no p-value.
+
+`rnaa deseq2 --no-outlier-replacement`, or `outlier_replacement = false` under `[deseq2]`, uses the second rule for all groups, like `minReplicatesForReplace = Inf` in R.
+
+### If only the isoforms fail
+
+The tests of genes do not depend on those of isoforms. If the isoforms cannot be tested, for example because a file of read classes is damaged, the results of the genes are published, and the command
+ends with an error and a nonzero exit code. `rnaa status` shows `isoforms are missing` with the reason until a `deseq2` completes them.
+Scripts should look at the exit code, or at `isoforms_failed` in `deseq2_manifest.json`.
+
+### Drawing once for several projects
+
+A project keeps its drawn samples. To share them between projects, or to keep them after a project is deleted, name a directory:
+
+```bash
+rnaa deseq2 --bootstrap-cache /shared/me/bootstraps --contrast condition treated control
+```
+
+`bootstrap_cache = "/shared/me/bootstraps"` under `[storage]` does the same for every command. An entry is found by the checksums of the read classes and abundances, the seed, the number of
+samples and the versions, so that it can never be that of other counts. A damaged one is named and drawn again. The command says how many it took and how many were new. Several jobs can use one directory.
+
+`rnaa export --draws DIR --bootstraps 100 --bootstrap-cache CACHE` fills it with the first 16, 32, 48, 64, 80 and 112 of the draws, as far as they go, and with all of them. These are the numbers that `deseq2` asks
+for. It then draws nothing, and its results are the same to the last digit. The matrices themselves are no input for `deseq2`: the runs of a sample are added up there.
 
 ### Genes first, then isoforms
 

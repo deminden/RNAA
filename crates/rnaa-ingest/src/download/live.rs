@@ -19,6 +19,9 @@ pub struct LiveSpeed {
     /// Milliseconds since 1970, as `updated_ms`.
     started_ms: i64,
     updated_ms: i64,
+    /// Files that may arrive at once.
+    #[serde(default)]
+    pub files: usize,
     #[serde(flatten)]
     pub speed: RecentSpeed,
 }
@@ -28,10 +31,11 @@ fn path(paths: &ProjectPaths) -> PathBuf {
 }
 
 impl LiveSpeed {
-    pub fn new(started_at: DateTime<Utc>, speed: RecentSpeed) -> Self {
+    pub fn new(started_at: DateTime<Utc>, speed: RecentSpeed, files: usize) -> Self {
         Self {
             started_ms: started_at.timestamp_millis(),
             updated_ms: Utc::now().timestamp_millis(),
+            files,
             speed,
         }
     }
@@ -67,19 +71,19 @@ impl Recorder {
         }
     }
 
-    pub fn update(&mut self) {
+    pub fn update(&mut self, files: usize) {
         if self.written.elapsed() >= EVERY {
             self.written = Instant::now();
-            if let Err(error) = self.write() {
+            if let Err(error) = self.write(files) {
                 tracing::debug!("cannot record the download speed: {error:#}");
             }
         }
     }
 
-    fn write(&self) -> Result<()> {
+    fn write(&self, files: usize) -> Result<()> {
         let mut speed = recent_speed();
         speed.received_bytes -= self.received_before;
-        let live = LiveSpeed::new(self.started_at, speed);
+        let live = LiveSpeed::new(self.started_at, speed, files);
         let next = self.path.with_extension("json.new");
         fs::write(&next, serde_json::to_vec(&live)?)?;
         Ok(fs::rename(next, &self.path)?)

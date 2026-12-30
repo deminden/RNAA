@@ -19,6 +19,13 @@ pub struct Deseq2Config {
     pub bootstraps: Option<u32>,
     /// Also adjust the transcripts for the choice of their genes.
     pub stagewise: bool,
+    /// Replace outliers and fit their genes or transcripts again if a group has at least
+    /// seven samples, which is the default of DESeq2.
+    #[serde(skip_serializing_if = "Clone::clone")]
+    pub outlier_replacement: bool,
+    /// Why the tests of transcripts, which were asked for, are not in this result.
+    #[serde(skip)]
+    pub isoforms_failed: Option<String>,
     /// Target significance level for DESeq2 independent filtering.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub independent_filter_alpha: Option<f64>,
@@ -60,6 +67,11 @@ impl Deseq2Config {
         const PART: usize = 16;
         self.bootstraps
             .unwrap_or((TOGETHER.div_ceil(runs.max(1))).next_multiple_of(PART) as u32)
+    }
+
+    /// The numbers of samples that studies of any size ask for without a setting.
+    pub fn usual_draws() -> std::collections::BTreeSet<u32> {
+        (2..=16).map(|runs| Self::default().draws(runs)).collect()
     }
 
     /// Reject settings the DE stage would reject, before any computation.
@@ -104,6 +116,8 @@ impl Default for Deseq2Config {
             isoforms: true,
             bootstraps: None,
             stagewise: false,
+            outlier_replacement: true,
+            isoforms_failed: None,
             independent_filter_alpha: None,
             wald_threshold: None,
             lfc_shrinkage: None,

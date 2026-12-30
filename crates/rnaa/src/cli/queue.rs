@@ -18,14 +18,28 @@ pub(crate) enum QueueCommand {
         /// Attempts for each run before a temporary failure counts as final (default 4).
         #[arg(long)]
         max_attempts: Option<u32>,
+        /// Table that says which runs come first, as for `queue prioritize`.
+        #[arg(long, value_name = "FILE")]
+        priority: Option<PathBuf>,
+    },
+    /// Say which runs come first, also while workers are active.
+    ///
+    /// Workers look at it whenever they take a run. Runs in work go on.
+    Prioritize {
+        /// Directory of the queue.
+        directory: PathBuf,
+        /// Tab-separated table with the columns run_accession, priority (a whole number, the
+        /// highest first; 0 without one) and, if you like, group. Other runs stay as they are.
+        file: PathBuf,
     },
     /// Take runs from the queue and count them until none is left.
     ///
     /// Start one worker in each batch job, as many as you like. A worker keeps its
     /// project and all reads on a disk of its node, and writes only results to the queue.
     Work {
-        /// Directory of the queue.
-        directory: PathBuf,
+        /// Directory of the queue. With several, the next one follows when nothing is left.
+        #[arg(required = true, value_name = "DIRECTORY")]
+        directories: Vec<PathBuf>,
         #[command(flatten)]
         options: QueueWorkArgs,
     },
@@ -65,6 +79,10 @@ pub(crate) struct QueueWorkArgs {
     /// CPU threads of this worker (default: those of the batch job).
     #[arg(long, value_name = "N")]
     pub(crate) cpu_threads: Option<usize>,
+    /// Files that this worker fetches at once (default: 2, and up to 8 while its processors
+    /// wait for reads).
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=64))]
+    pub(crate) files: Option<u8>,
     /// Connections of this worker's downloads (default: found by measuring).
     #[arg(long, value_name = "N")]
     pub(crate) connections: Option<usize>,

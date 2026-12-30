@@ -134,6 +134,9 @@ pub struct DeOptions {
     /// Whether they are also adjusted for the choice of their genes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     stagewise: bool,
+    /// Why transcripts are not tested although they should be.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    isoforms_failed: Option<String>,
     samples: Vec<String>,
     pub(crate) sample_plan: crate::sample_plan::SampleMembershipPlan,
     #[serde(with = "rnaa_analysis::design::scientific")]
@@ -169,6 +172,7 @@ impl DeOptions {
             contrasts,
             isoforms,
             stagewise: isoforms && config.stagewise,
+            isoforms_failed: config.isoforms_failed.clone(),
             samples: design_contract.samples.clone(),
             sample_plan: sample_plan.membership(),
             design_contract,

@@ -1,5 +1,5 @@
 //! Where a queue stands, and putting failed runs back.
-use super::effort::unused;
+use super::effort::{unused, waited_for};
 use super::files::{Life, Limits, Outcome, Queue, Record, State, Worker};
 use anyhow::{Result, bail};
 use rnaa_runtime::usage::gigabytes;
@@ -37,9 +37,41 @@ struct Report {
     unused_cpu_share: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     unused_cpu_hours: Option<f64>,
+    /// Hours in which a worker received nothing, by the reason.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    network_waited_hours: BTreeMap<String, f64>,
+    /// By the group of the runs, if `queue prioritize` named groups.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    groups: BTreeMap<String, Group>,
     workers: Vec<Worker>,
     ended_workers: Vec<Worker>,
     failures: Vec<Record>,
+}
+
+#[derive(Default, Serialize)]
+struct Group {
+    /// The highest of its runs.
+    priority: Option<i64>,
+    runs: usize,
+    done: usize,
+    running: usize,
+    waiting: usize,
+    to_repeat: usize,
+    failed: usize,
+}
+
+impl Group {
+    fn add(&mut self, priority: i64, state: &State) {
+        self.priority = self.priority.max(Some(priority));
+        self.runs += 1;
+        *match state {
+            State::Waiting | State::Abandoned => &mut self.waiting,
+            State::Running | State::Uncertain => &mut self.running,
+            State::Done => &mut self.done,
+            State::Failed(_) => &mut self.to_repeat,
+            State::Given(_) => &mut self.failed,
+        } += 1;
+    }
 }
 
 fn read(queue: &Queue, most: u32) -> Result<Report> {
@@ -72,14 +104,21 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         attempts: snapshot.outcomes.clone(),
         unused_cpu_share: None,
         unused_cpu_hours: None,
+        network_waited_hours: BTreeMap::new(),
+        groups: BTreeMap::new(),
         workers,
         ended_workers,
         failures: Vec::new(),
     };
     let mut recent = Vec::new();
+    let grouped = units.iter().any(|unit| !unit.place.group.is_empty());
     for unit in &units {
         let attempts = snapshot.of(&unit.run);
         let state = queue.state(&unit.run, &attempts, &living, most);
+        if grouped {
+            let group = report.groups.entry(unit.place.group.clone()).or_default();
+            group.add(unit.place.priority, &state);
+        }
         let mut left = unit.bytes;
         match state {
             State::Waiting | State::Abandoned => report.waiting += 1,
@@ -102,7 +141,9 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         report.download_bytes_left += left;
     }
     let both = report.workers.iter().chain(&report.ended_workers);
-    if let Some((share, hours)) = unused(both.filter_map(|worker| worker.utilisation.as_ref())) {
+    let used = both.filter_map(|worker| worker.utilisation.as_ref());
+    report.network_waited_hours = waited_for(used.clone());
+    if let Some((share, hours)) = unused(used) {
         (report.unused_cpu_share, report.unused_cpu_hours) = (Some(share), Some(hours));
     }
     report.hours_left = hours_left(&recent, now, report.download_bytes_left);
@@ -171,12 +212,54 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
     if let (Some(share), Some(hours)) = (report.unused_cpu_share, report.unused_cpu_hours) {
         println!("unused_cpu\t{:.0}% ({hours:.1} h)", 100.0 * share);
     }
+    if !report.network_waited_hours.is_empty() {
+        let mut list: Vec<_> = report.network_waited_hours.iter().collect();
+        list.sort_by(|left, right| right.1.total_cmp(left.1));
+        let list: Vec<_> = list
+            .into_iter()
+            .map(|(reason, hours)| format!("{reason} {hours:.1} h"))
+            .collect();
+        println!("network_waited_for\t{}", list.join(", "));
+    }
+    let mut groups: Vec<_> = report.groups.iter().collect();
+    groups.sort_by_key(|(_, group)| std::cmp::Reverse(group.priority));
+    if !groups.is_empty() {
+        println!("group\tpriority\truns\tdone\trunning\twaiting\tto_repeat\tfailed");
+    }
+    for (name, group) in groups {
+        println!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            if name.is_empty() { "-" } else { name },
+            group.priority.unwrap_or_default(),
+            group.runs,
+            group.done,
+            group.running,
+            group.waiting,
+            group.to_repeat,
+            group.failed
+        );
+    }
     let stopped = report.ended_workers.iter().rev();
     for (worker, problem) in stopped
         .filter_map(|worker| Some((worker, worker.problem.as_deref()?)))
         .take(NAMED)
     {
         println!("worker_stopped\t{}\t{}\t{problem}", worker.id, worker.node);
+    }
+    let assumed: Vec<_> = report
+        .workers
+        .iter()
+        .chain(&report.ended_workers)
+        .flat_map(|worker| &worker.assumed_fragment_lengths)
+        .map(String::as_str)
+        .collect();
+    if !assumed.is_empty() {
+        println!(
+            "fragment_length_assumed\t{}\t{}\tno pair shows it: {}",
+            assumed.len(),
+            rnaa_storage::util::some_of(&assumed),
+            crate::ingest::fragments::CAUSES
+        );
     }
     for record in report.failures.iter().take(NAMED) {
         println!(

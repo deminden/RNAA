@@ -285,6 +285,7 @@ pub struct Snapshot {
     abundances: BTreeMap<String, Option<rnaa_storage::fingerprint::InputIdentity>>,
     quant_heads: BTreeMap<String, String>,
     pub eligible: BTreeSet<String>,
+    limits: rnaa_storage::config::CountLimits,
     reports: Vec<rnaa_storage::ManifestArtifact>,
 }
 
@@ -372,6 +373,7 @@ impl Snapshot {
                 .map(|head| (head.subject, head.generation_id))
                 .collect(),
             eligible: Default::default(),
+            limits: Default::default(),
             reports: Vec::new(),
         };
         for run in quantified_accessions(&runs) {
@@ -402,15 +404,16 @@ impl Snapshot {
                 .insert(run.to_owned(), decision.fingerprint);
         }
         let (runs, _) = snapshot.verify_catalog(db, config)?;
+        snapshot.limits = config.qc.clone();
+        crate::count_limits::apply(&paths, &config.qc, &runs, &mut snapshot.eligible, fence)?;
         Ok((snapshot, runs))
     }
     pub fn digest(&self) -> Result<String> {
-        rnaa_storage::fingerprint::StageRequest::new(
-            "eligibility_cohort",
-            2,
-            serde_json::json!({"policy":self.policy,"decisions":self.decisions,"abundances":self.abundances,"active_cohort":self.cohort.digest()?}),
-        )
-        .digest()
+        let mut parameters = serde_json::json!({"policy":self.policy,"decisions":self.decisions,"abundances":self.abundances,"active_cohort":self.cohort.digest()?});
+        if self.limits.are_set() {
+            parameters["count_limits"] = serde_json::to_value(&self.limits)?;
+        }
+        rnaa_storage::fingerprint::StageRequest::new("eligibility_cohort", 2, parameters).digest()
     }
     pub fn bind<P>(
         &self,
@@ -537,6 +540,9 @@ pub(crate) fn cmd_qc(
     args: QcArgs,
 ) -> Result<()> {
     match args.command {
+        QcCommand::Samples { all, json } => {
+            crate::count_limits::print(paths, db, config, (all, json))
+        }
         QcCommand::Reevaluate(args) => cmd_qc_reevaluate(paths, db, config, args),
     }
 }

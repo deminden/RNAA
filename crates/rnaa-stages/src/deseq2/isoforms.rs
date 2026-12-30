@@ -12,7 +12,10 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use rayon::prelude::*;
 use rnaa_analysis::{
-    deseq2::{fitting, results, stagewise},
+    deseq2::{
+        fitting::{self, Outliers},
+        results, stagewise,
+    },
     design::DesignContract,
 };
 use rnaa_formats::bootstrap_h5::BootstrapSummary;
@@ -46,8 +49,37 @@ pub fn table_name(contrast: &str) -> String {
 /// Memory for the values of every transcript, and for a fit of the tested ones.
 pub fn memory_bytes(transcripts: u64, tested: u64, samples: u64) -> u64 {
     let all = transcripts.saturating_mul(samples).saturating_mul(16);
-    all.saturating_add(tested.saturating_mul(samples).saturating_mul(120))
+    // Replacement keeps a second fit and its counts. Smaller groups do not have it.
+    let fit = if samples >= 7 { 216 } else { 120 };
+    all.saturating_add(tested.saturating_mul(samples).saturating_mul(fit))
         .saturating_add(transcripts.saturating_mul(1024))
+}
+
+/// The genes are tested, and the transcripts could not be.
+#[derive(Debug)]
+pub struct IsoformFailure(pub String);
+
+impl std::fmt::Display for IsoformFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "isoforms could not be tested (rsdeseq2 {}, RNAA {})",
+            crate::engines::RSDESEQ2,
+            env!("CARGO_PKG_VERSION")
+        )
+    }
+}
+
+/// Tell a problem of these tests from one that ends the whole analysis.
+pub fn failure(error: anyhow::Error) -> anyhow::Error {
+    use rnaa_runtime::error::{Condition, condition};
+    match condition(&error) {
+        Some(Condition::Cancelled | Condition::InputChanged) => error,
+        _ => {
+            let reason = format!("{error:#}");
+            error.context(IsoformFailure(reason))
+        }
+    }
 }
 
 /// What the manifest records about these tests.
@@ -63,6 +95,8 @@ pub(super) struct Summary<'a> {
     /// Median variance inflation of the tested transcripts.
     median_overdispersion: f64,
     size_factors: &'static str,
+    /// Transcripts that were fitted again without their outliers.
+    outlier_refitted: usize,
     policies: BTreeMap<&'a str, results::ResultPolicy>,
 }
 
@@ -421,8 +455,15 @@ pub(super) fn analyse<'a>(
         .threads(job.threads.max(1))
         .normalization_factors(factors)
         .try_model_frame(design.model_frame_checked(fence)?)?;
-    let fit = fitting::fit_without_replacement(&builder, &counts, design)
-        .context("the isoform-level fit failed; leave it out with --genes-only")?;
+    let outliers = match config.outlier_replacement {
+        true => Outliers::ReplaceAndReturn,
+        false => Outliers::Keep,
+    };
+    let fitted = fitting::fit_formula(&builder, &counts, design, None, outliers)
+        .context("the isoform-level fit failed")?;
+    let (fit, replacement) = (fitted.model, fitted.replacement);
+    // The counts that the fit belongs to.
+    let fitted_counts = replacement.counts.as_ref().unwrap_or(&counts);
     let gene_annotation: Annotation = names
         .iter()
         .zip(&tested.genes)
@@ -451,7 +492,7 @@ pub(super) fn analyse<'a>(
         }
         policies.insert(contrast.name.as_str(), policy);
         let options = UsageOptions::contrast(contrast.weights.clone());
-        let usage = pool.install(|| fit.differential_usage(&counts, &groups, &options))?;
+        let usage = pool.install(|| fit.differential_usage(fitted_counts, &groups, &options))?;
         let stagewise = screening
             .map(|genes| {
                 let alpha = config.filter_alpha();
@@ -482,6 +523,7 @@ pub(super) fn analyse<'a>(
         runs,
         median_overdispersion: tested.median_overdispersion(),
         size_factors,
+        outlier_refitted: replacement.refitted_genes,
         policies,
     };
     Ok((outputs, summary))

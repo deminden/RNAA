@@ -241,8 +241,9 @@ pub(crate) fn run(
     config: &ProjectConfig,
     args: ExportArgs,
 ) -> Result<()> {
+    let wanted = draws::Wanted::of(&args)?;
     let draws: &DirectoryExport<'_> = &|project, resources, directory, fence| {
-        draws::of_project(project, resources, directory, args.bootstraps, fence)
+        draws::of_project(project, resources, directory, &wanted, fence)
     };
     let exports: [(_, &DirectoryExport<'_>); 3] = [
         (&args.per_run, &per_run::run),
@@ -282,6 +283,8 @@ pub(crate) fn run(
     )
 }
 
+pub(crate) use draws::parse_shard;
+
 type DirectoryExport<'a> = dyn Fn(
         ProjectCtx<'_>,
         &rnaa_storage::resources::ExecutionResources,
@@ -315,7 +318,7 @@ pub(crate) fn of_directories(args: &ExportArgs) -> Result<()> {
             &args.runs,
             args.samples.as_deref(),
             directory,
-            args.bootstraps,
+            &draws::Wanted::of(args)?,
         ),
         None => kallisto::run(&args.kallisto, args.bootstraps),
     }

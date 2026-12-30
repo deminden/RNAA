@@ -2,12 +2,17 @@
 //! long as there are any, and hands their results to the shared storage.
 use super::{
     effort::Effort,
-    files::{Attempts, Outcome, Queue, Record, State, Unit, VERSION, Worker},
+    files::{Attempts, Description, Outcome, Queue, Record, State, Unit, VERSION, Worker},
     plan::Plan,
     project::{Counting, Ended, Project},
+    pulse::Pulse,
 };
 use crate::{
-    cli::QueueWorkArgs, export, failures::FailedRun, ingest::usage, run_state::is_ingest_failure,
+    cli::QueueWorkArgs,
+    export,
+    failures::FailedRun,
+    ingest::{fragments, usage},
+    run_state::is_ingest_failure,
 };
 use anyhow::{Context, Result, bail};
 use rnaa_storage::{
@@ -17,19 +22,17 @@ use rnaa_storage::{
 use std::{
     collections::{BTreeMap, HashMap},
     fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::Command,
-    sync::{Arc, Mutex, atomic::AtomicBool, atomic::Ordering},
     time::{Duration, Instant},
 };
 
 const TICK: Duration = Duration::from_secs(3);
-const HEARTBEAT: Duration = Duration::from_secs(30);
 /// How long a run must have failed before it counts, as RNAA can still find another
 /// layout or source for it.
 const SETTLED: Duration = Duration::from_secs(9);
 /// Runs of one project on the local disk. Then it is made anew to free the space.
-const RUNS_PER_PROJECT: usize = 40;
+const RUNS_PER_PROJECT: usize = 150;
 /// Ends of the counting command without any result before its runs are given back.
 const FRUITLESS: u32 = 3;
 /// Times in a row that runs were given back like this before the worker stops.
@@ -51,69 +54,6 @@ struct Owned {
     claimed_at: String,
     failed_since: Option<Instant>,
     unpublished_since: Option<Instant>,
-}
-
-/// Writes the worker's file regularly, whatever else it does.
-struct Pulse {
-    worker: Arc<Mutex<Worker>>,
-    stop: Arc<AtomicBool>,
-    thread: Option<std::thread::JoinHandle<()>>,
-    queue: PathBuf,
-}
-
-impl Pulse {
-    fn start(queue: &Queue, worker: Worker) -> Result<Self> {
-        queue.heartbeat(&worker)?;
-        let worker = Arc::new(Mutex::new(worker));
-        let stop = Arc::new(AtomicBool::new(false));
-        let (state, ended, root) = (Arc::clone(&worker), Arc::clone(&stop), queue.root.clone());
-        let thread = std::thread::Builder::new()
-            .name("rnaa-heartbeat".into())
-            .spawn(move || {
-                let queue = Queue { root };
-                let mut last = Instant::now();
-                while !ended.load(Ordering::Relaxed) {
-                    std::thread::sleep(Duration::from_millis(200));
-                    if last.elapsed() >= HEARTBEAT {
-                        let now = state.lock().expect("worker state").clone();
-                        if let Err(error) = queue.heartbeat(&now) {
-                            tracing::warn!(%error, "the shared storage did not take a sign of life");
-                        }
-                        last = Instant::now();
-                    }
-                }
-            })?;
-        Ok(Self {
-            worker,
-            stop,
-            thread: Some(thread),
-            queue: queue.root.clone(),
-        })
-    }
-
-    fn change(&self, change: impl FnOnce(&mut Worker)) {
-        change(&mut self.worker.lock().expect("worker state"));
-    }
-}
-
-impl Drop for Pulse {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-        self.change(|worker| {
-            worker.finished = true;
-            worker.runs.clear();
-        });
-        let last = self.worker.lock().expect("worker state").clone();
-        let queue = Queue {
-            root: self.queue.clone(),
-        };
-        if let Err(error) = queue.heartbeat(&last) {
-            tracing::warn!(%error, "the end of this worker could not be written");
-        }
-    }
 }
 
 /// Sleep, but not past a request to end.
@@ -142,6 +82,31 @@ struct Work<'a> {
     /// Why no run can be counted here.
     problem: Option<String>,
     effort: Effort,
+    shortage: (Shortage, Instant),
+}
+
+/// Why no file arrives.
+#[derive(Clone, Copy)]
+enum Shortage {
+    None,
+    /// The claimed runs are here and wait for processors or memory.
+    Counting,
+    Disk,
+    NoRuns,
+    /// The project on the local disk is to be made anew.
+    NewProject,
+}
+
+impl Shortage {
+    fn reason(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::Counting => Some("counting"),
+            Self::Disk => Some("disk"),
+            Self::NoRuns => Some("no_runs_left"),
+            Self::NewProject => Some("new_project"),
+        }
+    }
 }
 
 /// Whether more runs can come.
@@ -226,6 +191,11 @@ impl Work<'_> {
                 // The run is still in use while its reads are deleted.
                 match export::publish_run(&self.project.db, &run, &target, &fence) {
                     Ok(true) => {
+                        if fragments::all(&self.project.db)?.contains_key(&accession) {
+                            let run = accession.clone();
+                            self.pulse
+                                .change(|worker| worker.assumed_fragment_lengths.push(run));
+                        }
                         self.finish(&accession, Outcome::Done, Cause::default())?;
                         self.fruitless = 0;
                         self.sick = 0;
@@ -286,10 +256,12 @@ impl Work<'_> {
             || self.plan.until.is_some_and(|until| Instant::now() >= until)
             || termination_requested()
         {
+            self.note_idle(Shortage::NoRuns);
             return Ok(Supply::Ended);
         }
         if self.project.runs >= RUNS_PER_PROJECT {
             if !self.owned.is_empty() {
+                self.note_idle(Shortage::NewProject);
                 return Ok(Supply::Open);
             }
             self.stop();
@@ -313,7 +285,7 @@ impl Work<'_> {
                 )
             })
             .count();
-        let files = self.project.config.download.concurrency;
+        let files = self.project.files_at_once();
         let most = match self.sick {
             0 => files + 2 + self.plan.limits.cpu_threads as usize / 4,
             _ => 1,
@@ -322,6 +294,10 @@ impl Work<'_> {
             .saturating_sub(arriving)
             .min(most.saturating_sub(self.owned.len()));
         if wanted == 0 {
+            self.note_idle(match arriving {
+                0 => Shortage::Counting,
+                _ => Shortage::None,
+            });
             return Ok(Supply::Open);
         }
         let now = self.queue.now()?;
@@ -343,6 +319,7 @@ impl Work<'_> {
         let mut supply = Supply::Ended;
         let mut taken = Vec::new();
         let mut too_large = 0;
+        let mut shortage = Shortage::NoRuns;
         for unit in self.queue.units()? {
             if taken.len() == wanted {
                 break;
@@ -380,6 +357,7 @@ impl Work<'_> {
             let needed = self.project.disk_mb(&unit);
             // A run that is larger than the whole allowance can still work alone.
             if needed > room && !(self.owned.is_empty() && taken.is_empty()) {
+                shortage = Shortage::Disk;
                 continue;
             }
             if let Some(attempt) = self.claim(&unit, &attempts)? {
@@ -398,6 +376,10 @@ impl Work<'_> {
                 );
             }
         }
+        self.note_idle(match arriving + taken.len() {
+            0 => shortage,
+            _ => Shortage::None,
+        });
         if too_large > 0 && supply == Supply::Ended && self.owned.is_empty() {
             self.problem = Some(format!(
                 "{} has {} GB for this worker, too little for the {too_large} run(s) that are left",
@@ -413,6 +395,16 @@ impl Work<'_> {
             self.project.exchange(self.queue)?;
         }
         Ok(supply)
+    }
+
+    /// Add the time since the last look, if nothing arrived then for this reason.
+    fn note_idle(&mut self, shortage: Shortage) {
+        let now = Instant::now();
+        let (before, since) = std::mem::replace(&mut self.shortage, (shortage, now));
+        if let Some(reason) = before.reason() {
+            let seconds = now.duration_since(since).as_secs_f64();
+            self.effort.waited(reason, seconds);
+        }
     }
 
     fn claim(&self, unit: &Unit, attempts: &Attempts) -> Result<Option<u32>> {
@@ -610,9 +602,40 @@ impl Drop for Work<'_> {
     }
 }
 
-pub(super) fn run(directory: &Path, args: &QueueWorkArgs) -> Result<()> {
-    let (queue, description) = Queue::open(directory)?;
+/// Work on one queue after the other. A queue without work costs no more than a look.
+pub(super) fn run(directories: &[PathBuf], args: &QueueWorkArgs) -> Result<()> {
     rnaa_storage::signals::note_termination();
+    let began = Instant::now();
+    let queues = directories
+        .iter()
+        .map(|directory| Queue::open(directory))
+        .collect::<Result<Vec<_>>>()?;
+    let mut effort = Effort::default();
+    for (queue, description) in &queues {
+        if termination_requested() {
+            break;
+        }
+        if queues.len() > 1 {
+            if !queue.has_work(description.max_attempts)? {
+                println!("nothing_left\t{}", queue.root.display());
+                continue;
+            }
+            println!("queue\t{}", queue.root.display());
+        }
+        let result = work_on(queue, description, args, began, &mut effort);
+        usage::keep_record(effort.report(true));
+        result?;
+    }
+    Ok(())
+}
+
+fn work_on(
+    queue: &Queue,
+    description: &Description,
+    args: &QueueWorkArgs,
+    began: Instant,
+    all: &mut Effort,
+) -> Result<()> {
     let node = node_name();
     let job = ["SLURM_JOB_ID", "PBS_JOBID", "JOB_ID"]
         .into_iter()
@@ -622,7 +645,7 @@ pub(super) fn run(directory: &Path, args: &QueueWorkArgs) -> Result<()> {
         job.as_deref().unwrap_or("local"),
         std::process::id()
     ));
-    let plan = Plan::new(args, &id)?;
+    let plan = Plan::new(args, &id, began)?;
     let limits = plan.limits;
     println!(
         "worker\t{id}\t{} threads, {} GB of memory, {} GB on {}",
@@ -632,7 +655,7 @@ pub(super) fn run(directory: &Path, args: &QueueWorkArgs) -> Result<()> {
         plan.local.display()
     );
     let pulse = Pulse::start(
-        &queue,
+        queue,
         Worker {
             id: id.clone(),
             node,
@@ -646,14 +669,15 @@ pub(super) fn run(directory: &Path, args: &QueueWorkArgs) -> Result<()> {
             finished: false,
             problem: None,
             attempts: BTreeMap::new(),
+            assumed_fragment_lengths: Vec::new(),
             utilisation: None,
         },
     )?;
     let log = queue.directory("logs").join(format!("{id}.log"));
-    let project = Project::create(&queue, &plan, &log)
+    let project = Project::create(queue, &plan, &log)
         .inspect_err(|_| drop(fs::remove_dir_all(&plan.local)))?;
     let mut work = Work {
-        queue: &queue,
+        queue,
         most_attempts: description.max_attempts,
         plan,
         pulse,
@@ -666,6 +690,7 @@ pub(super) fn run(directory: &Path, args: &QueueWorkArgs) -> Result<()> {
         given_back: HashMap::new(),
         problem: None,
         effort: Effort::default(),
+        shortage: (Shortage::None, Instant::now()),
     };
     let result = work.work();
     work.stop();
@@ -673,7 +698,7 @@ pub(super) fn run(directory: &Path, args: &QueueWorkArgs) -> Result<()> {
         let problem = one_line(&format!("{error:#}"));
         work.pulse.change(|worker| worker.problem = Some(problem));
     }
-    usage::keep_record(work.effort.report(true));
+    all.join(&work.effort);
     let counts = work.pulse.worker.lock().expect("worker state").clone();
     drop(work);
     println!(

@@ -5,6 +5,7 @@ use super::{
 };
 use crate::run_state::is_ingest_failure;
 use anyhow::{Result, bail};
+use rnaa_ingest::download::LiveSpeed;
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, RunState,
     config::{CleanupMode, CleanupWhen, DownloadPreference},
@@ -88,6 +89,10 @@ impl Project {
         if let Some(connections) = plan.connections {
             crate::ingest::use_connections(&mut config, connections);
         }
+        config.download.most_files = MOST_FILES.max(config.download.concurrency);
+        if let Some(files) = plan.files {
+            (config.download.concurrency, config.download.most_files) = (files, 0);
+        }
         config.validate()?;
         let settings = plan.local.join("rnaa.toml");
         let _ = fs::remove_file(&settings);
@@ -155,6 +160,13 @@ impl Project {
         Ok(())
     }
 
+    /// Files that the counting command fetches at once now.
+    pub fn files_at_once(&self) -> usize {
+        let live = LiveSpeed::read(&ProjectPaths::new(&self.root));
+        live.map_or(0, |live| live.files)
+            .max(self.config.download.concurrency)
+    }
+
     /// Whether an exchange failed halfway.
     pub fn is_incomplete(&self) -> bool {
         self.unresolved
@@ -192,6 +204,9 @@ impl Project {
         unit.bytes.saturating_mul(factor) / (1024 * 1024)
     }
 }
+
+/// Files that arrive at once at most while processors wait for them.
+const MOST_FILES: usize = 8;
 
 /// Slurm ends a job for good 30 seconds after its first signal.
 const LAST_WORDS: Duration = Duration::from_secs(12);

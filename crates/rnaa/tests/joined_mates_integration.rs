@@ -289,6 +289,48 @@ fn trimming_joined_mates_gives_the_trimmed_pair() {
     assert_eq!(results[0], results[1]);
 }
 
+/// A second mate that holds a barcode maps nowhere, and the first one maps alone.
+#[test]
+fn pairs_without_a_fragment_length_are_counted_with_a_warning() -> anyhow::Result<()> {
+    let transcripts = reference();
+    let mates = library(&transcripts);
+    let file = |mate: usize, reads: Vec<String>| {
+        fastq(&reads.into_iter().map(|read| (mate, read)).collect())
+    };
+    let mut random = 9;
+    let barcodes = mates[1]
+        .iter()
+        .map(|read| fixture_sequence(read.len(), &mut random));
+    let files = Files::Pair(file(0, mates[0].clone()), file(1, barcodes.collect()));
+    let project = Project::new(&transcripts, files, LibraryLayout::Paired);
+    crate::support::project::configure_project(&project.paths, &project.db, |config| {
+        config.quant.unique_counts = false;
+    });
+    success(project.root(), &["download"]);
+    let counted = command(project.root(), &["quant"]);
+    let told = String::from_utf8(counted.stderr)?;
+    assert!(counted.status.success(), "{told}");
+    assert!(
+        told.contains("no read pair of RUN1 shows the length"),
+        "{told}"
+    );
+    let files = project.files();
+    let info: serde_json::Value = serde_json::from_slice(&std::fs::read(&files.run_info_json)?)?;
+    let assumed = serde_json::json!({"mean": 200.0, "sd": 20.0});
+    assert_eq!(info["rnaa_quant"]["assumed_fragment_length"], assumed);
+    let status = json_output(project.root(), &["status", "--json"]);
+    assert_eq!(status["fragment_lengths_assumed"]["RUN1"], assumed);
+    let classes = kallistors::classes::ClassFile::open(&files.classes)?;
+    let (sample, _) = classes.sample("RUN1", None)?;
+    // What kallistors takes for counts from this file.
+    let given = kallistors::classes::Fragments::Given {
+        mean: 200.0,
+        sd: 20.0,
+    };
+    assert_eq!(sample.fragments, given);
+    Ok(())
+}
+
 #[test]
 fn the_pairing_check_reads_more_than_one_window() {
     let transcripts = reference();

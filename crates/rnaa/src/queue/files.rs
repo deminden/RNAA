@@ -49,6 +49,7 @@ pub(super) struct Unit {
     pub run: String,
     /// Size of the download; 0 if it is not known.
     pub bytes: u64,
+    pub place: super::order::Place,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -156,6 +157,9 @@ pub(super) struct Worker {
     pub done: u64,
     pub failed: u64,
     pub finished: bool,
+    /// Paired-end runs that it counted without a measured fragment length.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assumed_fragment_lengths: Vec<String>,
     /// Why it stopped although there was work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
@@ -260,7 +264,33 @@ impl Queue {
         self.root.join(name)
     }
 
+    /// All runs in the order in which workers take them.
     pub fn units(&self) -> Result<Vec<Unit>> {
+        let mut units = self.listed()?;
+        let mut places = super::order::read(self)?;
+        for unit in &mut units {
+            unit.place = places.remove(&unit.run).unwrap_or_default();
+        }
+        units.sort_by_key(|unit| std::cmp::Reverse(unit.place.priority));
+        Ok(units)
+    }
+
+    /// Whether a run is left that a worker may take now or soon.
+    pub fn has_work(&self, most_attempts: u32) -> Result<bool> {
+        if self.stop_file().exists() {
+            return Ok(false);
+        }
+        let workers = self.workers(self.now()?)?.into_iter();
+        let living = workers.map(|(worker, life)| (worker.id, life)).collect();
+        let snapshot = self.snapshot()?;
+        Ok(self.listed()?.iter().any(|unit| {
+            let state = self.state(&unit.run, &snapshot.of(&unit.run), &living, most_attempts);
+            !matches!(state, State::Done | State::Running | State::Given(_))
+        }))
+    }
+
+    /// The content of `runs.tsv`, in its own order.
+    pub fn listed(&self) -> Result<Vec<Unit>> {
         let path = self.root.join("runs.tsv");
         let text =
             fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
@@ -279,6 +309,7 @@ impl Queue {
                     bytes: bytes.parse().with_context(|| {
                         format!("{} has an invalid size: {line}", path.display())
                     })?,
+                    place: Default::default(),
                 })
             })
             .collect()

@@ -81,6 +81,16 @@ pub(crate) fn host_name() -> String {
     String::from_utf8_lossy(&name[..length]).into_owned()
 }
 
+/// The names for a message: all of them, or the first and how many more there are.
+pub fn some_of(names: &[&str]) -> String {
+    const SHOWN: usize = 10;
+    let shown = names[..names.len().min(SHOWN)].join(", ");
+    match names.len().saturating_sub(SHOWN) {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
+}
+
 pub fn now_rfc3339() -> String {
     Utc::now().to_rfc3339()
 }

@@ -9,7 +9,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 The current source uses rsdeseq2 0.14.2, kallistors 0.11.0, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.14.1 and need `rnaa quant` first, with the original
+0.5.0 to 0.6.3 open in 0.14.2 and need `rnaa quant` first, with the original
 FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
 with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
@@ -309,6 +309,18 @@ The mean and standard deviation of the fragment length follow for paired reads. 
 under `[quant]`, adds how many transcripts the fragments fit and the share of the 1, 10, 100 and 1,000
 highest genes, and `none` records nothing. The setting does not change counts. It applies to
 runs that are counted from then on, so runs from earlier releases have empty columns.
+
+### Runs without a fragment length
+
+RNAA measures the length of fragments from read pairs whose mates fit one transcript. In a few paired-end runs there is no such pair. The reads are then counted with 200 ± 20 bases, as kallisto
+suggests for single reads, and RNAA warns when it counts the run, in `rnaa status` (`fragment_length_assumed`) and in `rnaa queue status`. Likely reasons:
+
+- one mate holds barcodes and maps nowhere. Counts then rest on the other mate;
+- the two files hold reads of different fragments, or in another order;
+- the reads are not pairs, and the archive says so by mistake. [Layout conflicts](sra-extraction.md#layout-conflicts)
+
+Look at `rnaa status --reads` and the description of the study before you use such a run. The assumed values are in `run_info.json` under `rnaa_quant.assumed_fragment_length` and in the class
+file, so that kallistors gets the same counts from it. They change the effective lengths and TPM, and hardly the counts.
 
 ### Unique counts by orientation
 
@@ -620,6 +632,19 @@ For DE and correlation outputs, ENSG-keyed files remain the primary computationa
   correlation generation, with TSV or CSV versions available through export
 - `modules_top_genes_annotated.tsv`
 
+### Limits for biological samples
+
+```toml
+[qc]
+min_mapped_fragments = 10_000_000  # read pairs or single reads that fit the reference; 0 asks for none
+min_mapped_share = 0.3             # of all fragments that trimming left
+each_run = false                   # true asks them of each run instead
+```
+
+`deseq2`, `normalize`, `corr` and `export --draws` leave out what fails. There are no such limits by default. They are asked of the sum of all runs of a biological sample, because an analysis adds these runs up:
+one of 58 small runs may well have 500 reads. `rnaa qc samples` lists the samples that fail and why, and with `--all` the others too. A changed limit holds from the next command on, and nothing is counted again.
+Counts from other programs without `run_info.json` pass.
+
 ### CPUs without SHA instructions
 
 Checksums cost little on most CPUs. Those without SHA instructions, such as Intel server CPUs
@@ -923,7 +948,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.14.1. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.14.2. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly

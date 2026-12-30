@@ -97,20 +97,24 @@ impl Source<'_> {
             let drawn = self.draw(first, count, threads)?;
             drawn.iter().try_for_each(|sample| spread.add(sample))?;
         }
-        self.finish(spread)
+        finish(spread, self.seed)
     }
 
     pub fn summary_of(&self, samples: &[Vec<f64>]) -> Result<BootstrapSummary> {
-        let mut spread = Spread::default();
-        samples.iter().try_for_each(|sample| spread.add(sample))?;
-        self.finish(spread)
+        summary_of(samples, self.seed)
     }
+}
 
-    fn finish(&self, spread: Spread) -> Result<BootstrapSummary> {
-        let mut summary = spread.finish()?;
-        summary.seed = Some(self.seed);
-        Ok(summary)
-    }
+pub(super) fn summary_of(samples: &[Vec<f64>], seed: u64) -> Result<BootstrapSummary> {
+    let mut spread = Spread::default();
+    samples.iter().try_for_each(|sample| spread.add(sample))?;
+    finish(spread, seed)
+}
+
+fn finish(spread: Spread, seed: u64) -> Result<BootstrapSummary> {
+    let mut summary = spread.finish()?;
+    summary.seed = Some(seed);
+    Ok(summary)
 }
 
 /// Write kallisto's own file format, which other programs read.

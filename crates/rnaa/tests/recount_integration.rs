@@ -1,7 +1,8 @@
 //! Counting runs again: what a plan says about it, and what asks for it.
 use crate::support::catalog::generation_head;
-use crate::support::commands::{command, json_output, success};
+use crate::support::commands::{checked_output, command, json_output, success};
 use crate::support::project::configure_project;
+use crate::support::tables::read_json;
 use crate::unique_counts_integration::{files, setup};
 use anyhow::Result;
 use rnaa_storage::generations::OutputGroup;
@@ -111,7 +112,10 @@ fn draws_of_a_sample_are_one_compact_matrix() -> Result<()> {
         .lines()
         .map(|line| line.split('\t').collect())
         .collect();
-    assert_eq!(rows[0], ["sample", "file", "draws", "reads", "runs"]);
+    assert_eq!(
+        rows[0],
+        ["sample", "file", "draws", "reads", "runs", "sha256"]
+    );
     assert_eq!(
         (rows.len(), rows[1][2], rows[1][3], rows[1][4]),
         (2, "21", "11", "RUN1")
@@ -132,6 +136,38 @@ fn draws_of_a_sample_are_one_compact_matrix() -> Result<()> {
             let (kept, value) = (f64::from(values[place * 21 + draw]), full[*row as usize]);
             assert!((kept - value).abs() <= 1e-5 * value, "{kept} {value}");
         }
+    }
+
+    // The file says what it is of, and is not written again.
+    let file = Path::new(draws).join(rows[1][1]);
+    let described = hdf5_pure::File::open(&file)?
+        .dataset("aux/call")?
+        .read_string()?;
+    let inside: serde_json::Value = serde_json::from_str(&described[0])?;
+    let beside: serde_json::Value = read_json(file.with_extension("json"));
+    assert_eq!(beside["sha256"], rows[1][5]);
+    for name in [
+        "draws",
+        "runs",
+        "transcripts_sha256",
+        "reference_index_sha256",
+    ] {
+        assert!(
+            !inside[name].is_null() && inside[name] == beside[name],
+            "{name}"
+        );
+    }
+    let again = ["export", "--draws", draws, "--bootstraps", "21"];
+    let output = String::from_utf8(checked_output(root, &again).stdout)?;
+    assert!(output.contains("already_there\t1"), "{output}");
+    // More draws continue those that were there.
+    let longer = root.join("longer");
+    let longer = longer.to_str().unwrap();
+    success(root, &["export", "--draws", longer, "--bootstraps", "30"]);
+    let (more_rows, more, _) = matrix(&Path::new(longer).join(rows[1][1]))?;
+    for (place, row) in rows_.iter().enumerate() {
+        let wide = more_rows.iter().position(|other| other == row).unwrap();
+        assert_eq!(more[wide * 30..][..21], values[place * 21..][..21]);
     }
 
     // Exported runs need no project, and a table pools them.
@@ -156,6 +192,11 @@ fn draws_of_a_sample_are_one_compact_matrix() -> Result<()> {
         .find(|path| path.extension().is_some_and(|ext| ext == "h5"))
         .unwrap();
     assert!(matrix(&pooled)? == (rows_, values, counts));
+    // Another job of two has nothing to do for one sample.
+    let shard = [&from[..], &[table, "--shard", "2/2"]].concat();
+    let output = String::from_utf8(checked_output(elsewhere.path(), &shard).stdout)?;
+    assert!(output.contains("samples\t0"), "{output}");
+    assert!(Path::new(other).join("samples.2-of-2.tsv").exists());
     fs::write(table, "sample\trun\nS1\tRUN1\nS1\tRUN2\n")?;
     let failed = command(elsewhere.path(), &[&from[..], &[table]].concat());
     assert!(String::from_utf8(failed.stderr)?.contains("no directory has run RUN2"));

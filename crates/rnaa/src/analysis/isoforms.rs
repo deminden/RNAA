@@ -1,5 +1,8 @@
 //! Whether an analysis can also test transcripts, and the samples that it needs for it.
-use super::draws;
+use super::{
+    draw_cache::{DrawCache, Origin},
+    draws,
+};
 use crate::context::StageCtx;
 use anyhow::{Context, Result};
 use rnaa_ingest::quant::classes::{RunClasses, Transcripts, run_seed};
@@ -131,17 +134,39 @@ impl Undrawn {
         let _claim = ctx
             .resources
             .reserve("bootstrap samples", request, ctx.fence)?;
-        draws::each(
+        let cache = DrawCache::of(ctx.project.config);
+        let result = draws::each(
             &self.0,
             threads,
             workers,
             |source| &source.run,
-            |source, threads| source.draw(ctx, threads),
-        )
+            |source, threads| source.provide(ctx, cache.as_ref(), threads),
+        );
+        if let Some(cache) = &cache {
+            cache.report();
+        }
+        result
     }
 }
 
 impl Source {
+    /// Take the samples from the cache, or draw them and keep them there.
+    fn provide(&self, ctx: StageCtx<'_>, cache: Option<&DrawCache>, threads: usize) -> Result<()> {
+        let Some(cache) = cache else {
+            return self.draw(ctx, threads);
+        };
+        let fence = ctx.fence;
+        let (table, _) = abundance::run_paths(&ctx.project.paths.quant_run_dir(&self.run));
+        let seed = run_seed(ctx.project.config.quant.bootstrap_seed, &self.run);
+        let drawn = (self.samples, seed);
+        let origin = Origin::of(&self.run, (&self.classes, &table), drawn, fence)?;
+        if cache.take(&origin, &self.summary, fence)? {
+            return Ok(());
+        }
+        self.draw(ctx, threads)?;
+        cache.put(&origin, &self.summary, fence)
+    }
+
     fn draw(&self, ctx: StageCtx<'_>, threads: usize) -> Result<()> {
         let fence = ctx.fence;
         let (table, _) = abundance::run_paths(&ctx.project.paths.quant_run_dir(&self.run));

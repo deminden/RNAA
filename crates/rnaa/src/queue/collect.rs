@@ -147,6 +147,7 @@ pub(super) fn run(
             &provenance,
         )?;
         db.set_run_state(&unit.run, RunState::QuantDone, None)?;
+        crate::ingest::fragments::note(db, &unit.run, &target.join(QuantArtifacts::RUN_INFO))?;
         crate::quality::refresh(db, config, &unit.run, fence)?;
         collected += 1;
     }

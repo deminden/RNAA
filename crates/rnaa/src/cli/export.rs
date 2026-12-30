@@ -40,6 +40,14 @@ pub(crate) struct ExportArgs {
     /// Table with the columns run and sample for --runs. Otherwise each run is a sample.
     #[arg(long, value_name = "TSV", requires = "runs")]
     pub(crate) samples: Option<PathBuf>,
+    /// Write only part I of N of the samples, so that N jobs share the work. The last command,
+    /// without this option, checks all files and writes the index.
+    #[arg(long, value_name = "I/N", requires = "runs", value_parser = crate::export::parse_shard)]
+    pub(crate) shard: Option<(usize, usize)>,
+    /// With --draws: also keep the spread of each run's samples in DIR, for the numbers that
+    /// `rnaa deseq2 --bootstrap-cache DIR` asks for, which then draws nothing.
+    #[arg(long, value_name = "DIR", requires = "draws")]
+    pub(crate) bootstrap_cache: Option<PathBuf>,
     /// Number of bootstrap samples for --draws and --kallisto.
     #[arg(long, value_name = "N", default_value_t = 50)]
     pub(crate) bootstraps: u32,

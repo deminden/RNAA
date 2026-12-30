@@ -149,8 +149,14 @@ impl DeseqJob<'_> {
         fence.check_now()?;
         let sample_metadata_path = de_dir.join("sample_metadata.tsv");
         sample_plan.write_sheet_checked(&sample_metadata_path, None, fence)?;
-        let (mut fit, imported_size_factors) =
-            self.fit(&counts, length_factors, design, reduced, fence)?;
+        let keep_outliers = !config.deseq2.outlier_replacement;
+        let (mut fit, imported_size_factors) = self.fit(
+            &counts,
+            length_factors,
+            design,
+            (reduced, keep_outliers),
+            fence,
+        )?;
         fence.poll()?;
         let annotation = reference
             .gene_annotation_path
@@ -227,7 +233,8 @@ impl DeseqJob<'_> {
                 &de_dir,
                 fence,
                 &mut admit,
-            )?;
+            )
+            .map_err(isoforms::failure)?;
             outputs.extend(tables);
             Some(summary)
         } else {
@@ -338,7 +345,7 @@ impl DeseqJob<'_> {
         counts: &CountMatrix,
         length_factors: Option<Vec<f64>>,
         design: &DesignContract,
-        reduced: Option<&str>,
+        (reduced, keep_outliers): (Option<&str>, bool),
         fence: &Fence<'_>,
     ) -> Result<(fitting::Fit, Option<Vec<f64>>)> {
         let mut builder = DeseqBuilder::new().threads(self.threads.max(1));
@@ -356,14 +363,20 @@ impl DeseqJob<'_> {
         }
         let builder = builder.try_model_frame(design.model_frame_checked(fence)?)?;
         let fit_phase = rnaa_runtime::metrics::phase("de.fit");
-        let fit = fitting::fit_formula(&builder, counts, design, reduced).with_context(|| {
-            format!(
-                "rsdeseq2 fit failed for {} genes, {} samples, and {} design coefficients",
-                counts.n_genes(),
-                counts.n_samples(),
-                design.coefficient_names.len()
-            )
-        })?;
+        let outliers = match keep_outliers {
+            true => fitting::Outliers::Keep,
+            false => fitting::Outliers::Replace,
+        };
+        let fit = fitting::fit_formula(&builder, counts, design, reduced, outliers).with_context(
+            || {
+                format!(
+                    "rsdeseq2 fit failed for {} genes, {} samples, and {} design coefficients",
+                    counts.n_genes(),
+                    counts.n_samples(),
+                    design.coefficient_names.len()
+                )
+            },
+        )?;
         drop(fit_phase);
         Ok((fit, imported_size_factors))
     }

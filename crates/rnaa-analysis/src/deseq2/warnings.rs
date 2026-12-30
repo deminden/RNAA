@@ -118,7 +118,7 @@ pub fn assess(
 mod tests {
     use super::*;
     use crate::{
-        deseq2::fitting::fit_formula,
+        deseq2::fitting::{Outliers, fit_formula},
         design::{DesignFit, PreparedDesign},
         metadata::{ColumnSpec, ColumnType, MetadataConfig},
     };
@@ -162,7 +162,7 @@ mod tests {
             .contract;
             let builder = DeseqBuilder::new()
                 .try_model_frame(contract.model_frame_checked(&Fence::never())?)?;
-            Ok(fit_formula(&builder, &counts, &contract, None)?.warnings)
+            Ok(fit_formula(&builder, &counts, &contract, None, Outliers::Replace)?.warnings)
         };
         let raw = kinds("~ minutes + condition")?;
         assert_eq!(raw[0].kind, WarningKind::UnscaledCovariates);

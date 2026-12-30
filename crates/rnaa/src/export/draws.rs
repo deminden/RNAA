@@ -6,23 +6,68 @@ use super::{
     drawn::{Drawn, publish},
     kallisto::{check_number, runs_in},
 };
-use crate::{analysis::draws, context::ProjectCtx};
-use anyhow::{Context, Result, bail};
-use rnaa_ingest::quant::{classes::run_seed, write_draws};
-use rnaa_storage::{
-    Fence, QuantArtifacts, RunState,
-    cohorts::BiologicalSample,
-    resources::{ExecutionResources, ResourceRequest},
-    util::sanitize_basename,
+use crate::{
+    analysis::{
+        draw_cache::{DrawCache, Origin},
+        draws,
+    },
+    cli::ExportArgs,
+    context::ProjectCtx,
+    quality::count_blocked,
 };
+use anyhow::{Context, Result, bail};
+use rnaa_ingest::quant::{
+    classes::{RunClasses, kept_seed, run_seed},
+    write_draws,
+};
+use rnaa_storage::{
+    Fence, ManifestArtifact, QuantArtifacts, RunState,
+    cohorts::BiologicalSample,
+    config::Deseq2Config,
+    resources::{ExecutionResources, ResourceRequest},
+    util::{sanitize_basename, some_of},
+};
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 const INDEX: &str = "samples.tsv";
+
+/// How many samples to draw, for which part of the biological samples, and where to keep
+/// what later tests need.
+pub(crate) struct Wanted {
+    samples: u32,
+    shard: Option<(usize, usize)>,
+    cache: Option<DrawCache>,
+}
+
+impl Wanted {
+    pub fn of(args: &ExportArgs) -> Result<Self> {
+        check_number(args.bootstraps)?;
+        let directory = args.bootstrap_cache.as_deref();
+        Ok(Self {
+            samples: args.bootstraps,
+            shard: args.shard,
+            cache: directory.map(DrawCache::at),
+        })
+    }
+}
+
+/// `2/8` is the second of eight parts.
+pub(crate) fn parse_shard(text: &str) -> Result<(usize, usize), String> {
+    let parts = text.split_once('/');
+    parts
+        .and_then(|(part, parts)| Some((part.parse().ok()?, parts.parse().ok()?)))
+        .filter(|(part, parts)| (1..=*parts).contains(part))
+        .ok_or_else(|| "a part is written as I/N, such as 2/8".into())
+}
 
 struct Sample {
     name: String,
@@ -31,10 +76,41 @@ struct Sample {
     runs: Vec<(QuantArtifacts, Option<u64>)>,
 }
 
-/// What stands in the index about each file.
-struct Written {
-    runs: String,
+/// All that the matrix of a sample follows from. It stands in `SAMPLE.json` and in the
+/// file itself, at `aux/call`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Description {
+    sample: String,
+    draws: u32,
+    /// Draws of the same runs with the same method and kallistors are equal, so that more
+    /// of them continue those that exist.
+    method: u32,
+    kallistors: String,
+    /// Names and lengths of the transcripts in the order of the rows of `est_counts`.
+    transcripts_sha256: String,
+    /// The index that the runs were counted with, where it is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reference_index_sha256: Option<String>,
+    runs: Vec<DrawnRun>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct DrawnRun {
+    run: String,
+    /// A text, because many programs round numbers of this size.
+    seed: String,
+    classes_sha256: String,
+    abundance_sha256: String,
     reads: u64,
+}
+
+/// `SAMPLE.json`, which is written after the matrix.
+#[derive(Serialize, Deserialize)]
+struct Complete {
+    #[serde(flatten)]
+    description: Description,
+    file: String,
+    sha256: String,
 }
 
 /// All counted runs of a project, pooled as tests of genes pool them.
@@ -42,33 +118,65 @@ pub(super) fn of_project(
     project: ProjectCtx<'_>,
     resources: &ExecutionResources,
     directory: &Path,
-    samples: u32,
+    wanted: &Wanted,
     fence: &Fence<'_>,
 ) -> Result<()> {
     let ProjectCtx { paths, db, config } = project;
     let paths = paths.with_generation_heads(db)?;
     let mut groups = BTreeMap::<String, Vec<_>>::new();
-    for run in db.list_active_runs_for_progress()? {
-        if run.state == RunState::QuantDone {
-            let sample = BiologicalSample::for_run(&run)?.id;
-            let run = run.run_accession.as_str();
-            let seed = run_seed(config.quant.bootstrap_seed, run);
-            let files = QuantArtifacts::for_run(&paths, run);
-            groups.entry(sample).or_default().push((files, Some(seed)));
+    let mut open = BTreeMap::<String, Vec<String>>::new();
+    let mut runs = db.list_active_runs_for_progress()?;
+    let decisions = db.eligibilities_for(runs.iter().map(|run| run.run_accession.as_str()))?;
+    runs.retain(|run| count_blocked(std::slice::from_ref(run), config, &decisions) == 0);
+    let counted = runs.iter().filter(|run| run.state == RunState::QuantDone);
+    let mut passing = counted.map(|run| run.run_accession.clone()).collect();
+    crate::count_limits::apply(&paths, &config.qc, &runs, &mut passing, fence)?;
+    for run in runs {
+        // Tests leave out those that fail too.
+        if run.state == RunState::QuantDone && !passing.contains(&run.run_accession) {
+            continue;
         }
+        let sample = BiologicalSample::for_run(&run)?.id;
+        if run.state != RunState::QuantDone {
+            open.entry(sample).or_default().push(run.run_accession);
+            continue;
+        }
+        let run = run.run_accession.as_str();
+        let seed = run_seed(config.quant.bootstrap_seed, run);
+        let files = QuantArtifacts::for_run(&paths, run);
+        groups.entry(sample).or_default().push((files, Some(seed)));
     }
+    // A sum without some of the runs would look like the whole sample.
+    let incomplete: Vec<_> = open
+        .iter()
+        .filter(|(sample, _)| groups.remove(*sample).is_some())
+        .map(|(sample, runs)| format!("{sample} ({})", runs.join(", ")))
+        .collect();
+    let index = db
+        .selected_reference()?
+        .map(|selection| selection.index.checksum.clone());
     let limits = resources.limits();
     let threads = usize::try_from(limits.cpu_threads)?;
-    write(
-        directory,
-        groups,
-        samples,
-        (threads, limits.memory_bytes),
-        |bytes| {
-            let request = ResourceRequest::compute(limits.cpu_threads, bytes);
-            resources.reserve("export of draws", request, fence)
-        },
-    )
+    if !groups.is_empty() || incomplete.is_empty() {
+        write(
+            directory,
+            groups,
+            (wanted, index),
+            (threads, limits.memory_bytes),
+            |bytes| {
+                let request = ResourceRequest::compute(limits.cpu_threads, bytes);
+                resources.reserve("export of draws", request, fence)
+            },
+        )?;
+    }
+    let names: Vec<_> = incomplete.iter().map(String::as_str).collect();
+    anyhow::ensure!(
+        names.is_empty(),
+        "{} sample(s) have no draws, because some of their runs are not counted: {}. Count these runs, or take them out with `rnaa remove`",
+        names.len(),
+        some_of(&names)
+    );
+    Ok(())
 }
 
 /// Runs in directories, without a project. `table` names the sample of each run.
@@ -76,7 +184,7 @@ pub(crate) fn of_directories(
     directories: &[PathBuf],
     table: Option<&Path>,
     directory: &Path,
-    samples: u32,
+    wanted: &Wanted,
 ) -> Result<()> {
     let mut names = table.map(read_table).transpose()?;
     let mut groups = BTreeMap::<String, Vec<_>>::new();
@@ -102,7 +210,9 @@ pub(crate) fn of_directories(
     let memory = rnaa_storage::resources::ResourceConfig::default()
         .limits()?
         .memory_bytes;
-    write(directory, groups, samples, (threads, memory), |_| Ok(()))
+    write(directory, groups, (wanted, None), (threads, memory), |_| {
+        Ok(())
+    })
 }
 
 /// Two columns with the names `run` and `sample`, in any order beside others.
@@ -136,11 +246,10 @@ fn read_table(path: &Path) -> Result<BTreeMap<String, String>> {
 fn write<Claim>(
     directory: &Path,
     groups: BTreeMap<String, Vec<(QuantArtifacts, Option<u64>)>>,
-    samples: u32,
+    (wanted, index): (&Wanted, Option<String>),
     (threads, memory): (usize, u64),
     reserve: impl FnOnce(u64) -> Result<Claim>,
 ) -> Result<()> {
-    check_number(samples)?;
     anyhow::ensure!(!groups.is_empty(), "no run is counted yet");
     let without: Vec<_> = groups
         .values()
@@ -155,7 +264,7 @@ fn write<Claim>(
         );
     }
     let mut names = BTreeSet::new();
-    let groups = groups
+    let mut groups = groups
         .into_iter()
         .map(|(name, runs)| {
             let file = format!("{}.h5", sanitize_basename(&name));
@@ -167,71 +276,181 @@ fn write<Claim>(
             Ok(Sample { name, file, runs })
         })
         .collect::<Result<Vec<_>>>()?;
+    let mut table = INDEX.to_owned();
+    if let Some((part, parts)) = wanted.shard {
+        table = format!("samples.{part}-of-{parts}.tsv");
+        let mut place = 0..;
+        groups.retain(|_| place.next().is_some_and(|place| place % parts == part - 1));
+    }
     fs::create_dir_all(directory)?;
     let classes = groups
         .iter()
         .flat_map(|sample| &sample.runs)
         .map(|(run, _)| run.classes.as_path());
     // A run, and the sum of those before it.
-    let each = 2 * draws::bytes_each(classes, (samples, true))?;
+    let each = 2 * draws::bytes_each(classes, (wanted.samples, true))?;
     let workers = draws::workers(threads, each, memory, groups.len());
     let _claim = reserve(each * workers as u64)?;
     let written = Mutex::new(BTreeMap::new());
+    let kept = AtomicUsize::new(0);
     draws::each(
         &groups,
         threads,
         workers,
         |sample| &sample.name,
         |sample, threads| {
-            let entry = write_sample(sample, samples, threads)
+            let (entry, was_there) = write_sample(sample, (wanted, index.as_deref()), threads)
                 .with_context(|| format!("no draws for sample {}", sample.name))?;
+            kept.fetch_add(usize::from(was_there), Ordering::Relaxed);
             written.lock().unwrap().insert(sample.name.clone(), entry);
             Ok(())
         },
     )?;
     let written = written.into_inner().unwrap();
-    let mut index = String::from("sample\tfile\tdraws\treads\truns\n");
+    let mut text = String::from("sample\tfile\tdraws\treads\truns\tsha256\n");
     for sample in &groups {
-        let entry = &written[&sample.name];
-        let file = sample.file.file_name().unwrap_or_default();
-        index += &format!(
-            "{}\t{}\t{samples}\t{}\t{}\n",
+        let Complete {
+            description,
+            file,
+            sha256,
+        } = &written[&sample.name];
+        let reads: u64 = description.runs.iter().map(|run| run.reads).sum();
+        let runs: Vec<_> = description.runs.iter().map(|run| &*run.run).collect();
+        text += &format!(
+            "{}\t{file}\t{}\t{reads}\t{}\t{sha256}\n",
             sample.name,
-            file.display(),
-            entry.reads,
-            entry.runs
+            description.draws,
+            runs.join(",")
         );
     }
-    publish(&directory.join(INDEX), |staged| {
-        Ok(fs::write(staged, &index)?)
-    })?;
+    let table = directory.join(table);
+    publish(&table, |staged| Ok(fs::write(staged, &text)?))?;
     println!("samples\t{}", groups.len());
-    println!("index\t{}", directory.join(INDEX).display());
+    println!("already_there\t{}", kept.into_inner());
+    println!("index\t{}", table.display());
     Ok(())
 }
 
-fn write_sample(sample: &Sample, samples: u32, threads: usize) -> Result<Written> {
+/// The complete file of a sample, and whether it was there before.
+fn write_sample(
+    sample: &Sample,
+    (wanted, index): (&Wanted, Option<&str>),
+    threads: usize,
+) -> Result<(Complete, bool)> {
     let fence = &Fence::never();
-    let mut sum: Option<Drawn> = None;
+    let digest = |path: &Path| -> Result<String> {
+        Ok(ManifestArtifact::snapshot_checked("FILE", path, fence)?.checksum)
+    };
+    let mut origins = Vec::new();
     for (run, seed) in &sample.runs {
-        let drawn = Drawn::new(run, samples, *seed, threads, fence)
+        let seed = match seed {
+            Some(seed) => *seed,
+            None => seed_of(run)?,
+        };
+        let files = (run.classes.as_path(), run.abundance_h5.as_path());
+        let drawn = (wanted.samples, seed);
+        origins.push(Origin::of(&run.run_accession, files, drawn, fence)?);
+    }
+    let summaries = |origin: &Origin| -> Vec<Origin> {
+        let usual = Deseq2Config::usual_draws().into_iter();
+        let numbers: BTreeSet<_> = usual
+            .filter(|&number| number <= wanted.samples)
+            .chain((wanted.samples > 1).then_some(wanted.samples))
+            .collect();
+        let of = |samples| Origin {
+            samples,
+            ..origin.clone()
+        };
+        numbers.into_iter().map(of).collect()
+    };
+    let record = sample.file.with_extension("json");
+    if let Ok(known) = read_complete(&record)
+        && known.description.is_of(&origins, wanted.samples)
+        && digest(&sample.file).is_ok_and(|now| now == known.sha256)
+    {
+        let mut all = origins.iter().flat_map(&summaries);
+        let cached = wanted
+            .cache
+            .as_ref()
+            .is_none_or(|cache| all.all(|origin| cache.has(&origin).unwrap_or(false)));
+        if cached {
+            return Ok((known, true));
+        }
+    }
+
+    let mut sum: Option<Drawn> = None;
+    let mut runs = Vec::new();
+    for ((run, _), origin) in sample.runs.iter().zip(&origins) {
+        let drawn = Drawn::new(run, wanted.samples, Some(origin.seed), threads, fence)
             .with_context(|| format!("run {}", run.run_accession))?;
+        if let Some(cache) = &wanted.cache {
+            for origin in summaries(origin) {
+                let samples = &drawn.samples[..origin.samples as usize];
+                let summary = RunClasses::summary_of(samples, origin.seed)?;
+                let mut file = tempfile::NamedTempFile::new()?;
+                summary.write(file.as_file_mut(), fence)?;
+                cache.put(&origin, file.path(), fence)?;
+            }
+        }
+        runs.push(DrawnRun {
+            run: origin.run.clone(),
+            seed: origin.seed.to_string(),
+            classes_sha256: origin.classes_sha256.clone(),
+            abundance_sha256: origin.abundance_sha256.clone(),
+            reads: drawn.with_table(|table| Ok(table.processed))?,
+        });
         match &mut sum {
             None => sum = Some(drawn),
             Some(sum) => sum.pool(drawn)?,
         }
     }
-    let sum = sum.context("a sample has no runs")?;
+    let mut sum = sum.context("a sample has no runs")?;
+    let origin = &origins[0];
+    let description = Description {
+        sample: sample.name.clone(),
+        draws: wanted.samples,
+        method: origin.method,
+        kallistors: origin.kallistors.clone(),
+        transcripts_sha256: sum.transcripts_sha256(),
+        reference_index_sha256: index
+            .map(str::to_owned)
+            .or_else(|| super::kallisto::index_of(&sample.runs[0].0)),
+        runs,
+    };
+    sum.describe(serde_json::to_string(&description)?);
     publish(&sample.file, |staged| {
         sum.with_table(|table| write_draws(staged, table, &sum.samples))
     })?;
-    let runs: Vec<_> = sample
-        .runs
-        .iter()
-        .map(|(run, _)| run.run_accession.as_str())
-        .collect();
-    Ok(Written {
-        runs: runs.join(","),
-        reads: sum.with_table(|table| Ok(table.processed))?,
-    })
+    let file = sample.file.file_name().unwrap_or_default();
+    let complete = Complete {
+        description,
+        file: file.to_string_lossy().into_owned(),
+        sha256: digest(&sample.file)?,
+    };
+    publish(&record, |staged| {
+        Ok(fs::write(staged, serde_json::to_vec_pretty(&complete)?)?)
+    })?;
+    Ok((complete, false))
+}
+
+fn read_complete(path: &Path) -> Result<Complete> {
+    Ok(serde_json::from_slice(&fs::read(path)?)?)
+}
+
+/// The seed that the project had when it counted the run.
+fn seed_of(run: &QuantArtifacts) -> Result<u64> {
+    kept_seed(&run.classes, &run.run_accession)?.context("the classes name no seed")
+}
+
+impl Description {
+    fn is_of(&self, origins: &[Origin], draws: u32) -> bool {
+        self.draws == draws
+            && self.runs.len() == origins.len()
+            && self.runs.iter().zip(origins).all(|(run, origin)| {
+                (self.method, &self.kallistors) == (origin.method, &origin.kallistors)
+                    && (&run.run, &run.seed) == (&origin.run, &origin.seed.to_string())
+                    && run.classes_sha256 == origin.classes_sha256
+                    && run.abundance_sha256 == origin.abundance_sha256
+            })
+    }
 }

@@ -651,6 +651,7 @@ fn complete_quant_success(
     let run_accession = &artifacts.run_accession;
     db.set_run_state(run_accession, RunState::QuantDone, None)?;
     db.invalidate_analysis(AnalysisInvalidation::All, "quantified cohort changed")?;
+    super::fragments::note(db, run_accession, &artifacts.run_info_json)?;
     db.append_event(
         "quant",
         Some(run_accession),

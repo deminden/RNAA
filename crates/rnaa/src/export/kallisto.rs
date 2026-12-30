@@ -51,6 +51,13 @@ pub(super) fn runs_in(directories: &[PathBuf]) -> Result<Vec<QuantArtifacts>> {
     Ok(all)
 }
 
+/// The index that an exported run was counted with.
+pub(super) fn index_of(run: &QuantArtifacts) -> Option<String> {
+    let text = fs::read(run.out_dir.join(super::per_run::DESCRIPTION)).ok()?;
+    let description: serde_json::Value = serde_json::from_slice(&text).ok()?;
+    Some(description["reference_index_sha256"].as_str()?.to_owned())
+}
+
 /// Write `bootstraps.h5` into each directory of a run that has only its classes.
 pub(crate) fn run(directories: &[PathBuf], samples: u32) -> Result<()> {
     check_number(samples)?;

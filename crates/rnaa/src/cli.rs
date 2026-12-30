@@ -399,6 +399,17 @@ pub(crate) struct QcArgs {
 pub(crate) enum QcCommand {
     /// Decide again which runs pass, using the limits in rnaa.toml.
     Reevaluate(QcReevaluateArgs),
+    /// Show the biological samples that miss the limits under [qc] in rnaa.toml, and why.
+    ///
+    /// The reads of all runs of a sample count together, unless `qc.each_run` is true.
+    Samples {
+        /// Show those that pass too.
+        #[arg(long)]
+        all: bool,
+        /// Emit a machine-readable report.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Args, Debug)]

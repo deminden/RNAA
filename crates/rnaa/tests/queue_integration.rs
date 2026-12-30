@@ -233,12 +233,39 @@ fn test_isoforms(project: &Path) {
     fs::copy(file(3, "classes.kec"), file(2, "classes.kec")).unwrap();
     let output = command(project, &analysis);
     let error = String::from_utf8_lossy(&output.stderr).into_owned();
+    let reason = format!("the classes of {}", counted[2]);
     assert!(!output.status.success());
+    assert!(error.contains(&reason), "{error}");
+    // The tests of genes do not depend on them, and are published.
+    assert!(error.contains("the results of the genes are complete"));
+    let genes = || -> (Value, Vec<u8>, bool) {
+        let db = rnaa_storage::Database::open(project).unwrap();
+        let paths = paths.with_generation_heads(&db).unwrap();
+        let results = paths.de_project_dir(db.project_id());
+        let manifest: Value = read_json(results.join("deseq2_manifest.json"));
+        let table = fs::read(results.join("de_condition_B_vs_A.h5")).unwrap();
+        let isoforms = results.join("isoforms_condition_B_vs_A.h5").exists();
+        (manifest["parameters"].clone(), table, isoforms)
+    };
+    let missing = || {
+        let status = checked_output(project, &["status"]).stdout;
+        String::from_utf8_lossy(&status).contains("isoforms are missing")
+    };
+    let (parameters, alone, isoforms_exist) = genes();
+    assert!(!isoforms_exist && parameters["isoforms"].is_null());
     assert!(
-        error.contains(&format!("the classes of {}", counted[2])),
-        "{error}"
+        parameters["isoforms_failed"]
+            .as_str()
+            .unwrap()
+            .contains(&reason)
     );
+    assert!(missing());
     fs::write(file(2, "classes.kec"), own).unwrap();
+    // The same command completes the result.
+    success(project, &analysis);
+    let (parameters, again, isoforms_exist) = genes();
+    assert!(isoforms_exist && parameters["isoforms_failed"].is_null());
+    assert!(!missing() && again == alone);
 
     // A run may have neither, and another number of samples needs no reads.
     fs::remove_file(file(0, "classes.kec")).unwrap();
@@ -450,6 +477,63 @@ fn a_worker_that_cannot_count_stops_and_its_runs_lose_nothing() {
         let record: Value = read_json(fixture.queue.join("records").join(&name));
         assert!(record["steps"]["mapping"].is_number(), "{record}");
     }
+}
+
+#[test]
+fn runs_with_a_higher_priority_come_first_and_the_next_queue_follows() {
+    let fixture = Fixture::new();
+    let root = fixture.root.path();
+    let order = root.join("order.tsv");
+    let prioritize = |queue: &Path, table: &str| {
+        fs::write(&order, table).unwrap();
+        let files = [queue, &order].map(|path| path.to_str().unwrap());
+        command(root, &["queue", "prioritize", files[0], files[1]])
+    };
+    let refused = prioritize(&fixture.queue, "run_accession\tpriority\nSRR1\t3\n");
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("not in this queue: SRR1"));
+    // A second table changes only what it names.
+    let table = format!("run\tpriority\tgroup\n{}\t10\tfirst\n", RUNS[4]);
+    assert!(prioritize(&fixture.queue, &table).status.success());
+    let table = format!("group\trun_accession\npilot\t{}\n", RUNS[4]);
+    assert!(prioritize(&fixture.queue, &table).status.success());
+    let table = format!("run\tpriority\tgroup\n{}\t5\tpilot\n", RUNS[2]);
+    assert!(prioritize(&fixture.queue, &table).status.success());
+
+    // The other queue holds the same runs.
+    let other = root.join("other");
+    let other = other.to_str().unwrap();
+    let order = order.to_str().unwrap();
+    success(
+        &fixture.project(),
+        &["queue", "create", other, "--priority", order],
+    );
+    let worker = fixture.work(&["--files", "1", other]).spawn().unwrap();
+    let output = finish(worker, &fixture);
+    assert_eq!(output.matches("done\tSRR").count(), 10, "{output}");
+
+    let mut claims: Vec<_> = fixture
+        .records(".done.json")
+        .iter()
+        .map(|name| {
+            let record: Value = read_json(fixture.queue.join("records").join(name));
+            let text = |field: &str| record[field].as_str().unwrap().to_owned();
+            (text("claimed_at"), text("run"))
+        })
+        .collect();
+    claims.sort();
+    assert_eq!([&*claims[0].1, &*claims[1].1], [RUNS[4], RUNS[2]]);
+    let status = fixture.status();
+    let pilot = &status["groups"]["pilot"];
+    assert_eq!((&pilot["runs"], &pilot["done"]), (&2.into(), &2.into()));
+    assert_eq!(pilot["priority"], 10);
+    assert_eq!(status["groups"][""]["done"], 3);
+    // Nothing is left, so that no worker starts.
+    let worker = fixture.work(&[other]).spawn().unwrap();
+    assert_eq!(finish(worker, &fixture).matches("nothing_left").count(), 2);
+    assert_eq!(
+        fixture.status()["ended_workers"].as_array().unwrap().len(),
+        1
+    );
 }
 
 #[test]

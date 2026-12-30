@@ -85,7 +85,7 @@ pub(super) fn print_status(
         "unresolved":status.unresolved,
         "reference":{"ready":reference.reason.is_none(),"selected":selected,"reason":reference.reason},
         "cohort":{"ready":ready,"reason":status.cohort_error,"active":status.cohort},
-        "runs_catalog_total":status.counts.runs,"active_runs":active_runs,"layout_changes":layout_changes,"state_counts":ready.then_some(&status.run_counts),
+        "runs_catalog_total":status.counts.runs,"active_runs":active_runs,"layout_changes":layout_changes,"fragment_lengths_assumed":status.assumed_lengths,"state_counts":ready.then_some(&status.run_counts),
         "progress":status.progress.as_ref().map(progress),"qc_failed":ready.then_some(status.qc_failed),
         "qc_records":status.counts.preprocess_qc,"stages":stages,"generation_heads":status.heads,"recent_errors":errors,
         "storage":{"disk_usage_bytes":status.disk_usage,"active_bytes":status.active_storage,"limit_bytes":status.storage_limit},

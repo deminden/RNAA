@@ -214,6 +214,11 @@ impl RunClasses {
         self.source(seed, effective_lengths).all(samples, threads)
     }
 
+    /// The mean and spread of samples that were drawn with `seed`.
+    pub fn summary_of(samples: &[Vec<f64>], seed: u64) -> Result<BootstrapSummary> {
+        bootstraps::summary_of(samples, seed)
+    }
+
     /// Their mean and spread.
     pub fn summary(
         &self,
@@ -225,6 +230,14 @@ impl RunClasses {
         let source = self.source(seed, effective_lengths);
         source.summary(samples, threads, fence)
     }
+}
+
+/// The seed in the notes of a file of classes, without reading the classes.
+pub fn kept_seed(path: &Path, run: &str) -> Result<Option<u64>> {
+    let file = ClassFile::open(path).map_err(engine)?;
+    let info = file.info(run).map_err(engine)?;
+    let seed = info.notes.iter().find(|(name, _)| name == SEED);
+    Ok(seed.and_then(|(_, seed)| seed.parse().ok()))
 }
 
 /// The seed of one run in a project with this `quant.bootstrap_seed`.

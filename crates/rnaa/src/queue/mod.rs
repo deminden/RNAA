@@ -2,8 +2,10 @@
 mod collect;
 mod effort;
 mod files;
+mod order;
 mod plan;
 mod project;
+mod pulse;
 mod status;
 mod worker;
 
@@ -22,7 +24,14 @@ const DIRECTORIES: [&str; 5] = ["claims", "records", "workers", "runs", "logs"];
 /// Subcommands that work on the queue alone, without a project.
 pub(crate) fn run(args: QueueArgs) -> Result<()> {
     match args.command {
-        QueueCommand::Work { directory, options } => worker::run(&absolute(&directory)?, &options),
+        QueueCommand::Work {
+            directories,
+            options,
+        } => {
+            let directories = directories.iter().map(|directory| absolute(directory));
+            worker::run(&directories.collect::<Result<Vec<_>>>()?, &options)
+        }
+        QueueCommand::Prioritize { directory, file } => order::prioritize(&directory, &file),
         QueueCommand::Status { directory, json } => status::run(&directory, json),
         QueueCommand::Retry { directory, runs } => status::retry(&directory, &runs),
         QueueCommand::Stop { directory } => {
@@ -57,7 +66,15 @@ pub(crate) fn run_in_project(
         QueueCommand::Create {
             directory,
             max_attempts,
-        } => create(db, config, &absolute(&directory)?, max_attempts),
+            priority,
+        } => {
+            let directory = absolute(&directory)?;
+            create(db, config, &directory, max_attempts)?;
+            match priority {
+                Some(file) => order::prioritize(&directory, &file),
+                None => Ok(()),
+            }
+        }
         QueueCommand::Collect { directory } => {
             collect::run(paths, db, config, &absolute(&directory)?)
         }
@@ -139,6 +156,7 @@ fn create(
         .map(|run| Unit {
             run: run.run_accession.clone(),
             bytes: download_bytes(run, config),
+            place: Default::default(),
         })
         .collect();
     let index = &selection.index.checksum;
@@ -153,7 +171,7 @@ fn create(
                 directory.display()
             );
         }
-        let mut all = queue.units()?;
+        let mut all = queue.listed()?;
         let known: HashSet<_> = all.iter().map(|unit| unit.run.clone()).collect();
         let before = all.len();
         all.extend(units.into_iter().filter(|unit| !known.contains(&unit.run)));

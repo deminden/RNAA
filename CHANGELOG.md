@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.14.2
+
+**Isoform tests of studies with 7 or more biological samples in a group failed in 0.13.0 to 0.14.1**, always with "rsdeseq2 returned an incomplete or unexpected fit". No wrong
+results came out of it: the command failed, and the results of the genes were not published either. With 0.14.2, repeat the `deseq2` command. Samples that were drawn are
+found again if the project still exists.
+
+Projects of 0.8.0 to 0.14.1 open unchanged and keep their references, reads and counts. New counts, effective lengths and draws are the same as before, and so are all tests
+of studies with at most 6 samples in each group.
+
+### Fixed
+
+- **Isoforms are tested in groups of any size.** From 7 samples on, outliers are replaced and their transcripts fitted again, as DESeq2 does by default and as RNAA always did for genes.
+  A study with 4 and 8 samples that had failed now completes, and one with 6 and 6 gives the same tables as before, byte for byte. In simulated data with 7 samples and an outlier, effects and p-values agree with DESeq2 1.47 in R to 6 digits. [Outliers](docs/guide.md#outliers)
+- **A problem with the isoforms no longer takes the genes with it.** The gene results are published, the command still ends with an error, and `status`, the report and
+  `deseq2_manifest.json` say what is missing and why. The same command tries again.
+- **A design or contrast that cannot be fitted is refused before the bootstrap samples are drawn**, not half an hour later.
+- **Paired-end runs in which no pair shows its fragment length** are named, when they are counted and in `status`. RNAA assumed 200 ± 20 bases without a word. `run_info.json` and
+  `classes.kec` now name these values, so that `kallistors quant --from-classes` accepts the file. [Fragment lengths](docs/operations.md#runs-without-a-fragment-length)
+- A cleanup that waits for another reader of the project no longer ends a finished command with an error. It tries for 10 seconds and then leaves a note.
+- `deseq2` names counted runs that it leaves out.
+
+### Added
+
+- `deseq2 --no-outlier-replacement` keeps outliers, for genes and isoforms.
+- **`deseq2 --bootstrap-cache DIR`** keeps the drawn samples where other projects find them, by the checksums of all they follow from. `export --draws --bootstrap-cache DIR` fills it.
+  [Drawing once](docs/guide.md#drawing-once-for-several-projects)
+- `export --draws` writes `SAMPLE.json` with the seeds, checksums, reference and order of the transcripts, and the same into the file. It continues where it stopped, `--shard I/N` divides the
+  work between jobs, and a sample with runs that are not counted is refused.
+- **Order in a queue.** `queue prioritize QUEUE FILE` and `queue create --priority FILE` say which runs come first, also while workers are active. `queue status` counts by group.
+  `queue work QUEUE1 QUEUE2 ...` goes from one to the next. [Order](docs/queue.md#order-and-groups)
+- `queue work --files N`. By default a worker fetches 2 files, and up to 8 while its processors wait for reads. `queue status` says for what the network waited.
+- **Limits for biological samples**: `min_mapped_fragments` and `min_mapped_share` under `[qc]` ask the sum of a sample's runs, and `rnaa qc samples` lists those that fail.
+  [Limits](docs/operations.md#limits-for-biological-samples)
+
+### Changed
+
+- **Queue workers with 4 threads finish 1.4 to 1.5 times as fast**, because a run is decoded while another one is mapped. Before, these steps followed each other. In a test with 7 human
+  runs (5.8 GB), one worker needed 403 instead of 568 seconds on one node, and 709 instead of 1,051 on a busier one.
+- The number of download connections is found by comparing each pair of numbers twice in turns, so that other programs on the line mislead it less.
+
 ## 0.14.1
 
 Projects of 0.8.0 to 0.14.0 open unchanged and keep their references, reads and counts. New counts are the same as before.

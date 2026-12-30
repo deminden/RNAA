@@ -4,6 +4,10 @@ use rnaa_storage::{
     CleanupMode, CleanupWhen, Database, ProjectConfig,
     generations::{CleanupPolicy, FileCleanupOptions},
 };
+use std::time::{Duration, Instant};
+
+/// How long the last cleanup waits for readers of the project.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Default)]
 pub struct TrashCleaner;
@@ -15,10 +19,16 @@ impl TrashCleaner {
         config: &ProjectConfig,
         succeeded: bool,
     ) -> Result<()> {
-        if !self.apply(db, config, succeeded, None)? {
-            bail!(
-                "input cleanup is deferred because project readers or workers are active; retry storage files clean --apply"
-            );
+        let started = Instant::now();
+        while !self.apply(db, config, succeeded, None)? {
+            if started.elapsed() >= PATIENCE {
+                // The results are complete, and nothing is lost.
+                eprintln!(
+                    "note: some input files are kept for now, because another command reads this project; `rnaa storage files clean --apply` removes them later"
+                );
+                break;
+            }
+            std::thread::sleep(PATIENCE / 50);
         }
         Ok(())
     }

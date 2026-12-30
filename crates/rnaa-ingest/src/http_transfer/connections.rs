@@ -130,32 +130,39 @@ impl Drop for Share {
 
 /// Finds the smallest number of connections with which all files together arrive
 /// about as fast as they can.
+///
+/// Other programs use the same line, so that one speed says little. The present and
+/// another number take turns, and both turns have to agree before it changes.
 struct Search {
     settled: Instant,
     window: Option<(Instant, u64)>,
+    /// The number that is kept, unless the trial finds a better one.
+    base: Option<usize>,
     step: Step,
-    /// The best number so far, and the highest speed.
-    best: (usize, f64),
+    /// Speeds with the present and the other number, in turns.
+    speeds: Vec<f64>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Step {
-    /// Measure the present number.
-    Measure,
-    /// More connections were opened. `first` says that none helped so far.
+    /// Try more connections. `first` says that none helped so far.
     Up {
         first: bool,
     },
     Down,
 }
 
+/// Turns of each number.
+const TURNS: usize = 2;
+
 impl Search {
     fn new(now: Instant) -> Self {
         Self {
             settled: now + WINDOW / 2,
             window: None,
-            step: Step::Measure,
-            best: (0, 0.0),
+            base: None,
+            step: Step::Up { first: true },
+            speeds: Vec::new(),
         }
     }
 
@@ -164,25 +171,50 @@ impl Search {
         self.settled = self.settled.max(now + WINDOW / 2);
     }
 
-    fn try_count(&mut self, now: Instant, count: usize, step: Step) -> Option<usize> {
-        self.step = step;
-        self.settled = now + WINDOW / 2;
-        self.window = None;
-        Some(count)
-    }
-
-    fn fewer(&mut self, now: Instant) -> Option<usize> {
-        match self.best.0 / 2 {
-            fewer if fewer >= MINIMUM => self.try_count(now, fewer, Step::Down),
-            _ => self.settle(now),
+    /// The number beside `base` in this step, if there is one.
+    fn other(&self, base: usize) -> Option<usize> {
+        match self.step {
+            Step::Up { .. } => Some((base * 2).min(MAXIMUM)).filter(|&more| more > base),
+            Step::Down => Some(base / 2).filter(|&fewer| fewer >= MINIMUM),
         }
     }
 
-    fn settle(&mut self, now: Instant) -> Option<usize> {
-        let best = self.best.0;
-        self.try_count(now, best, Step::Measure);
+    /// Whether the other number is better, once enough is known.
+    fn verdict(&self) -> Option<bool> {
+        let (turns, _) = self.speeds.as_chunks::<2>();
+        let sum = |place: usize| -> f64 { turns.iter().map(|turn| turn[place]).sum() };
+        // One turn may be a little worse than all of them together.
+        let (all, each) = match self.step {
+            Step::Up { .. } => (FASTER, 1.0),
+            Step::Down => (AS_FAST, AS_FAST * AS_FAST),
+        };
+        if turns.iter().any(|turn| turn[1] < turn[0] * each) {
+            return Some(false);
+        }
+        (turns.len() >= TURNS).then(|| sum(1) >= sum(0) * all)
+    }
+
+    /// Go on after a trial of the number beside `base`.
+    fn decide(&mut self, now: Instant, base: usize, better: bool, other: usize) -> usize {
+        self.speeds.clear();
+        let (base, step) = match (self.step, better) {
+            (Step::Up { .. }, true) => (other, Some(Step::Up { first: false })),
+            (Step::Up { first: true }, false) => (base, Some(Step::Down)),
+            (Step::Up { first: false }, false) | (Step::Down, false) => (base, None),
+            (Step::Down, true) => (other, Some(Step::Down)),
+        };
+        self.base = Some(base);
+        match step {
+            Some(step) => self.step = step,
+            None => self.hold(now),
+        }
+        base
+    }
+
+    /// Keep the number for a while, and then look again.
+    fn hold(&mut self, now: Instant) {
+        self.step = Step::Up { first: true };
         self.settled = now + HOLD;
-        Some(best)
     }
 
     /// Return a new number when it should change. `received` counts the bytes of
@@ -200,38 +232,31 @@ impl Search {
             return None;
         }
         let rate = received.saturating_sub(bytes) as f64 / elapsed.as_secs_f64();
+        self.restart(now);
         if rate == 0.0 {
             // An interrupted network says nothing about connections.
-            self.restart(now);
             return None;
         }
-        let more = (count * 2).min(MAXIMUM);
-        match self.step {
-            Step::Measure => {
-                self.best = (count, rate);
-                if more > count {
-                    self.try_count(now, more, Step::Up { first: true })
-                } else {
-                    self.fewer(now)
+        self.settled = now + WINDOW / 2;
+        let base = *self.base.get_or_insert(count);
+        let other = loop {
+            match (self.other(base), self.step) {
+                (Some(other), _) => break other,
+                (None, Step::Up { first: true }) => self.step = Step::Down,
+                // The most or the fewest that are possible.
+                (None, _) => {
+                    self.hold(now);
+                    return (base != count).then_some(base);
                 }
             }
-            Step::Up { .. } if rate >= self.best.1 * FASTER => {
-                self.best = (count, rate);
-                if more > count {
-                    self.try_count(now, more, Step::Up { first: false })
-                } else {
-                    self.settle(now)
-                }
-            }
-            Step::Up { first: true } => self.fewer(now),
-            Step::Up { first: false } => self.settle(now),
-            Step::Down if rate >= self.best.1 * AS_FAST => {
-                self.best = (count, rate.max(self.best.1));
-                self.fewer(now)
-            }
-            Step::Down => self.settle(now),
-        }
-        .filter(|&next| next != count)
+        };
+        self.speeds.push(rate);
+        let next = match self.verdict() {
+            Some(better) => self.decide(now, base, better, other),
+            None if self.speeds.len() % 2 == 1 => other,
+            None => base,
+        };
+        (next != count).then_some(next)
     }
 }
 
@@ -269,7 +294,7 @@ mod tests {
         let mut search = Search::new(began);
         let (mut count, mut received) = (start, 0.0);
         let mut counts = vec![count];
-        for tick in 1..1200 {
+        for tick in 1..3000 {
             received += total_rate(count) / 10.0;
             let now = began + Duration::from_millis(100 * tick);
             if let Some(next) = search.next(now, count, received as u64) {
@@ -283,13 +308,56 @@ mod tests {
     #[test]
     fn the_fewest_connections_that_reach_the_full_speed_are_found() {
         let each = |rate: f64, most: f64| move |count: usize| (count as f64 * rate).min(most);
-        assert_eq!(settle(16, each(3e6, 1e9)), [16, 32, 64]);
-        assert_eq!(settle(16, each(3e6, 80e6)), [16, 32, 64, 32]);
+        let last = |counts: Vec<usize>| *counts.last().unwrap();
+        // Both numbers take turns before one is kept.
+        assert_eq!(settle(16, each(3e6, 1e9)), [16, 32, 16, 32, 64, 32, 64]);
+        assert_eq!(last(settle(16, each(3e6, 80e6))), 32);
         // 16 and 40 connections were equally fast on a real cluster.
-        assert_eq!(settle(40, each(2e6, 17e6)), [40, 64, 20, 10, 5, 10]);
-        assert_eq!(settle(16, each(1e6, 16e6)), [16, 32, 8, 16]);
-        assert_eq!(settle(16, |_| 5e6), [16, 32, 8, 4]);
+        assert_eq!(last(settle(40, each(2e6, 17e6))), 10);
+        assert_eq!(last(settle(16, each(1e6, 16e6))), 16);
+        assert_eq!(last(settle(16, |_| 5e6)), 4);
         assert_eq!(settle(16, |_| 0.0), [16]);
+    }
+
+    /// Workers on one line change each other's speed all the time.
+    #[test]
+    fn workers_that_share_a_line_do_not_settle_low() {
+        const WORKERS: usize = 40;
+        const LINE: f64 = 180e6;
+        let began = Instant::now();
+        let mut searches: Vec<_> = (0..WORKERS).map(|_| Search::new(began)).collect();
+        let (mut counts, mut received) = ([16; WORKERS], [0.0; WORKERS]);
+        let mut activity = [1.0; WORKERS];
+        let mut state = 11_u64;
+        let mut random = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            (state >> 33) as f64 / f64::from(u32::MAX >> 1)
+        };
+        for tick in 1..6000 {
+            // Files end, and servers are fast or slow for some seconds.
+            for active in &mut activity {
+                if random() < 0.01 {
+                    *active = 0.3 + 1.4 * random();
+                }
+            }
+            let share = |worker: usize| counts[worker] as f64 * activity[worker];
+            let all: f64 = (0..WORKERS).map(share).sum();
+            for (worker, received) in received.iter_mut().enumerate() {
+                *received += LINE * share(worker) / all / 10.0;
+            }
+            let now = began + Duration::from_millis(100 * tick);
+            for (worker, search) in searches.iter_mut().enumerate() {
+                let received = received[worker] as u64;
+                if let Some(next) = search.next(now, counts[worker], received) {
+                    counts[worker] = next;
+                }
+            }
+        }
+        counts.sort_unstable();
+        let low = counts.iter().filter(|&&count| count < 16).count();
+        assert!(low <= WORKERS / 20, "{counts:?}");
     }
 
     #[test]

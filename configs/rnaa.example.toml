@@ -66,6 +66,7 @@ max_decoded_mb = 0 # 0 = no aggregate decoded FASTA + GTF cap
 shared_root = ""
 max_active_size = "" # e.g. "100GB"; pauses new downloads when project storage reaches the limit
 # catalog_dir = "/local/disk" # where commands work on the catalog; absent: in the project, or in /tmp if that is on a network filesystem
+# bootstrap_cache = "/shared/me/bootstraps" # samples that several projects share, as deseq2 --bootstrap-cache
 
 [resources]
 pool_root = "" # shared local per-user default: $HOME/.cache/rnaa/resources/v1, or in /tmp if that is on a network filesystem
@@ -118,6 +119,12 @@ max_too_many_n_rate = 0.1
 max_too_short_rate = 0.4
 # max_duplication_rate = 0.9
 
+# Left out of analyses: biological samples that miss these limits with all their runs together
+[qc]
+min_mapped_fragments = 0 # none by default
+min_mapped_share = 0.0
+each_run = false # true: ask them of each run instead
+
 [metadata]
 minimum_replicates = 2 # biological samples per contrasted level, after grouping/QC
 missing_values = [] # blanks always fail; optionally add exact markers such as "NA"
@@ -142,6 +149,7 @@ type = "factor"
 design = "~ batch + condition"
 counts_from_abundance = "lengthScaledTPM" # lengthScaledTPM | scaledTPM | no | raw (for CAGE and 3'-tag reads)
 stagewise = false # also adjust isoforms for the choice of their genes, as --stagewise does
+outlier_replacement = true # as DESeq2: replace outliers in groups of 7 or more samples; false = --no-outlier-replacement
 isoforms = true # also test transcripts and their usage
 # bootstraps = 48 # drawn for each run; about 200 for all runs together if this is absent
 # independent_filter_alpha = 0.10 # target significance level for fold-change result filtering

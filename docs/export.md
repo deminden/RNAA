@@ -91,7 +91,16 @@ This draws bootstrap samples from the read classes and writes one small file for
 [runs of a sample](technical-runs.md) are added up, draw by draw. `--runs` takes directories from `--per-run` or a queue, and `--samples` a table with the columns `run` and `sample`.
 Without a table, each run is a sample. Runs that the table does not name are left out.
 
-`samples.tsv` in the directory lists `sample`, `file`, `draws`, `reads` and `runs`. Each file has the compact layout of
+`samples.tsv` in the directory lists `sample`, `file`, `draws`, `reads`, `runs` and `sha256`. `SAMPLE.json` beside each file, and `/aux/call` in it, have all that the draws follow from: the seed, read classes
+and abundances of each run, the reference, a checksum of the names and lengths of the transcripts in their order, and the versions.
+
+- **A sum without some of its runs is not written.** The command names such samples, writes the others, and ends with an error. Count the runs, or take them out with `rnaa remove`. Runs that
+  [trimming limits](operations.md#trimming-limits) or [limits for samples](operations.md#limits-for-biological-samples) exclude are left out, as in tests.
+- **Again and further.** A complete file with the same origin is kept, so a command that was interrupted goes on. More draws later do not change the first ones.
+- **Several jobs.** `--shard 2/8` with `--runs` writes the second of eight parts, and `samples.2-of-8.tsv`. The same command without it checks all files and writes `samples.tsv`.
+- **For `deseq2` too.** `--bootstrap-cache DIR` keeps what [`deseq2`](guide.md#drawing-once-for-several-projects) needs, so that it does not draw again.
+
+Each file has the compact layout of
 [kallistors](https://github.com/deminden/kallistors/blob/main/docs/bootstraps.md#compact-matrix):
 
 | Dataset | Content |

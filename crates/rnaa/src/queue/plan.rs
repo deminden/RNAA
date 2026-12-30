@@ -16,12 +16,14 @@ pub(super) struct Plan {
     pub local: PathBuf,
     pub limits: Limits,
     pub connections: Option<usize>,
+    pub files: Option<usize>,
     /// When no more runs are started.
     pub until: Option<Instant>,
 }
 
 impl Plan {
-    pub fn new(args: &QueueWorkArgs, id: &str) -> Result<Self> {
+    /// `began` is when the command started, which may have worked on other queues.
+    pub fn new(args: &QueueWorkArgs, id: &str, began: Instant) -> Result<Self> {
         let parent = args.local.clone().unwrap_or_else(std::env::temp_dir);
         fs::create_dir_all(&parent)?;
         if let Some(warning) = rnaa_storage::filesystem::network_warning(&parent) {
@@ -42,7 +44,8 @@ impl Plan {
         let now = Instant::now();
         let hours = args
             .max_hours
-            .map(|hours| Duration::from_secs_f64(hours.max(0.0) * 3600.0));
+            .map(|hours| Duration::from_secs_f64(hours.max(0.0) * 3600.0))
+            .map(|time| time.saturating_sub(began.elapsed()));
         let batch = batch_time_left().map(|left| left.saturating_sub(LEAST_LEFT));
         Ok(Self {
             local: parent.join(format!("rnaa-queue-{id}")),
@@ -52,6 +55,7 @@ impl Plan {
                 disk_mb,
             },
             connections: args.connections,
+            files: args.files.map(usize::from),
             until: hours.into_iter().chain(batch).min().map(|left| now + left),
         })
     }

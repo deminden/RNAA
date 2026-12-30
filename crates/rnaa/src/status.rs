@@ -62,6 +62,7 @@ pub(crate) fn cmd_status(
     print_progress(&status, progress);
     print_inputs(&status);
     print_layout_changes(&status);
+    print_assumed_lengths(&status);
     print_states(&status);
     Ok(())
 }
@@ -101,7 +102,8 @@ fn print_summary(status: &StatusSnapshot) {
     }
     for stage in &status.stages {
         let error = match (&stage.last_error, stage.state) {
-            (Some(error), ProjectStageState::Failed) => {
+            // A finished step may have left something out.
+            (Some(error), ProjectStageState::Failed | ProjectStageState::Done) => {
                 format!("\t{}", error.replace(['\n', '\r', '\t'], " "))
             }
             _ => String::new(),
@@ -115,6 +117,7 @@ fn print_summary(status: &StatusSnapshot) {
     }
     print_inputs(status);
     print_layout_changes(status);
+    print_assumed_lengths(status);
     print_states(status);
     println!("next\t{}", status.next_step());
 }
@@ -152,6 +155,8 @@ struct StatusSnapshot {
     cohort: Option<ActiveCohort>,
     cohort_error: Option<String>,
     runs: Vec<RunRecord>,
+    /// Paired-end runs that were counted without a measured fragment length.
+    assumed_lengths: BTreeMap<String, crate::ingest::fragments::Assumed>,
     run_counts: BTreeMap<&'static str, usize>,
     eligibility: BTreeMap<String, StoredEligibility>,
     unresolved: Vec<rnaa_storage::model::UnresolvedInput>,
@@ -248,6 +253,7 @@ impl StatusSnapshot {
             cohort_error,
             run_counts,
             stages,
+            assumed_lengths: crate::ingest::fragments::all(db)?,
             progress,
             counts: db.status_counts()?,
             project: db.project()?,
@@ -300,6 +306,12 @@ impl StatusSnapshot {
             .any(|stage| stage.state == ProjectStageState::Failed)
         {
             "the failed step says what to change; then repeat that command"
+        } else if self
+            .stages
+            .iter()
+            .any(|stage| stage.state == ProjectStageState::Done && stage.last_error.is_some())
+        {
+            "the results of the genes are complete; `rnaa deseq2` tries the isoforms again"
         } else if done("corr") {
             "`rnaa export` writes the result tables, `rnaa report` summarises them"
         } else if done("deseq2") || done("normalize") {
@@ -475,6 +487,18 @@ fn print_layout_changes(status: &StatusSnapshot) {
                 run.run_accession, run.library_layout, change.evidence, change.rule
             );
         }
+    }
+}
+
+fn print_assumed_lengths(status: &StatusSnapshot) {
+    let names: Vec<_> = status.assumed_lengths.keys().map(String::as_str).collect();
+    if !names.is_empty() {
+        println!(
+            "fragment_length_assumed\t{}\t{}\tno pair shows it: {}",
+            names.len(),
+            rnaa_storage::util::some_of(&names),
+            crate::ingest::fragments::CAUSES
+        );
     }
 }
 

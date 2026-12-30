@@ -6,6 +6,14 @@ pub(crate) struct Deseq2Args {
     /// Check the design and the contrasts against the counted runs, and change nothing.
     #[arg(long, default_value_t = false)]
     pub(crate) dry_run: bool,
+    /// Take bootstrap samples from this directory if they are there, and keep new ones in it.
+    /// Then no run is drawn twice, also after a failure and in another project.
+    #[arg(long, value_name = "DIR", conflicts_with = "genes_only")]
+    pub(crate) bootstrap_cache: Option<PathBuf>,
+    /// Keep outliers in groups of seven samples or more. By default their counts are replaced
+    /// and the gene or isoform is fitted again, as DESeq2 does.
+    #[arg(long, default_value_t = false)]
+    pub(crate) no_outlier_replacement: bool,
     /// Leave out the tests of isoforms, which are made by default beside those of genes.
     #[arg(long, default_value_t = false)]
     pub(crate) genes_only: bool,

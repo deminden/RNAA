@@ -90,7 +90,7 @@ pub enum Resamples {
 }
 
 /// Part of the names of summaries. A change draws all samples again.
-const DRAWS_VERSION: u32 = 1;
+pub const DRAWS_VERSION: u32 = 1;
 
 impl Resamples {
     pub fn of(

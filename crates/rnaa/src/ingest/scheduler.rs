@@ -39,6 +39,8 @@ struct QuantSchedulerState {
     failed_dependencies: HashSet<String>,
     cleanup_done: HashSet<(String, String)>,
     pipeline: Option<Arc<download::Pipeline>>,
+    /// Processors have nothing to do, and no run waits for them.
+    hungry: bool,
 }
 
 // Worker completion order and the bits used to track attempts by run.
@@ -195,6 +197,7 @@ where
         rnaa_runtime::usage::PROCESSORS.set(scheduler_state.cpu_in_use());
         if let Some(pipeline) = &scheduler_state.pipeline {
             pipeline.set_busy(!quant_scheduler_is_idle(db, config, &scheduler_state)?);
+            pipeline.set_hungry(scheduler_state.hungry, &config.download);
         }
         let (external_did_work, pending_external_work) = external_step()?;
         did_work |= external_did_work;
@@ -293,6 +296,7 @@ fn schedule_quant_iteration(
     };
     pass.dispatch_fastq()?;
     pass.extract()?;
+    pass.state.hungry = pass.available_cpu > 0 && !pass.waits(None);
     pass.offer_idle();
     let dispatched = pass.did_work;
     let recovered =

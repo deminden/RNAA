@@ -96,6 +96,20 @@ impl Drawn {
         Ok(())
     }
 
+    /// The transcripts in the order of the rows, with their lengths.
+    pub fn transcripts_sha256(&self) -> String {
+        let rows = self.names.iter().zip(&self.lengths);
+        let text: String = rows
+            .map(|(name, length)| format!("{name}\t{length}\n"))
+            .collect();
+        rnaa_storage::util::sha256_hex(text)
+    }
+
+    /// Say in the file itself what it holds, where kallisto writes its command.
+    pub fn describe(&mut self, text: String) {
+        self.info["call"] = text.into();
+    }
+
     /// Hand everything but the samples to a writer of kallisto's format.
     pub fn with_table<T>(&self, write: impl FnOnce(Kallisto<'_>) -> Result<T>) -> Result<T> {
         let text = |name: &str| self.info[name].as_str().unwrap_or_default();

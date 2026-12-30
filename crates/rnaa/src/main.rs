@@ -6,6 +6,7 @@ mod bootstrap;
 mod cli;
 mod command_metrics;
 mod context;
+mod count_limits;
 mod design;
 mod doctor;
 mod export;

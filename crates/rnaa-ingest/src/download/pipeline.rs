@@ -1,5 +1,6 @@
 //! Downloads that share a command and its disk space with quantification.
 use super::{storage, *};
+use rnaa_storage::config::DownloadConfig;
 use std::{
     collections::HashMap,
     sync::{
@@ -14,8 +15,39 @@ use std::{
 pub struct Pipeline {
     /// Runs are extracted, trimmed, counted or cleaned up, so space can become free.
     busy: AtomicBool,
+    files: Mutex<Files>,
     /// Sizes of the runs that are being downloaded.
     arriving: Mutex<HashMap<String, u64>>,
+}
+
+/// How many files arrive at once. It follows what the processors can take.
+#[derive(Default)]
+struct Files {
+    now: usize,
+    /// Since when the processors wait for more, or do not.
+    since: Option<(bool, Instant)>,
+}
+
+/// How long the processors wait, or work, before the number of files changes.
+const STEADY: Duration = Duration::from_secs(20);
+
+impl Files {
+    fn follow(&mut self, now: Instant, hungry: bool, (fewest, most): (usize, usize)) -> usize {
+        self.now = self.now.clamp(fewest, most);
+        match self.since {
+            Some((before, since)) if before == hungry => {
+                if now.duration_since(since) >= STEADY {
+                    self.now = match hungry {
+                        true => (self.now + 1).min(most),
+                        false => (self.now - 1).max(fewest),
+                    };
+                    self.since = Some((hungry, now));
+                }
+            }
+            _ => self.since = Some((hungry, now)),
+        }
+        self.now
+    }
 }
 
 /// Room on the disk for one run until its download ends.
@@ -33,6 +65,28 @@ impl Drop for Room<'_> {
 impl Pipeline {
     pub fn set_busy(&self, busy: bool) {
         self.busy.store(busy, Ordering::Release);
+    }
+
+    /// Say whether processors have nothing to do because no run has arrived.
+    pub fn set_hungry(&self, hungry: bool, config: &DownloadConfig) {
+        let limits = (
+            config.concurrency,
+            config.most_files.max(config.concurrency),
+        );
+        let mut files = self
+            .files
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        files.follow(Instant::now(), hungry, limits);
+    }
+
+    /// Files that may arrive at once now.
+    pub(super) fn files(&self, config: &DownloadConfig) -> usize {
+        let files = self
+            .files
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        files.now.max(config.concurrency)
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, u64>> {
@@ -107,6 +161,21 @@ impl Pipeline {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn more_files_arrive_while_processors_wait_for_them() {
+        let mut files = Files::default();
+        let start = Instant::now();
+        let mut at = |seconds: u64, hungry| {
+            files.follow(start + Duration::from_secs(seconds), hungry, (2, 4))
+        };
+        assert_eq!([at(0, true), at(19, true), at(20, true)], [2, 2, 3]);
+        assert_eq!([at(40, true), at(60, true)], [4, 4]);
+        // One busy moment changes nothing.
+        assert_eq!([at(61, false), at(62, true), at(81, true)], [4, 4, 4]);
+        assert_eq!([at(90, false), at(110, false), at(130, false)], [4, 3, 2]);
+        assert_eq!(at(150, false), 2);
+    }
 
     #[test]
     fn runs_start_only_while_they_fit_and_a_large_one_starts_alone() {

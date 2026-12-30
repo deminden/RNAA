@@ -73,6 +73,9 @@ counters! {
     SqliteConnectionsOpened => sqlite_connections_opened: "SQLite connections opened on the project or pool catalogs.",
     SqliteStatements => sqlite_statements: "SQL statements started on connections opened by RNAA's catalog layer.",
     SqliteStatementsPrepared => sqlite_statements_prepared: "Successful SQL preparations made by RNAA's catalog calls, excluding internal SQLite recompilation.",
+    BootstrapCacheHits => bootstrap_cache_hits: "Runs whose bootstrap samples came from storage.bootstrap_cache.",
+    BootstrapCacheMisses => bootstrap_cache_misses: "Runs that were not in storage.bootstrap_cache.",
+    BootstrapCacheRefused => bootstrap_cache_refused: "Damaged entries of storage.bootstrap_cache, which were drawn again.",
 }
 
 /// Add `amount` to `counter`.

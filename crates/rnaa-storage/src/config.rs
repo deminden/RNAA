@@ -1,4 +1,6 @@
+mod limits;
 mod quant;
+pub use limits::CountLimits;
 pub use quant::{PreprocessQcGate, QuantConfig, QuantStrand};
 mod analysis;
 use analysis::validate_path;
@@ -38,6 +40,8 @@ pub struct ProjectConfig {
     pub resources: crate::resources::ResourceConfig,
     #[serde(default)]
     pub quant: QuantConfig,
+    #[serde(default, skip_serializing_if = "CountLimits::is_default")]
+    pub qc: CountLimits,
     #[serde(default)]
     pub metadata: crate::metadata::MetadataConfig,
     #[serde(default)]
@@ -68,6 +72,7 @@ impl ProjectConfig {
         self.extract.validate()?;
         self.resources.validate()?;
         self.storage.active_size_limit()?;
+        self.qc.validate()?;
         self.deseq2.validate()?;
         self.corr.validate()?;
         self.metadata.validate()?;
@@ -205,6 +210,10 @@ pub struct DownloadConfig {
     /// Connections of all downloads together; 0 finds the number by measuring.
     pub connections: usize,
     pub concurrency: usize,
+    /// Up to so many files at once while a command counts runs too and its processors
+    /// have nothing to do; 0 leaves it at `concurrency`.
+    #[serde(skip_serializing_if = "no_files")]
+    pub most_files: usize,
     /// Connections for one large file.
     pub parts: usize,
     pub retries: u32,
@@ -218,12 +227,17 @@ pub struct DownloadConfig {
     pub max_transfer_seconds: u64,
 }
 
+fn no_files(files: &usize) -> bool {
+    *files == 0
+}
+
 impl Default for DownloadConfig {
     fn default() -> Self {
         const TIMEOUT_SECONDS: u64 = 30;
         Self {
             connections: 0,
             concurrency: 2,
+            most_files: 0,
             parts: 8,
             retries: 6,
             backoff_seconds: vec![1, 2, 4, 8, 16, 32],
@@ -361,6 +375,10 @@ pub struct StorageConfig {
     /// project. Otherwise a local directory.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub catalog_dir: String,
+    /// A directory where projects share the bootstrap samples that `deseq2` draws. Empty:
+    /// each project keeps its own.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub bootstrap_cache: String,
 }
 
 impl StorageConfig {

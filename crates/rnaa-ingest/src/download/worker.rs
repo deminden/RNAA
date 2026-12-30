@@ -142,7 +142,7 @@ fn run_batch(
     control: &Control,
 ) -> Result<Failures> {
     let workers = if pipeline.is_some() {
-        config.download.concurrency
+        config.download.concurrency.max(config.download.most_files)
     } else {
         config.download.concurrency.min(runs.len())
     };
@@ -172,10 +172,12 @@ fn run_batch(
                 }
                 // Only an owned run that needs fresh writes checks active
                 // storage. An empty queue and verified reuse never wait.
-                let run = {
-                    let mut queue = queue.lock().expect("queue poisoned");
-                    queue.pop()
-                };
+                let more = shared.pipeline.as_ref().is_none_or(|pipeline| {
+                    fetching.load(Ordering::Acquire) < pipeline.files(&config.download)
+                });
+                let run = more
+                    .then(|| queue.lock().expect("queue poisoned").pop())
+                    .flatten();
                 let Some(run) = run else {
                     // Runs that were resolved meanwhile join the work, as long as
                     // some download of this command goes on.
@@ -208,11 +210,18 @@ fn run_batch(
         })?;
     }
 
+    let files = {
+        let (shared, config) = (Arc::clone(&shared), config.download.clone());
+        move || match &shared.pipeline {
+            Some(pipeline) => pipeline.files(&config),
+            None => config.concurrency,
+        }
+    };
     let mut recorder = super::live::Recorder::new(paths);
     batch.spawn("rnaa-download-speed", move |control| {
         rnaa_runtime::usage::sample_network(|| {
             std::thread::sleep(Duration::from_millis(200));
-            recorder.update();
+            recorder.update(files());
             working.load(Ordering::Acquire) == 0 || control.is_stopped()
         });
         Ok(())

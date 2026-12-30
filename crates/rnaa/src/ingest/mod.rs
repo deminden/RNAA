@@ -1,5 +1,6 @@
 //! Ingest command orchestration; workers, scheduling and retention stay separate.
 mod extraction;
+pub(crate) mod fragments;
 mod idle;
 pub(crate) mod inputs;
 pub(crate) mod preprocess;

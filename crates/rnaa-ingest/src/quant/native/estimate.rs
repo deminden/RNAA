@@ -1,6 +1,9 @@
 //! Fragment lengths and estimated counts.
 use super::*;
 
+/// Mean and spread of the fragment lengths if no read pair shows one.
+pub const ASSUMED_FRAGMENTS: (f64, f64) = (200.0, 20.0);
+
 /// Fragment length mean and standard deviation for effective lengths.
 pub(super) fn fragment_model(
     paired: bool,
@@ -11,10 +14,10 @@ pub(super) fn fragment_model(
         // kallistors estimates paired effective lengths from the observed fragment histogram.
         let mean = fragment_length_stats
             .and_then(|stats| stats.mean())
-            .unwrap_or(200.0);
+            .unwrap_or(ASSUMED_FRAGMENTS.0);
         let sd = fragment_length_stats
             .and_then(|stats| stats.sd())
-            .unwrap_or(20.0);
+            .unwrap_or(ASSUMED_FRAGMENTS.1);
         (mean, sd)
     } else {
         // Preserve kallisto's conservative single-end defaults used by RNAA's previous stage.
@@ -32,6 +35,14 @@ pub(super) struct Observed {
     pub(super) unique: u64,
     pub(super) bias: Option<kallistors::bias::BiasCounts>,
     pub(super) fragment_length_hist: Option<Vec<u32>>,
+}
+
+impl Observed {
+    /// The table of lengths, if there is a pair in it.
+    pub(super) fn fragment_lengths(&self) -> Option<&[u32]> {
+        let lengths = self.fragment_length_hist.as_deref();
+        lengths.filter(|lengths| lengths.iter().any(|&count| count > 0))
+    }
 }
 
 /// What drawing samples needs beside the classes.

@@ -373,6 +373,7 @@ fn the_speed_of_a_running_command_is_the_same_everywhere() {
                 seconds,
                 received_bytes: 3_000_000_000,
             },
+            2,
         );
         let events = std::slice::from_ref(&verified);
         compute_progress_snapshot(&runs, &artifacts, events, &[], &config, Some(&live))

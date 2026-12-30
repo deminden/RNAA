@@ -16,6 +16,7 @@ use rnaa_stages::analysis_request::{
     AnalysisRequest, DeOptions, FrozenAnalysisRequest, PendingSettings, deseq_request_with_plan,
 };
 use rnaa_stages::deseq2::DeseqJob;
+use rnaa_stages::deseq2::isoforms::IsoformFailure;
 use rnaa_storage::config::{ProjectConfig, WaldThreshold};
 use rnaa_storage::error::Condition;
 use rnaa_storage::generations::{Generation, GenerationMetadataPlan, OutputGroup};
@@ -71,6 +72,10 @@ pub(crate) fn cmd_deseq2(
         config.deseq2.lfc_shrinkage = Some(shrinkage);
     }
     config.deseq2.isoforms &= !args.genes_only;
+    config.deseq2.outlier_replacement &= !args.no_outlier_replacement;
+    if let Some(directory) = &args.bootstrap_cache {
+        config.storage.bootstrap_cache = directory.display().to_string();
+    }
     config.deseq2.stagewise |= args.stagewise;
     config.deseq2.counts_from_abundance = args
         .counts_from_abundance
@@ -92,12 +97,26 @@ pub(crate) fn cmd_deseq2(
     for note in crate::design::contrast_notes(&counted, &contrasts) {
         eprintln!("note: {note}");
     }
-    let (outputs, _) = DeCommand {
+    let command = DeCommand {
         config,
         contrasts,
         stage: JobStage::Deseq2,
-    }
-    .run(paths, db)?;
+    };
+    let (outputs, failed) = match command.clone().run(paths, db) {
+        Ok((outputs, _)) => (outputs, None),
+        Err(error) => match error.downcast_ref::<IsoformFailure>() {
+            None => return Err(error),
+            // The tests of genes do not depend on those of isoforms.
+            Some(IsoformFailure(reason)) => {
+                eprintln!("note: isoforms could not be tested; the results of the genes are kept");
+                let (outputs, _) = command.for_genes(reason.clone()).run(paths, db)?;
+                let missing = format!("isoforms are missing: {reason}");
+                let stage = JobStage::Deseq2.as_str();
+                db.set_project_stage_state(stage, ProjectStageState::Done, Some(&missing))?;
+                (outputs, Some(error))
+            }
+        },
+    };
     println!("deseq2_contrasts\t{tested}");
     println!("deseq2_outputs\t{outputs}");
     if tested == 0 && !lrt {
@@ -107,7 +126,11 @@ pub(crate) fn cmd_deseq2(
             crate::design::list_levels(&counted)
         );
     }
-    print_fit_warnings(db)
+    print_fit_warnings(db)?;
+    failed.map_or(Ok(()), |error| {
+        Err(error
+            .context("the results of the genes are complete, those of the isoforms are missing"))
+    })
 }
 
 #[derive(serde::Deserialize)]
@@ -175,6 +198,7 @@ pub(crate) fn cmd_normalize(
 }
 
 /// What `deseq2` or `normalize` was asked to do.
+#[derive(Clone)]
 struct DeCommand {
     config: ProjectConfig,
     contrasts: Vec<ContrastSpec>,
@@ -182,6 +206,14 @@ struct DeCommand {
 }
 
 impl DeCommand {
+    /// The same without isoforms, which records why.
+    fn for_genes(mut self, reason: String) -> Self {
+        let deseq2 = &mut self.config.deseq2;
+        (deseq2.isoforms, deseq2.stagewise) = (false, false);
+        deseq2.isoforms_failed = Some(reason);
+        self
+    }
+
     fn run(self, paths: &ProjectPaths, db: &Database) -> Result<(u64, u64)> {
         recover_interrupted_work(db)?;
         lifecycle::run_project(paths, db, self.stage, self)
@@ -236,6 +268,7 @@ impl Cohort {
             )));
         }
         let (reference, reference_guard) = pin_reference(paths, db, &config)?;
+        let counted: Vec<_> = runs.iter().map(|run| run.run_accession.clone()).collect();
         let (eligibility, runs) = quality::Snapshot::admit(
             db,
             &config,
@@ -250,6 +283,19 @@ impl Cohort {
                 )
             },
         )?;
+        let left: Vec<_> = counted
+            .iter()
+            .filter(|&name| !runs.iter().any(|run| run.run_accession == *name))
+            .map(String::as_str)
+            .collect();
+        if !left.is_empty() {
+            eprintln!(
+                "note: {} of {} counted runs are not used; `rnaa status` and `rnaa qc samples` say why: {}",
+                left.len(),
+                counted.len(),
+                rnaa_storage::util::some_of(&left)
+            );
+        }
         if runs.is_empty() {
             return Err(Condition::InvalidInput.with_message(format!(
                 "no valid quantified runs match current reference, scientific settings and QC policy for {stage}; run `rnaa quant` to update them, or see `rnaa status` for run errors"
@@ -282,6 +328,11 @@ impl Cohort {
             None
         };
         let isoforms = undrawn.is_some();
+        if undrawn.as_ref().is_some_and(|undrawn| !undrawn.is_empty()) {
+            // Before the work of an hour, and not only when the request is made.
+            let runs = runs.iter().map(|run| run.run_accession.clone()).collect();
+            crate::design::check_fit(paths, &config, &contrasts, Some(&runs))?;
+        }
         let data = super::shared_de::data_outputs(
             &contrasts,
             lrt && contrasts.is_empty(),
@@ -412,7 +463,8 @@ impl Stage for DeCommand {
         } else {
             let resources = ctx.open_resources(cohort.stage, attempt, None)?;
             let ctx = ctx.with_execution(&resources, fence);
-            cohort.undrawn.draw(ctx, threads(&resources))?;
+            let drawn = cohort.undrawn.draw(ctx, threads(&resources));
+            drawn.map_err(rnaa_stages::deseq2::isoforms::failure)?;
             Some(resources)
         };
         let has_history =

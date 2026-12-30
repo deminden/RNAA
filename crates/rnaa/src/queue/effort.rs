@@ -13,6 +13,8 @@ pub(super) struct Effort {
     quiet_seconds: f64,
     peak_memory: u64,
     steps: BTreeMap<String, f64>,
+    /// Seconds in which no file arrived, by the reason.
+    waited: BTreeMap<String, f64>,
     runs: serde_json::Map<String, Value>,
 }
 
@@ -42,6 +44,32 @@ impl Effort {
         }
     }
 
+    /// Nothing arrived for so long, and why.
+    pub fn waited(&mut self, reason: &str, seconds: f64) {
+        *self.waited.entry(reason.into()).or_default() += seconds;
+    }
+
+    /// Add what another worker of this command did.
+    pub fn join(&mut self, other: &Self) {
+        self.commands += other.commands;
+        self.seconds += other.seconds;
+        self.budget_threads = self.budget_threads.max(other.budget_threads);
+        self.thread_seconds += other.thread_seconds;
+        self.idle_seconds += other.idle_seconds;
+        self.bytes += other.bytes;
+        self.quiet_seconds += other.quiet_seconds;
+        self.peak_memory = self.peak_memory.max(other.peak_memory);
+        for (all, one) in [
+            (&mut self.steps, &other.steps),
+            (&mut self.waited, &other.waited),
+        ] {
+            for (name, seconds) in one {
+                *all.entry(name.clone()).or_default() += seconds;
+            }
+        }
+        self.runs.extend(other.runs.clone());
+    }
+
     /// The same block as that of `run`, or nothing if no command came to its end.
     pub fn report(&self, with_runs: bool) -> Option<Value> {
         if self.commands == 0 {
@@ -63,6 +91,7 @@ impl Effort {
                     share(self.bytes as f64 / 1e6, self.seconds - self.quiet_seconds),
                 "idle_seconds": self.quiet_seconds,
                 "idle_share": share(self.quiet_seconds, self.seconds),
+                "waited_for": self.waited,
             },
             "peak_memory_bytes": self.peak_memory,
             "steps": self.steps,
@@ -72,6 +101,19 @@ impl Effort {
         }
         Some(report)
     }
+}
+
+/// For what the network waited in all workers, in hours.
+pub(super) fn waited_for<'a>(reports: impl Iterator<Item = &'a Value>) -> BTreeMap<String, f64> {
+    let mut all = BTreeMap::<String, f64>::new();
+    for report in reports {
+        let reasons = report["network"]["waited_for"].as_object();
+        for (reason, seconds) in reasons.into_iter().flatten() {
+            *all.entry(reason.clone()).or_default() +=
+                seconds.as_f64().unwrap_or_default() / 3600.0;
+        }
+    }
+    all
 }
 
 /// CPU time of ended commands that no step used: the part of it, and how long it was.

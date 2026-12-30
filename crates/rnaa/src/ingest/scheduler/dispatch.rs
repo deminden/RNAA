@@ -307,12 +307,12 @@ impl<'a> Dispatch<'a> {
                 let most = trimming.map(|_| self.available_cpu);
                 wants = threads_for(run, most).min(self.available_cpu);
             }
-            let threads_used = share(
-                self.available_cpu,
-                wants,
-                rnaa_ingest::extract::fewest_cpu_threads(trimming.is_some(), budget),
-                waiting,
-            );
+            let fewest = rnaa_ingest::extract::fewest_cpu_threads(trimming.is_some(), budget);
+            let beside = match budget <= rnaa_ingest::extract::SMALL_BUDGET {
+                true => 1,
+                false => waiting,
+            };
+            let threads_used = share(self.available_cpu, wants, fewest, beside);
             waiting = waiting.saturating_sub(1);
             if threads_used == 0 || running > 0 && !self.room_beside(run, running, threads_used)? {
                 break;

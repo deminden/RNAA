@@ -5,6 +5,7 @@ mod external;
 mod index_group;
 mod index_plan;
 mod native;
+pub use native::ASSUMED_FRAGMENTS;
 mod orientation;
 mod pairing;
 mod policy;

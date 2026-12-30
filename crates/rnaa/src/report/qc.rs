@@ -22,6 +22,7 @@ pub(super) struct Provenance {
     dispersion_fit: Option<DispersionFit>,
     #[serde(default)]
     fit_warnings: Vec<FitWarning>,
+    isoforms_failed: Option<String>,
     lfc_shrinkage: Option<String>,
     size_factors_kind: Option<String>,
     cohort_qc: CohortQc,
@@ -77,6 +78,12 @@ fn write_provenance(out: &mut String, parameters: &Provenance) -> Result<()> {
     }
     if let Some(version) = &parameters.de_engine_version {
         writeln!(out, "DE engine `{} {version}`.", parameters.de_engine)?;
+    }
+    if let Some(reason) = &parameters.isoforms_failed {
+        writeln!(
+            out,
+            "\n**Isoforms are missing**, only genes were tested: {reason}"
+        )?;
     }
     for warning in &parameters.fit_warnings {
         writeln!(out, "\n**Check these statistics:** {}.", warning.message)?;

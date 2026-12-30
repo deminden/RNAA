@@ -20,7 +20,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.14.1, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.14.2, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 
@@ -67,6 +67,7 @@ Some things that public data often needs:
 - **Check before a long job:** `rnaa run --dry-run` judges the runs, design, contrasts and disk, and changes nothing. It also says which runs would be counted again.
 - **Projects on a cluster filesystem:** commands keep the project catalog on local disk meanwhile. [Filesystems](docs/operations.md#filesystems)
 - **CAGE, QuantSeq and similar:** which results hold, and [what to set](docs/non-standard-assays.md).
+- **Depth and mapping limits for biological samples:** `[qc]` in `rnaa.toml` and `rnaa qc samples`. [Limits](docs/operations.md#limits-for-biological-samples)
 - **Files with fixed names for each run:** `rnaa export --per-run DIR`. [Export](docs/export.md)
 
 ## Genes, isoforms and bootstraps
@@ -78,9 +79,13 @@ transcripts is uncertain, so RNAA resamples the reads and weakens the evidence f
 | --- | --- |
 | `quant`, once for each run | Counts, and `classes.kec` with the reads by set of transcripts: 2 to 4 MB for a human run. No bootstraps |
 | `deseq2` | Draws about 200 bootstrap samples for all runs together from these files, and keeps their mean and spread for the next contrast |
+| `deseq2 --bootstrap-cache DIR` | Shares these samples between projects, so that a run is drawn once |
 | `deseq2 --genes-only` | Draws nothing |
 | `export --draws DIR` | Writes the draws as one compact matrix for each biological sample, for an analysis of your own |
 | `export --kallisto DIR` | Writes them in kallisto's format, for sleuth and tximport |
+
+From 7 samples in a group on, outliers are replaced as DESeq2 does by default, for genes and isoforms. If only the isoforms fail, the gene results are still published, and the command ends
+with an error.
 
 No step after `quant` needs the reads, so they can be deleted. [Genes and isoforms](docs/guide.md#genes-and-isoforms)
 
@@ -94,7 +99,7 @@ rnaa --root project queue collect /shared/queue                         # then d
 ```
 
 Workers share one list, need no database, and count alike with any number of threads. A failed run is tried again by its kind of failure. If a
-node is the problem and not the run, the run loses no attempt. [Queue](docs/queue.md)
+node is the problem and not the run, the run loses no attempt. `queue prioritize` changes the order while workers are active. [Queue](docs/queue.md)
 
 A complete public walkthrough with pinned checksums is [the yeast example](examples/public_yeast.md).
 

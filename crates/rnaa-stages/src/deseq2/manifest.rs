@@ -58,6 +58,8 @@ pub(super) struct DeseqParameters<'a> {
     pub(super) pooling_policy: &'static str,
     pub(super) outlier_policy: &'static str,
     pub(super) outlier_refitted_genes: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) isoforms_failed: Option<&'a str>,
     pub(super) quant_engine: &'static str,
     pub(super) de_engine_version: &'static str,
     pub(super) import_algorithm_version: u32,
@@ -179,8 +181,12 @@ pub(super) fn producer_manifest(parts: ManifestParts<'_>) -> Result<StageManifes
             },
             sample_plan,
             pooling_policy: "fractional_transcript_mass_v1",
-            outlier_policy: "cooks_replacement_min_replicates_7_then_cutoff",
+            outlier_policy: match config.deseq2.outlier_replacement {
+                true => "cooks_replacement_min_replicates_7_then_cutoff",
+                false => "cooks_cutoff",
+            },
             outlier_refitted_genes: fit.refitted_genes,
+            isoforms_failed: config.deseq2.isoforms_failed.as_deref(),
             quant_engine: "kallistors",
             de_engine_version: crate::engines::RSDESEQ2,
             import_algorithm_version: IMPORT_ALGORITHM_VERSION,

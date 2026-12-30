@@ -36,6 +36,8 @@ pub(super) struct DeInferenceOptions {
     lfc_shrinkage: Option<LfcShrinkage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reduced_design: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    outliers_kept: bool,
 }
 
 impl DeInferenceOptions {
@@ -45,6 +47,7 @@ impl DeInferenceOptions {
             wald_threshold: config.wald_threshold,
             lfc_shrinkage: config.lfc_shrinkage,
             reduced_design: config.reduced_design.clone(),
+            outliers_kept: !config.outlier_replacement,
         }
     }
 
@@ -53,6 +56,7 @@ impl DeInferenceOptions {
             && self.wald_threshold == config.wald_threshold
             && self.lfc_shrinkage == config.lfc_shrinkage
             && self.reduced_design == config.reduced_design
+            && self.outliers_kept != config.outlier_replacement
     }
 }
 

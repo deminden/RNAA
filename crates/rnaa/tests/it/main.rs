@@ -48,6 +48,8 @@ mod hdf5_quant_integration;
 mod historical_reuse_integration;
 #[path = "../ingest_options_integration.rs"]
 mod ingest_options_integration;
+#[path = "../isoform_replicates_integration.rs"]
+mod isoform_replicates_integration;
 #[path = "../job_ownership_integration.rs"]
 mod job_ownership_integration;
 #[path = "../joined_mates_integration.rs"]

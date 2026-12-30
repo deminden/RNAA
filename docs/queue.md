@@ -44,6 +44,7 @@ corrected metadata such as a layout. It refuses other settings or another refere
 | `--cpu-threads N` | The CPUs of the batch job |
 | `--memory GB` | The memory of the Slurm job, or a share of the node by the CPUs |
 | `--disk GB` | Four fifths of what is free there |
+| `--files N` | 2 at once, and up to 8 while processors wait for reads |
 | `--connections N` | Found by measuring |
 | `--max-hours H` | None. In a Slurm job, no run is started in its last 20 minutes |
 
@@ -64,6 +65,9 @@ Ask for 4 to 8 threads. With fewer, the trimming of one large run holds up all o
 If a queue draws bootstraps with the counts, they take most of the time of a run: 2 to 4 processor-seconds for each sample of a human run with 250,000 transcripts or more.
 Queues from new projects do not. Their runs keep [the classes of the reads](guide.md#genes-and-isoforms), from which `deseq2` draws the samples that it needs, also after `queue collect`.
 
+`network_waited_for` in `queue status` says why no file arrived: `counting` (all runs of a worker are here and wait for its processors or memory), `disk`, `no_runs_left` or
+`new_project` (a worker makes its local project anew after 150 runs). If it is mostly `counting`, more files or connections do not help, but more workers do.
+
 ### A worker that cannot count
 
 If a worker cannot count anything, for example because the processor of the node lacks an instruction or the job has too little memory, its runs go back with the outcome
@@ -82,6 +86,25 @@ worker_stopped  sonic55.compute-1498921-755205  sonic55.compute  no run can be c
 A worker whose disk cannot hold a download leaves that run to others, and stops if nothing else is left.
 
 `logs/WORKER.log` has the details. Exclude the node or give the job more memory, and start another worker.
+
+## Order and groups
+
+Workers take the largest runs first. A table changes that, at the start or while they work:
+
+```text
+run_accession   priority   group
+SRR0000001      20         pilot
+SRR0000002      10         package-1
+```
+
+```bash
+rnaa queue prioritize /shared/me/queue order.tsv        # or: queue create ... --priority order.tsv
+```
+
+The highest number comes first, and runs without one have 0. Workers look at it whenever they take a run; runs in work go on. Each table changes only the runs and columns that it has. With groups,
+`queue status` counts each of them. The columns are separated by tabs, and `group` is optional.
+
+`rnaa queue work QUEUE1 QUEUE2 ...` goes to the next queue when nothing is left in one, and passes those without work. Workers of earlier releases ignore the order.
 
 ## Results
 
