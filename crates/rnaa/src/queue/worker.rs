@@ -21,8 +21,12 @@ mod results;
 use feed::{Shortage, Supply};
 use results::{Cause, one_line};
 use rnaa_storage::{
-    Fence, RunState, error::find, generations::StoreBusy, resources::available_disk_bytes,
-    signals::termination_requested, util::now_rfc3339,
+    Fence, RunState,
+    error::find,
+    generations::StoreBusy,
+    resources::available_disk_bytes,
+    signals::{drain_requested, termination_requested},
+    util::now_rfc3339,
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -88,6 +92,9 @@ struct Work<'a> {
     problem: Option<String>,
     effort: Effort,
     shortage: (Shortage, Instant),
+    draining: bool,
+    /// Runs that were given back, but may still arrive.
+    unwanted: Vec<String>,
 }
 
 impl Work<'_> {
@@ -185,6 +192,7 @@ impl Work<'_> {
             self.project.exchange(self.queue)?;
         }
         self.collect()?;
+        self.drain()?;
         let supply = self.feed()?;
         if !termination_requested() {
             self.count()?;
@@ -270,7 +278,7 @@ pub(super) fn run(directories: &[PathBuf], args: &QueueWorkArgs) -> Result<()> {
         .collect::<Result<Vec<_>>>()?;
     let mut effort = Effort::default();
     for (queue, description) in &queues {
-        if termination_requested() {
+        if termination_requested() || drain_requested() {
             break;
         }
         if queues.len() > 1 {
@@ -321,6 +329,7 @@ fn work_on(
             started_at: now_rfc3339(),
             limits,
             rnaa_version: env!("CARGO_PKG_VERSION").into(),
+            can_drain: true,
             ..Worker::default()
         },
     )?;
@@ -342,6 +351,8 @@ fn work_on(
         problem: None,
         effort: Effort::default(),
         shortage: (Shortage::None, Instant::now()),
+        draining: false,
+        unwanted: Vec::new(),
     };
     let result = work.work();
     work.stop();

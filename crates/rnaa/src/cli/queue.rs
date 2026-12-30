@@ -64,6 +64,17 @@ pub(crate) enum QueueCommand {
         /// Directory of the queue.
         directory: PathBuf,
     },
+    /// Let single workers finish the runs that they have begun, and give the others back.
+    Drain {
+        /// Directory of the queue.
+        directory: PathBuf,
+        /// Their identifiers, nodes or batch jobs, as `queue status` shows them.
+        #[arg(required = true, value_name = "WORKER")]
+        workers: Vec<String>,
+        /// Give back downloads too of which less than this part is here, such as 0.3.
+        #[arg(long, value_name = "SHARE")]
+        now_if_under: Option<f64>,
+    },
     /// Bring the finished counts into this project, to analyse them.
     Collect {
         /// Directory of the queue.

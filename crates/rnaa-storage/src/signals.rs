@@ -1,5 +1,5 @@
 //! Notice a request to end, such as that of a batch system before it kills a job.
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 /// The signal, or 0.
 static REQUESTED: AtomicI32 = AtomicI32::new(0);
@@ -20,6 +20,32 @@ pub fn note_termination() {
         // SAFETY: the handler only touches an atomic flag or ends the process.
         unsafe { libc::signal(signal, request as *const () as libc::sighandler_t) };
     }
+}
+
+static DRAIN: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+extern "C" fn drain(_: libc::c_int) {
+    DRAIN.store(true, Ordering::Relaxed);
+}
+
+/// Note SIGUSR1 from now on, which ends other programs. A batch system can send it to
+/// all processes of a job, and only a worker of a queue acts on it.
+pub fn note_drain() {
+    #[cfg(unix)]
+    // SAFETY: the handler only touches an atomic flag.
+    unsafe {
+        libc::signal(libc::SIGUSR1, drain as *const () as libc::sighandler_t);
+    }
+}
+
+pub fn drain_requested() -> bool {
+    DRAIN.load(Ordering::Relaxed)
+}
+
+/// Let this worker end, whichever queue it works on.
+pub fn request_drain() {
+    DRAIN.store(true, Ordering::Relaxed);
 }
 
 pub fn termination_requested() -> bool {

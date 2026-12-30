@@ -104,10 +104,20 @@ A worker whose disk cannot hold a download leaves that run to others, and stops 
 `workers_wait` counts these reasons over all workers. If a worker receives its files more than five times slower than the median of the others, a note names it:
 
 ```text
-note: sonic52 fetches 4.6 MB/s, others 36 MB/s; consider another node
+note: sonic52 fetches 4.6 MB/s, others 36 MB/s; consider another node, and `rnaa queue drain QUEUE sonic52-1498921-755205` for this one
 ```
 
 The network of a node can be slow for all of its programs, and then no setting of RNAA helps. With `--json`, the same is under `live` of each worker, `waiting_workers` and `slow_workers`.
+
+## Ending a worker
+
+```bash
+rnaa queue drain /shared/me/queue sonic52                      # an identifier, a node or a batch job
+rnaa queue drain /shared/me/queue sonic52 --now-if-under 0.3   # also give back downloads of which less than 30% is here
+```
+
+The worker gives back at once what it has not begun, finishes the other runs, takes no new ones and ends. `SIGUSR1` to `rnaa queue work` does the same,
+for example with `scancel --signal=USR1 JOB`. Runs that go back lose no attempt. Workers before 0.15.0 do not know this. Cancel their jobs instead, and they give back all their runs.
 
 ## Order and groups
 

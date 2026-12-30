@@ -1,6 +1,6 @@
-//! What a worker tells about its present state.
+//! What a worker tells about its present state, and how it ends when it is drained.
 use super::*;
-use crate::queue::live::Live;
+use crate::queue::{drain, live::Live};
 
 impl Work<'_> {
     pub(super) fn states(&self) -> HashMap<String, RunState> {
@@ -30,6 +30,59 @@ impl Work<'_> {
         for run in self.owned.keys() {
             live.add(states.get(run).copied());
         }
-        self.pulse.change(|worker| worker.live = Some(live));
+        let draining = self.draining;
+        self.pulse.change(|worker| {
+            worker.live = Some(live);
+            worker.draining = draining;
+        });
+    }
+
+    /// Give back what is not begun, if this worker was asked to end. The rest is finished.
+    pub(super) fn drain(&mut self) -> Result<()> {
+        let Some(request) = drain::requested(self.queue, &self.id) else {
+            return Ok(());
+        };
+        if !self.draining {
+            self.draining = true;
+            // It holds for the next queues of this command too.
+            rnaa_storage::signals::request_drain();
+            println!("draining\t{}", self.id);
+        }
+        let states = self.states();
+        let arrived = self.project.speed().map(|speed| speed.arrived);
+        let goes_back = |run: &String, owned: &Owned| match states.get(run) {
+            None | Some(RunState::Resolved) => true,
+            Some(RunState::Downloading) => {
+                let bytes = arrived.as_ref().and_then(|arrived| arrived.get(run));
+                let share = bytes.map_or(0.0, |&bytes| bytes as f64 / owned.unit.bytes as f64);
+                share < request.now_if_under
+            }
+            Some(_) => false,
+        };
+        let back: Vec<_> = self
+            .owned
+            .iter()
+            .filter(|(run, owned)| goes_back(run, owned))
+            .map(|(run, _)| run.clone())
+            .collect();
+        for run in back {
+            self.finish(&run, Outcome::Returned, Cause::of("the worker was drained"))?;
+            self.project.incoming.retain(|other| *other != run);
+            self.project.failed.push(run.clone());
+            self.unwanted.push(run);
+        }
+        self.project.exchange(self.queue)?;
+        // Nothing new begins for these runs now. What had begun is of no use.
+        for run in std::mem::take(&mut self.unwanted) {
+            if let Some(job) = self.project.db.latest_run_job(&run)?
+                && job.state == "RUNNING"
+            {
+                let reason = "as the worker was drained";
+                self.project
+                    .db
+                    .cancel_job_because(&job.attempt_id, reason)?;
+            }
+        }
+        Ok(())
     }
 }

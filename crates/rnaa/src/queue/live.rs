@@ -97,10 +97,11 @@ impl std::fmt::Display for Slow {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{} fetches {}, others {}; consider another node",
+            "{} fetches {}, others {}; consider another node, and `rnaa queue drain QUEUE {}` for this one",
             self.node,
             speed(self.megabytes_per_second),
-            speed(self.others)
+            speed(self.others),
+            self.worker
         )
     }
 }
@@ -126,7 +127,7 @@ pub(super) fn print(workers: &[Worker]) {
             ],
         };
         println!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{}{}",
             worker.id,
             received.join("\t"),
             live.connections,
@@ -138,6 +139,7 @@ pub(super) fn print(workers: &[Worker]) {
             worker.limits.cpu_threads,
             live.free_disk_mb / 1024,
             live.waits_for.as_deref().unwrap_or("-"),
+            if worker.draining { " (draining)" } else { "" },
         );
     }
 }

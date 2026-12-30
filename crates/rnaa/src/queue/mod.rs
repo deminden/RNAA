@@ -1,5 +1,6 @@
 //! `rnaa queue`: many batch jobs share one list of runs on network storage.
 mod collect;
+mod drain;
 mod effort;
 mod files;
 mod live;
@@ -35,6 +36,11 @@ pub(crate) fn run(args: QueueArgs) -> Result<()> {
         QueueCommand::Prioritize { directory, file } => order::prioritize(&directory, &file),
         QueueCommand::Status { directory, json } => status::run(&directory, json),
         QueueCommand::Retry { directory, runs } => status::retry(&directory, &runs),
+        QueueCommand::Drain {
+            directory,
+            workers,
+            now_if_under,
+        } => drain::run(&directory, &workers, now_if_under),
         QueueCommand::Stop { directory } => {
             let (queue, _) = Queue::open(&directory)?;
             fs::write(queue.stop_file(), now_rfc3339() + "\n")?;

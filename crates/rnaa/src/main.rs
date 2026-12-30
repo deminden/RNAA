@@ -56,6 +56,7 @@ fn main() {
 }
 
 fn run() -> Result<()> {
+    rnaa_storage::signals::note_drain();
     let cli = Cli::parse();
     rnaa_storage::enable_connection_reuse();
     let metrics = command_metrics::CommandMetrics::begin(

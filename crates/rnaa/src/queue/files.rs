@@ -173,6 +173,12 @@ pub(super) struct Worker {
     /// What it does now. Workers before 0.15.0 do not tell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
+    /// Whether it knows `queue drain`.
+    #[serde(default)]
+    pub can_drain: bool,
+    /// It finishes what it has begun, and takes no more.
+    #[serde(default)]
+    pub draining: bool,
 }
 
 /// What the last sign of a worker says about it.
@@ -629,6 +635,11 @@ impl Queue {
 
     pub fn stop_file(&self) -> PathBuf {
         self.root.join("STOP")
+    }
+
+    /// Asks one worker to end.
+    pub fn drain_file(&self, worker: &str) -> PathBuf {
+        self.directory("workers").join(format!("{worker}.drain"))
     }
 }
 

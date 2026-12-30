@@ -13,6 +13,18 @@ fn claims(fixture: &Fixture) -> usize {
     fs::read_dir(fixture.queue.join("claims")).unwrap().count()
 }
 
+/// The worker that finished a run.
+fn owner(fixture: &Fixture, run: &str) -> String {
+    let done = fixture.records(".done.json");
+    let mut records = done
+        .iter()
+        .filter(|name| name.starts_with(&format!("{run}.")));
+    let name = records.next().expect("the run is done");
+    assert_eq!(records.next(), None, "{run} was counted twice");
+    let record: Value = read_json(fixture.queue.join("records").join(name));
+    record["worker"].as_str().unwrap().to_owned()
+}
+
 #[test]
 fn a_worker_with_a_slow_network_is_named_while_it_works() {
     let fixture = Fixture::with_runs(4);
@@ -54,4 +66,77 @@ fn a_worker_with_a_slow_network_is_named_while_it_works() {
     finish(slow, &fixture);
     finish(fast, &fixture);
     assert_eq!(fixture.status()["done"], 4);
+}
+
+#[test]
+fn a_drained_worker_finishes_what_it_has_begun() {
+    let fixture = Fixture::with_runs(8);
+    let runs = order(&fixture);
+    let (begun, others) = runs.split_at(5);
+    for run in &begun[3..] {
+        fixture.server.hold(&origin(run), 500_000);
+    }
+    let first = fixture.work(&["--files", "2"]).spawn().unwrap();
+    // Three are counted, two arrive, and one waits for them.
+    until(Duration::from_secs(120), "three runs", || {
+        fixture.records(".done.json").len() == 3 && claims(&fixture) == 6
+    });
+    let pid = i32::try_from(first.id()).unwrap();
+    // SAFETY: the child was not waited for, so that the number is its own.
+    assert_eq!(unsafe { libc::kill(pid, libc::SIGUSR1) }, 0);
+    until(Duration::from_secs(60), "a returned run", || {
+        !fixture.records(".returned.json").is_empty()
+    });
+    finish(fixture.work(&[]).spawn().unwrap(), &fixture);
+    assert_eq!(fixture.records(".done.json").len(), 6);
+    for run in &begun[3..] {
+        fixture.server.release(&origin(run));
+    }
+    let id = format!("-{}", first.id());
+    finish(first, &fixture);
+    assert_eq!(fixture.records(".returned.json").len(), 1);
+    for run in begun {
+        assert!(owner(&fixture, run).ends_with(&id));
+    }
+    for run in others {
+        assert!(!owner(&fixture, run).ends_with(&id));
+    }
+}
+
+#[test]
+fn downloads_that_have_just_begun_can_go_back_too() {
+    let fixture = Fixture::with_runs(2);
+    let runs = order(&fixture);
+    fixture.server.hold(&origin(&runs[0]), 900_000);
+    fixture.server.hold(&origin(&runs[1]), 100_000);
+    let worker = fixture.work(&["--files", "2"]).spawn().unwrap();
+    until(Duration::from_secs(60), "two downloads", || {
+        let status = fixture.status();
+        status["workers"][0]["live"]["downloading"] == 2
+    });
+    let drain = |name: &str, share: &str| {
+        let arguments = ["queue", "drain", fixture.queue(), name];
+        let arguments = [&arguments[..], &["--now-if-under", share]].concat();
+        command(fixture.root.path(), &arguments)
+    };
+    assert!(!drain("another", "0.5").status.success());
+    let status = fixture.status();
+    let node = status["workers"][0]["node"].as_str().unwrap();
+    let output = drain(node, "0.5");
+    assert!(output.status.success(), "{output:?}");
+    until(Duration::from_secs(60), "a returned run", || {
+        !fixture.records(".returned.json").is_empty()
+    });
+    fixture.server.release(&origin(&runs[0]));
+    finish(worker, &fixture);
+    assert_eq!(
+        fixture.records(".done.json"),
+        [format!("{}.1.done.json", runs[0])]
+    );
+    let returned = [format!("{}.1.returned.json", runs[1])];
+    assert_eq!(fixture.records(".returned.json"), returned);
+    // The next worker takes it without delay.
+    fixture.server.release(&origin(&runs[1]));
+    finish(fixture.work(&[]).spawn().unwrap(), &fixture);
+    assert_eq!(fixture.status()["done"], 2);
 }

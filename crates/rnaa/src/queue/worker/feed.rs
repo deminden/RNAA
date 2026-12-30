@@ -37,7 +37,8 @@ pub(super) enum Supply {
 impl Work<'_> {
     /// Take runs while downloads would soon run out, and the disk has room.
     pub(super) fn feed(&mut self) -> Result<Supply> {
-        if self.queue.stop_file().exists()
+        if self.draining
+            || self.queue.stop_file().exists()
             || self.plan.until.is_some_and(|until| Instant::now() >= until)
             || termination_requested()
         {
