@@ -16,7 +16,9 @@ use crate::{
     quality::count_blocked,
 };
 use anyhow::{Context, Result, bail};
+use rnaa_formats::run_draws::{self, RunDraws, Sums};
 use rnaa_ingest::quant::{
+    Kallisto,
     classes::{RunClasses, kept_seed, run_seed},
     write_draws,
 };
@@ -46,6 +48,8 @@ pub(crate) struct Wanted {
     samples: u32,
     shard: Option<(usize, usize)>,
     cache: Option<DrawCache>,
+    /// Whether to keep the values of each run too.
+    per_run_values: bool,
 }
 
 impl Wanted {
@@ -56,6 +60,7 @@ impl Wanted {
             samples: args.bootstraps,
             shard: args.shard,
             cache: directory.map(DrawCache::at),
+            per_run_values: args.per_run_values,
         })
     }
 }
@@ -109,6 +114,15 @@ struct DrawnRun {
 struct Complete {
     #[serde(flatten)]
     description: Description,
+    file: String,
+    sha256: String,
+    /// The values of each run, if they were wanted and there are several.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    per_run_values: Option<Part>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Part {
     file: String,
     sha256: String,
 }
@@ -268,11 +282,14 @@ fn write<Claim>(
         .into_iter()
         .map(|(name, runs)| {
             let file = format!("{}.h5", sanitize_basename(&name));
-            anyhow::ensure!(
-                names.insert(file.clone()),
-                "two samples would have the file {file}"
-            );
             let file = directory.join(file);
+            for file in [&file, &runs_file(&file)] {
+                anyhow::ensure!(
+                    names.insert(file.clone()),
+                    "two samples would have the file {}",
+                    file.display()
+                );
+            }
             Ok(Sample { name, file, runs })
         })
         .collect::<Result<Vec<_>>>()?;
@@ -288,7 +305,16 @@ fn write<Claim>(
         .flat_map(|sample| &sample.runs)
         .map(|(run, _)| run.classes.as_path());
     // A run, and the sum of those before it.
-    let each = 2 * draws::bytes_each(classes, (wanted.samples, true))?;
+    let mut each = 2;
+    if wanted.per_run_values {
+        // All of them, and the file.
+        each += groups
+            .iter()
+            .map(|sample| sample.runs.len())
+            .max()
+            .unwrap_or(0) as u64;
+    }
+    each *= draws::bytes_each(classes, (wanted.samples, true))?;
     let workers = draws::workers(threads, each, memory, groups.len());
     let _claim = reserve(each * workers as u64)?;
     let written = Mutex::new(BTreeMap::new());
@@ -313,6 +339,7 @@ fn write<Claim>(
             description,
             file,
             sha256,
+            ..
         } = &written[&sample.name];
         let reads: u64 = description.runs.iter().map(|run| run.reads).sum();
         let runs: Vec<_> = description.runs.iter().map(|run| &*run.run).collect();
@@ -353,6 +380,7 @@ pub(crate) fn draw_run(
         samples,
         shard: None,
         cache: None,
+        per_run_values: false,
     };
     write_sample(&sample, (&wanted, None), threads).map(drop)
 }
@@ -396,9 +424,16 @@ fn write_sample(
         numbers.into_iter().map(of).collect()
     };
     let record = sample.file.with_extension("json");
+    let runs_file = runs_file(&sample.file);
+    let with_runs = wanted.per_run_values && sample.runs.len() > 1;
     if let Ok(known) = read_complete(&record)
         && known.description.is_of(&origins, wanted.samples)
         && digest(&sample.file).is_ok_and(|now| now == known.sha256)
+        && (!with_runs
+            || known
+                .per_run_values
+                .as_ref()
+                .is_some_and(|known| digest(&runs_file).is_ok_and(|now| now == known.sha256)))
     {
         let mut all = origins.iter().flat_map(&summaries);
         let cached = wanted
@@ -412,6 +447,7 @@ fn write_sample(
 
     let mut sum: Option<Drawn> = None;
     let mut runs = Vec::new();
+    let mut values = with_runs.then(|| RunDraws::new(wanted.samples as usize));
     for ((run, _), origin) in sample.runs.iter().zip(&origins) {
         let drawn = Drawn::new(run, wanted.samples, Some(origin.seed), threads, fence)
             .with_context(|| format!("run {}", run.run_accession))?;
@@ -431,6 +467,13 @@ fn write_sample(
             abundance_sha256: origin.abundance_sha256.clone(),
             reads: drawn.with_table(|table| Ok(table.processed))?,
         });
+        if let Some(values) = &mut values {
+            drawn.with_table(|table| {
+                let (lengths, counts) = (table.effective_lengths, table.counts);
+                values.add(&origin.run, lengths, counts, &drawn.samples);
+                Ok(())
+            })?;
+        }
         match &mut sum {
             None => sum = Some(drawn),
             Some(sum) => sum.pool(drawn)?,
@@ -449,20 +492,51 @@ fn write_sample(
             .or_else(|| super::kallisto::index_of(&sample.runs[0].0)),
         runs,
     };
+    let per_run_values = values
+        .map(|values| {
+            publish(&runs_file, |staged| {
+                values.write(staged, &description.transcripts_sha256)?;
+                let check = |table: Kallisto<'_>| {
+                    let sums = Sums {
+                        counts: table.counts,
+                        effective_lengths: table.effective_lengths,
+                        samples: &sum.samples,
+                    };
+                    run_draws::check(staged, &sums)
+                };
+                sum.with_table(check)
+                    .context("the values of the runs do not give those of the sample")
+            })?;
+            anyhow::Ok(Part {
+                file: name_of(&runs_file),
+                sha256: digest(&runs_file)?,
+            })
+        })
+        .transpose()?;
     sum.describe(serde_json::to_string(&description)?);
     publish(&sample.file, |staged| {
         sum.with_table(|table| write_draws(staged, table, &sum.samples))
     })?;
-    let file = sample.file.file_name().unwrap_or_default();
     let complete = Complete {
         description,
-        file: file.to_string_lossy().into_owned(),
+        file: name_of(&sample.file),
         sha256: digest(&sample.file)?,
+        per_run_values,
     };
     publish(&record, |staged| {
         Ok(fs::write(staged, serde_json::to_vec_pretty(&complete)?)?)
     })?;
     Ok((complete, false))
+}
+
+/// The values of each run stand beside the file of their sample.
+fn runs_file(sample: &Path) -> PathBuf {
+    sample.with_extension("runs.h5")
+}
+
+fn name_of(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
 }
 
 fn read_complete(path: &Path) -> Result<Complete> {

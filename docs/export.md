@@ -99,6 +99,7 @@ and abundances of each run, the reference, a checksum of the names and lengths o
 - **Again and further.** A complete file with the same origin is kept, so a command that was interrupted goes on. More draws later do not change the first ones.
 - **Several jobs.** `--shard 2/8` with `--runs` writes the second of eight parts, and `samples.2-of-8.tsv`. The same command without it checks all files and writes `samples.tsv`.
 - **For `deseq2` too.** `--bootstrap-cache DIR` keeps what [`deseq2`](guide.md#drawing-once-for-several-projects) needs, so that it does not draw again.
+- **Values of each run.** For samples with several runs, `--per-run-values` also writes `SAMPLE.runs.h5`, described [below](#values-of-each-run).
 
 Each file has the compact layout of
 [kallistors](https://github.com/deminden/kallistors/blob/main/docs/bootstraps.md#compact-matrix):
@@ -118,6 +119,27 @@ with h5py.File("draws/SAMN00000001.h5") as f:
 ```
 
 The draws are the same as those that `deseq2` and `--kallisto` use. The first 20 of 48 are those of 20.
+
+### Values of each run
+
+A transcript has another effective length in each run, so shares of isoforms in a draw need the runs one by one: the abundance is the sum over the runs of count / effective length.
+`SAMPLE.runs.h5` has what that takes:
+
+| Dataset | Content |
+| --- | --- |
+| `/runs` | The runs of the sample |
+| `/eff_lengths`, `/est_counts` | Of all transcripts in each run, runs × transcripts |
+| `/draws` | 32-bit, runs × rows × draws |
+| `/transcripts` | The transcript of each row, as in `/bootstrap_matrix/transcripts` |
+| `/transcripts_sha256` | As in `SAMPLE.json`, to be sure of the order |
+
+```python
+with h5py.File("draws/SAMN00000001.runs.h5") as f:
+    rows = f["transcripts"][:]
+    mass = (f["draws"][:] / f["eff_lengths"][:][:, rows, None]).sum(axis=0)   # transcripts × draws
+```
+
+RNAA reads the file again and checks that it gives the counts, the TPM and all draws of the sample. `SAMPLE.json` has its checksum.
 
 ## Analysis tables
 

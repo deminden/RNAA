@@ -44,6 +44,10 @@ pub(crate) struct ExportArgs {
     /// without this option, checks all files and writes the index.
     #[arg(long, value_name = "I/N", requires = "runs", value_parser = crate::export::parse_shard)]
     pub(crate) shard: Option<(usize, usize)>,
+    /// With --draws: for samples with several runs, also write the effective lengths, counts
+    /// and draws of each run to SAMPLE.runs.h5.
+    #[arg(long, requires = "draws")]
+    pub(crate) per_run_values: bool,
     /// With --draws: also keep the spread of each run's samples in DIR, for the numbers that
     /// `rnaa deseq2 --bootstrap-cache DIR` asks for, which then draws nothing.
     #[arg(long, value_name = "DIR", requires = "draws")]

@@ -11,5 +11,6 @@ mod hdf_strings;
 pub mod matrix;
 pub mod matrix_h5;
 pub mod quant_h5;
+pub mod run_draws;
 pub mod table_h5;
 pub mod unique_counts;

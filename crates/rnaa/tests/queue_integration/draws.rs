@@ -39,6 +39,54 @@ fn workers_draw_samples_and_never_lose_a_count_for_them() {
         }
     }
 
+    // The runs of a sample are added up, and their own values are kept beside the sum.
+    let table = fixture.root.path().join("samples.tsv");
+    let [first, second, alone] = [0, 1, 2].map(run_name);
+    let text = format!("run\tsample\n{first}\tS\n{second}\tS\n{alone}\tT\n");
+    fs::write(&table, text).unwrap();
+    let pooled = fixture.root.path().join("pooled");
+    let [table, target] = [&table, &pooled].map(|path| path.to_str().unwrap());
+    let arguments = [
+        &[
+            "export",
+            "--draws",
+            target,
+            "--runs",
+            runs,
+            "--bootstraps",
+            "12",
+        ],
+        &["--samples", table][..],
+    ]
+    .concat();
+    success(&project, &arguments);
+    assert!(!pooled.join("S.runs.h5").exists());
+    let arguments = [&arguments[..], &["--per-run-values"]].concat();
+    for kept in ["already_there\t1", "already_there\t2"] {
+        let output = checked_output(&project, &arguments);
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains(kept), "{text}");
+    }
+    assert!(!pooled.join("T.runs.h5").exists());
+    let known: Value = read_json(pooled.join("S.json"));
+    assert_eq!(known["per_run_values"]["file"], "S.runs.h5");
+    let values = hdf5_pure::File::open(pooled.join("S.runs.h5")).unwrap();
+    let names = values.dataset("runs").unwrap().read_string().unwrap();
+    assert_eq!(names, [first, second.clone()]);
+    let own = hdf5_pure::File::open(draws.join(format!("{second}.h5"))).unwrap();
+    let floats = |file: &hdf5_pure::File, name: &str| {
+        let values = file.dataset(name).unwrap().read_f32().unwrap();
+        values
+            .into_iter()
+            .filter(|value| *value > 0.0)
+            .collect::<Vec<_>>()
+    };
+    let [all, own] = [
+        floats(&values, "draws"),
+        floats(&own, "bootstrap_matrix/est_counts"),
+    ];
+    assert!(all.ends_with(&own), "{} {}", all.len(), own.len());
+
     let refused = create(&["--draws", "12", "--draw-seed", "5"]);
     let text = String::from_utf8_lossy(&refused.stderr).into_owned();
     assert!(
