@@ -131,8 +131,9 @@ or NCBI offers no archive of the run, RNAA takes the other source. With `--no-fa
 when HTTPS fails.
 
 RNAA finds the number of connections by measuring. It starts with `download.concurrency` × `download.parts` connections, 16 by
-default, tries more and fewer, and keeps the smallest number that is about as fast as any, between 4 and 64. It looks again
-every ten minutes. All files being fetched share these connections, and only files with 64 MB or more left are divided. If a server refuses connections (429, 503 or a 403 to
+default, and compares them with twice and with half as many, in turns of a few seconds. It changes the number only if the difference is clear, so
+that bursts and other programs on the same line do not decide. There are at most 64, and at least 4 for each file. RNAA looks again
+every ten minutes, starting from the number that it has. The log has the speeds behind each decision. All files being fetched share these connections, and only files with 64 MB or more left are divided. If a server refuses connections (429, 503 or a 403 to
 some of them), that file goes on with half as many.
 `--connections N`, or `download.connections = N`, sets the number instead, and chooses how many files to fetch at a time. `--concurrency` and
 `--parts` remain for exact control. `parts = 1` keeps one connection for each file. Each connection reserves 16 MiB of memory. See
