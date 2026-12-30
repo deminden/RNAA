@@ -24,9 +24,13 @@ struct Origin {
     etag: Option<String>,
     status: u16,
 }
+/// Bytes of a file that arrive before the server waits, or `usize::MAX` for all.
+type Holds = Arc<Mutex<BTreeMap<String, usize>>>;
+
 pub struct Server {
     pub base: String,
     origins: Arc<Mutex<BTreeMap<String, Origin>>>,
+    holds: Holds,
     pub offline: Arc<AtomicBool>,
     pub head: Arc<AtomicBool>,
     listener: OriginListener,
@@ -43,7 +47,9 @@ impl Server {
         let origins = Arc::new(Mutex::new(BTreeMap::<String, Origin>::new()));
         let offline = Arc::new(AtomicBool::new(false));
         let head = Arc::new(AtomicBool::new(true));
+        let holds = Holds::default();
         let (values, failed, heads) = (origins.clone(), offline.clone(), head.clone());
+        let held = holds.clone();
         let listener = OriginListener::start(progress, move |mut stream, request| {
             let mut parts = request.line.split_whitespace();
             let (Some(method), Some(path)) = (parts.next(), parts.next()) else {
@@ -77,12 +83,18 @@ impl Server {
             let response = response_headers(status, length, value.etag.as_deref());
             let _ = stream.write_all(response.as_bytes());
             if method != "HEAD" && status == 200 {
+                if held.lock().unwrap().contains_key(path) {
+                    let (held, path) = (held.clone(), path.to_owned());
+                    std::thread::spawn(move || send_held(stream, &value.body, &held, &path));
+                    return;
+                }
                 let _ = stream.write_all(&value.body);
             }
         });
         let result = Self {
             base: format!("http://{}", listener.address),
             origins,
+            holds,
             offline,
             head,
             listener,
@@ -100,6 +112,13 @@ impl Server {
                 status,
             },
         );
+    }
+    /// Send only the first `bytes` of a file, until `release`.
+    pub fn hold(&self, path: &str, bytes: usize) {
+        self.holds.lock().unwrap().insert(path.into(), bytes);
+    }
+    pub fn release(&self, path: &str) {
+        self.hold(path, usize::MAX);
     }
     pub fn body(&self, path: &str) -> Vec<u8> {
         self.origins.lock().unwrap()[path].body.clone()
@@ -133,6 +152,21 @@ impl Server {
         }
     }
 }
+/// A byte now and then keeps the connection from being taken for dead.
+fn send_held(mut stream: std::net::TcpStream, body: &[u8], holds: &Holds, path: &str) {
+    let mut sent = 0;
+    while sent < body.len() {
+        let allowed = holds.lock().unwrap()[path].min(body.len());
+        let next = allowed.max((sent + 1).min(body.len() - 1)).max(sent + 1);
+        let next = if allowed == body.len() { allowed } else { next };
+        if stream.write_all(&body[sent..next]).is_err() {
+            return;
+        }
+        sent = next;
+        std::thread::park_timeout(std::time::Duration::from_millis(200));
+    }
+}
+
 pub fn setup(root: &Path) -> (ProjectPaths, Database) {
     let (paths, db, mut config) = TestProject::new(root).parts_with_config();
     config.resources.pool_root = root.join("resources").display().to_string();

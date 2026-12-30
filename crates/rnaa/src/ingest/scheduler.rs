@@ -37,7 +37,8 @@ struct QuantSchedulerState {
     failed_sources: HashSet<String>,
     interrupted: InterruptedDependencies,
     failed_dependencies: HashSet<String>,
-    cleanup_done: HashSet<(String, String)>,
+    /// Counted runs whose reads are deleted, or cannot be.
+    cleaned: HashSet<String>,
     pipeline: Option<Arc<download::Pipeline>>,
     /// Processors have nothing to do, and no run waits for them.
     hungry: bool,
@@ -92,8 +93,12 @@ impl QuantSchedulerState {
                 && !self.attempted(accession, JobStage::Preprocess);
             let quant = matches!(run.state, RunState::PreprocessDone | RunState::QuantFailed)
                 && !self.attempted(accession, JobStage::Quant);
-            (repair || quant || (cleanup && run.state == RunState::QuantDone)).then_some(accession)
+            (repair || quant || (cleanup && self.to_clean(run))).then_some(accession)
         })
+    }
+
+    fn to_clean(&self, run: &RunRecord) -> bool {
+        run.state == RunState::QuantDone && !self.cleaned.contains(&run.run_accession)
     }
 
     fn has_workers(&self) -> bool {
@@ -258,9 +263,16 @@ fn schedule_quant_iteration(
     }
     download::sort_runs(&mut runs, config);
     let extraction_needed = pending_extraction(paths, db, config, state, &runs)?;
-    let cleanup = !state.has_workers()
-        && config.quant.cleanup != rnaa_storage::CleanupMode::None
-        && config.quant.cleanup_on != rnaa_storage::CleanupWhen::Never;
+    // A run that is counted again has reads again.
+    let counted: HashSet<_> = runs
+        .iter()
+        .filter(|run| run.state == RunState::QuantDone)
+        .map(|run| run.run_accession.as_str())
+        .collect();
+    state.cleaned.retain(|run| counted.contains(run.as_str()));
+    let cleanup = config.quant.cleanup != rnaa_storage::CleanupMode::None
+        && config.quant.cleanup_on != rnaa_storage::CleanupWhen::Never
+        && runs.iter().any(|run| state.to_clean(run));
     let eligibility = quality::SchedulingEligibility::read(
         db,
         config,
@@ -315,27 +327,24 @@ fn cleanup_completed_counts(
     heads: &HashMap<String, String>,
 ) -> Result<()> {
     for run in runs {
-        if run.state != RunState::QuantDone
+        if !state.to_clean(run)
             || state.awaits_source(&run.run_accession)
             || !eligibility.allows(&run.run_accession)
         {
             continue;
         }
-        let Some(generation) = heads.get(&run.run_accession) else {
-            continue;
-        };
-        let key = (run.run_accession.clone(), generation.clone());
-        if state.cleanup_done.contains(&key) {
+        if !heads.contains_key(&run.run_accession) {
             continue;
         }
+        let key = run.run_accession.clone();
         match rnaa_ingest::cleanup::TrashCleaner.try_completed_run(db, config, &run.run_accession) {
             Ok(true) => {
-                state.cleanup_done.insert(key);
+                state.cleaned.insert(key);
             }
             Ok(false) => {}
             Err(error) => {
                 tracing::warn!(run=%run.run_accession, error=%error, "completed count inputs held during cleanup");
-                state.cleanup_done.insert(key);
+                state.cleaned.insert(key);
             }
         }
     }

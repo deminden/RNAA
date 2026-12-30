@@ -69,7 +69,7 @@ impl Database {
         let (_lock, db) = super::super::pins::maintenance_database(self)?.ok_or_else(|| {
             Condition::ResourceRefused.with_message("project inputs are in use; retry restore")
         })?;
-        let rows = db.recover_file_trash()?;
+        let rows = db.recover_file_trash(ReceiptScope::All)?;
         db.restore_file_operation(id, &rows)
     }
     fn restore_file_operation(&self, id: &str, rows: &[Stored]) -> Result<serde_json::Value> {
@@ -160,7 +160,7 @@ impl Database {
         let (_lock, db) = super::super::pins::maintenance_database(self)?.ok_or_else(|| {
             Condition::ResourceRefused.with_message("project inputs are in use; retry recovery")
         })?;
-        let rows = db.recover_file_trash()?;
+        let rows = db.recover_file_trash(ReceiptScope::All)?;
         if let Some(id) =
             db.restorable_file(mode, rows.iter().filter(|row| row.descriptor.run == run))?
         {

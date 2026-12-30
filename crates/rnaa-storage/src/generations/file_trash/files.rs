@@ -87,8 +87,8 @@ impl Database {
             Ok(())
         })
     }
-    pub(super) fn recover_file_trash(&self) -> Result<Vec<Stored>> {
-        let mut rows = self.file_trash_rows(ReceiptScope::All)?;
+    pub(super) fn recover_file_trash(&self, scope: ReceiptScope<'_>) -> Result<Vec<Stored>> {
+        let mut rows = self.file_trash_rows(scope)?;
         let mut restoring = BTreeMap::<&str, Vec<_>>::new();
         for Stored {
             descriptor: value,

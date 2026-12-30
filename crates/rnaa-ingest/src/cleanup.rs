@@ -33,7 +33,8 @@ impl TrashCleaner {
         Ok(())
     }
 
-    /// A busy maintenance boundary is retried at a later idle scheduler tick.
+    /// Delete the files of a run that is counted, while other runs are in work. A run
+    /// that is in use is tried again at a later look.
     pub fn try_completed_run(
         &self,
         db: &Database,
@@ -64,14 +65,18 @@ impl TrashCleaner {
             &[false]
         };
         for &purge_expired in passes {
-            let report = db.cleanup_files(FileCleanupOptions {
+            let options = FileCleanupOptions {
                 mode: config.quant.cleanup,
                 run: run.clone(),
                 apply: true,
                 purge_expired,
                 trash_days: config.quant.trash_days,
                 expected_policy: Some(CleanupPolicy::from_config(config)),
-            })?;
+            };
+            let report = match options.run {
+                Some(_) => db.cleanup_idle_run(&options)?,
+                None => db.cleanup_files(options)?,
+            };
             if report.busy {
                 return Ok(false);
             }

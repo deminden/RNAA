@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+
+### Fixed
+
+- **Queue workers no longer fill the disks of their nodes.** The archive and trimmed reads of a run were only deleted when no other run was being decoded or counted, or when the command ended. A busy
+  worker of 0.14.2 never came to that point, and kept the reads of up to 150 finished runs. They are now deleted as soon as a run is counted, also in `rnaa run` with `--cleanup`.
+
 ## 0.14.2
 
 **Isoform tests of studies with 7 or more biological samples in a group failed in 0.13.0 to 0.14.1**, always with "rsdeseq2 returned an incomplete or unexpected fit". No wrong

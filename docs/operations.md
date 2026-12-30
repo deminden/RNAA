@@ -209,8 +209,8 @@ that arrive while it works, but ends as soon as no run is ready.
   repeating the command can help. A failed run does not stop the others. If a later step fails, the exit code is 1, and
   the counts are complete. `--min-success-fraction` matters only for steps after `quant`.
 - **Disk.** Above `--storage-limit` no new download starts until counted runs free space. Reads go with
-  `--fastq-retention none`, and archives with `--cleanup sra --trash-days 0`. Archives can only be removed while no other run is at
-  work, so RNAA finishes the runs that it has, cleans up and goes on. The limit should hold at least
+  `--fastq-retention none`, and archives with `--cleanup sra --trash-days 0`. Both are deleted as soon as a run is
+  counted, while other runs go on. The limit should hold at least
   the archives of twice as many runs as are downloaded at a time. If nothing is left that could free space, the waiting runs fail
   after `resources.wait_seconds` with the class `needs_resources`.
 - **Connections.** RNAA measures how many are worthwhile. ENA answers 403 to many more than 16, and RNAA then uses fewer. The archives on AWS

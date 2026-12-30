@@ -197,7 +197,7 @@ fn corrupt_installed_copy_keeps_the_original_during_cleanup_recovery() -> Result
     fs::write(&to, vec![0; bytes.len()])?;
 
     let error = db
-        .recover_file_trash()
+        .recover_file_trash(ReceiptScope::All)
         .err()
         .context("corrupt copy was accepted")?;
     assert_eq!(
@@ -210,6 +210,48 @@ fn corrupt_installed_copy_keeps_the_original_during_cleanup_recovery() -> Result
         .iter()
         .find(|row| row.descriptor.trash_id == value.trash_id);
     assert_eq!(row.map(|row| row.state.as_str()), Some("MOVING"));
+    Ok(())
+}
+
+#[test]
+fn files_of_a_counted_run_are_deleted_while_others_are_in_work() -> Result<()> {
+    let (_root, db, producer, _counts) = setup()?;
+    db.upsert_run(&run_record(&db, "RUN2", RunState::Resolved))?;
+    let ready = [RunState::Resolved, RunState::QuantDone];
+    let job = |run| {
+        crate::jobs::JobLease::try_acquire(&db, crate::jobs::JobStage::Download, Some(run), &ready)
+    };
+    let _other = job("RUN2")?.context("a job of another run")?;
+    let _reader = super::super::GenerationStorePin::acquire(db.path(), &crate::Fence::never())?;
+    let mut options = FileCleanupOptions {
+        run: Some("RUN1".into()),
+        trash_days: 0,
+        ..options(true)
+    };
+    assert!(db.cleanup_files(options.clone())?.busy);
+    let own = job("RUN1")?.context("a job of this run")?;
+    assert!(db.cleanup_idle_run(&options)?.busy);
+    drop(own);
+    db.set_run_state("RUN1", RunState::QuantDone, None)?;
+    let files = || -> Result<usize> {
+        let payload = fs::read_dir(&producer.payload_path)?;
+        Ok(payload
+            .flatten()
+            .filter(|file| file.path().extension().is_some_and(|name| name == "fastq"))
+            .count())
+    };
+    assert_eq!(files()?, 2);
+    for purge in [false, true] {
+        options.purge_expired = purge;
+        let report = crate::test_support::retry_while_busy(
+            || db.cleanup_idle_run(&options),
+            |report| report.busy,
+        )?;
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+    }
+    assert_eq!(files()?, 0);
+    let rows = db.file_trash_rows(ReceiptScope::All)?;
+    assert!(rows.len() == 2 && rows.iter().all(|row| row.state == "PURGED"));
     Ok(())
 }
 

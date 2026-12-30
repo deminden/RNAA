@@ -106,6 +106,7 @@ pub(super) struct Stored {
     pub state: String,
 }
 
+#[derive(Clone, Copy)]
 enum ReceiptScope<'a> {
     All,
     Run(&'a str),
@@ -146,7 +147,7 @@ impl Database {
         let Some((_lock, db)) = super::pins::maintenance_database(self)? else {
             return Ok(false);
         };
-        db.recover_file_trash()?;
+        db.recover_file_trash(ReceiptScope::All)?;
         Ok(true)
     }
     fn file_trash_rows(&self, scope: ReceiptScope<'_>) -> Result<Vec<Stored>> {
@@ -238,18 +239,49 @@ impl Database {
         let Some((_lock, db)) = report.lock(self, options.trash_days)? else {
             return Ok(report);
         };
-        let prior = options.apply.then(|| db.recover_file_trash()).transpose()?;
-        db.verify_cleanup_policy(options.expected_policy.as_ref())?;
+        db.clean_locked(&options, ReceiptScope::All, &mut report)?;
+        Ok(report)
+    }
+
+    /// The same for `options.run` alone, while jobs of other runs go on.
+    ///
+    /// Jobs read files of their own run only, so that it is enough that no job has this
+    /// one and that no other cleanup changes the records.
+    pub fn cleanup_idle_run(&self, options: &FileCleanupOptions) -> Result<FileCleanupReport> {
+        let run = options.run.as_deref().context("a cleanup of one run")?;
+        let mut report = FileCleanupReport::new(options.apply, None);
+        let done = match super::pins::cleaner_lock(self.path())? {
+            None => None,
+            Some(_lock) => self.with_idle_run(run, |db| {
+                db.clean_locked(options, ReceiptScope::Run(run), &mut report)
+            })?,
+        };
+        report.busy = done.is_none();
+        Ok(report)
+    }
+
+    /// The caller keeps others from the files and records in `scope`.
+    fn clean_locked(
+        &self,
+        options: &FileCleanupOptions,
+        scope: ReceiptScope<'_>,
+        report: &mut FileCleanupReport,
+    ) -> Result<()> {
+        let prior = options
+            .apply
+            .then(|| self.recover_file_trash(scope))
+            .transpose()?;
+        self.verify_cleanup_policy(options.expected_policy.as_ref())?;
         let prior = match prior {
             Some(rows) => rows,
-            None => db.file_trash_rows(ReceiptScope::All)?,
+            None => self.file_trash_rows(scope)?,
         };
-        let prepared = db.plan_file_trash(&options, &mut report)?;
-        let expired = plan_file_purge(prior, &options, &mut report.entries)?;
+        let prepared = self.plan_file_trash(options, report)?;
+        let expired = plan_file_purge(prior, options, &mut report.entries)?;
         if options.apply {
-            db.apply_file_cleanup(&options, &prepared, &expired, &mut report.entries)?;
+            self.apply_file_cleanup(options, &prepared, &expired, &mut report.entries)?;
         }
-        Ok(report)
+        Ok(())
     }
 
     fn apply_file_cleanup(

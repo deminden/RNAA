@@ -27,6 +27,14 @@ const RUNS: [&str; 5] = [
     "SRR9000005",
 ];
 
+fn run_name(index: usize) -> String {
+    format!("SRR90000{:02}", index + 1)
+}
+
+fn origin(run: &str) -> String {
+    format!("/{run}.fastq")
+}
+
 struct Fixture {
     root: tempfile::TempDir,
     server: Server,
@@ -55,6 +63,10 @@ fn reads(transcripts: &[String], run: usize) -> Vec<u8> {
 impl Fixture {
     /// A project whose runs are resolved, and none of them downloaded.
     fn new() -> Self {
+        Self::with_runs(RUNS.len())
+    }
+
+    fn with_runs(count: usize) -> Self {
         let root = tempfile::tempdir().unwrap();
         let project = root.path().join("project");
         let server = Server::new();
@@ -77,14 +89,15 @@ impl Fixture {
             config.quant.preprocess = true;
             config.deseq2.design = "~ condition".into();
         });
+        let names: Vec<_> = (0..count).map(run_name).collect();
         let mut arguments = vec!["add"];
-        arguments.extend(RUNS);
+        arguments.extend(names.iter().map(String::as_str));
         success(&project, &arguments);
-        let runs: Vec<_> = RUNS
+        let runs: Vec<_> = names
             .iter()
             .enumerate()
             .map(|(index, run)| {
-                let path = format!("/{run}.fastq");
+                let path = origin(run);
                 server.origin(&path, reads(&transcripts, index), Some("\"v1\""), 200);
                 RunRecord {
                     remote_files: vec![server.remote(
@@ -174,6 +187,61 @@ fn finish(child: std::process::Child, fixture: &Fixture) -> String {
         fixture.logs()
     );
     text
+}
+
+/// Reads that a worker holds on its disk, without those of `run`.
+fn local_reads(fixture: &Fixture, run: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut open = vec![fixture.root.path().join("local")];
+    while let Some(directory) = open.pop() {
+        // Files come and go meanwhile.
+        for entry in fs::read_dir(directory).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let text = path.to_string_lossy().into_owned();
+            if path.is_dir() {
+                open.push(path);
+            } else if text.contains(".fastq") && !text.contains(run) {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn reads_of_finished_runs_are_deleted_while_the_command_goes_on() {
+    let fixture = Fixture::with_runs(20);
+    let last = run_name(19);
+    // Its download goes on all the time, and so does the command.
+    fixture.server.hold(&origin(&last), 1000);
+    let order = fixture.root.path().join("order.tsv");
+    fs::write(&order, format!("run\tpriority\n{last}\t1\n")).unwrap();
+    let order = order.to_str().unwrap();
+    success(
+        fixture.root.path(),
+        &["queue", "prioritize", fixture.queue(), order],
+    );
+    let worker = Worker(fixture.work(&[]).spawn().unwrap());
+    until(Duration::from_secs(60), "a counting command", || {
+        counting(&worker).is_some()
+    });
+    let command = counting(&worker);
+    let (mut largest, mut left) = (0, Vec::new());
+    until(Duration::from_secs(240), "all runs but one", || {
+        largest = largest.max(local_reads(&fixture, &last).len());
+        fixture.records(".done.json").len() == 19
+    });
+    until(Duration::from_secs(60), "the end of the cleanup", || {
+        left = local_reads(&fixture, &last);
+        left.is_empty()
+    });
+    assert_eq!(counting(&worker), command, "one command did it all");
+    // At most what a worker takes at once: an archive and trimmed reads for each.
+    assert!(largest <= 20, "{largest} files of reads at once");
+    fixture.server.release(&origin(&last));
+    let mut worker = worker;
+    assert!(worker.0.wait().unwrap().success());
+    assert_eq!(fixture.status()["done"], 20);
 }
 
 /// Collected runs without their reads: samples come from the classes, from a summary, or a

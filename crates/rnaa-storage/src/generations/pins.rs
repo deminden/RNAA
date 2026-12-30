@@ -15,6 +15,16 @@ use std::{
 pub struct StoreBusy;
 
 fn lock_file(db_path: &Path) -> Result<File> {
+    lock_file_named(db_path, "generation-store.lock")
+}
+
+/// Held by a cleanup that goes on beside jobs, so that there is only one.
+pub(super) fn cleaner_lock(db_path: &Path) -> Result<Option<File>> {
+    let lock = lock_file_named(db_path, "input-cleanup.lock")?;
+    Ok(try_file_lock(&lock, LockMode::Exclusive)?.then_some(lock))
+}
+
+fn lock_file_named(db_path: &Path, name: &str) -> Result<File> {
     let root = fs::canonicalize(
         db_path
             .parent()
@@ -25,7 +35,7 @@ fn lock_file(db_path: &Path) -> Result<File> {
     if directory.symlink_metadata()?.file_type().is_symlink() {
         bail!("generation lock directory must not be a symlink");
     }
-    let path = directory.join("generation-store.lock");
+    let path = directory.join(name);
     if path.symlink_metadata().is_ok_and(|meta| !meta.is_file()) {
         bail!("generation lock must be a regular file");
     }
