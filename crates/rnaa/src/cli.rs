@@ -9,7 +9,7 @@ use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand};
 pub(crate) use export::*;
 pub(crate) use ingest::*;
-pub(crate) use queue::{QueueArgs, QueueCommand, QueueWorkArgs};
+pub(crate) use queue::{QueueArgs, QueueCommand, QueueWorkArgs, Within};
 use rnaa_storage::config::{
     Adjustment, CleanupMode, CleanupWhen, DownloadPreference, FastqRetention,
     MetadataMergeStrategy, ParsedSpec,

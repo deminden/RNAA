@@ -1,5 +1,6 @@
 //! Taking runs from the queue.
 use super::*;
+use crate::queue::{options::Options, order};
 
 /// Why no file arrives.
 #[derive(Clone, Copy)]
@@ -99,7 +100,11 @@ impl Work<'_> {
         let mut taken = Vec::new();
         let mut too_large = 0;
         let mut shortage = Shortage::NoRuns;
-        for unit in self.queue.units()? {
+        let mut units = self.queue.units()?;
+        if let Some(within) = Options::read(self.queue)?.complete_groups {
+            order::complete_groups(&mut units, within, |unit| snapshot.of(&unit.run).last > 0);
+        }
+        for unit in units {
             if taken.len() == wanted {
                 break;
             }

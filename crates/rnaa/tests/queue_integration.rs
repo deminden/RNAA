@@ -170,6 +170,19 @@ impl Fixture {
         names
     }
 
+    /// Counted runs in the order in which they were taken.
+    fn claimed(&self) -> Vec<String> {
+        let records = self.records(".done.json");
+        let records = records.iter().map(|name| {
+            let record: Value = read_json(self.queue.join("records").join(name));
+            let text = |field: &str| record[field].as_str().unwrap().to_owned();
+            (text("claimed_at"), text("run"))
+        });
+        let mut claims: Vec<_> = records.collect();
+        claims.sort();
+        claims.into_iter().map(|(_, run)| run).collect()
+    }
+
     fn logs(&self) -> String {
         let mut text = String::new();
         for entry in fs::read_dir(self.queue.join("logs")).unwrap() {
@@ -582,17 +595,7 @@ fn runs_with_a_higher_priority_come_first_and_the_next_queue_follows() {
     let output = finish(worker, &fixture);
     assert_eq!(output.matches("done\tSRR").count(), 10, "{output}");
 
-    let mut claims: Vec<_> = fixture
-        .records(".done.json")
-        .iter()
-        .map(|name| {
-            let record: Value = read_json(fixture.queue.join("records").join(name));
-            let text = |field: &str| record[field].as_str().unwrap().to_owned();
-            (text("claimed_at"), text("run"))
-        })
-        .collect();
-    claims.sort();
-    assert_eq!([&*claims[0].1, &*claims[1].1], [RUNS[4], RUNS[2]]);
+    assert_eq!(fixture.claimed()[..2], [RUNS[4], RUNS[2]]);
     let status = fixture.status();
     let pilot = &status["groups"]["pilot"];
     assert_eq!((&pilot["runs"], &pilot["done"]), (&2.into(), &2.into()));
@@ -605,6 +608,29 @@ fn runs_with_a_higher_priority_come_first_and_the_next_queue_follows() {
         fixture.status()["ended_workers"].as_array().unwrap().len(),
         1
     );
+}
+
+#[test]
+fn a_group_that_is_begun_can_be_completed_first() {
+    let fixture = Fixture::new();
+    let order = fixture.root.path().join("order.tsv");
+    let mut table = String::from("run\tgroup\n");
+    for (run, group) in RUNS.iter().zip(["a", "b", "c", "d", "a"]) {
+        writeln!(table, "{run}\t{group}").unwrap();
+    }
+    fs::write(&order, table).unwrap();
+    // All downloads have the same size in the list, so that their order is known.
+    let runs = fixture.queue.join("runs.tsv");
+    let list: String = RUNS.iter().map(|run| format!("{run}\t1000000\n")).collect();
+    fs::write(&runs, format!("run_accession\tdownload_bytes\n{list}")).unwrap();
+    let order = order.to_str().unwrap();
+    let arguments = ["queue", "prioritize", fixture.queue(), order];
+    let arguments = [&arguments[..], &["--complete-groups"]].concat();
+    success(fixture.root.path(), &arguments);
+    finish(fixture.work(&["--files", "1"]).spawn().unwrap(), &fixture);
+    // Two are taken at once. Then the rest of `a` comes before new groups.
+    let place = |run: &str| fixture.claimed().iter().position(|other| other == run);
+    assert_eq!(place(RUNS[4]), Some(2), "{:?}", fixture.claimed());
 }
 
 #[test]

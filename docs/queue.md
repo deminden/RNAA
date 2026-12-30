@@ -136,6 +136,10 @@ rnaa queue prioritize /shared/me/queue order.tsv        # or: queue create ... -
 The highest number comes first, and runs without one have 0. Workers look at it whenever they take a run; runs in work go on. Each table changes only the runs and columns that it has. With groups,
 `queue status` counts each of them. The columns are separated by tabs, and `group` is optional.
 
+With many workers, many groups are begun and few are complete. `rnaa queue prioritize /shared/me/queue --complete-groups` lets workers finish groups that are begun
+before they begin others of the same priority; `--complete-groups=5` also before those whose priority is higher by up to 5. Of the begun groups, the one with the fewest runs left comes first. `--complete-groups=off` ends this. `queue create` has the option too.
+It is off by default. Workers before 0.15.0 do not know it.
+
 `rnaa queue work QUEUE1 QUEUE2 ...` goes to the next queue when nothing is left in one, and passes those without work. Workers of earlier releases ignore the order.
 
 ## Results

@@ -21,6 +21,9 @@ pub(crate) enum QueueCommand {
         /// Table that says which runs come first, as for `queue prioritize`.
         #[arg(long, value_name = "FILE")]
         priority: Option<PathBuf>,
+        /// Finish groups that are begun before new ones, as for `queue prioritize`.
+        #[arg(long, value_name = "WITHIN", num_args = 0..=1, require_equals = true, default_missing_value = "0", value_parser = parse_within)]
+        complete_groups: Option<Within>,
     },
     /// Say which runs come first, also while workers are active.
     ///
@@ -30,7 +33,12 @@ pub(crate) enum QueueCommand {
         directory: PathBuf,
         /// Tab-separated table with the columns run_accession, priority (a whole number, the
         /// highest first; 0 without one) and, if you like, group. Other runs stay as they are.
-        file: PathBuf,
+        #[arg(required_unless_present = "complete_groups")]
+        file: Option<PathBuf>,
+        /// Finish groups that are begun before new ones of the same priority, or of one that is
+        /// higher by at most WITHIN. `off` ends this.
+        #[arg(long, value_name = "WITHIN", num_args = 0..=1, require_equals = true, default_missing_value = "0", value_parser = parse_within)]
+        complete_groups: Option<Within>,
     },
     /// Take runs from the queue and count them until none is left.
     ///
@@ -106,4 +114,18 @@ pub(crate) struct QueueWorkArgs {
     /// Take no new runs after so many hours. In a Slurm job RNAA knows the end itself.
     #[arg(long, value_name = "HOURS")]
     pub(crate) max_hours: Option<f64>,
+}
+
+/// The value of `--complete-groups`: a difference of priorities, or nothing for `off`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Within(pub(crate) Option<i64>);
+
+fn parse_within(text: &str) -> Result<Within, String> {
+    if text == "off" {
+        return Ok(Within(None));
+    }
+    let within = text.parse().ok().filter(|within| *within >= 0);
+    within
+        .map(|within| Within(Some(within)))
+        .ok_or_else(|| "give a whole number from 0 on, or `off`".into())
 }

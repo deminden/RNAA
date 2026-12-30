@@ -4,6 +4,7 @@ mod drain;
 mod effort;
 mod files;
 mod live;
+mod options;
 mod order;
 mod plan;
 mod project;
@@ -33,7 +34,11 @@ pub(crate) fn run(args: QueueArgs) -> Result<()> {
             let directories = directories.iter().map(|directory| absolute(directory));
             worker::run(&directories.collect::<Result<Vec<_>>>()?, &options)
         }
-        QueueCommand::Prioritize { directory, file } => order::prioritize(&directory, &file),
+        QueueCommand::Prioritize {
+            directory,
+            file,
+            complete_groups,
+        } => order::arrange(&directory, file.as_deref(), complete_groups),
         QueueCommand::Status { directory, json } => status::run(&directory, json),
         QueueCommand::Retry { directory, runs } => status::retry(&directory, &runs),
         QueueCommand::Drain {
@@ -74,13 +79,11 @@ pub(crate) fn run_in_project(
             directory,
             max_attempts,
             priority,
+            complete_groups,
         } => {
             let directory = absolute(&directory)?;
             create(db, config, &directory, max_attempts)?;
-            match priority {
-                Some(file) => order::prioritize(&directory, &file),
-                None => Ok(()),
-            }
+            order::arrange(&directory, priority.as_deref(), complete_groups)
         }
         QueueCommand::Collect { directory } => {
             collect::run(paths, db, config, &absolute(&directory)?)
