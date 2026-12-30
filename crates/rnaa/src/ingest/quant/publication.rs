@@ -29,7 +29,7 @@ impl Plan {
         configuration_limits: GenerationInspectionLimits,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let root = db.path().parent().context("project has no root")?;
+        let root = &db.root()?;
         // Hash bounded catalog configuration before collecting the payload, so
         // their decoded allocations never overlap in the inspection allowance.
         let catalog_config = db.with_inspection_limits(configuration_limits)?.project()?;
@@ -89,7 +89,7 @@ impl Plan {
             .map(|(path, budget)| (path.as_path(), *budget));
         let mut metadata = self.metadata;
         metadata.memory_bytes = metadata.memory_bytes.max(inspection_memory);
-        let root = db.path().parent().context("project has no root")?;
+        let root = &db.root()?;
         let mut request = metadata.publication_request(root, shared, verification.memory_bytes)?;
         request.cpu_threads = verification.cpu_threads.max(1);
         Ok(request)

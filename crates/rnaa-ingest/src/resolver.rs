@@ -1,3 +1,6 @@
+mod selection;
+use selection::*;
+mod earlier;
 mod overrides;
 mod retry;
 mod rows;
@@ -6,6 +9,7 @@ mod selectors;
 mod sra;
 mod together;
 
+use earlier::Earlier;
 pub(crate) use overrides::layout_is_set;
 use overrides::{
     OverrideRow, apply_overrides, load_override_tables, require_table, table_columns, unused_tables,
@@ -53,28 +57,12 @@ const ENA_SEARCH_URL: &str = "https://www.ebi.ac.uk/ena/portal/api/search";
 const ENA_FIELDS_URL: &str =
     "https://www.ebi.ac.uk/ena/portal/api/returnFields?result=read_run&format=json";
 
-#[derive(serde::Serialize)]
-struct ResolveParameters<'a> {
-    provider: &'static str,
-    archive_discovery: &'static str,
-    download_preference: rnaa_storage::config::DownloadPreference,
-    fields: &'a [String],
-    merge_strategy: MetadataMergeStrategy,
-    samplesheet_rows: usize,
-    cohort_id: &'a str,
-    include_samples: Vec<&'a String>,
-    exclude_samples: Vec<&'a String>,
-    include_filters: &'a [String],
-    exclude_filters: &'a [String],
-    #[serde(skip_serializing_if = "<[_]>::is_empty")]
-    unresolved: &'a [UnresolvedInput],
-}
-
 /// The archives of NCBI for the runs that ENA has none of.
 struct Archives<'a> {
     client: &'a Client,
     resources: rnaa_storage::resources::ExecutionResources,
     answers: Answers<Option<RemoteFile>>,
+    earlier: &'a Earlier<Option<RemoteFile>>,
     fence: &'a Fence<'a>,
 }
 
@@ -86,9 +74,11 @@ impl Archives<'_> {
 
 impl sra::Lookup for Archives<'_> {
     fn ask_ahead(&self, runs: &[&str]) -> Result<()> {
+        let mut runs = runs.to_vec();
+        runs.retain(|run| self.earlier.get(run, InputType::Run).is_none());
         self.answers.ask(
             "archives",
-            runs,
+            &runs,
             together::NCBI_REQUESTS,
             self.fence,
             |run| self.ask(run),
@@ -96,7 +86,15 @@ impl sra::Lookup for Archives<'_> {
     }
 
     fn find(&self, run: &str) -> Result<Option<RemoteFile>> {
-        self.answers.take(run).unwrap_or_else(|| self.ask(run))
+        if let Some(known) = self.earlier.get(run, InputType::Run) {
+            return Ok(known);
+        }
+        let found = self.answers.take(run).unwrap_or_else(|| self.ask(run))?;
+        // An archive that is missing today may come tomorrow.
+        if found.is_some() {
+            self.earlier.put(run, &found);
+        }
+        Ok(found)
     }
 }
 
@@ -105,6 +103,8 @@ pub struct EnaResolver {
     client: Client,
     fields: Vec<String>,
     metadata_conflicts: ConflictPolicy,
+    /// Answers that an earlier command of the project got are good enough.
+    uses_earlier: bool,
 }
 
 /// Runs that another project resolved.
@@ -124,11 +124,17 @@ impl EnaResolver {
             client: crate::metadata_http_client()?,
             fields,
             metadata_conflicts: ConflictPolicy::Fail,
+            uses_earlier: false,
         })
     }
 
     pub fn with_metadata_conflicts(mut self, policy: ConflictPolicy) -> Self {
         self.metadata_conflicts = policy;
+        self
+    }
+
+    pub fn with_earlier_answers(mut self, used: bool) -> Self {
+        self.uses_earlier = used;
         self
     }
 
@@ -146,7 +152,10 @@ impl EnaResolver {
         let fence = owned.job_fence();
         let extended = self.with_filter_fields(&owned, &fence, || self.fetch_field_names());
         let result = extended.and_then(|resolver| {
-            let answers = resolver.ask_ahead(&owned, &fence)?;
+            let used = self.uses_earlier;
+            let earlier = Earlier::read(paths, "ena", resolver.fields.join(","), used);
+            let earlier_archives = Earlier::read(paths, "archive", "sra".into(), used);
+            let answers = resolver.ask_ahead(&owned, &earlier, &fence)?;
             let archives = Archives {
                 client: &self.client,
                 resources: rnaa_storage::resources::ExecutionResources::open(
@@ -159,9 +168,10 @@ impl EnaResolver {
                     ),
                 )?,
                 answers: Answers::default(),
+                earlier: &earlier_archives,
                 fence: &fence,
             };
-            resolver.resolve_project_owned(
+            let resolved = resolver.resolve_project_owned(
                 &owned,
                 paths,
                 config,
@@ -171,12 +181,21 @@ impl EnaResolver {
                         let run = LocalRun::load(paths, &input.input_id)?;
                         return Ok(vec![run.record(db.project_id())]);
                     }
-                    answers
+                    if let Some(known) = earlier.get(&input.input_id, input.input_type) {
+                        return Ok(known);
+                    }
+                    let runs = answers
                         .take(&input.input_id)
-                        .unwrap_or_else(|| resolver.ask(input, &fence))
+                        .unwrap_or_else(|| resolver.ask(input, &fence))?;
+                    earlier.put(&input.input_id, &runs);
+                    Ok(runs)
                 },
                 archives,
-            )
+            );
+            // Also after an error, which may concern a single accession or a table.
+            earlier.save();
+            earlier_archives.save();
+            resolved
         });
         lease.finish_result(result, |_| rnaa_storage::jobs::JobOutcome::Succeeded)
     }
@@ -225,7 +244,12 @@ impl EnaResolver {
     }
 
     /// Ask ENA for all accessions of the project before they are looked at in order.
-    fn ask_ahead(&self, db: &Database, fence: &Fence<'_>) -> Result<Answers<Vec<RunRecord>>> {
+    fn ask_ahead(
+        &self,
+        db: &Database,
+        earlier: &Earlier<Vec<RunRecord>>,
+        fence: &Fence<'_>,
+    ) -> Result<Answers<Vec<RunRecord>>> {
         let answers = Answers::default();
         let inputs = db.list_inputs()?;
         let selectors = split_inputs(&inputs);
@@ -233,11 +257,21 @@ impl EnaResolver {
             &selectors.include_filters_raw,
             &selectors.exclude_filters_raw,
         ];
-        let remote: Vec<_> = selectors
+        let mut remote: Vec<_> = selectors
             .query_inputs
             .iter()
             .filter(|input| input.input_type != InputType::Local)
             .collect();
+        let all = remote.len();
+        remote.retain(|input| earlier.get(&input.input_id, input.input_type).is_none());
+        if all > 0 {
+            match all - remote.len() {
+                0 => eprintln!("Looking up accessions in the European Nucleotide Archive"),
+                known => eprintln!(
+                    "note: what the archive said about {known} of {all} accession(s) is known from an earlier command; `rnaa resolve` asks again"
+                ),
+            }
+        }
         // A mistake in the filters is reported before anything is asked for.
         if remote.len() < 2
             || filters
@@ -590,189 +624,6 @@ impl EnaResolver {
         }
         Ok(parsed)
     }
-}
-
-fn resolve_selected_runs(
-    selectors: &InputSelectors<'_>,
-    [include_filters, exclude_filters]: [&[FieldPredicate]; 2],
-    (tables, overrides): (&[MetadataOverrideRecord], &[OverrideRow]),
-    fields: &[String],
-    resolve_input: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,
-    is_member: impl Fn(&str) -> Result<bool>,
-    fence: &Fence<'_>,
-) -> Result<(Vec<RunRecord>, Vec<UnresolvedInput>)> {
-    let mut runs = Vec::new();
-    let mut unresolved = Vec::new();
-    let mut first_error = None;
-
-    for &input in &selectors.query_inputs {
-        fence.poll()?;
-        let mut resolved = match resolve_input(input) {
-            Ok(resolved) => resolved,
-            Err(error) => {
-                fence.check_now()?;
-                let failure = rnaa_storage::error::Failure::of(&error);
-                // An interrupted lookup must not take runs out of the project, or
-                // leave out those of a whole study.
-                let tolerable = match failure.class {
-                    FailureClass::PermanentData => input.input_type != InputType::Local,
-                    FailureClass::Temporary => input.input_type == InputType::Run,
-                    _ => false,
-                };
-                if !tolerable {
-                    return Err(error);
-                }
-                if is_member(&input.input_id)? {
-                    return Err(error.context(format!(
-                        "the project has runs of {0}, but they were not found this time, so nothing was changed; if this stays so, `rnaa remove {0}` goes on without them",
-                        input.input_id
-                    )));
-                }
-                unresolved.push(UnresolvedInput::new(&input.input_id, &error));
-                first_error.get_or_insert(error);
-                continue;
-            }
-        };
-        for run in &mut resolved {
-            apply_overrides(run, overrides, fence)?;
-        }
-        runs.extend(resolved);
-    }
-    if let Some(error) = first_error.filter(|_| runs.is_empty()) {
-        return Err(error);
-    }
-    for table in unused_tables(tables, overrides, &runs) {
-        warn(format_args!(
-            "the metadata table {} describes none of the {} runs; check its accessions",
-            table.source_path,
-            runs.len()
-        ));
-    }
-    let mut known = table_columns(overrides);
-    known.extend(fields.iter().cloned());
-    check_selectors(&runs, selectors, include_filters, exclude_filters, &known)?;
-    runs = filter_runs_by_selectors(
-        runs,
-        &selectors.include_samples,
-        &selectors.exclude_samples,
-        include_filters,
-        exclude_filters,
-        fence,
-    )?;
-    if runs.is_empty() {
-        let message = "the filters of this project leave no run";
-        if !include_filters.is_empty() || !selectors.include_samples.is_empty() {
-            return Err(Condition::InvalidInput
-                .with_message(format_args!("{message}; `rnaa remove` lists them")));
-        }
-        warn(format_args!("{message}"));
-    }
-    // Overlapping accessions commonly return the same run. Compare provider
-    // metadata after aligning the local observation timestamps.
-    let mut unique: BTreeMap<String, RunRecord> = BTreeMap::new();
-    for run in runs {
-        fence.check()?;
-        match unique.entry(run.run_accession.clone()) {
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(run);
-            }
-            std::collections::btree_map::Entry::Occupied(mut entry) => {
-                entry.get_mut().updated_at.clone_from(&run.updated_at);
-                if entry.get() != &run {
-                    bail!(
-                        "conflicting metadata for overlapping run {}",
-                        run.run_accession
-                    );
-                }
-                entry.insert(run);
-            }
-        }
-    }
-    Ok((unique.into_values().collect(), unresolved))
-}
-
-fn metadata_columns(runs: &[RunRecord]) -> Vec<String> {
-    runs.iter()
-        .flat_map(|run| run.metadata.keys())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .cloned()
-        .collect()
-}
-
-/// Whether the current cohort has runs that this accession selects.
-fn has_runs_of(db: &Database, accession: &str) -> Result<bool> {
-    let Some(cohort) = db.active_cohort()? else {
-        return Ok(false);
-    };
-    for member in &cohort.members {
-        let Some(run) = db.get_run_for_ingest(&member.run)? else {
-            continue;
-        };
-        let selects = |value: &str| value.eq_ignore_ascii_case(accession);
-        if selects(&run.run_accession)
-            || selects(&run.study_accession)
-            || run.source_study_accession.as_deref().is_some_and(selects)
-            || run.sample_accession.as_deref().is_some_and(selects)
-            || run.experiment_accession.as_deref().is_some_and(selects)
-            || run.metadata.values().any(|value| selects(value))
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-fn record_resolution(
-    db: &Database,
-    inputs: &[InputRecord],
-    parameters: &ResolveParameters<'_>,
-) -> Result<()> {
-    db.append_event(
-        "resolve",
-        None,
-        rnaa_storage::model::ResolvedProject::EVENT,
-        json!({
-            "inputs": inputs.iter().map(|input| input.input_id.clone()).collect::<Vec<_>>(),
-            "run_count": parameters.samplesheet_rows,
-            "cohort_id": parameters.cohort_id,
-            "include_samples": parameters.include_samples,
-            "exclude_samples": parameters.exclude_samples,
-            "include_filters": parameters.include_filters,
-            "exclude_filters": parameters.exclude_filters,
-            "unresolved": parameters.unresolved
-        }),
-    )
-}
-
-fn write_resolve_manifest(
-    path: &Path,
-    project_id: &str,
-    started_at: String,
-    parameters: ResolveParameters<'_>,
-    metadata: &Publication,
-    measurement: &rnaa_runtime::metrics::Measurement,
-    fence: &Fence<'_>,
-) -> Result<()> {
-    let envelope = StageManifest::completed("resolve", project_id, started_at);
-    let mut manifest = StageManifest {
-        parameters: serde_json::to_value(parameters)?,
-        input_artifacts: metadata.sources.clone(),
-        output_artifacts: vec![
-            metadata.generated.clone(),
-            metadata.merged.clone(),
-            metadata.column_map.clone(),
-        ],
-        notes: vec![
-            "Resolver response fields are preserved in run.metadata with an `ena_` prefix."
-                .to_string(),
-            "Canonical study_accession prefers secondary_study_accession when ENA provides one."
-                .to_string(),
-        ],
-        ..envelope
-    };
-    manifest.set_execution_metrics(measurement)?;
-    write_json_pretty_fenced(path, &manifest, None, fence)
 }
 
 #[cfg(test)]

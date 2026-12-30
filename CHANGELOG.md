@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.14.1
+
+Projects of 0.8.0 to 0.14.0 open unchanged and keep their references, reads and counts. New counts are the same as before.
+
+### Fixed
+
+- **Catalogs on cluster filesystems no longer get damaged.** The catalog is an SQLite database, and a second node that used the project, even with `rnaa status`, could
+  damage it. On a network filesystem, commands now work on a copy on local disk, and the project gets a complete copy every 30 seconds and at the end. One computer at a time
+  changes a project; the others can read it. SIGTERM loses nothing. `storage.catalog_dir` chooses the place.
+  [Filesystems](docs/operations.md#filesystems)
+- **A restart on another node does not read all files again.** Each node gives a cluster filesystem a device number of its own, by which known checksums did not count.
+  A project with 986 GB of reads was read for hours, one file at a time and without a word.
+- **`run --dry-run` counts the runs that would be counted again**, with the reason, such as missing read classes or bootstraps.
+- **Two queue workers on one node can take the reference at the same time.** One of them could stop with "generation payload differs from its expected bytes".
+- **`status` no longer shows old states as work.** It says what a command does now, on which computer, or that none has reported.
+
+### Added
+
+- **`rnaa export --draws DIR`** writes the bootstrap samples as one compact matrix for each biological sample, with its runs added up. Also for the runs of a queue.
+  [Draws for each sample](docs/export.md#draws-for-each-sample)
+- **`rnaa quant --recount`** counts selected runs again. `--bootstraps 0` now counts runs again that have no read classes. `rnaa quant --dry-run` says what would happen.
+- **Files are checked in parallel at the start**, with progress. `run` uses the answers of ENA from earlier commands, so a restart does not ask for all accessions again.
+- `status --json` has `now`, `states_are_stale` and `catalog_copy`.
+
+### Changed
+
+- `init` accepts projects on network filesystems, as above. `--allow-network-filesystem` is only needed with `catalog_dir = "project"`.
+- The resource pool of a user whose home directory is on a network filesystem is in `/tmp` by default.
+
 ## 0.14.0
 
 Projects of 0.8.0 to 0.13.0 open unchanged and keep their references, reads and counts. New counts are the same as before. **New projects count human reads

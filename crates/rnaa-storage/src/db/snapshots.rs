@@ -52,7 +52,7 @@ pub fn is_damage(error: &anyhow::Error) -> bool {
 
 /// Copy the catalog unless a copy of this age exists. A damaged catalog is not copied.
 fn save(db: &Database, no_older_than: Duration) -> Result<Option<PathBuf>> {
-    let root = db.path().parent().context("project has no root")?;
+    let root = &db.root()?;
     let recent = |path: &PathBuf| {
         let changed = fs::metadata(path).and_then(|data| data.modified());
         changed.is_ok_and(|time| time.elapsed().is_ok_and(|age| age < no_older_than))
@@ -143,6 +143,7 @@ pub struct Repaired {
 /// Put the newest good copy in the place of a damaged catalog. Returns nothing if
 /// the catalog is in order.
 pub fn repair(root: &Path) -> Result<Option<Repaired>> {
+    crate::catalog_home::require_unused(root)?;
     let catalog = root.join("state.sqlite");
     // A short command, or one that is just ending, holds the project for a moment.
     let exclusive = wait_for_lock(

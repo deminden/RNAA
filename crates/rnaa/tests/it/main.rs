@@ -94,6 +94,8 @@ mod quant_retention_integration;
 mod queue_integration;
 #[path = "../real_read_integration.rs"]
 mod real_read_integration;
+#[path = "../recount_integration.rs"]
+mod recount_integration;
 #[path = "../recovery_crash_integration.rs"]
 mod recovery_crash_integration;
 #[path = "../reference_bundle_integration.rs"]

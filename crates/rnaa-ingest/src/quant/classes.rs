@@ -181,12 +181,13 @@ impl RunClasses {
         read().with_context(|| format!("the classes of {run} in {} cannot be used", path.display()))
     }
 
-    /// Memory for drawing the summary of `samples`, with the classes.
-    pub fn draw_bytes(path: &Path, samples: u32, threads: usize) -> Result<u64> {
+    /// Memory for drawing samples from these classes. The second value says whether all
+    /// samples are wanted, or only their mean and spread.
+    pub fn draw_bytes(path: &Path, samples: (u32, bool)) -> Result<u64> {
         let file = ClassFile::open(path).map_err(engine)?;
         let classes = file.own_classes() as u128;
         let transcripts = file.transcripts() as u128;
-        let bytes = bootstraps::memory_bytes((samples, false), threads, transcripts, classes)
+        let bytes = bootstraps::memory_bytes(samples, transcripts, classes)
             // The lists of the classes compress very well.
             + 64 * classes
             + 32 * u128::from(path.metadata()?.len());

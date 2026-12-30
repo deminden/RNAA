@@ -186,11 +186,7 @@ impl<'a> Publication<'a> {
         let head = generation.head();
         let contract = Contract::new(head.output_group)?;
         let project_root = fs::canonicalize(&paths.root)?;
-        if fs::canonicalize(
-            db.path()
-                .parent()
-                .context("payload project database has no root")?,
-        )? != project_root
+        if db.canonical_project_root()? != project_root
             || head.payload_path
                 != project_root
                     .join(".rnaa_generations")

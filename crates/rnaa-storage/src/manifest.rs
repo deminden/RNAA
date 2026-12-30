@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::{ArtifactKind, Fence, error::Condition, fingerprint::StageRequest};
 use anyhow::{Context, Result};
 pub use md5::Md5;
-use rnaa_runtime::file_identity::same_observation;
+use rnaa_runtime::file_identity::{FileIdentity, same_observation};
 use rnaa_runtime::metrics::{self, Counter};
 use rnaa_runtime::sha256::Digest;
 pub use rnaa_runtime::sha256::Sha256;
@@ -90,6 +90,29 @@ enum KnownDigest<'a> {
 }
 
 fn stable_digest<D: FileDigest>(
+    path: &Path,
+    expected: Option<u64>,
+    known_digest: Option<KnownDigest<'_>>,
+    fence: &Fence<'_>,
+) -> Result<Option<(String, u64)>> {
+    let identity = || fs::metadata(path).ok().as_ref().and_then(FileIdentity::of);
+    let mut attempts = 1..5;
+    loop {
+        let before = identity();
+        let digest = digest_once::<D>(path, expected, known_digest, fence)?;
+        // Another command that shares the file by a hard link changes a time of it, but
+        // not its content. That is no reason to call the file a different one.
+        let linked = digest.is_none()
+            && before
+                .zip(identity())
+                .is_some_and(|(before, now)| before != now && before.is_same_file_renamed(&now));
+        if !linked || attempts.next().is_none() {
+            return Ok(digest);
+        }
+    }
+}
+
+fn digest_once<D: FileDigest>(
     path: &Path,
     expected: Option<u64>,
     known_digest: Option<KnownDigest<'_>>,

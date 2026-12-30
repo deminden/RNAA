@@ -41,22 +41,15 @@ pub(super) fn seed_for(seed: u64, run: &str) -> u64 {
     u64::from_le_bytes(digest[..8].try_into().expect("a digest has 32 bytes"))
 }
 
-/// Samples that are in memory together if only their mean and spread are wanted. The
-/// engine computes 16 at once, so more of them use more threads.
-fn part(threads: usize) -> usize {
-    16 * threads.div_ceil(4).clamp(1, 4)
-}
+/// Samples that are in memory together if only their mean and spread are wanted. All at
+/// once are not faster, with 4 threads and with 8.
+const PART: usize = 32;
 
 /// Bytes for drawing from `classes` for `transcripts`.
-pub(super) fn memory_bytes(
-    (samples, kept): (u32, bool),
-    threads: usize,
-    transcripts: u128,
-    classes: u128,
-) -> u128 {
+pub(super) fn memory_bytes((samples, kept): (u32, bool), transcripts: u128, classes: u128) -> u128 {
     let together = match kept {
         true => samples as usize,
-        false => part(threads).min(samples as usize),
+        false => PART.min(samples as usize),
     };
     // A second set of samples holds the compressed file or the sums.
     (together as u128 + 2) * (transcripts * 16 + classes * 4)
@@ -98,9 +91,9 @@ impl Source<'_> {
         let _phase = rnaa_runtime::metrics::phase("quant.bootstrap");
         let samples = samples as usize;
         let mut spread = Spread::default();
-        for first in (0..samples).step_by(part(threads)) {
+        for first in (0..samples).step_by(PART) {
             fence.poll()?;
-            let count = part(threads).min(samples - first);
+            let count = PART.min(samples - first);
             let drawn = self.draw(first, count, threads)?;
             drawn.iter().try_for_each(|sample| spread.add(sample))?;
         }
@@ -154,6 +147,25 @@ pub fn write_kallisto(
     }
     std::io::copy(&mut fs::File::open(staged.path())?, output)?;
     Ok(())
+}
+
+/// Write the samples as one matrix in the compact layout of kallistors: a row for each
+/// transcript with reads, and a column for each sample.
+pub fn write_draws(path: &Path, run: Kallisto<'_>, samples: &[Vec<f64>]) -> Result<()> {
+    let result = QuantResult {
+        est_counts: run.counts.to_vec(),
+        tpm: Vec::new(),
+        eff_lengths: run.effective_lengths.to_vec(),
+        post_bias: None,
+    };
+    let samples: Vec<_> = samples.iter().map(Vec::as_slice).collect();
+    let output = run.output(&result, &samples);
+    kallistors::quant::write_abundance_h5_with(
+        path,
+        kallistors::quant::BootstrapLayout::Matrix,
+        output,
+    )
+    .map_err(|error| anyhow::anyhow!("writing the bootstraps failed: {error}"))
 }
 
 /// The other values in kallisto's file.

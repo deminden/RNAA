@@ -2795,7 +2795,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2823,11 +2823,12 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "uuid",
+ "walkdir 3.1.1",
 ]
 
 [[package]]
 name = "rnaa-analysis"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2850,7 +2851,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-bench"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2869,7 +2870,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-formats"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "csv",
@@ -2883,7 +2884,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-ingest"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2918,7 +2919,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-runtime"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "ring",
@@ -2930,7 +2931,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-stages"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "csv",
@@ -2955,7 +2956,7 @@ dependencies = [
 
 [[package]]
 name = "rnaa-storage"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "anyhow",
  "chrono",

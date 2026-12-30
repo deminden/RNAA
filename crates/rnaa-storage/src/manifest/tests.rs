@@ -119,3 +119,28 @@ fn witness_detects_same_size_corruption() -> anyhow::Result<()> {
     assert!(!witness.matches_file()?);
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn a_file_that_is_linked_elsewhere_meanwhile_is_still_the_same_file() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("index");
+    fs::write(&path, vec![7; 200_000])?;
+    let expected = ManifestArtifact::snapshot("INDEX", &path)?;
+    // Another inode, so that nothing is known about it.
+    fs::copy(&path, root.path().join("copy"))?;
+    fs::rename(root.path().join("copy"), &path)?;
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let polls = AtomicUsize::new(0);
+    let link = root.path().join("link");
+    let probe = || {
+        // While its bytes are read.
+        if polls.fetch_add(1, Relaxed) == 2 {
+            fs::hard_link(&path, &link)?;
+        }
+        Ok(())
+    };
+    assert!(expected.matches_file_checked(&Fence::unthrottled(&probe))?);
+    assert!(link.exists());
+    Ok(())
+}

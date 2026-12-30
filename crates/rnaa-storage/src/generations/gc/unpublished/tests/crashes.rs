@@ -1,5 +1,5 @@
 use super::*;
-use crate::generations::tests::{maintenance_fixture, recover_crashed_generation};
+use crate::generations::tests::{crashes::recover_crashed_generation, maintenance_fixture};
 use rnaa_runtime::test_wait::{park_ready, spawn_logged};
 
 #[test]

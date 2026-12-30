@@ -69,6 +69,18 @@ impl<W: Write> Write for HashingWriter<W> {
     }
 }
 
+/// The name of this computer.
+pub(crate) fn host_name() -> String {
+    let mut name = [0_u8; 256];
+    #[cfg(unix)]
+    // SAFETY: the buffer is writable for the length given, and stays terminated.
+    unsafe {
+        libc::gethostname(name.as_mut_ptr().cast(), name.len() - 1);
+    }
+    let length = name.iter().position(|byte| *byte == 0).unwrap_or(0);
+    String::from_utf8_lossy(&name[..length]).into_owned()
+}
+
 pub fn now_rfc3339() -> String {
     Utc::now().to_rfc3339()
 }

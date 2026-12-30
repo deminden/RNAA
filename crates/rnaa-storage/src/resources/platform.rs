@@ -58,7 +58,7 @@ pub(super) fn memory_capacity_bytes() -> Result<u64> {
 
 /// Identifies the running boot of this host. Empty where it cannot be read,
 /// which keeps every claim under the ordinary lock-file rules.
-pub(super) fn boot_session() -> &'static str {
+pub(crate) fn boot_session() -> &'static str {
     static SESSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(read_boot_session);
     &SESSION
 }

@@ -2,9 +2,11 @@
 mod classes;
 mod cohort;
 mod design;
+mod drawn;
+mod draws;
 mod execution;
 mod inspection;
-pub(crate) mod kallisto;
+mod kallisto;
 mod per_run;
 pub(crate) use per_run::publish_run;
 mod publication;
@@ -239,8 +241,14 @@ pub(crate) fn run(
     config: &ProjectConfig,
     args: ExportArgs,
 ) -> Result<()> {
-    let exports: [(_, DirectoryExport); 2] =
-        [(&args.per_run, per_run::run), (&args.classes, classes::run)];
+    let draws: &DirectoryExport<'_> = &|project, resources, directory, fence| {
+        draws::of_project(project, resources, directory, args.bootstraps, fence)
+    };
+    let exports: [(_, &DirectoryExport<'_>); 3] = [
+        (&args.per_run, &per_run::run),
+        (&args.classes, &classes::run),
+        (&args.draws, draws),
+    ];
     for (directory, write) in exports {
         if let Some(directory) = directory {
             return export_directory(paths, db, config, (directory, write));
@@ -274,18 +282,19 @@ pub(crate) fn run(
     )
 }
 
-type DirectoryExport = fn(
-    ProjectCtx<'_>,
-    &rnaa_storage::resources::ExecutionResources,
-    &Path,
-    &rnaa_storage::Fence<'_>,
-) -> Result<()>;
+type DirectoryExport<'a> = dyn Fn(
+        ProjectCtx<'_>,
+        &rnaa_storage::resources::ExecutionResources,
+        &Path,
+        &rnaa_storage::Fence<'_>,
+    ) -> Result<()>
+    + 'a;
 
 fn export_directory(
     paths: &ProjectPaths,
     db: &Database,
     config: &ProjectConfig,
-    (directory, write): (&Path, DirectoryExport),
+    (directory, write): (&Path, &DirectoryExport<'_>),
 ) -> Result<()> {
     let mut lease = lifecycle::wait_for_project(db, JobStage::Export)?;
     let owned = lease.database();
@@ -297,6 +306,19 @@ fn export_directory(
     lease.finish_result(result, |_| JobOutcome::Succeeded)?;
     println!("export\t{}", directory.display());
     Ok(())
+}
+
+/// Exports that need no project.
+pub(crate) fn of_directories(args: &ExportArgs) -> Result<()> {
+    match &args.draws {
+        Some(directory) => draws::of_directories(
+            &args.runs,
+            args.samples.as_deref(),
+            directory,
+            args.bootstraps,
+        ),
+        None => kallisto::run(&args.kallisto, args.bootstraps),
+    }
 }
 
 pub(crate) fn survey(

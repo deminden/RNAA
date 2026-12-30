@@ -78,6 +78,7 @@ pub(super) fn print_status(
     let report = json!({
         "schema_version":1,
         "next":status.next_step(),
+        "now":status.now,"states_are_stale":status.is_stale(),"catalog_copy":status.shown,
         "project":{"id":project.project_id,"root":project.root_dir,"inputs":status.counts.inputs,
             "metadata_overrides":status.counts.overrides,"samplesheet":paths.samplesheet_path(),
             "metadata_tables":status.tables.iter().map(|table| &table.source_path).collect::<Vec<_>>()},

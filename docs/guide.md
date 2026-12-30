@@ -26,11 +26,13 @@ Details are in the [operations reference](operations.md). `rnaa COMMAND --help` 
 | Take the counts | `rnaa export --per-run DIR` |
 | Count with many jobs of a cluster | `rnaa queue create DIR`, then `rnaa queue work DIR` in each job. [Queue](queue.md) |
 | Test genes and isoforms (`normalize` is not needed before it) | `rnaa deseq2 --design '~ batch + condition' --contrast condition treated control` |
-| Get all bootstrap samples, for sleuth or your own analysis | `rnaa export --per-run DIR`, then `rnaa export --kallisto DIR` |
+| Get all bootstrap samples, for your own analysis | `rnaa export --draws DIR`, one compact matrix for each sample |
+| The same for sleuth or tximport | `rnaa export --per-run DIR`, then `rnaa export --kallisto DIR` |
+| Count again | `rnaa quant --recount`, or `rnaa quant --bootstraps 0` for runs without read classes |
 | Do everything | `rnaa run`, up to co-expression |
 | Take all tables | `rnaa export`, then `rnaa report` for a summary in Markdown |
 | Use more or fewer resources | `--connections N` for downloads, `--cpu-threads N` for everything else |
-| Check a long command first | `rnaa run --dry-run`, `rnaa deseq2 --contrast ... --dry-run` |
+| Check a long command first | `rnaa run --dry-run`, `rnaa quant --dry-run`, `rnaa deseq2 --contrast ... --dry-run` |
 | See dropped and unmapped reads | `rnaa status --reads` |
 | Find a problem | `rnaa status`, `rnaa doctor`, and the files in `logs/` |
 | Repair a damaged project catalog | `rnaa doctor --repair` |
@@ -105,12 +107,14 @@ and says so. `rnaa quant --bootstraps 50` counts such runs again, and downloads 
 **Classes for other uses.** `rnaa export --classes DIR` writes one file for each study, which has each set of transcripts once.
 [kallistors](https://github.com/deminden/kallistors/blob/main/docs/class-files.md) quantifies from it, with or without bootstraps.
 
-**Draws of your own analysis.** `rnaa export --kallisto results/ --bootstraps 50` writes `bootstraps.h5`, in kallisto's format, for each run that
-`rnaa export --per-run results/` or a queue wrote. They are the samples that counting would have drawn. sleuth and tximport read the file:
-copy it as `abundance.h5` into a directory for each sample. Each sample in it is one estimate of all transcripts together, so it keeps how isoforms of a gene trade reads.
-For shares or switches, compute the result for sample 1 of all runs, then sample 2, and so on. Add up the runs of a library first, sample by sample. The mean
+**Draws for your own analysis.** `rnaa export --draws draws/ --bootstraps 48` writes one matrix of transcripts × draws for each biological sample, with its runs added up.
+[File format and an example in Python](export.md#draws-for-each-sample). Each draw is one estimate of all transcripts together, so it keeps how isoforms of a gene trade reads.
+For shares or switches, compute the result for draw 1 of all samples, then draw 2, and so on. The mean
 and spread of single transcripts, as in `bootstrap_summary.h5`, cannot replace this. `quant.bootstrap_seed` gives independent repeats.
-More samples do not replace biological replicates.
+More draws do not replace biological replicates.
+
+**sleuth and tximport** read kallisto's format. `rnaa export --kallisto results/ --bootstraps 50` writes `bootstraps.h5` for each run that
+`rnaa export --per-run results/` or a queue wrote. Copy it as `abundance.h5` into a directory for each run.
 
 ### Genes first, then isoforms
 
@@ -197,7 +201,7 @@ What a line that starts with `failed:` means:
   A batch with only one condition is fine if that condition is also in another batch.
 - **Everything is compared with the wrong control.** RNAA tests only the contrasts that you name, so give `--contrast` with the control last.
 - **`normalize` before `deseq2`.** `deseq2` does everything itself. `normalize` is only for matrices without a test.
-- **The project is on NFS, BeeGFS or Lustre.** Keep it on a local disk of the node and copy the results with `rnaa export`. `rnaa init` refuses such a place.
+- **The project is on NFS, BeeGFS or Lustre, and two nodes work on it.** One node at a time can. `rnaa status` works on all of them. For many nodes, use a [queue](queue.md).
   [Filesystems](operations.md#filesystems)
 - **New accessions or filters have no effect.** Run `rnaa resolve` again; `rnaa run` does that itself.
 - **CAGE or 3'-tag reads with the default settings.** Their gene counts are fine, but not scaled by transcript length.

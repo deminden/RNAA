@@ -13,9 +13,10 @@ mod settings;
 pub(crate) use settings::use_connections;
 mod source;
 pub(crate) mod usage;
+mod verify;
 use crate::analysis::corr::cmd_corr;
 use crate::analysis::de::{cmd_deseq2, cmd_normalize};
-use crate::cli::{DownloadArgs, LastStep, QuantArgs, RunArgs, command_defaults};
+use crate::cli::{DownloadArgs, LastStep, QuantCommand, ResolveArgs, RunArgs, command_defaults};
 use crate::context::ProjectCtx;
 use crate::design;
 use crate::failures::{self, RunFailures};
@@ -96,10 +97,14 @@ pub(crate) fn cmd_quant(
     paths: &ProjectPaths,
     db: &Database,
     config: ProjectConfig,
-    args: QuantArgs,
+    args: QuantCommand,
 ) -> Result<()> {
+    let config = settings::quant(config, &args.options)?;
+    if args.dry_run {
+        return crate::plan::run(paths, db, &config, LastStep::Quant);
+    }
     let _session = ingest_session(db)?;
-    let (config, scheduler) = configure_quant_scheduler(db, settings::quant(config, &args)?)?;
+    let (config, scheduler) = configure_quant_scheduler(db, config)?;
     let result = quant_command(paths, db, &config, &scheduler);
     finish_cleanup(db, &config, result)
 }
@@ -218,8 +223,12 @@ fn report_counts(
             failed.len()
         ));
     }
+    let counted = match completed {
+        0 => format!("all {} run(s) were counted before", active_runs.len()),
+        _ => format!("{completed} run(s) are counted"),
+    };
     eprintln!(
-        "note: {completed} run(s) are counted. `rnaa export --per-run DIR` writes the counts; `rnaa status` shows the project and the next step"
+        "note: {counted}. `rnaa export --per-run DIR` writes the counts; `rnaa status` shows the project and the next step"
     );
     crate::analysis::inputs::note_count_settings(db, &ProjectConfig::load(&paths.config_path)?)?;
     Ok(())
@@ -252,7 +261,12 @@ fn run_command(
     let unresolved = if args.no_resolve {
         None
     } else {
-        resolve_runs(paths, db, config, command_defaults("resolve")?)?
+        rnaa_storage::activity::set("looking up accessions", None);
+        let options = ResolveArgs {
+            uses_earlier: true,
+            ..command_defaults("resolve")?
+        };
+        resolve_runs(paths, db, config, options)?
     };
     let result = run_resolved(paths, db, config, scheduler, args, until);
     failures::with_unresolved(result, unresolved)
@@ -380,7 +394,9 @@ fn prepare_counts(
     config: &ProjectConfig,
     mode: CountRecovery,
 ) -> Result<(ReferenceBundle, QuantPreparation, usize)> {
+    rnaa_storage::activity::set("checking the reference", None);
     let reference = ensure_reference(paths, db, config)?;
+    verify::known_files(db, config, resolve_scheduler_budget(config).cpu_budget)?;
     let interrupted = match mode {
         CountRecovery::Quant => Some(recovery::InterruptedDependencies::capture(db)?),
         CountRecovery::Pipeline => None,

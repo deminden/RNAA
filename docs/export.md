@@ -80,6 +80,36 @@ Runs that the [trimming limits](operations.md#trimming-limits) exclude have no d
 `excluded_runs.tsv` lists them with the limits that they crossed and their reads per
 reason, and `excluded/RUN.fasterp.json` is the trimming report of each.
 
+## Draws for each sample
+
+```bash
+rnaa export --draws draws/ --bootstraps 48                                   # all counted runs of the project
+rnaa export --draws draws/ --bootstraps 48 --runs /shared/queue/runs --samples samples.tsv   # without a project
+```
+
+This draws bootstrap samples from the read classes and writes one small file for each biological sample, about 50 MB for 48 draws of a human sample. The
+[runs of a sample](technical-runs.md) are added up, draw by draw. `--runs` takes directories from `--per-run` or a queue, and `--samples` a table with the columns `run` and `sample`.
+Without a table, each run is a sample. Runs that the table does not name are left out.
+
+`samples.tsv` in the directory lists `sample`, `file`, `draws`, `reads` and `runs`. Each file has the compact layout of
+[kallistors](https://github.com/deminden/kallistors/blob/main/docs/bootstraps.md#compact-matrix):
+
+| Dataset | Content |
+| --- | --- |
+| `/bootstrap_matrix/est_counts` | Estimated counts, 32-bit, transcripts × draws. The same draw in all rows is one joint estimate |
+| `/bootstrap_matrix/transcripts` | The place of each row's transcript in `/aux/ids`, from 0. All others are 0 in every draw |
+| `/est_counts`, `/aux/ids`, `/aux/lengths` | Counts, names and lengths of all transcripts |
+| `/aux/eff_lengths` | Effective lengths. With several runs, those that keep the total abundance |
+
+```python
+import h5py
+with h5py.File("draws/SAMN00000001.h5") as f:
+    names = f["aux/ids"][:].astype(str)[f["bootstrap_matrix/transcripts"][:]]
+    draws = f["bootstrap_matrix/est_counts"][:]
+```
+
+The draws are the same as those that `deseq2` and `--kallisto` use. The first 20 of 48 are those of 20.
+
 ## Analysis tables
 
 The default selection is `all` and the default format is `tsv`. Every successful

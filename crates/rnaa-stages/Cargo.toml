@@ -7,7 +7,6 @@ license.workspace = true
 authors.workspace = true
 description = "RNAA analysis stages: transcript import, DESeq2, correlation and modules. This is an internal component of RNAA (https://crates.io/crates/rnaa) and has no stable API."
 repository.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 autotests = false

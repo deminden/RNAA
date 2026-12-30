@@ -238,14 +238,13 @@ pub(super) fn count_candidate<'a>(
         };
         // History lookup already matched the request digest. The manifest must
         // prove that request and describe the verified files in the same seal.
-        if read_quant_result(
+        let result = read_quant_result(
             &QuantArtifacts::for_run(&head.paths(paths)?, &head.subject),
             &head.request_sha256,
             |path| verified.file_witness(path),
             fence,
-        )?
-        .is_none()
-        {
+        )?;
+        if result.is_none_or(|result| result.is_too_old(config)) {
             continue;
         }
         return Ok(Some(CountCandidate {

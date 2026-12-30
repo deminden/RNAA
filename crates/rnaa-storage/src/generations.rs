@@ -1,5 +1,6 @@
 //! Immutable stage output sets. SQLite is the publication boundary; payload
 //! paths never change, and readers pin a committed generation before opening files.
+mod group;
 use crate::{
     ArtifactKind, ArtifactRecord, Database, Fence, ManifestArtifact, ProjectPaths,
     filesystem::sync_parent,
@@ -7,6 +8,7 @@ use crate::{
     util::{now_rfc3339, publish_file, serialize_json_checked},
 };
 use anyhow::{Context, Result, bail};
+pub use group::*;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -44,99 +46,6 @@ mod fastq_retention;
 mod file_trash;
 pub use file_trash::{CleanupPolicy, FileCleanupEntry, FileCleanupOptions, FileCleanupReport};
 pub use reuse::{ReuseCandidate, VerifiedGenerationReuse};
-
-crate::catalog_enum::catalog_enum! {
-    #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, clap::ValueEnum)]
-    #[serde(rename_all = "lowercase")]
-    pub enum OutputGroup {
-        Refs => "refs",
-        Download => "download",
-        Extract => "extract",
-        Preprocess => "preprocess",
-        Quant => "quant",
-        De => "de",
-        Corr => "corr",
-    }
-    invalid = "unknown output group: "
-}
-impl OutputGroup {
-    fn run_scoped(self) -> bool {
-        matches!(
-            self,
-            Self::Download | Self::Extract | Self::Preprocess | Self::Quant
-        )
-    }
-
-    pub(crate) fn allows_pruned_inputs(self) -> bool {
-        matches!(self, Self::Download | Self::Extract | Self::Preprocess)
-    }
-
-    fn caches_payload_digests(self) -> bool {
-        self.allows_pruned_inputs() || self == Self::Refs
-    }
-
-    fn attempt_subject<'a>(
-        self,
-        project: &'a str,
-        run: Option<&'a str>,
-        resource: &'a str,
-    ) -> Result<&'a str> {
-        match self {
-            Self::Refs => {
-                anyhow::ensure!(run.is_none(), "reference generation cannot belong to a run");
-                resource
-                    .strip_prefix("reference:")
-                    .context("reference job requires a reference resource")
-            }
-            Self::De | Self::Corr => {
-                anyhow::ensure!(
-                    run.is_none(),
-                    "analysis generation requires a project subject"
-                );
-                Ok(project)
-            }
-            _ => run.context("ingest generation requires a run subject"),
-        }
-    }
-
-    /// Registered artifact kinds eligible for shared payload views.
-    /// Callers still verify the producer contract and ownership of each file.
-    pub fn shared_payload_kinds(self) -> &'static [crate::ArtifactKind] {
-        use crate::ArtifactKind::*;
-        match self {
-            Self::Refs => &[
-                ReferenceCdna,
-                ReferenceGtf,
-                ReferenceIndex,
-                ReferenceTx2Gene,
-                ReferenceGeneAnnotation,
-            ],
-            Self::Download => &[FastqR1, FastqR2, FastqSingle, Sra],
-            Self::Extract => &crate::ArtifactKind::RAW_FASTQS,
-            Self::Preprocess => &crate::ArtifactKind::TRIMMED_FASTQS,
-            Self::Quant => &[QuantAbundanceH5],
-            Self::De => &[
-                Counts,
-                UniqueForward,
-                UniqueReverse,
-                NormalizedCounts,
-                SizeFactors,
-                Vst,
-                DeTable,
-                TranscriptDeTable,
-                TranscriptCounts,
-            ],
-            Self::Corr => &[
-                CorrEdges,
-                CorrDense,
-                CorrModules,
-                EnrichmentTable,
-                AdjustedMatrix,
-                SelectedMatrix,
-            ],
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GenerationHead {
@@ -359,7 +268,7 @@ impl Generation {
             bail!("run subject must be a single path component");
         }
         let id = uuid::Uuid::new_v4().to_string();
-        let root = fs::canonicalize(db.path().parent().context("database has no project root")?)?;
+        let root = db.canonical_project_root()?;
         let payload = root.join(".rnaa_generations").join(&id).join("payload");
         fs::create_dir_all(&payload)?;
         fs::create_dir_all(payload.join(group.as_str()))?;

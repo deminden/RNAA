@@ -35,7 +35,7 @@ impl ProjectPaths {
         let root = root.as_ref().to_path_buf();
         Self {
             generation_pin: None,
-            db_path: root.join("state.sqlite"),
+            db_path: crate::catalog_home::catalog_path(&root),
             config_path: root.join("rnaa.toml"),
             logs_dir: root.join("logs"),
             raw_dir: root.join("raw"),

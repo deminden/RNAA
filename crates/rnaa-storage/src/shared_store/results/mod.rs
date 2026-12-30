@@ -81,7 +81,7 @@ impl SharedStore {
             "INSERT INTO shared_results(output_group,stage,request_sha256,project_db,project_id,generation_id,created_at)
              VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT DO NOTHING",
             params![head.output_group.as_str(),head.stage,head.request_sha256,
-                fs::canonicalize(db.path())?.to_string_lossy(),db.project_id(),head.generation_id,now_rfc3339()])?;
+                db.recorded_path()?.to_string_lossy(),db.project_id(),head.generation_id,now_rfc3339()])?;
         Ok(())
     }
 }

@@ -44,6 +44,20 @@ pub(crate) enum StorageCommand {
     },
 }
 
+impl StorageCommand {
+    /// The others work on the shared store only.
+    pub(crate) fn needs_project(&self) -> bool {
+        matches!(
+            self,
+            Self::Usage { .. } | Self::Files { .. } | Self::Generations { .. }
+        )
+    }
+
+    pub(crate) fn only_reads(&self) -> bool {
+        matches!(self, Self::Usage { .. })
+    }
+}
+
 #[derive(Args, Debug)]
 pub(crate) struct GcArgs {
     /// Make the change; without this only a preview is shown.

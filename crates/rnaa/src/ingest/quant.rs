@@ -359,7 +359,11 @@ impl QuantWork<'_> {
             attempt,
             Some(&run.run_accession),
         )?;
-        let shared_store = shared::store(db, config)?;
+        // Counts that are asked for again are not taken from another project either.
+        let shared_store = match config.quant.recount_before {
+            Some(_) => None,
+            None => shared::store(db, config)?,
+        };
         if let Some(store) = &shared_store {
             *claim = Some(store.claim_result_key(
                 OutputGroup::Quant,

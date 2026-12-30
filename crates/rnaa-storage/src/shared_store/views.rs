@@ -73,7 +73,7 @@ impl ViewBudget {
         work: &ResourceReservation,
     ) -> Result<()> {
         let snapshot = work.snapshot();
-        let root = fs::canonicalize(db.path().parent().context("view project root missing")?)?;
+        let root = db.canonical_project_root()?;
         if snapshot.owner.project_root != root {
             bail!("view allowance belongs to another project");
         }

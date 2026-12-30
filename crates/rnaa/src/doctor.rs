@@ -177,13 +177,17 @@ fn tell_repair(repaired: &rnaa_storage::catalog_snapshots::Repaired) {
 }
 
 fn filesystem_check(root: &Path) -> Check {
-    match rnaa_storage::filesystem::network_warning(root) {
+    let config = ProjectConfig::load(&ProjectPaths::new(root).config_path).unwrap_or_default();
+    match rnaa_storage::catalog_home::warning(root, &config) {
         Some(warning) => Check::new("filesystem", "warning", warning),
         None => Check::new(
             "filesystem",
             "ok",
             rnaa_storage::filesystem::type_name(root)
-                .map(|name| format!("Project on a local {name} filesystem"))
+                .map(|name| match rnaa_storage::filesystem::is_network(&name) {
+                    false => format!("Project on a local {name} filesystem"),
+                    true => format!("Project on a {name} filesystem, catalog on local disk"),
+                })
                 .unwrap_or_else(|| "Filesystem type not detected".into()),
         ),
     }

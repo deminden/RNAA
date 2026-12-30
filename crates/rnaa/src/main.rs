@@ -35,7 +35,9 @@ use crate::project::{cmd_add, cmd_init, cmd_refs, cmd_remove, cmd_resolve};
 use crate::quality::cmd_qc;
 use crate::status::cmd_status;
 use anyhow::{Result, bail};
+use rnaa_storage::catalog_home::{Home, Use};
 use std::io::{self, BufWriter, Write};
+use std::path::Path;
 
 fn print_json(value: &impl serde::Serialize) -> Result<()> {
     let mut output = BufWriter::new(io::stdout().lock());
@@ -61,7 +63,8 @@ fn run() -> Result<()> {
         cli.metrics_json.clone(),
     );
     let root = cli.root.clone().unwrap_or_else(|| ".".into());
-    let result = dispatch(cli).map_err(|error| {
+    let mut home = None;
+    let result = dispatch(cli, &mut home).map_err(|error| {
         // SQLite reports a lost lock or stale page as an I/O or integrity error.
         let text = format!("{error:#}");
         let catalog = [
@@ -69,8 +72,9 @@ fn run() -> Result<()> {
             "disk image is malformed",
             "locking protocol",
         ];
+        let in_project = home.as_ref().is_none_or(|home| !home.is_local());
         match rnaa_storage::filesystem::network_warning(&root) {
-            Some(warning) if catalog.iter().any(|known| text.contains(known)) => {
+            Some(warning) if in_project && catalog.iter().any(|known| text.contains(known)) => {
                 error.context(warning)
             }
             _ => error,
@@ -85,6 +89,15 @@ fn run() -> Result<()> {
     }
     rnaa_storage::close_idle_connections();
     rnaa_storage::manifest::digest_store::detach();
+    // The project gets the last state of its catalog, also after an error.
+    let result = match (result, home.map_or(Ok(()), Home::leave)) {
+        (Ok(()), Err(error)) => Err(error.context("the catalog did not reach the project")),
+        (Err(error), Err(also)) => {
+            eprintln!("warning: the catalog did not reach the project: {also:#}");
+            Err(error)
+        }
+        (result, Ok(())) => result,
+    };
     if let Some(metrics) = metrics
         && let Err(error) = metrics.finish(&result)
     {
@@ -93,7 +106,66 @@ fn run() -> Result<()> {
     result
 }
 
-fn dispatch(cli: Cli) -> Result<()> {
+/// What a command does with the catalog of the project, if it needs the project.
+fn use_of(command: &Commands) -> Option<Use> {
+    let reads = match command {
+        Commands::Init(_) | Commands::Doctor { repair: true, .. } => return None,
+        Commands::Export(args) if !args.needs_project() => return None,
+        Commands::Queue(args) if !queue::needs_project(args) => return None,
+        Commands::Storage(args) if !args.command.needs_project() => return None,
+        Commands::Storage(args) => args.command.only_reads(),
+        Commands::Status { .. }
+        | Commands::Lineage(_)
+        | Commands::Report(_)
+        | Commands::Doctor { .. } => true,
+        Commands::Jobs(args) => matches!(args.command, JobsCommand::List { .. }),
+        Commands::Run(args) => args.dry_run,
+        Commands::Quant(args) => args.dry_run,
+        Commands::Deseq2(args) => args.dry_run,
+        _ => false,
+    };
+    Some(if reads { Use::Read } else { Use::Write })
+}
+
+/// Find the catalog before anything opens it.
+fn enter_project(root: &Path, command: &Commands) -> Result<Option<Home>> {
+    let Some(use_) = use_of(command) else {
+        return Ok(None);
+    };
+    // These work for hours without anyone who could repair the catalog.
+    if use_ == Use::Write && is_unattended(command) {
+        doctor::repair_if_damaged(root)?;
+    }
+    let path = rnaa_storage::ProjectPaths::new(root).config_path;
+    // Without a readable configuration, the command itself says so.
+    let config = match rnaa_storage::ProjectConfig::load(&path) {
+        Err(_) if path.exists() => return Ok(None),
+        config => config.unwrap_or_default(),
+    };
+    let home = match Home::enter(root, &config, command.name(), use_) {
+        // This command is there to tell what is wrong.
+        Err(_) if matches!(command, Commands::Doctor { .. }) => return Ok(None),
+        home => home?,
+    };
+    if let Some(shown) = home.shown() {
+        let by = shown.in_use_by.as_deref();
+        eprintln!(
+            "note: this shows the project as it was {} s ago. It is in use {}",
+            shown.age_seconds,
+            by.unwrap_or("on a computer that has given no sign for minutes")
+        );
+    }
+    Ok(Some(home))
+}
+
+fn is_unattended(command: &Commands) -> bool {
+    matches!(
+        command,
+        Commands::Download(_) | Commands::Quant(_) | Commands::Run(_)
+    )
+}
+
+fn dispatch(cli: Cli, home: &mut Option<Home>) -> Result<()> {
     let root = resolve_root(cli.root)?;
     let log_file = cli.log_file.as_deref();
     let _early_log_guard = if matches!(&cli.command, Commands::Report(_) | Commands::Storage(_)) {
@@ -109,34 +181,28 @@ fn dispatch(cli: Cli) -> Result<()> {
     } else {
         None
     };
+    *home = enter_project(&root, &cli.command)?;
     let command = match cli.command {
         Commands::Init(args) => return cmd_init(&root, args, log_file),
         Commands::Storage(args) => return storage::cmd_storage(&root, args),
         Commands::Doctor { repair: true, .. } => return doctor::repair(&root),
         Commands::Doctor { json, .. } => return doctor::run(&root, json),
         Commands::Report(args) => return report::run(&root, args),
-        Commands::Export(args) if !args.kallisto.is_empty() => {
-            return export::kallisto::run(&args.kallisto, args.bootstraps);
+        Commands::Export(args) if !args.needs_project() => {
+            return export::of_directories(&args);
         }
         Commands::Queue(args) if !queue::needs_project(&args) => return queue::run(args),
         command => command,
     };
 
-    // These work for hours without anyone who could repair the catalog.
-    let unattended = matches!(
-        command,
-        Commands::Download(_) | Commands::Quant(_) | Commands::Run(_)
-    );
-    if unattended {
-        doctor::repair_if_damaged(&root)?;
-    }
     let (paths, db, config) = open_project(&root)?;
-    let _copies = unattended.then(|| rnaa_storage::catalog_snapshots::Keeper::start(&db));
+    let _copies =
+        is_unattended(&command).then(|| rnaa_storage::catalog_snapshots::Keeper::start(&db));
     let paths = match command {
         // Ingest pins per worker so it can restore or trash inputs between workers.
         Commands::Download(_) | Commands::Quant(_) | Commands::Run(_) => {
             // These work for hours, and a warning of `init` is long forgotten.
-            if let Some(warning) = rnaa_storage::filesystem::network_warning(&paths.root) {
+            if let Some(warning) = rnaa_storage::catalog_home::warning(&paths.root, &config) {
                 eprintln!("warning: {warning}");
             }
             paths
@@ -148,7 +214,14 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Jobs(args) => return cmd_jobs(&db, args),
         _ => init_logging(&paths, command.name(), log_file)?,
     };
-    rnaa_storage::manifest::digest_store::attach(&paths.root);
+    rnaa_storage::manifest::digest_store::attach(&db);
+    // Only commands that change results are worth a look from another process.
+    let _activity = (is_unattended(&command)
+        || matches!(
+            command,
+            Commands::Deseq2(_) | Commands::Corr(_) | Commands::Normalize(_)
+        ))
+    .then(|| rnaa_storage::activity::Recorder::start(&paths, command.name()));
 
     match command {
         Commands::Add(args) => cmd_add(&paths, &db, args),
@@ -157,7 +230,10 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Resolve(args) => cmd_resolve(&paths, &db, &config, args),
         Commands::Metadata(args) => cmd_metadata(&paths, &db, args),
         Commands::Status { reads: true, .. } => status::reads::print(&db),
-        Commands::Status { json, details, .. } => cmd_status(&paths, &db, &config, json, details),
+        Commands::Status { json, details, .. } => {
+            let shown = home.as_ref().and_then(Home::shown);
+            cmd_status(&paths, &db, &config, (json, details), shown)
+        }
         Commands::Download(args) => cmd_download(&paths, db, config, args),
         Commands::Refs(args) => cmd_refs(&paths, &db, config, args),
         Commands::Quant(args) => cmd_quant(&paths, &db, config, args),

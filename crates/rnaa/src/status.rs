@@ -9,6 +9,8 @@ use crate::storage::project_active_storage_bytes;
 use crate::{quality, reference};
 use anyhow::Result;
 use rnaa_runtime::usage::gigabytes;
+use rnaa_storage::activity::Activity;
+use rnaa_storage::catalog_home::Shown;
 use rnaa_storage::state::{ProjectStageState, RunState};
 use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, ProjectRecord, ProjectStageRecord, RunRecord,
@@ -21,11 +23,14 @@ pub(crate) fn cmd_status(
     paths: &ProjectPaths,
     db: &Database,
     config: &ProjectConfig,
-    json: bool,
-    details: bool,
+    (json, details): (bool, bool),
+    shown: Option<&Shown>,
 ) -> Result<()> {
-    recover_interrupted_work(db)?;
-    if db.verify_cohort_config(config).is_ok() {
+    // A copy shows what the command at work wrote, and is not the place to recover it.
+    if shown.is_none() {
+        recover_interrupted_work(db)?;
+    }
+    if shown.is_none() && db.verify_cohort_config(config).is_ok() {
         db.with_idle_analysis(|db| {
             if let Ok(runs) = db.list_active_runs_for_progress() {
                 quality::reconcile(db, config, &runs)?;
@@ -33,7 +38,8 @@ pub(crate) fn cmd_status(
             Ok(())
         })?;
     }
-    let status = StatusSnapshot::read(paths, db, config)?;
+    let mut status = StatusSnapshot::read(paths, db, config)?;
+    status.shown = shown.cloned();
     if json {
         return json::print_status(paths, config, &status);
     }
@@ -70,6 +76,7 @@ fn print_summary(status: &StatusSnapshot) {
     if let Some(error) = &status.cohort_error {
         println!("cohort_ready\tno\t{error}");
     }
+    println!("now\t{}", status.now());
     if let Some(progress) = &status.progress {
         println!("runs_total\t{}", progress.total_runs);
         for (step, done) in [
@@ -79,13 +86,16 @@ fn print_summary(status: &StatusSnapshot) {
             println!("progress_{step}\t{done}/{}", progress.total_runs);
         }
         println!("runs_skipped_qc\t{}", status.qc_failed);
-        println!("active\t{}", progress.active_detail);
+        println!("active\t{}", status.active(progress));
         if progress.download_done < progress.total_runs
             && let Some(speed) = progress.download_speed()
         {
             println!("download_speed\t{speed}");
         }
-        if let Some(eta) = progress.eta_line() {
+        // Nobody works towards it otherwise.
+        if status.now.is_some()
+            && let Some(eta) = progress.eta_line()
+        {
             println!("eta\t{}", eta.trim_start_matches("ETA\t"));
         }
     }
@@ -154,9 +164,53 @@ struct StatusSnapshot {
     disk_usage: u64,
     active_storage: u64,
     storage_limit: Option<u64>,
+    /// What a command does now, from itself. The states are as they were written last.
+    now: Option<Activity>,
+    /// This is a copy of a catalog that another computer uses.
+    shown: Option<Shown>,
 }
 
 impl StatusSnapshot {
+    /// Runs in work without anyone who works.
+    fn is_stale(&self) -> bool {
+        self.now.is_none()
+            && self.runs.iter().any(|run| {
+                matches!(
+                    run.state,
+                    RunState::Downloading
+                        | RunState::ExtractRunning
+                        | RunState::PreprocessRunning
+                        | RunState::QuantRunning
+                )
+            })
+    }
+
+    fn active(&self, progress: &ProgressSnapshot) -> String {
+        if self.is_stale() {
+            format!("none; the last state was: {}", progress.active_detail)
+        } else {
+            progress.active_detail.clone()
+        }
+    }
+
+    fn now(&self) -> String {
+        match &self.now {
+            Some(now) => now.to_string(),
+            None if let Some(user) = self
+                .shown
+                .as_ref()
+                .and_then(|shown| shown.in_use_by.as_ref()) =>
+            {
+                format!("in use {user}")
+            }
+            None if self.is_stale() => {
+                "no command has reported for a minute; the states are as they were written last"
+                    .into()
+            }
+            None => "no command is running".into(),
+        }
+    }
+
     fn read(paths: &ProjectPaths, db: &Database, config: &ProjectConfig) -> Result<Self> {
         let reference = reference::refresh_status(db, config)?;
         let (runs, cohort_error) = match db
@@ -187,6 +241,8 @@ impl StatusSnapshot {
             failures.insert(run.run_accession.clone(), failure);
         }
         Ok(Self {
+            now: Activity::read(paths),
+            shown: None,
             failures,
             reference,
             cohort_error,
@@ -406,7 +462,8 @@ fn print_progress(status: &StatusSnapshot, progress: &ProgressSnapshot) {
         println!("eta_{kind}\t{eta}");
     }
     println!("limiting_stage\t{}", progress.limiting_stage);
-    println!("active\t{}", progress.active_detail);
+    println!("now\t{}", status.now());
+    println!("active\t{}", status.active(progress));
 }
 
 /// Runs that are not used with their declared layout.

@@ -21,6 +21,12 @@ pub struct QuantConfig {
     /// number asks for it, so this is not a setting of the project.
     #[serde(skip)]
     pub recount_bootstraps: bool,
+    /// The same for runs whose read classes were not kept.
+    #[serde(skip)]
+    pub recount_classes: bool,
+    /// Counts that were finished before this time are made again.
+    #[serde(skip)]
+    pub recount_before: Option<String>,
     /// What to record about where the reads of a run went.
     pub read_summary: ReadSummaryDetail,
     pub single_fragment_length: f64,
@@ -50,6 +56,16 @@ pub struct QuantConfig {
     pub cleanup_on: CleanupWhen,
 }
 
+impl QuantConfig {
+    /// Whether valid counts may be made again, for a file that they lack or at will.
+    pub fn asks_for_recounts(&self) -> bool {
+        self.unique_counts
+            || self.recount_bootstraps
+            || self.recount_classes
+            || self.recount_before.is_some()
+    }
+}
+
 impl Default for QuantConfig {
     fn default() -> Self {
         Self {
@@ -61,6 +77,8 @@ impl Default for QuantConfig {
             // The default of kallisto.
             bootstrap_seed: 42,
             recount_bootstraps: false,
+            recount_classes: false,
+            recount_before: None,
             read_summary: ReadSummaryDetail::Compact,
             single_fragment_length: 200.0,
             single_fragment_sd: 20.0,

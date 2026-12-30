@@ -78,7 +78,7 @@ impl Database {
     pub fn open_read_only_inspection(root: &Path) -> Result<Self> {
         // Resolve directory aliases (notably macOS /var -> /private/var) while
         // still refusing a symbolic link substituted for the catalog itself.
-        let path = std::fs::canonicalize(root)?.join("state.sqlite");
+        let path = crate::catalog_home::catalog_path(&std::fs::canonicalize(root)?);
         if !path.symlink_metadata()?.is_file() {
             bail!("read-only inspection requires a regular project catalog");
         }

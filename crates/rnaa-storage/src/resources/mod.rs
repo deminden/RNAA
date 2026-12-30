@@ -6,6 +6,7 @@ mod bundle;
 mod files;
 mod own;
 mod platform;
+pub(crate) use platform::boot_session;
 mod policy;
 mod reservation;
 mod store;

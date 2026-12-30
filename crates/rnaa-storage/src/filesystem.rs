@@ -144,6 +144,28 @@ pub(crate) fn rename_durable(source: &Path, target: &Path) -> Result<()> {
     sync_parent(target)
 }
 
+/// Put a complete file in the place of another one. BeeGFS refuses that with `EBUSY`
+/// while somebody, on any computer, has one of them open, such as to copy it.
+pub(crate) fn rename_replacing(source: &Path, target: &Path) -> Result<()> {
+    retry_while_busy(|| fs::rename(source, target))
+        .with_context(|| format!("cannot replace {}", target.display()))
+}
+
+fn retry_while_busy(mut rename: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+    let started = Instant::now();
+    loop {
+        match rename() {
+            Err(error)
+                if error.kind() == io::ErrorKind::ResourceBusy
+                    && started.elapsed() < Duration::from_secs(30) =>
+            {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            result => return result,
+        }
+    }
+}
+
 /// Complete a journalled move after checking the surviving copy.
 pub(crate) fn recover_move(
     source: &Path,
@@ -506,12 +528,20 @@ pub fn is_network(type_name: &str) -> bool {
     .any(|network| name == *network || name.starts_with(&format!("{network}.")))
 }
 
+/// Whether several computers may share the files at `path`.
+pub(crate) fn on_network(path: &Path) -> bool {
+    path.ancestors()
+        .find(|path| path.exists())
+        .and_then(type_name)
+        .is_some_and(|name| is_network(&name))
+}
+
 /// A warning for `path`, when it is on a network or cluster filesystem.
 pub fn network_warning(path: &Path) -> Option<String> {
     let name = type_name(path)?;
     is_network(&name).then(|| {
         format!(
-            "{} is on a {name} filesystem, where the file locks and shared memory of the project catalog are unreliable; long commands have damaged it on such a filesystem. Keep the project and resources.pool_root on a local disk (see docs/operations.md)",
+            "{} is on a {name} filesystem, where the file locks and shared memory of a catalog are unreliable; long commands have damaged it on such a filesystem (see docs/operations.md)",
             path.display()
         )
     })
@@ -520,6 +550,21 @@ pub fn network_warning(path: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_is_busy_for_a_moment_is_replaced() {
+        let mut left = 3;
+        let mut rename = || {
+            left -= 1;
+            match left {
+                0 => Ok(()),
+                _ => Err(io::ErrorKind::ResourceBusy.into()),
+            }
+        };
+        retry_while_busy(&mut rename).unwrap();
+        let denied = || Err(io::ErrorKind::PermissionDenied.into());
+        assert!(retry_while_busy(denied).is_err());
+    }
 
     #[test]
     fn local_temporary_directories_are_not_network_filesystems() {

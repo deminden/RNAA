@@ -7,7 +7,7 @@ pub(super) struct Protection {
 }
 impl Protection {
     pub fn capture(db: &Database) -> Result<Self> {
-        let project = fs::canonicalize(db.path().parent().context("project root missing")?)?;
+        let project = db.canonical_project_root()?;
         let mut value = Self {
             paths: BTreeSet::new(),
             unresolved_retained_inputs: false,

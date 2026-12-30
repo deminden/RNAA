@@ -356,6 +356,11 @@ impl Default for RefsConfig {
 pub struct StorageConfig {
     pub shared_root: String,
     pub max_active_size: String,
+    /// Where commands work on the catalog of the project. Empty: in the project, or on
+    /// local disk if the project is on a network filesystem. `project`: always in the
+    /// project. Otherwise a local directory.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub catalog_dir: String,
 }
 
 impl StorageConfig {

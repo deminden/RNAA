@@ -14,6 +14,7 @@ pub(crate) mod custom_matrix;
 pub(crate) mod de;
 mod de_inputs;
 mod de_resources;
+pub(crate) mod draws;
 pub(crate) mod geneset;
 pub(crate) mod inputs;
 pub(crate) mod isoforms;

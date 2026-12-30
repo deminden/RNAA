@@ -22,7 +22,7 @@ struct CopyExecution<'a> {
 }
 
 pub(super) fn store(db: &Database, config: &ProjectConfig) -> Result<Option<SharedStore>> {
-    crate::storage::open_shared_store(config, db.path().parent().context("project has no root")?)
+    crate::storage::open_shared_store(config, &db.root()?)
 }
 
 pub(super) fn register_current(db: &Database, config: &ProjectConfig, run: &str) -> Result<()> {

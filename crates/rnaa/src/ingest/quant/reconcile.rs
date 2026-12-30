@@ -1,6 +1,7 @@
 //! Protected count/QC reconciliation, including deferred source selections.
 use super::*;
 use crate::ingest::recovery::{Action, InterruptedDependencies, Plan, Purpose};
+use crate::progress::Steps;
 use rnaa_storage::jobs::JobAttempt;
 use std::collections::{HashMap, HashSet};
 
@@ -49,7 +50,12 @@ fn reconcile_idle(
     let ProjectCtx { paths, db, config } = project;
     let runs = db.list_active_runs_for_progress()?;
     let mut result = ReconciledRuns::default();
+    let mut steps = matches!(selection, ReconcileRuns::Startup(_))
+        .then(|| Steps::new("checking runs", runs.len() as u64));
     for queued in runs {
+        if let Some(steps) = &mut steps {
+            steps.advance();
+        }
         let accession = &queued.run_accession;
         let expected = match selection {
             ReconcileRuns::Startup(waiting)
@@ -114,13 +120,21 @@ fn reconcile_idle(
         // Restored reads are planned a second time in the same command.
         static NOTED: std::sync::Once = std::sync::Once::new();
         NOTED.call_once(|| {
-            let missing = match (config.quant.unique_counts, config.quant.recount_bootstraps) {
-                (true, true) => "unique counts or the requested bootstraps",
-                (true, false) => "unique counts",
-                _ => "the requested bootstraps",
+            let quant = &config.quant;
+            let which = if quant.recount_before.is_some() {
+                "quantified runs that are counted again as asked for".to_owned()
+            } else {
+                let missing = [
+                    (quant.recount_classes, "read classes"),
+                    (quant.unique_counts, "unique counts"),
+                    (quant.recount_bootstraps, "the requested bootstraps"),
+                ];
+                let missing = missing.into_iter().filter(|(asked, _)| *asked);
+                let missing: Vec<_> = missing.map(|(_, name)| name).collect();
+                format!("quantified runs without {}", missing.join(" or "))
             };
             eprintln!(
-                "note: quantified runs without {missing}: {runs}. Counting them needs the \
+                "note: {which}: {runs}. Counting them needs the \
                  reads again, which are downloaded if they are no longer on disk."
             );
         });
@@ -140,6 +154,8 @@ fn counts_without_extras(
     let mut plain = config.clone();
     plain.quant.unique_counts = false;
     plain.quant.recount_bootstraps = false;
+    plain.quant.recount_classes = false;
+    plain.quant.recount_before = None;
     Ok(reconcile_current_quant_artifacts(
         ProjectCtx::new(&paths, db, &plain),
         selected.map(|head| (head, QuantArtifacts::for_run(&paths, &run.run_accession))),
@@ -231,7 +247,7 @@ fn reconcile_run(
     if let Some(plans) = plans {
         let mut plan = Plan::capture(db, config, &reference_guard, &run, purpose)?;
         plan.for_extras = purpose == Purpose::Counts
-            && (config.quant.unique_counts || config.quant.recount_bootstraps)
+            && config.quant.asks_for_recounts()
             && counts_without_extras(project, &run, &reference_guard, fence)?;
         if plan.for_extras && complete && plan.action == Action::Blocked {
             tracing::warn!(

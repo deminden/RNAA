@@ -2,6 +2,7 @@
 mod activity;
 use activity::{WorkCounts, is_project_stage_done};
 mod history;
+mod steps;
 use crate::quality;
 use crate::resources::SchedulerBudget;
 use crate::run_state::{is_download_complete_state, is_ingest_failure, is_preprocess_done_state};
@@ -20,6 +21,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,
 };
+pub(crate) use steps::Steps;
 
 /// Estimates from less time than this jump about.
 const MEANINGFUL_SECONDS: f64 = 60.0;
@@ -77,6 +79,7 @@ pub(crate) fn print_run_progress(
     let progress = load_progress_snapshot(db, &runs, &stages, config)?;
     let decisions = db.eligibilities_for(runs.iter().map(|run| run.run_accession.as_str()))?;
     let skipped_qc = quality::count_excluded(&runs, config, &decisions);
+    rnaa_storage::activity::set(&progress.active_detail, None);
     let mut lines = vec![
         format!("Project\t{}", paths.root.display()),
         format!("Elapsed\t{}", format_duration(elapsed)),

@@ -65,7 +65,7 @@ pub(super) fn run(
         // Only a complete file gets the name.
         let staged = tempfile::Builder::new()
             .prefix(".rnaa-")
-            .permissions(super::kallisto::like_others())
+            .permissions(super::drawn::like_others())
             .tempfile_in(directory)?;
         let runs = files.iter().map(PathBuf::as_path);
         let threads = usize::try_from(limits.cpu_threads)?;

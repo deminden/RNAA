@@ -20,6 +20,7 @@ pub struct VerifiedQuantResult {
     unique_counts: Option<String>,
     bootstraps: Option<bootstraps::Settings>,
     classes: bool,
+    finished_at: String,
 }
 
 pub struct CountInputEvidence<'a> {
@@ -67,6 +68,7 @@ pub fn read_quant_result<'a>(
         unique_counts: settings.unique_counts,
         bootstraps: settings.bootstraps,
         classes: settings.classes,
+        finished_at: manifest.finished_at,
     }))
 }
 
@@ -178,23 +180,109 @@ fn scientific_match(
         };
         request.parameters.paired_sampling_threads = Some(threads);
     }
-    // Isoform-level tests use the bootstraps that the runs happen to have.
-    if sampling == SamplingThreads::Recorded || !config.quant.recount_bootstraps {
-        request.parameters.bootstraps.clone_from(&result.bootstraps);
+    let asked = sampling != SamplingThreads::Recorded;
+    if asked && result.is_too_old(config) {
+        return Ok(false);
     }
-    request.parameters.classes = result.classes;
-    // Counts stay valid with and without the table of unique fragments. Only
-    // a quantification that asks for the table needs it.
-    if sampling == SamplingThreads::Recorded || !config.quant.unique_counts {
-        request
-            .parameters
-            .unique_counts
-            .clone_from(&result.unique_counts);
-    }
+    request.parameters.accept_extras(
+        config,
+        asked,
+        (&result.bootstraps, result.classes, &result.unique_counts),
+    );
     Ok(request.digest()? == result.request_sha256)
 }
 
+impl QuantSettings {
+    /// Counts stay valid with and without files that only some uses need. A command that
+    /// asks for such a file counts the runs again that lack it.
+    fn accept_extras(
+        &mut self,
+        config: &ProjectConfig,
+        asked: bool,
+        (bootstraps, classes, unique_counts): (
+            &Option<bootstraps::Settings>,
+            bool,
+            &Option<String>,
+        ),
+    ) {
+        if !(asked && config.quant.recount_bootstraps) {
+            self.bootstraps.clone_from(bootstraps);
+        }
+        if !(asked && config.quant.recount_classes) {
+            self.classes = classes;
+        }
+        if !(asked && config.quant.unique_counts) {
+            self.unique_counts.clone_from(unique_counts);
+        }
+    }
+}
+
+/// Why a command with these settings counts a counted run again, judged from the record
+/// of its counts alone. The command itself also checks all files.
+pub fn recount_reason(
+    run: &RunRecord,
+    reference: Option<QuantReference<'_>>,
+    config: &ProjectConfig,
+    stored: rnaa_storage::fingerprint::StageRequest<serde_json::Value>,
+) -> Option<&'static str> {
+    if config.quant.recount_before.is_some() {
+        return Some("as asked for");
+    }
+    let Ok(made) = serde_json::from_value::<QuantSettings>(stored.parameters) else {
+        return Some("counted by an old version");
+    };
+    let none = QuantReference {
+        index: "",
+        mapping: "",
+    };
+    let wanted = quant_request(run, reference.unwrap_or(none), config, []);
+    if reference.is_some() && wanted.dependencies != stored.dependencies {
+        return Some("another reference");
+    }
+    let mut wanted = wanted.parameters;
+    if reference.is_none() {
+        wanted.unique_counts.clone_from(&made.unique_counts);
+    }
+    wanted.accept_extras(
+        config,
+        true,
+        (&made.bootstraps, made.classes, &made.unique_counts),
+    );
+    [
+        (wanted.classes != made.classes, "no read classes"),
+        (
+            wanted.bootstraps != made.bootstraps,
+            "not the bootstraps asked for",
+        ),
+        (
+            wanted.unique_counts != made.unique_counts,
+            "no unique counts",
+        ),
+        (wanted != made, "other settings"),
+    ]
+    .into_iter()
+    .find_map(|(differs, reason)| differs.then_some(reason))
+}
+
 impl VerifiedQuantResult {
+    /// Whether the command asked to make counts of this age again.
+    pub fn is_too_old(&self, config: &ProjectConfig) -> bool {
+        use chrono::DateTime;
+        config
+            .quant
+            .recount_before
+            .as_deref()
+            .is_some_and(|before| {
+                match (
+                    DateTime::parse_from_rfc3339(&self.finished_at),
+                    DateTime::parse_from_rfc3339(before),
+                ) {
+                    (Ok(finished), Ok(before)) => finished < before,
+                    _ => true,
+                }
+            })
+    }
+
     pub fn input_artifacts(&self) -> &[ManifestArtifact] {
         &self.input_artifacts
     }

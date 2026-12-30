@@ -70,7 +70,7 @@ impl Drop for AtomicScope {
 
 impl Database {
     pub fn create(root: &Path, config: &ProjectConfig) -> Result<Self> {
-        let db_path = root.join("state.sqlite");
+        let db_path = crate::catalog_home::catalog_path(root);
         let _maintenance_guard = crate::generations::pins::read_lock(&db_path)?;
         let conn = Self::connect_path(&db_path)?;
         let project = ProjectRecord {
@@ -86,7 +86,7 @@ impl Database {
     }
 
     pub fn open(root: &Path) -> Result<Self> {
-        let db_path = root.join("state.sqlite");
+        let db_path = crate::catalog_home::catalog_path(root);
         if !db_path.exists() {
             bail!(
                 "no RNAA project at {}; create one with `rnaa --root <directory> init`, or pass the right --root",
@@ -139,11 +139,23 @@ impl Database {
     }
 
     pub fn canonical_project_root(&self) -> Result<PathBuf> {
-        Ok(self
-            .path()
-            .parent()
-            .context("project has no root")?
-            .canonicalize()?)
+        Ok(self.root()?.canonicalize()?)
+    }
+
+    /// The directory of the project, which may not have the catalog in it.
+    pub fn root(&self) -> Result<PathBuf> {
+        match crate::catalog_home::root_of(&self.path) {
+            Some(root) => Ok(root),
+            None => Ok(self.path.parent().context("project has no root")?.into()),
+        }
+    }
+
+    /// The name of this project for others, who find its catalog there.
+    pub(crate) fn recorded_path(&self) -> Result<PathBuf> {
+        match crate::catalog_home::root_of(&self.path) {
+            Some(root) => Ok(root.join(crate::catalog_home::CATALOG)),
+            None => Ok(self.path.canonicalize()?),
+        }
     }
 
     /// Work on the runs that were resolved last, also while inputs are being added
@@ -511,7 +523,7 @@ impl Database {
         Ok(result)
     }
 
-    fn connect_path(path: &Path) -> Result<Connection> {
+    pub(crate) fn connect_path(path: &Path) -> Result<Connection> {
         let conn =
             Connection::open(path).with_context(|| format!("failed to open {}", path.display()))?;
         conn.busy_timeout(Duration::from_secs(30))?;

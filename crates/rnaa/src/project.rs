@@ -21,12 +21,18 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     if paths.db_path.exists() {
         bail!("RNAA project already exists at {}", root.display());
     }
-    let network = rnaa_storage::filesystem::network_warning(&existing_part(root));
+    let chosen = [Some(&paths.config_path), args.config.as_ref()]
+        .into_iter()
+        .flatten()
+        .find(|path| path.exists());
+    let chosen = chosen.map(|path| ProjectConfig::load(path)).transpose()?;
+    let network =
+        rnaa_storage::catalog_home::warning(&existing_part(root), &chosen.unwrap_or_default());
     if let Some(warning) = &network
         && !args.allow_network_filesystem
     {
         bail!(
-            "{warning}. Copy the results out with `rnaa export` at the end, or use this place all the same with `rnaa init --allow-network-filesystem`"
+            "{warning}. Remove storage.catalog_dir from the configuration, so that commands work on a local copy, or use this place all the same with `rnaa init --allow-network-filesystem`"
         );
     }
     paths.ensure_layout()?;
@@ -346,7 +352,8 @@ pub(crate) fn resolve_runs(
 ) -> Result<Option<crate::failures::RunFailures>> {
     let before = db.active_cohort()?;
     let resolver = EnaResolver::new(config.resolver.fields.clone())?
-        .with_metadata_conflicts(args.metadata_conflicts);
+        .with_metadata_conflicts(args.metadata_conflicts)
+        .with_earlier_answers(args.uses_earlier);
     // Beside a command that downloads or counts, its settings hold: with others, the
     // runs that it works on would get other sources.
     let at_work;
@@ -364,9 +371,6 @@ pub(crate) fn resolve_runs(
     }
     let known = args.known.as_deref().map(rnaa_ingest::resolver::read_known);
     let known = known.transpose()?;
-    if known.is_none() {
-        eprintln!("Looking up accessions in the European Nucleotide Archive");
-    }
     let mut attempts = 1..5;
     let resolved = loop {
         let resolved = match &known {

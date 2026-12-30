@@ -28,6 +28,7 @@ pub(super) fn quant(mut config: ProjectConfig, args: &QuantArgs) -> Result<Proje
     use_cpu_threads(&mut config, &args.overrides)?;
     set_layout_policy(&mut config, &args.overrides);
     let quant = &mut config.quant;
+    quant.recount_before = args.recount.then(rnaa_storage::util::now_rfc3339);
     if args.preprocess {
         quant.preprocess = true;
     }
@@ -87,6 +88,8 @@ fn apply_overrides(quant: &mut QuantConfig, args: &QuantOverrides) -> Result<()>
     quant.unique_counts |= args.unique_counts;
     quant.bootstraps = args.bootstraps.unwrap_or(quant.bootstraps);
     quant.recount_bootstraps = args.bootstraps.is_some_and(|samples| samples > 0);
+    // Zero says that the classes are enough, from which `deseq2` draws. So they must exist.
+    quant.recount_classes = args.bootstraps == Some(0) && quant.keep_classes;
     quant.read_summary = args.read_summary.unwrap_or(quant.read_summary);
     quant.cleanup = args.cleanup.unwrap_or(quant.cleanup);
     quant.cleanup_on = args.cleanup_on.unwrap_or(quant.cleanup_on);

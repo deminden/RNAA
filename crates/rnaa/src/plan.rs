@@ -8,11 +8,64 @@ use crate::resources::{lowered_budgets, resolve_scheduler_budget};
 use crate::run_state::{is_download_complete_state, is_ingest_failure};
 use crate::storage::project_active_storage_bytes;
 use anyhow::{Result, bail};
+use rnaa_ingest::quant::recount_reason;
 use rnaa_runtime::usage::{available_threads, gigabytes};
 use rnaa_storage::{
-    Database, Fence, ProjectConfig, ProjectPaths, RunRecord, filesystem, model::ContrastSpec,
-    state::RunState,
+    Database, Fence, ProjectConfig, ProjectPaths, RunRecord, filesystem, generations::OutputGroup,
+    model::ContrastSpec, state::RunState,
 };
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+/// Runs that are counted, but not as this command wants them.
+#[derive(Default)]
+struct Recounts {
+    reasons: BTreeMap<&'static str, usize>,
+    /// Their reads are no longer on disk.
+    without_reads: BTreeSet<String>,
+}
+
+impl Recounts {
+    fn of(db: &Database, config: &ProjectConfig) -> Result<Self> {
+        let mut found = Self::default();
+        let mut runs = db.list_active_runs_for_progress().unwrap_or_default();
+        runs.retain(|run| run.state == RunState::QuantDone);
+        let reference = db.selected_reference().ok().flatten();
+        let names = || runs.iter().map(|run| run.run_accession.as_str());
+        let heads: BTreeMap<_, _> = db
+            .generation_heads_for_subjects(OutputGroup::Quant, names())?
+            .into_iter()
+            .map(|head| (head.subject.clone(), head))
+            .collect();
+        let mut files = BTreeMap::<_, bool>::new();
+        for file in
+            db.run_artifacts_by_kind(names(), OutputGroup::Extract.shared_payload_kinds())?
+        {
+            if let Some(run) = file.run_accession {
+                *files.entry(run).or_insert(true) &= Path::new(&file.path).exists();
+            }
+        }
+        for run in &runs {
+            // Counts from outside, such as those of a queue, stay as they are.
+            let Some(head) = heads.get(&run.run_accession) else {
+                continue;
+            };
+            let Some(made) = db.scientific_request(&head.request_sha256)? else {
+                continue;
+            };
+            let reference = reference.as_ref().map(Into::into);
+            if let Some(reason) = recount_reason(run, reference, config, made) {
+                *found.reasons.entry(reason).or_default() += 1;
+                if !files.get(&run.run_accession).copied().unwrap_or(false) {
+                    found.without_reads.insert(run.run_accession.clone());
+                }
+            }
+        }
+        Ok(found)
+    }
+}
 
 /// Prints one line per point and remembers what would stop the command.
 #[derive(Default)]
@@ -46,22 +99,32 @@ impl Plan {
     }
 
     /// The selected runs. Accessions that were added since are looked up by `run` itself.
-    fn runs(&mut self, db: &Database) -> Vec<RunRecord> {
+    fn runs(&mut self, db: &Database, again: &Recounts) -> Vec<RunRecord> {
         match db.list_active_runs_for_progress() {
             Ok(runs) if !runs.is_empty() => {
                 let count = |chosen: fn(RunState) -> bool| {
                     runs.iter().filter(|run| chosen(run.state)).count()
                 };
-                self.say(
-                    "runs",
-                    format_args!(
-                        "{} selected, {} to download, {} to count, {} failed before and are tried again",
-                        runs.len(),
-                        count(|state| !is_download_complete_state(state)),
-                        count(|state| state != RunState::QuantDone),
-                        count(is_ingest_failure)
+                let mut parts = vec![
+                    format!("{} selected", runs.len()),
+                    format!(
+                        "{} to download",
+                        count(|state| !is_download_complete_state(state))
+                            + again.without_reads.len()
                     ),
+                    format!("{} to count", count(|state| state != RunState::QuantDone)),
+                ];
+                parts.extend(
+                    again
+                        .reasons
+                        .iter()
+                        .map(|(reason, runs)| format!("{runs} to count again ({reason})")),
                 );
+                parts.push(format!(
+                    "{} failed before and are tried again",
+                    count(is_ingest_failure)
+                ));
+                self.say("runs", parts.join(", "));
                 runs
             }
             Ok(_) => {
@@ -137,8 +200,9 @@ impl Plan {
         paths: &ProjectPaths,
         config: &ProjectConfig,
         runs: &[RunRecord],
+        again: &Recounts,
     ) -> Result<()> {
-        match filesystem::network_warning(&paths.root) {
+        match rnaa_storage::catalog_home::warning(&paths.root, config) {
             Some(warning) => self.warn("filesystem", warning),
             None => self.say(
                 "filesystem",
@@ -147,7 +211,10 @@ impl Plan {
         }
         let waiting: Vec<_> = runs
             .iter()
-            .filter(|run| !is_download_complete_state(run.state))
+            .filter(|run| {
+                !is_download_complete_state(run.state)
+                    || again.without_reads.contains(&run.run_accession)
+            })
             .cloned()
             .collect();
         let download = estimate_total_download_bytes(&waiting, config.download.prefer);
@@ -198,7 +265,11 @@ pub(crate) fn run(
     until: LastStep,
 ) -> Result<()> {
     let mut plan = Plan::default();
-    let runs = plan.runs(db);
+    let again = match until {
+        LastStep::Download => Recounts::default(),
+        _ => Recounts::of(db, config)?,
+    };
+    let runs = plan.runs(db, &again);
     plan.inputs(db)?;
     if until > LastStep::Download {
         match reference::status(db, config)?.reason {
@@ -215,7 +286,7 @@ pub(crate) fn run(
             plan.contrasts(&design::variables(paths, config, None), &contrasts);
         }
     }
-    plan.machine(paths, config, &runs)?;
+    plan.machine(paths, config, &runs, &again)?;
     plan.finish()
 }
 
@@ -226,7 +297,7 @@ pub(crate) fn deseq2(
     contrasts: &[ContrastSpec],
 ) -> Result<()> {
     let mut plan = Plan::default();
-    let runs = plan.runs(db);
+    let runs = plan.runs(db, &Recounts::default());
     let counted = runs
         .iter()
         .filter(|run| run.state == RunState::QuantDone)

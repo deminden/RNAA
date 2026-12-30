@@ -25,9 +25,9 @@ fn store() -> MutexGuard<'static, Option<Connection>> {
     STORE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Keep this process's digests of large files in the project at `root`.
-pub fn attach(root: &Path) {
-    match open(&root.join(FILE_NAME)) {
+/// Keep this process's digests of large files beside the catalog of the project.
+pub fn attach(db: &crate::Database) {
+    match open(&db.path().with_file_name(FILE_NAME)) {
         Ok(connection) => *store() = Some(connection),
         Err(error) => tracing::debug!(%error, "file digests are not kept between commands"),
     }
@@ -73,19 +73,19 @@ fn find(
     let Some(path) = path.to_str() else {
         return Ok(None);
     };
-    Ok(connection
-        .prepare_cached(
-            "SELECT digest FROM digests WHERE path=?1 AND algorithm=?2 AND identity=?3",
-        )?
-        .query_row(
-            params![
-                path,
-                algorithm_name(algorithm),
-                serde_json::to_string(&identity)?
-            ],
-            |row| row.get(0),
-        )
-        .optional()?)
+    let known: Option<(String, String)> = connection
+        .prepare_cached("SELECT identity, digest FROM digests WHERE path=?1 AND algorithm=?2")?
+        .query_row(params![path, algorithm_name(algorithm)], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .optional()?;
+    // The command may run on another computer than the one that read the file.
+    Ok(known
+        .filter(|(known, _)| {
+            serde_json::from_str::<FileIdentity>(known)
+                .is_ok_and(|known| known.is_same_file(&identity))
+        })
+        .map(|(_, digest)| digest))
 }
 
 pub(super) fn remember(path: &Path, algorithm: Algorithm, identity: FileIdentity, digest: &str) {

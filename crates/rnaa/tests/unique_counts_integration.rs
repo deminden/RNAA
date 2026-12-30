@@ -31,7 +31,7 @@ fn reverse_complement(sequence: &str) -> String {
 /// `ANTI` covers the first half of `SENSE` on the other strand. Five reads
 /// come from that half in the direction of `SENSE`, three from the other half,
 /// and two from there in the other direction. One read is in no gene.
-fn setup(root: &Path) -> Result<(ProjectPaths, Database)> {
+pub(crate) fn setup(root: &Path) -> Result<(ProjectPaths, Database)> {
     let (paths, db, mut config) = TestProject::new(root)
         .with_runs(1, "fixture", RunState::Verified, |_| {})
         .parts_with_config();
@@ -67,7 +67,7 @@ fn setup(root: &Path) -> Result<(ProjectPaths, Database)> {
     Ok((paths, db))
 }
 
-fn files(paths: &ProjectPaths, db: &Database) -> Result<QuantArtifacts> {
+pub(crate) fn files(paths: &ProjectPaths, db: &Database) -> Result<QuantArtifacts> {
     let paths = paths.with_generation_heads(db)?;
     Ok(QuantArtifacts::for_run(&paths, "RUN1"))
 }

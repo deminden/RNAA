@@ -490,8 +490,6 @@ impl QuantResources {
         let classes_expected = u128::from(ec_classes_expected);
         let samples = super::bootstraps::memory_bytes(
             (index.bootstraps, index.keep_bootstraps),
-            // Idle ones are borrowed.
-            threads + 16,
             targets,
             classes_expected,
         );

@@ -28,7 +28,7 @@ impl Owner {
     ) -> Result<Self> {
         Ok(Self {
             sha256: sha.into(),
-            project_db: fs::canonicalize(db.path())?.display().to_string(),
+            project_db: db.recorded_path()?.display().to_string(),
             project_id: db.project_id().into(),
             artifact_path: source.display().to_string(),
             state: "PREPARED".into(),
@@ -105,7 +105,7 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner, expected_bytes: u64) -> 
     if !matches!(owner.state.as_str(), "PREPARED" | "COMMITTED") {
         bail!("shared owner state is unknown; retain its ownership");
     }
-    let path = Path::new(&owner.project_db);
+    let path = &crate::catalog_home::latest_catalog(Path::new(&owner.project_db))?;
     let inspect = |pin: Option<&GenerationStorePin>| {
         Database::inspect_read_snapshot(path, &owner.project_id, |db| {
             let purged_input = if let Some(generation) = &owner.generation_id

@@ -1,5 +1,7 @@
 //! Project catalogs and transactional storage for RNAA.
+pub mod activity;
 mod catalog_enum;
+pub mod catalog_home;
 pub mod cohorts;
 pub mod config;
 mod db;

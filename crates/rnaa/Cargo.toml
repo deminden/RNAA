@@ -7,7 +7,6 @@ license.workspace = true
 authors.workspace = true
 description = "RNA-seq analysis of public or local cohorts in one Rust binary: download, trim, quantify, test for differential expression and build co-expression modules"
 repository.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 categories = ["science", "command-line-utilities"]
 readme = "../../README.md"
@@ -34,6 +33,7 @@ rnaa-storage.workspace = true
 rnaa-ingest.workspace = true
 rnaa-stages.workspace = true
 rnaa-formats.workspace = true
+walkdir.workspace = true
 
 [dev-dependencies]
 rnaa-runtime = { workspace = true, features = ["test-support"] }

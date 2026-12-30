@@ -79,7 +79,7 @@ impl SharedResultClaim {
     ) -> Result<Option<SharedResult>> {
         let checks = db.ownership_fence(Some(fence));
         let fence = &checks;
-        let own_path = fs::canonicalize(db.path())?.to_string_lossy().into_owned();
+        let own_path = db.recorded_path()?.to_string_lossy().into_owned();
         let mut before = i64::MAX;
         loop {
             fence.poll()?;

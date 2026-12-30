@@ -1,8 +1,14 @@
 //! CLI arguments and conversion into typed workflow settings.
+mod analysis;
+mod export;
+mod ingest;
 mod queue;
 mod storage;
+pub(crate) use analysis::*;
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand};
+pub(crate) use export::*;
+pub(crate) use ingest::*;
 pub(crate) use queue::{QueueArgs, QueueCommand, QueueWorkArgs};
 use rnaa_storage::config::{
     Adjustment, CleanupMode, CleanupWhen, DownloadPreference, FastqRetention,
@@ -132,7 +138,7 @@ pub(crate) enum Commands {
     /// Works on runs that are already downloaded. `rnaa run --until quant` takes the
     /// same options and also downloads: it starts with the first complete run while
     /// the others still arrive.
-    Quant(QuantArgs),
+    Quant(QuantCommand),
     /// Write gene counts, size factors and VST values without testing.
     Normalize(NormalizeArgs),
     /// Test differential expression with DESeq2's method.
@@ -187,8 +193,8 @@ pub(crate) struct InitArgs {
     /// Start from this configuration file.
     #[arg(long)]
     pub(crate) config: Option<PathBuf>,
-    /// Create the project although its directory is on a network or cluster filesystem,
-    /// where the project catalog can be damaged.
+    /// Create the project although its directory is on a network or cluster filesystem and
+    /// `storage.catalog_dir = "project"` keeps the catalog there, where it can be damaged.
     #[arg(long, default_value_t = false)]
     pub(crate) allow_network_filesystem: bool,
 }
@@ -294,6 +300,9 @@ pub(crate) struct ResolveArgs {
     /// Take the runs from this file of another project instead of asking the archive.
     #[arg(long, hide = true, value_name = "FILE")]
     pub(crate) known: Option<PathBuf>,
+    /// Set by `run`, which is often started again.
+    #[arg(skip)]
+    pub(crate) uses_earlier: bool,
 }
 
 #[derive(Args, Debug)]
@@ -375,256 +384,6 @@ pub(crate) struct RefsPrepareArgs {
     pub(crate) include_alt: bool,
 }
 
-#[derive(Args, Debug)]
-pub(crate) struct DownloadArgs {
-    #[command(flatten)]
-    pub(crate) options: DownloadOptions,
-
-    /// Keep running and wait for new work.
-    #[arg(long)]
-    pub(crate) forever: bool,
-}
-
-/// Options that `--connections` and `--cpu-threads` make unnecessary for most.
-const FINE_TUNING: &str = "Fine tuning (--connections and --cpu-threads are usually enough)";
-
-#[derive(Args, Debug)]
-#[command(next_help_heading = "Download")]
-pub(crate) struct DownloadOptions {
-    /// Connections of all downloads together. By default RNAA measures how many are
-    /// worthwhile and uses those.
-    #[arg(long, value_name = "N", help_heading = "Speed")]
-    pub(crate) connections: Option<usize>,
-    /// Runs downloaded at the same time (default 2, or one for every 8 --connections).
-    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
-    pub(crate) concurrency: Option<usize>,
-    /// Connections for each large file at the start, 1 to 64 (default 8); 1 does not
-    /// divide files.
-    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
-    pub(crate) parts: Option<usize>,
-    /// Pause new downloads above this project size, such as 100GB.
-    #[arg(long = "storage-limit", help_heading = "Disk space")]
-    pub(crate) storage_limit: Option<String>,
-
-    /// Preferred source when a run offers both: FASTQ files of ENA (default) or SRA archives.
-    #[arg(long, value_enum)]
-    pub(crate) prefer: Option<DownloadPreference>,
-    /// Fail a run that the preferred source lacks or refuses, instead of using the other source.
-    #[arg(long)]
-    pub(crate) no_fallback: bool,
-
-    /// Which run comes first: the largest download (default), or by accession.
-    #[arg(long, value_enum)]
-    pub(crate) order: Option<rnaa_storage::config::RunOrder>,
-}
-
-#[derive(Args, Debug, Clone)]
-#[command(next_help_heading = "Trimming and quantification")]
-pub(crate) struct QuantOverrides {
-    /// Also count, per gene and library orientation, the fragments that belong
-    /// to that gene only.
-    #[arg(long, default_value_t = false)]
-    pub(crate) unique_counts: bool,
-    /// Draw this number of bootstrap samples with the counts, and count runs without them
-    /// again. Tests of isoforms do not need it: `deseq2` draws samples from the read
-    /// classes that counting keeps.
-    #[arg(long)]
-    pub(crate) bootstraps: Option<u32>,
-    /// What to record about mapped and dropped reads (default compact).
-    #[arg(long, value_enum)]
-    pub(crate) read_summary: Option<rnaa_storage::config::ReadSummaryDetail>,
-    /// What to do with a run whose declared layout does not fit its reads: refuse it (default),
-    /// use the layout that the reads show, or also pair joined mates by their order.
-    #[arg(long, value_enum)]
-    pub(crate) layout_mismatch: Option<rnaa_storage::config::LayoutPolicy>,
-    /// CPU threads that this command may use. By default nearly all of the machine or
-    /// of the batch job.
-    #[arg(
-        long,
-        value_name = "N",
-        help_heading = "Speed",
-        conflicts_with = "worker_budget"
-    )]
-    pub(crate) cpu_threads: Option<usize>,
-    /// CPU threads for trimming and quantification together; 0 is automatic (default).
-    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
-    pub(crate) worker_budget: Option<usize>,
-    /// Exact-match cache allowance across mapping threads of each run, MiB (default 64).
-    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
-    pub(crate) match_cache_mb: Option<usize>,
-    /// FASTQ files to keep after quantification (default both).
-    #[arg(long, value_enum, help_heading = "Disk space")]
-    pub(crate) fastq_retention: Option<FastqRetention>,
-    /// Trimming threads per run, at most 16 (default 3; idle threads are used too).
-    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
-    pub(crate) preprocess_threads: Option<usize>,
-    /// Inputs to move to trash after quantification (default none).
-    #[arg(long, value_enum, help_heading = "Disk space")]
-    pub(crate) cleanup: Option<CleanupMode>,
-    /// When to clean up (default success).
-    #[arg(long, value_enum, help_heading = "Disk space")]
-    pub(crate) cleanup_on: Option<CleanupWhen>,
-    /// Days to keep trashed inputs (default 7); 0 deletes them at once.
-    #[arg(long, help_heading = "Disk space")]
-    pub(crate) trash_days: Option<u64>,
-}
-
-#[derive(Args, Debug, Clone)]
-#[command(next_help_heading = "Trimming and quantification")]
-pub(crate) struct QuantArgs {
-    /// Library orientation (default unstranded); `auto` infers it for each run.
-    #[arg(long, value_enum)]
-    pub(crate) strand: Option<rnaa_storage::config::QuantStrand>,
-    /// Mean fragment length for single-end reads (default 200).
-    #[arg(long)]
-    pub(crate) single_fragment_length: Option<f64>,
-    /// Fragment length standard deviation for single-end reads (default 20).
-    #[arg(long)]
-    pub(crate) single_fragment_sd: Option<f64>,
-    /// Mapping threads per run (default 2; idle threads are used too).
-    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
-    pub(crate) threads: Option<usize>,
-    /// Runs quantified at the same time; derived from the CPU budget by default.
-    #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
-    pub(crate) workers: Option<usize>,
-    /// Trim adapters and check read quality first.
-    #[arg(long, default_value_t = false, conflicts_with = "no_preprocess")]
-    pub(crate) preprocess: bool,
-    /// Quantify the original reads (default).
-    #[arg(long, default_value_t = false, conflicts_with = "preprocess")]
-    pub(crate) no_preprocess: bool,
-    /// Fail a run when trimming fails (default).
-    #[arg(long, default_value_t = false, conflicts_with = "preprocess_bypass")]
-    pub(crate) preprocess_strict: bool,
-    /// Quantify the original reads of a run when trimming fails.
-    #[arg(long, default_value_t = false, conflicts_with = "preprocess_strict")]
-    pub(crate) preprocess_bypass: bool,
-    #[arg(
-        long = "preprocess-max-mb",
-        help = "Maximum total decoded FASTQ input across preprocessing mates and lanes, MiB; 0 disables this additional cap"
-    )]
-    pub(crate) preprocess_max_mb: Option<usize>,
-    #[command(flatten)]
-    pub(crate) overrides: QuantOverrides,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct Deseq2Args {
-    /// Check the design and the contrasts against the counted runs, and change nothing.
-    #[arg(long, default_value_t = false)]
-    pub(crate) dry_run: bool,
-    /// Leave out the tests of isoforms, which are made by default beside those of genes.
-    #[arg(long, default_value_t = false)]
-    pub(crate) genes_only: bool,
-    /// Also adjust each isoform for the choice of its gene, for selecting genes first
-    /// and isoforms within them. Adds two columns to the isoform tables.
-    #[arg(long, default_value_t = false, conflicts_with = "genes_only")]
-    pub(crate) stagewise: bool,
-    /// How gene counts are made from transcripts (default lengthScaledTPM); `raw` for
-    /// assays whose reads mark one end of a transcript, such as CAGE or QuantSeq.
-    #[arg(long, value_enum, value_name = "MODE")]
-    pub(crate) counts_from_abundance: Option<rnaa_storage::config::CountMode>,
-    /// Target significance level for independent filtering (default 0.10).
-    #[arg(long)]
-    pub(crate) independent_filter_alpha: Option<f64>,
-    /// Non-negative log2 fold-change threshold for the Wald test.
-    #[arg(long, allow_negative_numbers = true)]
-    pub(crate) lfc_threshold: Option<f64>,
-    /// Alternative hypothesis used with the threshold (default greater-abs).
-    #[arg(long, value_enum)]
-    pub(crate) lfc_alternative: Option<rnaa_storage::config::LfcAlternative>,
-    /// Estimate shrunken log2 fold changes with ashr.
-    #[arg(long, value_enum)]
-    pub(crate) lfc_shrinkage: Option<rnaa_storage::config::LfcShrinkage>,
-    /// Reduced formula for a likelihood-ratio test against the full design.
-    #[arg(long)]
-    pub(crate) reduced_design: Option<String>,
-    /// Design formula, such as `~ batch + condition`.
-    #[arg(long)]
-    pub(crate) design: Option<String>,
-    /// Factor, level and reference level, such as
-    /// `condition treated control`; repeat as needed.
-    #[arg(long = "contrast", num_args = 3, value_names = ["FACTOR", "LEVEL", "REFERENCE"])]
-    pub(crate) contrast: Vec<String>,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct NormalizeArgs {
-    /// Design formula, such as `~ batch + condition`.
-    #[arg(long)]
-    pub(crate) design: Option<String>,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct CorrArgs {
-    /// Expression matrix to use instead of the project's VST values.
-    #[arg(long)]
-    pub(crate) matrix: Option<String>,
-    /// `residualize` (default) removes the nuisance model's effects from each
-    /// gene before correlating; `none` correlates the matrix as is
-    #[arg(long, value_enum)]
-    pub(crate) adjust: Option<Adjustment>,
-    /// Correlation nuisance model (`corr.model`), separate from the DE design.
-    /// Default `~ batch + condition` also removes the condition effect, so group
-    /// mean differences cannot create correlation; use `~ batch` to keep it
-    #[arg(long)]
-    pub(crate) model: Option<String>,
-    /// Correlation method: pearson, spearman, kendall, bicor, hellcor,
-    /// gaussian-rank, dcor or xi.
-    #[arg(long)]
-    pub(crate) method: Option<ParsedSpec<CorrelationMethod>>,
-    /// Select genes: all, topvar:N, mean_gt:X, genes:PATH, regex:PATTERN, or biotype:TYPE
-    #[arg(long)]
-    pub(crate) geneset: Option<ParsedSpec<GeneSet>>,
-    /// Output: dense, edges:topk=N or edges:threshold=R.
-    #[arg(long = "out")]
-    pub(crate) out_spec: Option<ParsedSpec<OutputMode>>,
-    /// Detect modules and test them against the gene sets in this GMT file.
-    #[arg(long = "module-gmt")]
-    pub(crate) module_gmt: Option<PathBuf>,
-    /// Genes reported per module; the module itself keeps all its genes.
-    #[arg(long = "module-top", default_value_t = 500, requires = "module_gmt")]
-    pub(crate) module_top: usize,
-    /// Smallest module to report.
-    #[arg(
-        long = "module-min-size",
-        default_value_t = 25,
-        requires = "module_gmt"
-    )]
-    pub(crate) module_min_size: usize,
-    /// Neighbours per gene in the mutual k-nearest-neighbour module graph.
-    #[arg(
-        long = "module-neighbors",
-        default_value_t = rnaa_storage::config::DEFAULT_MODULE_NEIGHBORS,
-        requires = "module_gmt"
-    )]
-    pub(crate) module_neighbors: usize,
-    /// Detect modules as Louvain communities of the shared-nearest-neighbour
-    /// graph at this resolution (opt-in; default: connected components).
-    #[arg(long = "module-communities", requires = "module_gmt")]
-    pub(crate) module_communities: Option<f64>,
-    /// Random gene sets for the first stage of pathway enrichment.
-    #[arg(
-        long = "fgsea-permutations",
-        default_value_t = 1000,
-        requires = "module_gmt"
-    )]
-    pub(crate) fgsea_permutations: usize,
-    /// Use only these permutations, as in RNAA before 0.7.1. P-values cannot
-    /// fall below about 1 / permutations [default: multilevel method].
-    #[arg(long = "fgsea-simple", requires = "module_gmt")]
-    pub(crate) fgsea_simple: bool,
-    /// Random seed for pathway enrichment.
-    #[arg(long = "fgsea-seed", default_value_t = 42, requires = "module_gmt")]
-    pub(crate) fgsea_seed: u64,
-    /// Smallest gene set to test.
-    #[arg(long = "fgsea-min-size", default_value_t = 10, requires = "module_gmt")]
-    pub(crate) fgsea_min_size: usize,
-    /// Largest gene set to test.
-    #[arg(long = "fgsea-max-size", requires = "module_gmt")]
-    pub(crate) fgsea_max_size: Option<usize>,
-}
-
 pub(crate) fn command_defaults<T: Args>(name: &'static str) -> Result<T> {
     let matches = T::augment_args(clap::Command::new(name)).try_get_matches_from([name])?;
     Ok(T::from_arg_matches(&matches)?)
@@ -644,136 +403,6 @@ pub(crate) enum QcCommand {
 
 #[derive(Args, Debug)]
 pub(crate) struct QcReevaluateArgs {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, clap::ValueEnum)]
-pub(crate) enum LastStep {
-    Download,
-    Quant,
-    Normalize,
-    Deseq2,
-    Corr,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct RunArgs {
-    /// Check the runs, tables, design, contrasts, disk and memory, say what the command
-    /// would do, and change nothing.
-    #[arg(long, default_value_t = false)]
-    pub(crate) dry_run: bool,
-    /// Last step to run. `quant` stops after counting: it needs no sample metadata and
-    /// no design, and ends with the exit codes of `rnaa quant`.
-    #[arg(long, value_enum, default_value = "corr")]
-    pub(crate) until: LastStep,
-    /// Work on the runs that are resolved, without looking the accessions up again.
-    #[arg(long, hide = true)]
-    pub(crate) no_resolve: bool,
-    /// Use only reads that are already downloaded.
-    #[arg(long, default_value_t = false)]
-    pub(crate) no_download: bool,
-    /// Skip the correlation step; the same as --until deseq2.
-    #[arg(long, default_value_t = false, conflicts_with = "until")]
-    pub(crate) no_corr: bool,
-    /// Continue to analysis when at least this fraction of requested runs
-    /// succeeded and passed QC (the rest are reported and excluded). 1.0
-    /// requires every run to succeed.
-    #[arg(long = "min-success-fraction", default_value_t = 0.9)]
-    pub(crate) min_success_fraction: f64,
-    #[command(flatten)]
-    pub(crate) download: DownloadOptions,
-    #[command(flatten)]
-    pub(crate) quant: QuantArgs,
-}
-
-impl RunArgs {
-    pub(crate) fn last_step(&self) -> LastStep {
-        if self.no_corr {
-            LastStep::Deseq2
-        } else {
-            self.until
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, clap::ValueEnum, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum ExportFormat {
-    Tsv,
-    Csv,
-    H5ad,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct ExportArgs {
-    /// tsv (default), csv, or h5ad (AnnData; with --what counts, normalized or vst).
-    #[arg(long, value_enum, default_value = "tsv")]
-    pub(crate) format: ExportFormat,
-    /// Select analysis tables or transcripts from sealed quantification generations.
-    #[arg(long, value_enum, default_value = "all")]
-    pub(crate) what: crate::export::Selection,
-    /// Write one directory per counted run into DIR instead: abundance.h5, gene
-    /// and unique counts, run_info.json and the manifests, with fixed names.
-    #[arg(long, value_name = "DIR", conflicts_with_all = ["format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
-    pub(crate) per_run: Option<PathBuf>,
-    /// Write the read classes of all counted runs into DIR, one file per study. kallistors
-    /// quantifies from them, and RNAA draws bootstrap samples from the same data.
-    #[arg(long, value_name = "DIR", conflicts_with_all = ["per_run", "format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
-    pub(crate) classes: Option<PathBuf>,
-    /// Write bootstraps.h5, which sleuth and tximport read, for runs from --per-run or
-    /// `rnaa queue`, with samples from their read classes. Needs no project.
-    #[arg(long, value_name = "RUN_DIR", num_args = 1.., conflicts_with_all = ["per_run", "classes", "format", "what", "require_current_cohort", "require_current_admission", "require_current_design", "require_current"])]
-    pub(crate) kallisto: Vec<PathBuf>,
-    /// Number of samples for --kallisto.
-    #[arg(long, default_value_t = 50, requires = "kallisto")]
-    pub(crate) bootstraps: u32,
-    #[command(flatten)]
-    pub(crate) validation: ExportValidationArgs,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct ExportValidationArgs {
-    /// Refuse results whose recorded cohort differs from the current active cohort.
-    #[arg(long)]
-    pub(crate) require_current_cohort: bool,
-    /// Also check current cohort, QC eligibility, abundance inputs and selected reference.
-    /// This does not check model settings or metadata values.
-    #[arg(long)]
-    pub(crate) require_current_admission: bool,
-    /// Also compare recorded model designs with current used sample metadata.
-    /// Other scientific settings and inputs are not fully revalidated.
-    #[arg(long)]
-    pub(crate) require_current_design: bool,
-    /// Reconstruct current scientific requests; unprovable inputs fail closed.
-    #[arg(long)]
-    pub(crate) require_current: bool,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct ReportArgs {
-    /// Export directory to summarise; defaults to the project's newest export
-    /// with analysis tables unless --project is used.
-    pub(crate) export: Option<std::path::PathBuf>,
-    /// Summarise the project's sealed analysis and current run QC.
-    #[arg(long, conflicts_with = "export")]
-    pub(crate) project: bool,
-    /// Output file; defaults to `reports/project.md` for --project or a named export report.
-    #[arg(long)]
-    pub(crate) out: Option<std::path::PathBuf>,
-    /// Adjusted p-value below which a gene counts as significant.
-    #[arg(long, default_value_t = 0.1)]
-    pub(crate) alpha: f64,
-    /// Rows shown in each top-genes and top-pathways table.
-    #[arg(long, default_value_t = 10)]
-    pub(crate) top: usize,
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct SurveyArgs {
-    /// Metadata column to group samples by.
-    #[arg(long)]
-    pub(crate) stratify: Option<String>,
-    #[command(flatten)]
-    pub(crate) validation: ExportValidationArgs,
-}
 
 pub(crate) fn validate_where_predicate(value: &str) -> Result<()> {
     let trimmed = value.trim();

@@ -1,5 +1,5 @@
 mod bootstraps;
-pub use bootstraps::{Kallisto, write_kallisto};
+pub use bootstraps::{Kallisto, write_draws, write_kallisto};
 pub mod classes;
 mod external;
 mod index_group;
@@ -16,7 +16,7 @@ pub use external::{declare_external_quant_batch, external_quant_matches};
 pub use index_group::{QuantIndexGroup, QuantIndexStats};
 pub use index_plan::QuantIndexPlan;
 pub use policy::{InputPolicy, source_binding_current};
-pub use reconcile::{CountInputEvidence, read_quant_result, shared_quant_matches};
+pub use reconcile::{CountInputEvidence, read_quant_result, recount_reason, shared_quant_matches};
 use rnaa_storage::fingerprint::{InputIdentity, StageRequest};
 
 pub type QuantRequest = StageRequest<QuantSettings>;

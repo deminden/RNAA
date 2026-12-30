@@ -293,11 +293,7 @@ impl Database {
         details: bool,
     ) -> Result<StorageUsageReport> {
         let _pin = GenerationStorePin::acquire(self.path(), &crate::Fence::never())?;
-        let project = fs::canonicalize(
-            self.path()
-                .parent()
-                .context("storage accounting project root missing")?,
-        )?;
+        let project = self.canonical_project_root()?;
         let shared = shared_root.map(fs::canonicalize).transpose()?;
         let mut catalog = Catalog::capture(self, &project, shared.as_deref())?;
         let mut roots = vec![project.clone()];

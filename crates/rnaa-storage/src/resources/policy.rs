@@ -62,7 +62,11 @@ impl ResourceConfig {
             .context(
                 "cannot select a common resource pool: configure absolute resources.pool_root",
             )?;
-        Ok(home.join(".cache/rnaa/resources/v1"))
+        // Its locks coordinate the commands of one computer, and home directories of
+        // clusters are often on a network filesystem, where they do not work.
+        Ok(crate::catalog_home::local_base(&home)?
+            .map_or(home, |base| base.join("home"))
+            .join(".cache/rnaa/resources/v1"))
     }
     pub fn limits(&self) -> Result<PoolLimits> {
         self.validate()?;

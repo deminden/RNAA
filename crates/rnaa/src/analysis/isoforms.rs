@@ -1,4 +1,5 @@
 //! Whether an analysis can also test transcripts, and the samples that it needs for it.
+use super::draws;
 use crate::context::StageCtx;
 use anyhow::{Context, Result};
 use rnaa_ingest::quant::classes::{RunClasses, Transcripts, run_seed};
@@ -10,13 +11,7 @@ use rnaa_storage::{
     Fence, ManifestArtifact, ProjectConfig, ProjectPaths, QuantArtifacts, RunRecord,
     resources::ResourceRequest,
 };
-use std::{
-    path::PathBuf,
-    sync::{Mutex, atomic::AtomicUsize, atomic::Ordering},
-};
-
-/// Threads that one run uses well.
-const RUN_THREADS: usize = 8;
+use std::path::PathBuf;
 
 /// The samples of these runs are not drawn yet.
 #[derive(Default)]
@@ -123,52 +118,26 @@ impl Undrawn {
             return Ok(());
         }
         let _phase = rnaa_runtime::metrics::phase("de.bootstraps");
-        let started = std::time::Instant::now();
         eprintln!(
             "drawing {} bootstrap samples for each of {} runs, for this and later tests of isoforms ...",
             self.0[0].samples,
             self.0.len()
         );
-        let mut each = 0;
-        for source in &self.0 {
-            let bytes = RunClasses::draw_bytes(&source.classes, source.samples, RUN_THREADS)?;
-            each = each.max(bytes);
-        }
+        let paths = self.0.iter().map(|source| source.classes.as_path());
+        let each = draws::bytes_each(paths, (self.0[0].samples, false))?;
         let memory = ctx.resources.limits().memory_bytes;
-        let workers = (threads / RUN_THREADS)
-            .min(usize::try_from(memory / each.max(1)).unwrap_or(usize::MAX))
-            .clamp(1, self.0.len());
+        let workers = draws::workers(threads, each, memory, self.0.len());
         let request = ResourceRequest::compute(threads as u64, each * workers as u64);
         let _claim = ctx
             .resources
             .reserve("bootstrap samples", request, ctx.fence)?;
-        let next = AtomicUsize::new(0);
-        let done = AtomicUsize::new(0);
-        let failed = Mutex::new(None);
-        std::thread::scope(|scope| {
-            for worker in 0..workers {
-                let share = threads / workers + usize::from(worker < threads % workers);
-                let (next, done, failed) = (&next, &done, &failed);
-                scope.spawn(move || {
-                    while let Some(source) = self.0.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        let result = source.draw(ctx, share.max(1));
-                        if let Err(error) = result {
-                            next.store(self.0.len(), Ordering::Relaxed);
-                            failed.lock().unwrap().get_or_insert(error);
-                            return;
-                        }
-                        let done = done.fetch_add(1, Ordering::Relaxed) + 1;
-                        eprintln!(
-                            "bootstrap samples\t{done}/{}\t{}\t{:.0} s",
-                            self.0.len(),
-                            source.run,
-                            started.elapsed().as_secs_f64()
-                        );
-                    }
-                });
-            }
-        });
-        failed.into_inner().unwrap().map_or(Ok(()), Err)
+        draws::each(
+            &self.0,
+            threads,
+            workers,
+            |source| &source.run,
+            |source, threads| source.draw(ctx, threads),
+        )
     }
 }
 

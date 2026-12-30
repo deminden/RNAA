@@ -9,7 +9,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 The current source uses rsdeseq2 0.14.2, kallistors 0.11.0, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.14.0 and need `rnaa quant` first, with the original
+0.5.0 to 0.6.3 open in 0.14.1 and need `rnaa quant` first, with the original
 FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
 with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
@@ -197,7 +197,10 @@ that arrive while it works, but ends as soon as no run is ready.
   the same as `--until deseq2`. A step after `quant` needs values for each covariate of the design, and a design that
   can be fitted. Otherwise `run` stops at the start, before any download.
 - **Check first.** `rnaa run --dry-run` lists the runs, the size of the downloads against the free disk, the tables, the design and the
-  contrasts, and changes nothing. It judges what the project knows, so run `rnaa resolve` before.
+  contrasts, and changes nothing. It judges what the project knows, so run `rnaa resolve` before. Counted runs that would be counted again
+  are listed with the reason, such as `1939 to count again (no read classes)`. `rnaa quant --dry-run` does the same.
+- **Count again.** `rnaa quant --recount` counts all selected runs again. If only something is missing, name that instead, because a repeated command then goes on where it
+  stopped: `--bootstraps 0` counts the runs without read classes, `--bootstraps N` those without `N` bootstraps, and `--unique-counts` those without this table.
 - **Accessions that cannot be used.** An unknown accession, or one that ENA and NCBI do not serve, does not stop the others. `resolve` and `run` name each
   with a class, go on, and end with 3 or 4. `rnaa status` lists them as `unresolved`. A study that cannot be looked
   up because of the network still stops `resolve`: otherwise its runs would be missing without notice. Runs that the project
@@ -920,7 +923,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.14.0. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.14.1. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
@@ -995,15 +998,30 @@ MIT.
 
 ## Filesystems
 
-The project catalog (`state.sqlite`) and the resource pool are SQLite
-databases in WAL mode guarded by advisory file locks. WAL needs shared memory
-between processes and the locks must be honoured by every client, which NFS,
-SMB, sshfs and most cluster filesystems (Lustre, GPFS, BeeGFS, CephFS) do not
-guarantee. A long run on BeeGFS has damaged its catalog twice. So `rnaa init` refuses to create a
-project there, unless you add `--allow-network-filesystem`. Projects that exist go on with a warning, and
-`rnaa doctor` reports a `filesystem` check.
+**A project can be on a network filesystem** such as BeeGFS, Lustre, GPFS or NFS. Its catalog (`state.sqlite`) is an SQLite database, which needs locks and
+shared memory that these filesystems do not give to several computers. So commands work on a copy of it on local disk, and the project gets a complete
+copy every 30 seconds and at the end of a command. Reads, counts and results stay in the project.
 
-`download`, `quant` and `run` keep the last two checked copies of the catalog in `.rnaa_catalog_snapshots`, made at the
+| `catalog_dir` under `[storage]` | Where commands work on the catalog |
+| --- | --- |
+| absent (default) | In the project. If that is on a network filesystem: `/tmp/rnaa-catalog-UID/` |
+| a directory on local disk | There, for any project |
+| `"project"` | In the project, also on a network filesystem. Not safe there |
+
+- **One computer at a time changes a project.** Several commands on this computer can work together, as usual. A command on another one stops after a few
+  seconds and names the computer that has the project.
+- **`status`, `report`, `lineage` and plans work on every computer.** While another one has the project, they show the last copy, say how old it is, and change nothing.
+- **After a kill.** With SIGTERM, such as at a time limit of Slurm, nothing is lost. After SIGKILL or a crash, a command on the same computer goes on with the local file.
+  Another computer takes the project over after two minutes without a sign of the first one, and repeats what the last 30 seconds recorded.
+- **Older versions** find the catalog in its old place. Do not use them while a newer one works.
+
+A shared `[storage] shared_root` has a catalog of its own, which must be on a local disk. The default `resources.pool_root` is on local disk too, if the home
+directory is not.
+
+### Repair
+
+RNAA before 0.14.1 worked in the project itself, and catalogs on BeeGFS were damaged when a second node, even with `rnaa status`, used a project that was
+at work. `download`, `quant` and `run` keep the last two checked copies of the catalog in `.rnaa_catalog_snapshots`, made at the
 start, every ten minutes and at the end. If the catalog is damaged when one of them starts, it puts the newest good copy in its place,
 says so and goes on. By hand:
 
@@ -1016,16 +1034,14 @@ Downloads, counts and results are files of their own and stay. What was recorded
 done again. The damaged file stays beside the new one as `state.sqlite.damaged-TIME`.
 
 `digests.sqlite` keeps checksums of large files between commands. It is a
-cache and can be deleted while no command is running. RNAA then reads the
+cache and can be deleted while no command is running. An entry holds on every
+computer, as long as the file keeps its size, times and inode. RNAA then reads the
 files again. Run `rnaa lineage --verify` to check stored bytes regardless of
 the cache.
 
-Supported layout on a cluster: keep the project directory (catalog, logs) and
-`resources.pool_root` on node-local disk, and run all commands for one project
-from one node. Large inputs may live on shared storage and be registered from
-there; outputs are written under the project.
+**With hundreds of runs, a [queue](queue.md) is faster** than one command on one node.
 
-Reads do not have to fit on the local disk together. This keeps only the runs in progress there, up to the limit:
+If the shared filesystem is slow, keep the whole project on the disk of the node, and register large inputs from where they are. Reads do not have to fit on the local disk together. This keeps only the runs in progress there, up to the limit:
 
 ```bash
 rnaa --root /tmp/project run --until quant --storage-limit 200GB \
@@ -1046,6 +1062,30 @@ measurements. ENA varies a lot from minute to minute.
 
 `rnaa status` is short for any number of runs: progress, failures, disk use and the `next` step. `--details` adds every run,
 result directory and QC decision, `--reads` prints a table of the reads per run, and `--json` is for programs.
+
+**`now` says what a command does at this moment**, also on another computer: `now  \`rnaa run\` on node65: verifying files 412/1942 (3 s ago)`. The states of runs are as they were
+written last. After a kill they still say `DOWNLOADING` or `QUANT_RUNNING`. `status` then says that no command has reported for a minute, and gives no ETA.
+
+| In `status --json` | Content |
+| --- | --- |
+| `now` | `command`, `host`, `pid`, `step`, `done`, `total` and `updated_ms`, or null without a command at work |
+| `states_are_stale` | true if runs look busy, but no command is |
+| `catalog_copy` | `age_seconds` and `in_use_by` if another computer has the project |
+| `active_runs` | For each run: `run_accession`, `state`, `last_error`, `updated_at`, and the class of its failure |
+| `state_counts` | Number of runs in each state |
+
+A run goes through the states `RESOLVED`, `DOWNLOADING`, `DOWNLOADED`, `VERIFIED`, `EXTRACT_…` (archives), `PREPROCESS_…` (trimming), `QUANT_RUNNING` and
+`QUANT_DONE`, or ends in one with `FAILED`. The runs that are not counted yet:
+
+```bash
+rnaa status --json | jq -r '.active_runs[] | select(.state != "QUANT_DONE") | [.run_accession, .state] | @tsv'
+```
+
+### Start and resume
+
+A command that is started again first makes sure that the known files are unchanged. It reads files that it does not know yet, several at a time, and says how far it is
+(`Stage  verifying files | 412/1942`). Checksums are kept, so the next start only looks at size and times. `run` also uses the answers of ENA from
+earlier commands: for a week about a run, and for a day about a study, which can get more runs. `rnaa resolve` always asks again.
 
 `quant` and `run` print a status block with the stage, the active work and the workers. On a
 terminal it is refreshed every 10 seconds. In a log file the block appears once.

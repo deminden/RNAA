@@ -65,9 +65,10 @@ max_decoded_mb = 0 # 0 = no aggregate decoded FASTA + GTF cap
 [storage]
 shared_root = ""
 max_active_size = "" # e.g. "100GB"; pauses new downloads when project storage reaches the limit
+# catalog_dir = "/local/disk" # where commands work on the catalog; absent: in the project, or in /tmp if that is on a network filesystem
 
 [resources]
-pool_root = "" # shared local per-user default: $HOME/.cache/rnaa/resources/v1
+pool_root = "" # shared local per-user default: $HOME/.cache/rnaa/resources/v1, or in /tmp if that is on a network filesystem
 cpu_threads = 0 # available host parallelism; independent of this command's worker budget
 memory_mb = 0 # 75% of detected capacity; set explicitly for other container layouts
 disk_headroom_mb = 1024
