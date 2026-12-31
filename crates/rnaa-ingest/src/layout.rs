@@ -7,6 +7,7 @@ use crate::{
 use anyhow::Result;
 use rnaa_storage::{
     Database, Fence, LibraryLayout, ProjectConfig, RemoteFile, RemoteFileKind, RunRecord, RunState,
+    error::Condition,
     error::find,
     layout::{LayoutAdvice, LayoutChange, LayoutEvidence, LayoutMismatch, LayoutRule},
 };
@@ -256,6 +257,22 @@ pub(crate) fn keep_changes(db: &Database, runs: &mut [RunRecord], fence: &Fence<
     Ok(())
 }
 
+/// Refuse runs that got another layout from their reads after [`keep_changes`]. Archives are
+/// decoded while accessions are looked up, and their result must not be undone.
+pub(crate) fn verify_kept(db: &Database, runs: &[RunRecord], fence: &Fence<'_>) -> Result<()> {
+    for run in runs {
+        let mut again = [run.clone()];
+        keep_changes(db, &mut again, fence)?;
+        if again[0].library_layout != run.library_layout {
+            return Err(Condition::InputChanged.with_message(format_args!(
+                "the layout of {} was found in its reads during the resolution; retry `rnaa resolve`",
+                run.run_accession
+            )));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,6 +383,20 @@ mod tests {
         keep_changes(&f.db, &mut other, &Fence::never())?;
         assert_eq!(other[0].library_layout, LibraryLayout::Single);
         Ok(())
+    }
+
+    #[test]
+    fn a_layout_that_is_found_during_a_resolution_is_not_undone() -> Result<()> {
+        let f = Fixture::new()?;
+        let before = [f.resolved_again()?];
+        verify_kept(&f.db, &before, &Fence::never())?;
+        assert!(adopt(&f.db, &f.config, &f.stored()?, &two_reads())?);
+        let error = verify_kept(&f.db, &before, &Fence::never()).unwrap_err();
+        assert_eq!(
+            rnaa_storage::error::condition(&error),
+            Some(Condition::InputChanged)
+        );
+        verify_kept(&f.db, &[f.resolved_again()?], &Fence::never())
     }
 
     #[test]

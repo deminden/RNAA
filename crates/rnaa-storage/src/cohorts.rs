@@ -460,7 +460,7 @@ impl Database {
             selectors: selectors.clone(),
             members,
         };
-        self.atomic(|db| {
+        self.atomic_or_current(|db| {
             if db.selector_contract()? != *selectors || db.active_cohort()?.as_ref().map(|cohort| cohort.cohort_id.as_str()) != expected_head {
                 return Err(Condition::InputChanged.with_message(
                     "resolution was superseded or selectors changed; retry `rnaa resolve`",

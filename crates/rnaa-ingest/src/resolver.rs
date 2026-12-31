@@ -467,18 +467,16 @@ impl EnaResolver {
             &override_inputs,
         )?;
         fence.check_now()?;
-        let cohort = db.publish_resolved_cohort(
-            &runs,
-            &selector_contract,
-            expected_head.as_deref(),
-            |db| {
+        let cohort = db.atomic(|db| {
+            crate::layout::verify_kept(db, &runs, fence)?;
+            db.publish_resolved_cohort(&runs, &selector_contract, expected_head.as_deref(), |db| {
                 local.iter().try_for_each(|run| run.register(db))?;
                 for (run, error) in &lookups {
                     crate::download::record_failed_lookup(db, run, error)?;
                 }
                 metadata.commit_catalog_preverified(db)
-            },
-        )?;
+            })
+        })?;
         recover_view(db, paths, self.metadata_conflicts, fence)?;
         let parameters = ResolveParameters {
             provider: "ena",

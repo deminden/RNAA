@@ -28,6 +28,7 @@
   whether the analysis goes on without it. [Partial failures](docs/operations.md#partial-failures-in-rnaa-run)
 - **A command no longer waits without a word or an end** when another one on the same computer hangs. After SIGTERM, a command that hangs at a filesystem is stopped after 90 seconds.
 - **Counting with all processors no longer waits for downloads.** Each download had reserved one, so that `quant.threads` equal to the number of processors could wait until all downloads had ended.
+- A layout that is found in the reads of a run while `resolve` looks up others, as in a queue worker that takes new runs, is no longer undone. The run had to be repeated.
 - **Queue workers no longer fill the disks of their nodes.** The archive and trimmed reads of a run were only deleted when no other run was being decoded or counted, or when the command ended. A busy
   worker of 0.14.2 never came to that point, and kept the reads of up to 150 finished runs. They are now deleted as soon as a run is counted, also in `rnaa run` with `--cleanup`. `queue status` shows what is left of finished runs, and the log says it too.
 - **Workers on one node share one account of its disk.** Each had planned with four fifths of what was free when it started. They now count what the runs of all of them can still need, and keep `--keep-free GB`
