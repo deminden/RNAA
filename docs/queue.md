@@ -191,6 +191,10 @@ of `<seed> <run>`, and `kallistors quant --from-classes` with it gives the same 
 `queue status` shows how many runs have their samples. If the samples of a run cannot be drawn, its counts stay as they are, `draws/RUN.failed` has the reason, and `queue retry` lets workers try again.
 Workers before 0.15.0 only count.
 
+Turned on for a queue with counted runs, `--draws` is for them too. If their samples exist elsewhere or are not needed, add `--draws-from-now`, which leaves out all runs that are counted at this moment, or `--draws-except runs.txt` with
+one accession in each line. Both fill `draws-except.txt` in the queue, and later calls add to it; remove a line to have the samples of a run after all. `queue status` counts these runs apart. Workers of 0.15.0 and 0.15.1 do not know the list and
+draw the runs all the same, with the same samples as others.
+
 ## Results
 
 | Path in the queue | Content |

@@ -8,6 +8,7 @@ Projects and queues of 0.15.1 go on unchanged, also with workers of both version
 
 - **`rnaa queue work --max-undrawn N` keeps counting and drawing in balance.** While more than N counted runs lack bootstrap samples, a worker draws the next one instead of counting. Without the option, counting comes first as before.
   [Bootstrap samples](docs/queue.md#bootstrap-samples)
+- **`rnaa queue create --draws N --draws-except FILE` and `--draws-from-now`** leave out runs whose samples exist elsewhere, or all that are counted already. `queue status` counts them apart. Workers of 0.15.0 and 0.15.1 do not know this and draw them too.
 
 ### Fixed
 

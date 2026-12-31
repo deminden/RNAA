@@ -95,13 +95,23 @@ pub(crate) fn run_in_project(
             complete_groups,
             draws,
             draw_seed,
+            draws_except,
+            draws_from_now,
         } => {
             let directory = absolute(&directory)?;
             create(db, config, &directory, max_attempts)?;
             if let Some(samples) = draws {
                 let seed = draw_seed.unwrap_or(config.quant.bootstrap_seed);
-                draws::want(&Queue::open(&directory)?.0, Draws { samples, seed })?;
+                let queue = Queue::open(&directory)?.0;
+                let without = draws::Without {
+                    listed: draws_except.as_deref(),
+                    counted: draws_from_now,
+                };
+                let without = draws::want(&queue, Draws { samples, seed }, &without)?;
                 println!("draws\t{samples} of each run with seed {seed}");
+                if without > 0 {
+                    println!("draws_left_out\t{without}");
+                }
             }
             order::arrange(&directory, priority.as_deref(), complete_groups)
         }

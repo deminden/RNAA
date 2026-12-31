@@ -31,6 +31,13 @@ pub(crate) enum QueueCommand {
         /// Their seed (default: `quant.bootstrap_seed`).
         #[arg(long, value_name = "SEED", requires = "draws")]
         draw_seed: Option<u64>,
+        /// Draw nothing for the runs of this file, such as those whose samples exist elsewhere:
+        /// one accession in each line, or in the first column. Later files add to the list.
+        #[arg(long, value_name = "FILE", requires = "draws")]
+        draws_except: Option<PathBuf>,
+        /// Draw nothing for the runs that are counted already and have no samples here.
+        #[arg(long, requires = "draws")]
+        draws_from_now: bool,
     },
     /// Only draw bootstrap samples of counted runs, for a queue with `create --draws`.
     ///

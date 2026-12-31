@@ -241,3 +241,55 @@ fn a_worker_that_ends_while_it_draws_leaves_the_run_to_others() {
     success(&project, &next);
     assert_eq!(names(), complete);
 }
+
+#[test]
+fn listed_and_counted_runs_can_go_without_samples() {
+    let fixture = Fixture::with_runs(4);
+    let project = fixture.project();
+    let create = |options: &[&str]| {
+        let arguments = [
+            &["queue", "create", fixture.queue(), "--draws", "12"],
+            options,
+        ]
+        .concat();
+        command(&project, &arguments)
+    };
+    let list = fixture.root.path().join("elsewhere.txt");
+    let except = ["--draws-except", list.to_str().unwrap()];
+    fs::write(&list, "SRR1\n").unwrap();
+    let refused = create(&except);
+    let text = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(
+        !refused.status.success() && text.contains("no run of"),
+        "{text}"
+    );
+
+    let text = format!("run_accession\tstudy\n{}\tA\n\nSRR1\tB\n", run_name(2));
+    fs::write(&list, text).unwrap();
+    assert!(create(&except).status.success());
+    finish(fixture.work(&[]).spawn().unwrap(), &fixture);
+    let names = [0, 1, 3].map(run_name);
+    let draws = |status: &Value| {
+        ["drawn", "left", "left_out"].map(|name| status["draws"][name].as_u64().unwrap())
+    };
+    let status = fixture.status();
+    assert_eq!(draws(&status), [3, 0, 1], "{status}\n{}", fixture.logs());
+    assert!(
+        !fixture
+            .queue
+            .join(format!("draws/{}.h5", run_name(2)))
+            .exists()
+    );
+    assert_same_draws(&fixture, names.into_iter());
+
+    // A queue without samples gets them for later runs. The option adds to the list.
+    fs::remove_dir_all(fixture.queue.join("draws")).unwrap();
+    let output = create(&["--draws-from-now"]);
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(text.contains("draws_left_out\t4"), "{text}");
+    finish(
+        fixture.work(&["--max-undrawn", "0"]).spawn().unwrap(),
+        &fixture,
+    );
+    assert_eq!(draws(&fixture.status()), [0, 0, 4]);
+}
