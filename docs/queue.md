@@ -74,8 +74,8 @@ The [lines of the workers](#what-the-workers-do-now) have the last hour of each 
 If a queue draws bootstraps with the counts, they take most of the time of a run: 2 to 4 processor-seconds for each sample of a human run with 250,000 transcripts or more.
 Queues from new projects do not. Their runs keep [the classes of the reads](guide.md#genes-and-isoforms), from which `deseq2` draws the samples that it needs, also after `queue collect`.
 
-`network_waited_for` in `queue status` says why no file arrived: `counting` (all runs of a worker are here and wait for its processors or memory), `disk`, `no_runs_left` or
-`new_project` (a worker makes its local project anew after 150 runs). If it is mostly `counting`, more files or connections do not help, but more workers do.
+`network_waited_for` in `queue status` says why no file arrived: `counting` (all runs of a worker are here and wait for its processors or memory), `disk`, `no_runs_left`,
+`new_project` (a worker makes its local project anew after 150 runs) or `ending` (the time of the worker is over, or it was drained or stopped; runs may be left for others). If it is mostly `counting`, more files or connections do not help, but more workers do.
 
 A worker takes no more runs while at least two are ready and last for 20 minutes at its own speed, which it measures from the runs that it counted. It also looks at the runs that still
 arrive: if they and the ready ones last for 40 minutes, it waits. Its other runs stay in the queue for workers that have nothing to count, and use no disk.

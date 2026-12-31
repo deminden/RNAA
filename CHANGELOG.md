@@ -14,6 +14,7 @@ Projects and queues of 0.15.1 go on unchanged, also with workers of both version
 
 ### Fixed
 
+- A worker that takes no more runs, as after `--max-hours` or `queue drain`, says that it waits for `ending` and not for `no_runs_left`, which it did also with thousands of runs left.
 - A worker that ends while it writes samples removes the incomplete file from `draws/`. What a killed job left there is removed when the run is drawn again.
 
 ## 0.15.1

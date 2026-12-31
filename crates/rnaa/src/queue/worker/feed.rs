@@ -12,6 +12,8 @@ pub(super) enum Shortage {
     NoRuns,
     /// The project on the local disk is to be made anew.
     NewProject,
+    /// This worker takes no more runs, as its time is over or it was asked to end.
+    Ending,
 }
 
 impl Shortage {
@@ -22,6 +24,7 @@ impl Shortage {
             Self::Disk => Some("disk"),
             Self::NoRuns => Some("no_runs_left"),
             Self::NewProject => Some("new_project"),
+            Self::Ending => Some("ending"),
         }
     }
 }
@@ -79,7 +82,11 @@ impl Work<'_> {
     /// is here does not last for long.
     pub(super) fn feed(&mut self) -> Result<Supply> {
         if self.ends() {
-            self.note_idle(Shortage::NoRuns);
+            let arriving = self.held(&self.states()).0[0].runs;
+            self.note_idle(match arriving {
+                0 => Shortage::Ending,
+                _ => Shortage::None,
+            });
             return Ok(Supply::Ended);
         }
         if self.project.runs >= RUNS_PER_PROJECT {

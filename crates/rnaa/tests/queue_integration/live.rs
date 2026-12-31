@@ -94,6 +94,12 @@ fn a_drained_worker_finishes_what_it_has_begun() {
     }
     let id = format!("-{}", first.id());
     finish(first, &fixture);
+    let status = fixture.status();
+    for worker in status["ended_workers"].as_array().unwrap() {
+        let drained = worker["id"].as_str().unwrap().ends_with(&id);
+        let reason = if drained { "ending" } else { "no_runs_left" };
+        assert_eq!(worker["live"]["waits_for"], reason, "{worker}");
+    }
     assert_eq!(fixture.records(".returned.json").len(), 1);
     for run in begun {
         assert!(owner(&fixture, run).ends_with(&id));
