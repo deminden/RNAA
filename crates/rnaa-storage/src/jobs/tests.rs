@@ -460,3 +460,22 @@ fn latest_run_job_uses_its_resource_fence_not_a_truncated_global_history() -> Re
     assert!(db.latest_running_jobs(&[JobStage::Extract])?.is_empty());
     Ok(())
 }
+
+#[test]
+fn a_run_that_nobody_works_on_any_more_begins_again() -> Result<()> {
+    let (_root, db) = setup()?;
+    db.set_run_state("RUN1", RunState::Resolved, None)?;
+    let lease = try_fixture_lease(&db, JobStage::Download, RunState::Resolved)?.unwrap();
+    assert_eq!(db.recover_jobs()?, 0);
+    assert_eq!(db.run_state("RUN1")?, Some(RunState::Downloading));
+    // A catalog that was put together from an older copy can lack the attempt.
+    db.write(|connection| Ok(connection.execute("DELETE FROM job_attempts", [])?))?;
+    std::mem::forget(lease);
+    assert_eq!(db.recover_jobs()?, 1);
+    let run = db.get_run_for_ingest("RUN1")?.unwrap();
+    assert_ne!(run.state, RunState::Downloading);
+    let error = run.last_error.unwrap();
+    assert!(error.contains("no command worked on it"), "{error}");
+    assert_eq!(db.recover_jobs()?, 0);
+    Ok(())
+}

@@ -37,9 +37,11 @@ pub(crate) struct TransferExecution {
     pub network: Option<super::Network>,
 }
 
+/// A transfer waits for the network. If it held a CPU, counting with all CPUs would have
+/// to wait for the end of all downloads.
 pub(super) fn request(path: &Path, future: u64) -> Result<ResourceRequest> {
     Ok(ResourceRequest::on_disk(
-        1,
+        0,
         GenerationMetadataPlan::DOWNLOAD_PROCESS_MEMORY_BYTES,
         path.into(),
         future

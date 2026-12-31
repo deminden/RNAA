@@ -1,5 +1,6 @@
 //! Bounded, validator-aware HTTP transfers. Resume metadata is a durable prefix
 //! checkpoint; bytes beyond it are never trusted after interruption.
+use std::cell::Cell;
 mod exchange;
 use exchange::{ClientSettings, content_range, identity_request, request};
 mod refused;
@@ -99,6 +100,49 @@ struct Transfer<'a> {
     fence: &'a Fence<'a>,
     timed_fence: Fence<'a>,
     deadline: Instant,
+    pace: Pace,
+}
+
+/// A transfer that delivers less than this in this time does not come to an end.
+const STALL: (Duration, u64) = (Duration::from_secs(15 * 60), 1_000_000);
+
+/// The bytes of the last minutes. Without a limit, a server that sends a few bytes now and
+/// then would hold up a command for as long as `max_transfer_seconds` allows, a day.
+struct Pace {
+    limit: (Duration, u64),
+    since: Cell<Instant>,
+    bytes: Cell<u64>,
+}
+
+impl Pace {
+    fn new(limit: (Duration, u64)) -> Self {
+        Self {
+            limit,
+            since: Cell::new(Instant::now()),
+            bytes: Cell::new(0),
+        }
+    }
+
+    fn restart(&self) {
+        self.since.set(Instant::now());
+        self.bytes.set(0);
+    }
+
+    fn check(&self) -> Result<()> {
+        let (time, least) = self.limit;
+        if self.since.get().elapsed() < time {
+            return Ok(());
+        }
+        let bytes = self.bytes.get();
+        if bytes < least {
+            bail!(
+                "the download stalled: {bytes} bytes arrived in the last {} minutes",
+                time.as_secs() / 60
+            );
+        }
+        self.restart();
+        Ok(())
+    }
 }
 
 impl<'a> Transfer<'a> {
@@ -117,6 +161,7 @@ impl<'a> Transfer<'a> {
             fence,
             timed_fence,
             deadline,
+            pace: Pace::new(STALL),
         })
     }
 
@@ -128,7 +173,8 @@ impl<'a> Transfer<'a> {
     }
 
     fn poll(&self) -> Result<()> {
-        self.timed_fence.poll()
+        self.timed_fence.poll()?;
+        self.pace.check()
     }
 
     fn check_now(&self) -> Result<()> {
@@ -194,6 +240,10 @@ pub(crate) fn download(
             state.output.as_mut(),
             &control,
         )?;
+        if attempt == 0 {
+            // It may have waited for disk space.
+            control.pace.restart();
+        }
         match request(
             &target,
             config,

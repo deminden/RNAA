@@ -498,3 +498,16 @@ fn stalled_bodies_and_continuously_slow_transfers_have_finite_limits() -> Result
 }
 
 mod blocks;
+
+#[test]
+fn a_transfer_that_only_trickles_is_given_up() {
+    let pace = Pace::new((Duration::ZERO, 100));
+    pace.bytes.set(100);
+    pace.check().unwrap();
+    // The next minutes count anew.
+    pace.bytes.set(99);
+    let error = pace.check().unwrap_err();
+    assert!(error.to_string().contains("stalled"), "{error}");
+    let patient = Pace::new(STALL);
+    patient.check().unwrap();
+}

@@ -258,6 +258,19 @@ impl Database {
         self.latest_resource_job(Some(run))
     }
 
+    /// For each run the stage of its last attempt, and the number of attempts at that stage.
+    pub fn attempts_by_run(&self) -> Result<HashMap<String, (String, i64)>> {
+        self.read_cached_rows(
+            "SELECT a.run_accession, a.stage, COUNT(*) FROM job_attempts a
+             JOIN (SELECT run_accession AS run, stage, MAX(fencing_token) FROM job_attempts
+                   WHERE project_id = ?1 AND run_accession IS NOT NULL GROUP BY run_accession) last
+               ON last.run = a.run_accession AND last.stage = a.stage
+             WHERE a.project_id = ?1 GROUP BY a.run_accession",
+            params![self.project_id()],
+            |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))),
+        )
+    }
+
     /// Observe exact attempts together, including terminal and superseded owners.
     pub fn job_attempts<'a>(
         &self,
@@ -352,6 +365,38 @@ impl Database {
             let expiry = self
                 .write(|connection| expire_resource(connection, self, &resource, || Ok(cutoff)))?;
             recovered += usize::from(expiry == ResourceExpiry::Recovered);
+        }
+        Ok(recovered + self.recover_orphans()?)
+    }
+
+    /// Runs that are marked as in work, but no attempt at them is known any more. This is
+    /// what a catalog looks like that was repaired from an older copy. Without this, a
+    /// command would wait for a download that nobody does.
+    fn recover_orphans(&self) -> Result<usize> {
+        const NOBODY: &str = "state = ?1 AND NOT EXISTS (SELECT 1 FROM job_attempts j
+            WHERE j.run_accession = runs.run_accession AND j.state = 'RUNNING')";
+        let mut recovered = 0;
+        for (running, retry) in JobStage::ALL.iter().filter_map(|stage| stage.run_states()) {
+            let find = format!("SELECT EXISTS (SELECT 1 FROM runs WHERE {NOBODY})");
+            let found = self.read(|connection| {
+                let mut statement = connection.prepare_cached(&find)?;
+                Ok(statement.query_row([running.as_str()], |row| row.get::<_, bool>(0))?)
+            })?;
+            if !found {
+                continue;
+            }
+            // A claim marks the attempt and the run in one transaction.
+            recovered += self.write(|connection| {
+                Ok(connection.execute(
+                    &format!("UPDATE runs SET state = ?2, last_error = ?3, updated_at = ?4 WHERE {NOBODY}"),
+                    params![
+                        running.as_str(),
+                        retry.as_str(),
+                        format!("was {}, but no command worked on it; it begins again", running.as_str()),
+                        now_rfc3339()
+                    ],
+                )?)
+            })?;
         }
         Ok(recovered)
     }

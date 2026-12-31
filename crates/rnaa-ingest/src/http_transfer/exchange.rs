@@ -371,6 +371,8 @@ pub(super) fn write_body(
         hash.update(&buffer[..count]);
         written = next_written;
         route.bytes += count as u64;
+        let pace = &control.pace;
+        pace.bytes.set(pace.bytes.get() + count as u64);
         rnaa_runtime::usage::received(count as u64);
         if written - saved.committed_bytes >= CHECKPOINT_BYTES
             || last_checkpoint.elapsed() >= Duration::from_secs(1)
