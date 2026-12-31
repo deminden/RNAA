@@ -698,6 +698,8 @@ fn an_interrupted_or_failed_run_goes_on_in_the_same_worker() {
     assert_eq!(fixture.records(".json").len(), 6, "{}", fixture.logs());
 }
 
+// macOS compresses the memory that this test holds.
+#[cfg(target_os = "linux")]
 #[test]
 fn memory_of_earlier_runs_is_not_held_against_a_small_run() {
     let fixture = Fixture::with_runs(3);
@@ -739,6 +741,8 @@ fn memory_of_earlier_runs_is_not_held_against_a_small_run() {
     assert!(commands.as_u64().unwrap() >= 2, "{commands}");
 }
 
+// macOS compresses the memory that this test holds.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_run_command_starts_afresh_when_its_memory_is_used_up() {
     let fixture = Fixture::with_runs(2);
