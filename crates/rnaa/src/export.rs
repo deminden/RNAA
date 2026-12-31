@@ -66,16 +66,23 @@ impl<'a> ObservedConfig<'a> {
 
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
 pub(crate) enum Selection {
+    /// Gene counts and all tables of the analyses, without the abundances of transcripts.
     All,
+    /// Transcript abundances of each run.
     Transcripts,
+    /// Gene counts of all samples.
     Counts,
     /// Fragments of one gene only, a matrix for each library orientation.
     Unique,
+    /// Gene counts divided by the size factors.
     Normalized,
+    /// Gene counts after the variance-stabilizing transformation.
     Vst,
+    /// Differential expression of genes.
     De,
     /// Isoform-level tests and counts.
     Isoforms,
+    /// Correlation, modules and enrichment.
     Correlation,
 }
 impl Selection {

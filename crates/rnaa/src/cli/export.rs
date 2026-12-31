@@ -4,17 +4,20 @@ use super::*;
 #[derive(Clone, Copy, Debug, clap::ValueEnum, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum ExportFormat {
+    /// Text with tabs.
     Tsv,
+    /// Text with commas.
     Csv,
+    /// AnnData, with --what counts, normalized or vst.
     H5ad,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct ExportArgs {
-    /// tsv (default), csv, or h5ad (AnnData; with --what counts, normalized or vst).
+    /// File format of the tables.
     #[arg(long, value_enum, default_value = "tsv")]
     pub(crate) format: ExportFormat,
-    /// Select analysis tables or transcripts from sealed quantification generations.
+    /// Which results to write.
     #[arg(long, value_enum, default_value = "all")]
     pub(crate) what: crate::export::Selection,
     /// Write one directory per counted run into DIR instead: abundance.h5, gene
