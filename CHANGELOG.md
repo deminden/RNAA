@@ -17,7 +17,7 @@ Projects and queues of 0.15.0 go on unchanged, also with workers of both version
 
 ### Fixed
 
-- **The memory of `rnaa run` no longer grows with the number of runs.** glibc keeps what is freed in up to eight stores for each processor of the machine, and the threads of the next run seldom find it there. A command now uses eight stores in all
+- **The memory of `rnaa run` no longer grows with the number of runs.** glibc keeps what is freed in up to eight stores for each processor of the machine, and the threads of the next run seldom find it there. `run` and `quant` now use eight stores in all
   and gives freed memory back after each run. With 60 small runs and 4 threads on 48 processors, it kept 0.8 GB after 10 runs and 1.0 GB at the end, instead of 2.8 and 9.8 GB, and took the same time. `scripts/queue_memory.py` checks this.
 - **The memory limit no longer blames the run that is mapped when it is reached.** That run was recorded as `needs_resources` and waited for a larger worker, although earlier runs held the memory. The command now gives memory back,
   maps one run at a time near the limit, and if that is not enough ends after the runs in work; a fresh one repeats the run alone. `queue status` names runs that no worker at work can take as `needs_larger_worker`,

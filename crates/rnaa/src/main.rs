@@ -53,7 +53,6 @@ fn print_json(value: &impl serde::Serialize) -> Result<()> {
 }
 
 fn main() {
-    rnaa_storage::process_memory::limit_stores();
     if let Err(err) = run() {
         #[cfg(unix)]
         if failures::wants_fresh_command(&err)
@@ -77,6 +76,10 @@ fn main() {
 fn run() -> Result<()> {
     rnaa_storage::signals::note_drain();
     let cli = Cli::parse();
+    // An analysis has few long-lived threads that allocate a lot, and is slower with it.
+    if matches!(cli.command, Commands::Run(_) | Commands::Quant(_)) {
+        rnaa_storage::process_memory::limit_stores();
+    }
     rnaa_storage::enable_connection_reuse();
     let metrics = command_metrics::CommandMetrics::begin(
         cli.command.name(),
