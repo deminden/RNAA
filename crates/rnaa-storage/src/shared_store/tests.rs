@@ -117,7 +117,16 @@ fn live_writer_and_reader_pins_prevent_collection_and_stale_rows_reconcile() -> 
     assert_eq!(store.gc(options(true))?.entries[0].action, "held_busy");
     assert!(store.pin(&hash, "reader").is_err());
     drop(publication);
-    let reader = store.pin(&hash, "reader")?;
+    // A program that another test starts holds the closed lock file until it runs.
+    let reader = (0..100)
+        .find_map(|_| {
+            let pin = store.pin(&hash, "reader");
+            if pin.is_err() {
+                std::thread::park_timeout(std::time::Duration::from_millis(50));
+            }
+            pin.ok()
+        })
+        .context("the blob stays locked")?;
     assert_eq!(store.status()?[0].reader_pins, 1);
     assert_eq!(store.gc(options(true))?.entries[0].action, "held_busy");
     drop(reader);
