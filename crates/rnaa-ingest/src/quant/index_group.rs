@@ -1,7 +1,7 @@
 //! One lazy, immutable counting index for a compatible group of quant workers.
 use super::QuantIndexPlan;
 mod admission;
-pub(super) use admission::{ResidentIndex, RunLease};
+pub(super) use admission::{ResidentIndex, RunLease, wait};
 use anyhow::{Context, Result, bail};
 use kallistors::pseudoalign::BifrostIndex;
 use rnaa_storage::{Fence, ManifestArtifact, config::QuantStrand};

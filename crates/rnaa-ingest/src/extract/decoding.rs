@@ -128,7 +128,7 @@ impl Extractor<'_> {
         decoding: Decoding,
         trimming: Option<Trimming<'_>>,
         fence: &Fence<'_>,
-    ) -> Result<(Extracted, Option<Trimmed>)> {
+    ) -> Result<(Extracted, Option<Processed>)> {
         let source = Source::open(self.archive, self.options, fence)?;
         let rules = Rules {
             skip_incomplete: self.options.skip_incomplete_spots,
@@ -156,28 +156,11 @@ impl Extractor<'_> {
             fastq = fastq.separate(survey.joined);
         }
         let streamed = trimming.is_some();
-        let (finished, trimmed) = if let Some(trimming) = trimming {
+        let (finished, processed) = if let Some(trimming) = trimming {
             let (output, readers) = Output::stream(run, output_dir, claim)?;
-            let (finished, trimmed) = std::thread::scope(|scope| {
-                let engine = std::thread::Builder::new()
-                    .name("rnaa-trim".into())
-                    .spawn_scoped(scope, || trimming.run(readers, fence))?;
-                // The end of the decoder, good or bad, also ends the engine.
-                let decoded = write_reads(&source, &survey, fastq, decoding, output, fence);
-                let trimmed = engine
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("trimming thread panicked"))?;
-                match (decoded, trimmed) {
-                    (Ok(decoded), Ok(trimmed)) => Ok((decoded, trimmed)),
-                    // The decoder only saw that its reader had gone.
-                    (Err(error), Err(cause)) if reader_gone(&error) => {
-                        Err(trimming_failed(cause, fence))
-                    }
-                    (Err(error), _) => Err(error),
-                    (Ok(_), Err(cause)) => Err(trimming_failed(cause, fence)),
-                }
-            })?;
-            (finished, Some(trimmed))
+            let decode = || write_reads(&source, &survey, fastq, decoding, output, fence);
+            let (finished, processed) = trimming.beside(run, &survey, readers, decode, fence)?;
+            (finished, Some(processed))
         } else {
             let limits = self.output_limits(run, &survey)?;
             let root = output_dir
@@ -220,7 +203,7 @@ impl Extractor<'_> {
             },
             claim: finished.claim,
         };
-        Ok((extracted, trimmed))
+        Ok((extracted, processed))
     }
 
     pub(super) fn output_limits(&self, run: &RunRecord, survey: &Survey) -> Result<OutputLimits> {

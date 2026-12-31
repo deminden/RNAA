@@ -2,7 +2,9 @@
 mod mates;
 use mates::*;
 mod budget;
-use super::{FastqInputs, FastqLimits, FastqSummary, PackedBatch, layout::Lane, reader};
+use super::{
+    FastqInputs, FastqLimits, FastqSummary, PackedBatch, layout::Lane, plan::LaneReader, reader,
+};
 use anyhow::{Context, Result, anyhow};
 pub(crate) use budget::{DecodeBudget, GrowthRefused, ScratchRelease, ShapeAdmission};
 use budget::{grow_shape, packed_growth_fits};
@@ -10,7 +12,6 @@ use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{
     Fence,
     error::{Condition, tag},
-    manifest::VerifiedArtifactReader,
 };
 use std::{
     io::{self, BufRead, Read, Take},
@@ -167,7 +168,7 @@ impl CheckedFastq<'_> {
     }
 }
 
-type LaneInput<'a> = (&'a Path, Take<reader::Decoded<VerifiedArtifactReader<'a>>>);
+type LaneInput<'a> = (&'a Path, Take<LaneReader<'a>>);
 
 pub(crate) struct CheckedFastq<'a> {
     sources: &'a FastqInputs,
@@ -373,7 +374,7 @@ impl<'a> CheckedFastq<'a> {
                     ));
                 }
                 let (_, input) = self.input.take().expect("exhausted lane");
-                input.into_inner().into_inner().finish()?;
+                input.into_inner().finish()?;
                 self.finished_lanes += 1;
                 progress.lane_records = 0;
                 // Each ID ends with a newline. A blank record marks the lane boundary.

@@ -15,7 +15,17 @@ impl SelectedGeneration {
             head.output_group == OutputGroup::Quant,
             "expected a quantification selection"
         );
-        let evidence = db.retained_input_evidence(&head.subject, Some(self))?;
+        let mut evidence = db.retained_input_evidence(&head.subject, Some(self))?;
+        // Reads that never were files need no record of their removal.
+        let manifest = quant_manifest_digest(&self.seal).context("the counts have no manifest")?;
+        for input in self.inputs() {
+            if db.streamed_input(input)? {
+                evidence.push(RetainedInput {
+                    generation_sha256: manifest.into(),
+                    artifact: input.clone(),
+                });
+            }
+        }
         Ok((self.binding(), evidence))
     }
 }

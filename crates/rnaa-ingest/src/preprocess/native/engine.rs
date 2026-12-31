@@ -4,7 +4,7 @@
 //! reservation. A scoped thread per mate decodes and checks records and hands
 //! them over in blocks. The calling thread takes trimmed batches and writes
 //! them. Every queue is bounded, and an error on either side ends the other.
-use crate::fastq::MemberWriter;
+use crate::fastq::{LiveWriter, MemberWriter};
 use anyhow::{Context, Result};
 use fasterp::{Options, Run, readkit_batch::Read as Trimmed};
 use serde_json::{Value, json};
@@ -151,17 +151,47 @@ fn decode<'scope, R: BufRead + Send>(
     })
 }
 
-struct Output<W> {
-    text: Vec<u8>,
-    gzip: MemberWriter<W>,
+/// Where the text of the trimmed reads goes.
+pub(in crate::preprocess) trait TextSink {
+    /// Take the text, and leave an empty buffer.
+    fn take(&mut self, text: &mut Vec<u8>) -> io::Result<()>;
+    fn finish(self) -> io::Result<()>;
 }
 
-impl<W: Write> Output<W> {
-    fn new(sink: W, threads: usize) -> Result<Self> {
-        Ok(Self {
+impl<W: Write> TextSink for MemberWriter<W> {
+    fn take(&mut self, text: &mut Vec<u8>) -> io::Result<()> {
+        self.write_all(text)?;
+        text.clear();
+        Ok(())
+    }
+
+    fn finish(self) -> io::Result<()> {
+        MemberWriter::finish(self)
+    }
+}
+
+impl TextSink for LiveWriter {
+    fn take(&mut self, text: &mut Vec<u8>) -> io::Result<()> {
+        self.send(std::mem::replace(text, Vec::with_capacity(BLOCK_BYTES)))
+    }
+
+    fn finish(self) -> io::Result<()> {
+        LiveWriter::finish(self);
+        Ok(())
+    }
+}
+
+struct Output<S> {
+    text: Vec<u8>,
+    sink: S,
+}
+
+impl<S: TextSink> Output<S> {
+    fn new(sink: S) -> Self {
+        Self {
             text: Vec::with_capacity(BLOCK_BYTES),
-            gzip: MemberWriter::new(sink, MemberWriter::workers(threads))?,
-        })
+            sink,
+        }
     }
 
     fn push(&mut self, read: Trimmed<'_>) -> io::Result<()> {
@@ -177,28 +207,36 @@ impl<W: Write> Output<W> {
             self.text.extend_from_slice(part);
         }
         if self.text.len() >= BLOCK_BYTES / 2 {
-            self.gzip.write_all(&self.text)?;
-            self.text.clear();
+            self.sink.take(&mut self.text)?;
         }
         Ok(())
     }
 
     fn finish(mut self) -> io::Result<()> {
-        self.gzip.write_all(&self.text)?;
-        self.gzip.finish()
+        self.sink.take(&mut self.text)?;
+        self.sink.finish()
     }
 }
 
 /// Trim every read into gzip and return the summary of fasterp's report.
 pub(in crate::preprocess) fn run<R: BufRead + Send, W: Write>(
-    (first, second): (&mut R, Option<&mut R>),
+    inputs: (&mut R, Option<&mut R>),
     (output1, output2): (W, Option<W>),
     settings: Settings,
 ) -> Result<Value> {
-    let mut output1 = Output::new(output1, settings.threads)?;
-    let output2 = output2
-        .map(|sink| Output::new(sink, settings.threads))
-        .transpose()?;
+    let gzip = |sink| MemberWriter::new(sink, MemberWriter::workers(settings.threads));
+    let outputs = (gzip(output1)?, output2.map(gzip).transpose()?);
+    run_into(inputs, outputs, settings)
+}
+
+/// Trim every read and hand its text on.
+pub(in crate::preprocess) fn run_into<R: BufRead + Send, S: TextSink>(
+    (first, second): (&mut R, Option<&mut R>),
+    (output1, output2): (S, Option<S>),
+    settings: Settings,
+) -> Result<Value> {
+    let mut output1 = Output::new(output1);
+    let output2 = output2.map(Output::new);
     let (report, phred64) = thread::scope(|scope| -> Result<_> {
         let mut first = decode(scope, first)?;
         // An error is reported only once, so it must not get lost here.

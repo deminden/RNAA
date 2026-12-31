@@ -33,6 +33,7 @@ pub(crate) fn process_preprocess_run(
     resident_bytes: u64,
     index: Arc<OnceLock<QuantIndexGroup>>,
 ) -> Result<bool> {
+    let accession = run.run_accession.clone();
     let result = lifecycle::run_leased(
         paths,
         &lease,
@@ -43,6 +44,10 @@ pub(crate) fn process_preprocess_run(
             index,
         },
     );
+    if !matches!(result, Ok(true)) {
+        // Failed or rejected reads are not counted.
+        rnaa_ingest::quant::direct::forget(&paths.root, &accession);
+    }
     lease.finish_result(result, |success| JobOutcome::from_success(*success))
 }
 
@@ -172,6 +177,7 @@ impl<'a> Stage for PreprocessCommand<'a> {
         } = *owned;
         let PreprocessWork {
             command,
+            request,
             frozen_inputs,
             handoff,
             ..
@@ -182,10 +188,10 @@ impl<'a> Stage for PreprocessCommand<'a> {
         db.append_event("preprocess", Some(&run.run_accession), "preprocessing started",
             json!({"strict":config.quant.preprocess_strict, "max_input_mb":config.quant.preprocess_max_input_mb,
                 "threads":config.quant.preprocess_threads}))?;
-        let generation = Generation::begin(db, OutputGroup::Preprocess)?;
+        let mut generation = Generation::begin(db, OutputGroup::Preprocess)?;
         let result = (|| {
             if let Some(handoff) = &handoff {
-                return handoff.adopt(run, &generation, frozen_inputs, fence);
+                return handoff.adopt(run, &mut generation, request, frozen_inputs, fence);
             }
             let admission = command.open_resources(ProjectCtx::new(paths, db, config), attempt)?;
             run_preprocessing(

@@ -8,6 +8,8 @@ use super::{
     native::{disk, engine},
     *,
 };
+use crate::fastq::{LiveWriter, Written};
+use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{
     ProjectPaths,
     generations::GenerationHead,
@@ -204,6 +206,28 @@ impl Trimmer {
         Ok(Trimmed {
             report,
             reservation: serde_json::to_value(guard.snapshot())?,
+            mapped: None,
+        })
+    }
+
+    /// Trim both mates and hand them to the mapping in memory.
+    pub fn run_live(
+        &self,
+        readers: Vec<MateReader>,
+        writers: Vec<LiveWriter>,
+        written: &Written,
+        guard: &ResourceReservation,
+    ) -> Result<Trimmed> {
+        let mut readers = readers.into_iter();
+        let mut first = readers.next().context("no decoded mate")?;
+        let mut second = readers.next();
+        let mut writers = writers.into_iter();
+        let outputs = (writers.next().context("no mapped mate")?, writers.next());
+        let report = engine::run_into((&mut first, second.as_mut()), outputs, self.settings)?;
+        Ok(Trimmed {
+            report,
+            reservation: serde_json::to_value(guard.snapshot())?,
+            mapped: Some(written.bytes()),
         })
     }
 }
@@ -219,6 +243,8 @@ fn file_names(paired: bool) -> [Option<&'static str>; 2] {
 pub(crate) struct Trimmed {
     report: Value,
     reservation: Value,
+    /// The text of each mate, if the reads were mapped at once and not stored.
+    mapped: Option<[u64; 2]>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -235,6 +261,8 @@ struct Document {
     resource_execution: Value,
     metadata_bytes: u64,
     started_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mapped: Option<[u64; 2]>,
 }
 
 fn run_directory(paths: &ProjectPaths, run: &str) -> PathBuf {
@@ -304,6 +332,7 @@ impl Staging {
             }),
             metadata_bytes: trimmer.estimate.metadata_bytes,
             started_at: self.started_at.clone(),
+            mapped: trimmed.mapped,
         };
         ManifestArtifact::write_json_checked(
             ArtifactKind::Manifest.as_str(),
@@ -326,6 +355,27 @@ impl Drop for Staging {
             let _ = remove(&self.run_directory);
         }
     }
+}
+
+/// Trimmed reads without files. The same reads, settings and engine give the same trimmed
+/// reads, so the request that names all of them also names the result.
+fn name_mapped_reads(
+    request: &PreprocessRequest<'_>,
+    (kind, first): (ArtifactKind, &Path),
+    second: Option<&Path>,
+    bytes: [u64; 2],
+) -> Result<Vec<ManifestArtifact>> {
+    let request = request.digest()?;
+    let reads = std::iter::once((kind, first))
+        .chain(second.map(|path| (ArtifactKind::FastqTrimmedR2, path)));
+    Ok(reads
+        .zip(bytes)
+        .map(|((kind, path), bytes)| {
+            let name = format!("trimmed reads {} of request {request}", kind.as_str());
+            let digest = hex::encode(Sha256::digest(name.as_bytes()));
+            ManifestArtifact::from_sha256(kind.as_str(), path, digest, bytes)
+        })
+        .collect())
 }
 
 /// Trimmed reads that wait for their preprocessing job.
@@ -366,10 +416,16 @@ impl Handoff {
             && config.quant.preprocess_max_decoded_bytes()?.is_none()
             && document.inputs.len() == inputs.len()
             && document.inputs.iter().all(|input| inputs.contains(input))
-            && file_names(inputs.len() == 2)
-                .into_iter()
-                .flatten()
-                .all(|name| directory.join(name).is_file());
+            && match document.mapped {
+                Some(_) => {
+                    let id = Some(document.extraction.as_str());
+                    crate::quant::direct::waits(&paths.root, &extraction.subject, id)
+                }
+                None => file_names(inputs.len() == 2)
+                    .into_iter()
+                    .flatten()
+                    .all(|name| directory.join(name).is_file()),
+            };
         Ok(current.then_some(Self {
             run_directory,
             directory,
@@ -377,11 +433,13 @@ impl Handoff {
         }))
     }
 
-    /// Move the reads into the preprocessing generation of the same run.
+    /// Move the reads into the preprocessing generation of the same run. Reads that were
+    /// mapped at once are only named there: by the `request` that they come from.
     pub fn adopt(
         &self,
         run: &RunRecord,
-        generation: &Generation,
+        generation: &mut Generation,
+        request: &PreprocessRequest<'_>,
         inputs: &[ManifestArtifact],
         fence: &Fence<'_>,
     ) -> Result<PreprocessOutput> {
@@ -390,12 +448,14 @@ impl Handoff {
         let measurement = rnaa_runtime::metrics::Measurement::start();
         let document = &self.document;
         let (kind, read1, read2) = output_paths(run, &out_dir)?;
-        for (name, path) in file_names(read2.is_some())
-            .into_iter()
-            .flatten()
-            .zip(std::iter::once(&read1).chain(&read2))
-        {
-            fs::rename(self.directory.join(name), path)?;
+        if document.mapped.is_none() {
+            for (name, path) in file_names(read2.is_some())
+                .into_iter()
+                .flatten()
+                .zip(std::iter::once(&read1).chain(&read2))
+            {
+                fs::rename(self.directory.join(name), path)?;
+            }
         }
         let read2 = read2.as_deref();
         let report_json = out_dir.join("fasterp.json");
@@ -404,12 +464,20 @@ impl Handoff {
             run,
             &document.report,
             &report_json,
-            (&read1, read2),
+            document.mapped.is_none().then_some((&read1, read2)),
             &mut metadata_remaining,
             fence,
         )?;
-        let fastqs =
-            native::capture_trimmed_reads(generation, (kind, &read1), read2, u64::MAX, fence)?;
+        let fastqs = match document.mapped {
+            Some(bytes) => {
+                let reads = name_mapped_reads(request, (kind, &read1), read2, bytes)?;
+                generation.record_streamed(reads.clone())?;
+                reads
+            }
+            None => {
+                native::capture_trimmed_reads(generation, (kind, &read1), read2, u64::MAX, fence)?
+            }
+        };
         let mut input_artifacts = inputs.to_vec();
         input_artifacts.sort_by(|a, b| a.path.cmp(&b.path));
         let mut parameters = serde_json::to_value(scientific_parameters(run))?;
@@ -422,7 +490,15 @@ impl Handoff {
                 .chain(std::iter::once(&report))
                 .map(|witness| witness.with_kind("PREPROCESS_OUTPUT"))
                 .collect(),
-            notes: vec!["Trimmed while the archive was decoded".into()],
+            notes: vec![
+                match document.mapped {
+                    Some(_) => {
+                        "Trimmed and mapped while the archive was decoded. The trimmed reads were not stored; their checksums are derived from the request and the checksums of the original reads"
+                    }
+                    None => "Trimmed while the archive was decoded",
+                }
+                .into(),
+            ],
             ..StageManifest::completed(
                 "preprocess",
                 run.run_accession.clone(),

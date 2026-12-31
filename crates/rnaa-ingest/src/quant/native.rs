@@ -116,12 +116,38 @@ impl QuantIndexGroup {
         let mut effective = config.clone();
         let cpu_limit = usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX);
         effective.quant.threads = config.quant.threads.clamp(1, cpu_limit);
-        let plan = self.plan_run(run, &destination.inputs, &effective, admission, fence)?;
+        let direct = destination.extraction.and_then(|extraction| {
+            let root = &destination.paths.root;
+            direct::take(root, &run.run_accession, extraction, self, config)
+        });
+        let in_memory = direct.is_some();
+        if let Some(mapped) = &direct {
+            // The memory was reserved for this number.
+            effective.quant.threads = effective.quant.threads.min(mapped.run.estimate.threads);
+        }
         let config = &effective;
         let artifacts = QuantArtifacts::for_run(destination.paths, &run.run_accession);
         let out_dir = &artifacts.out_dir;
         let started_at = now_rfc3339();
         let start_time = unix_seconds();
+        let (mapped, cache_allocation, mut input_lineage) = match direct {
+            Some(direct) => {
+                let trimmed = destination.inputs.iter();
+                let trimmed = trimmed.filter(|input| input.is_trimmed_fastq()).cloned();
+                let trimmed = trimmed.collect();
+                let Mapped {
+                    mut run,
+                    cache_allocation,
+                } = direct;
+                run.claim_threads(config.quant.threads, admission, fence)?;
+                (run, cache_allocation, trimmed)
+            }
+            None => {
+                let plan = self.plan_run(run, &destination.inputs, config, admission, fence)?;
+                let mapped = self.map_run(&plan, config, admission, out_dir, fence)?;
+                (mapped, plan.cache_allocation, plan.inputs.into_inputs())
+            }
+        };
         let MappedRun {
             index,
             estimate,
@@ -130,7 +156,7 @@ impl QuantIndexGroup {
             fastq_execution,
             library_orientation,
             pairing_check,
-        } = self.map_run(&plan, config, admission, out_dir, fence)?;
+        } = mapped;
         if let Some(evidence) = &library_orientation {
             evidence.warn_if_conflicting(&run.run_accession, config.quant.strand);
         }
@@ -277,7 +303,6 @@ impl QuantIndexGroup {
         let index_execution = self.stats();
         let manifest_limit = estimate.output_bytes;
         let envelope = StageManifest::completed("quant", run.run_accession.clone(), started_at);
-        let mut input_lineage = plan.inputs.into_inputs();
         input_lineage.extend(destination.preprocessing_inputs);
         let mut manifest = StageManifest {
             parameters: serde_json::to_value(QuantParameters {
@@ -293,9 +318,9 @@ impl QuantIndexGroup {
                 threads: config.quant.threads,
                 match_cache: MatchCacheParameters {
                     scope: "per_run_across_mapping_threads",
-                    requested_bytes: plan.cache_allocation.requested_bytes(),
+                    requested_bytes: cache_allocation.requested_bytes(),
                     allocated_bytes: estimate.match_cache_bytes,
-                    mapping_workers: plan.cache_allocation.workers(),
+                    mapping_workers: cache_allocation.workers(),
                 },
                 layout: if paired { "paired" } else { "single" },
                 single_fragment_length: (!paired).then_some(config.quant.single_fragment_length),
@@ -318,7 +343,7 @@ impl QuantIndexGroup {
             ..envelope
         };
         manifest.set_execution_metrics(&measurement)?;
-        bind_quant_request(&mut manifest, destination.request, fence)?;
+        bind_quant_request(&mut manifest, destination.request, in_memory, fence)?;
         ProducedQuant::write(
             artifacts,
             manifest,
@@ -335,7 +360,7 @@ fn match_cache(config: &ProjectConfig) -> Result<kallistors::pseudoalign::MatchC
 }
 
 /// Class counts of a run, with those of both orientations if requested.
-type Mapped = (EcCounts, Option<OrientationCounts>);
+type Counts = (EcCounts, Option<OrientationCounts>);
 
 fn mapping_error(error: kallistors::Error) -> anyhow::Error {
     let message = anyhow::anyhow!("kallistors pseudoalignment failed: {error}");
@@ -357,6 +382,14 @@ struct RunPlan {
     index_plan: QuantIndexPlan,
     /// Mates that are paired although the run was not declared or stored so.
     assumed_pairs: Option<pairing::AssumedPairs>,
+    /// The reads come from memory.
+    live: bool,
+}
+
+/// A mapped run with its part of the index and its memory.
+pub(crate) struct Mapped {
+    run: MappedRun,
+    cache_allocation: kallistors::pseudoalign::MatchCacheAllocation,
 }
 
 struct MappedRun {

@@ -1,5 +1,6 @@
 //! Starts the next runs as far as threads and memory allow.
 use super::*;
+use rnaa_ingest::quant::direct::{self, DirectMapping};
 
 pub(super) struct Dispatch<'a> {
     pub(super) ctx: ProjectCtx<'a>,
@@ -31,6 +32,13 @@ impl<'a> Dispatch<'a> {
         let paths = self.ctx.paths.clone();
         let mut config = self.ctx.config.clone();
         let reference = (stage == JobStage::Quant).then(|| self.reference.clone());
+        let mapped = self.is_mapped(run);
+        let direct = if stage == JobStage::Extract && self.maps_directly(run) {
+            self.prepare_index()?;
+            Some(Arc::clone(&self.state.index_group))
+        } else {
+            None
+        };
         let index = Arc::clone(&self.state.index_group);
         let resident_bytes = self.state.resident_bytes;
         let reconcile = stage == JobStage::ExtractSource
@@ -46,6 +54,9 @@ impl<'a> Dispatch<'a> {
                     .map(|_| ())
             }
             JobStage::Quant => {
+                if mapped {
+                    config.quant.threads = threads;
+                }
                 let reference = reference.expect("quantification reference");
                 let group = index.get().expect("initialized index group");
                 process_quant_run(lease, &paths, &config, &reference, group, run)
@@ -54,10 +65,11 @@ impl<'a> Dispatch<'a> {
             JobStage::Extract => {
                 config.quant.preprocess_threads =
                     rnaa_ingest::extract::trimming_threads(threads).max(config.quant.preprocess_threads);
-                crate::ingest::extraction::process(lease, ProjectCtx::new(&paths, &db, &config), &run, Some(threads))
+                let direct = direct.map(|index| DirectMapping { index, threads });
+                crate::ingest::extraction::process(lease, ProjectCtx::new(&paths, &db, &config), &run, Some(threads), direct.as_ref())
             }
             JobStage::ExtractSource => {
-                if let Err(error) = crate::ingest::extraction::process(lease, ProjectCtx::new(&paths, &db, &config), &run, None) {
+                if let Err(error) = crate::ingest::extraction::process(lease, ProjectCtx::new(&paths, &db, &config), &run, None, None) {
                     tracing::warn!(%error, "archive source selection failed; prior outputs preserved");
                 }
                 Ok(())
@@ -77,6 +89,33 @@ impl<'a> Dispatch<'a> {
         Ok(true)
     }
 
+    /// Whether the reads of an archive go from trimming to mapping without a file.
+    fn maps_directly(&self, run: &RunRecord) -> bool {
+        direct::suits_project(self.ctx.config) && direct::suits_run(run)
+    }
+
+    /// Whether the reads of this run are mapped, and the counts wait in memory.
+    fn is_mapped(&self, run: &RunRecord) -> bool {
+        direct::waits(&self.ctx.paths.root, &run.run_accession, None)
+    }
+
+    fn prepare_index(&self) -> Result<()> {
+        if self.state.index_group.get().is_some() {
+            return Ok(());
+        }
+        let ProjectCtx { db, config, .. } = self.ctx;
+        let selected = db.pin_reference(
+            self.reference,
+            config,
+            rnaa_storage::references::ReferenceScope::Index,
+        )?;
+        let group = QuantIndexGroup::new(selected.index, config.quant.strand)?
+            .with_unique_counts(config.quant.unique_counts)
+            .with_resident_overhead(self.state.resident_bytes);
+        self.state.index_group.get_or_init(|| group);
+        Ok(())
+    }
+
     pub(super) fn start_ready<'run>(
         &mut self,
         stage: JobStage,
@@ -85,7 +124,19 @@ impl<'a> Dispatch<'a> {
         threads: usize,
         workers: usize,
     ) -> Result<()> {
-        let ready: Vec<_> = ready.into_iter().collect();
+        let (mapped, ready): (Vec<_>, Vec<_>) =
+            ready.into_iter().partition(|run| self.is_mapped(run));
+        for run in mapped {
+            // Only the estimates are left, and bootstraps if they are asked for.
+            let threads = match stage == JobStage::Quant && self.ctx.config.quant.bootstraps > 0 {
+                true => threads.min(self.available_cpu),
+                false => 1,
+            };
+            if self.available_cpu < threads.max(1) {
+                break;
+            }
+            self.start(stage, run, threads, eligible)?;
+        }
         let mut waiting = ready.len();
         let running_state = stage
             .running_state()
@@ -181,8 +232,7 @@ impl<'a> Dispatch<'a> {
     }
 
     pub(super) fn dispatch_fastq(&mut self) -> Result<()> {
-        let ProjectCtx { db, config, .. } = self.ctx;
-        let reference = self.reference;
+        let config = self.ctx.config;
         let quant_states = if config.quant.preprocess {
             [RunState::PreprocessDone, RunState::QuantFailed]
         } else {
@@ -202,18 +252,12 @@ impl<'a> Dispatch<'a> {
             self.preprocess(!quant_ready.is_empty())?;
         }
         let counts_ready = !quant_ready.is_empty();
+        let mapping = direct::suits_project(config)
+            && (!self.extraction_needed.is_empty() || self.extractions() > 0);
         self.state
-            .maintain_idle_index(counts_ready, config.resources.wait_seconds)?;
-        if counts_ready && self.state.index_group.get().is_none() {
-            let selected = db.pin_reference(
-                reference,
-                config,
-                rnaa_storage::references::ReferenceScope::Index,
-            )?;
-            let group = QuantIndexGroup::new(selected.index, config.quant.strand)?
-                .with_unique_counts(config.quant.unique_counts)
-                .with_resident_overhead(self.state.resident_bytes);
-            self.state.index_group.get_or_init(|| group);
+            .maintain_idle_index(counts_ready || mapping, config.resources.wait_seconds)?;
+        if counts_ready {
+            self.prepare_index()?;
         }
         self.start_ready(
             JobStage::Quant,
@@ -307,7 +351,12 @@ impl<'a> Dispatch<'a> {
                 let most = trimming.map(|_| self.available_cpu);
                 wants = threads_for(run, most).min(self.available_cpu);
             }
-            let fewest = rnaa_ingest::extract::fewest_cpu_threads(trimming.is_some(), budget);
+            let mut fewest = rnaa_ingest::extract::fewest_cpu_threads(trimming.is_some(), budget);
+            if self.maps_directly(run) {
+                // Mapping takes most of the time.
+                wants = wants.max(self.budget.quant_threads);
+                fewest = fewest.max(wants / 2);
+            }
             let beside = match budget <= rnaa_ingest::extract::SMALL_BUDGET {
                 true => 1,
                 false => waiting,
@@ -326,6 +375,7 @@ impl<'a> Dispatch<'a> {
                     RunState::ExtractFailed,
                     RunState::Verified,
                     RunState::PreprocessFailed,
+                    RunState::PreprocessDone,
                     RunState::QuantFailed,
                 ],
             )?;

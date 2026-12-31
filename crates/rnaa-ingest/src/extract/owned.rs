@@ -1,6 +1,6 @@
 //! Owned extraction publication. Scheduler routing is deliberately a separate layer.
 use super::*;
-use crate::download;
+use crate::{download, quant::direct};
 use anyhow::bail;
 use rnaa_storage::{
     Database, ProjectConfig, RunState,
@@ -377,8 +377,16 @@ impl Work<'_> {
                 .iter()
                 .map(|(_, guard)| ("trimming", guard.snapshot().requested.clone())),
         );
+        let extraction = generation.head().generation_id.clone();
+        let mut mapping = self.options.direct.as_ref().map(|direct| Mapping {
+            direct,
+            config: self.config,
+            resources: self.resources,
+            root: &self.paths.root,
+            extraction: &extraction,
+        });
         let (mut execution, mut guard) = (execution, trimming.map(|(_, guard)| guard));
-        let (outputs, trimmed, staging) = loop {
+        let (outputs, processed, staging) = loop {
             let staging = guard
                 .is_some()
                 .then(|| Staging::create(self.paths, generation.head()))
@@ -392,16 +400,24 @@ impl Work<'_> {
                         guard,
                         directory: staging.directory().into(),
                         disk_wait: self.options.disk_wait,
+                        mapping,
                     });
             let error = match decode(execution, trimming) {
-                Ok((outputs, trimmed)) => break (outputs, trimmed, staging),
+                Ok((outputs, processed)) => break (outputs, processed, staging),
                 Err(error) => error,
             };
-            if !error.is::<TrimmingFailed>() {
-                return Err(error);
-            }
-            tracing::warn!(run = %self.run.run_accession, %error, "extracting to files instead");
-            phases.truncate(1);
+            let instead = match error.downcast_ref() {
+                Some(StreamingFailed::Mapping(_)) => {
+                    mapping = None;
+                    "storing the trimmed reads instead"
+                }
+                Some(StreamingFailed::Trimming(_)) => {
+                    phases.truncate(1);
+                    "extracting to files instead"
+                }
+                None => return Err(error),
+            };
+            tracing::warn!(run = %self.run.run_accession, %error, "{instead}");
             self.fence.check_now()?;
             drop(staging);
             fs::remove_dir_all(output_paths.extract_run_dir(&self.run.run_accession))?;
@@ -413,19 +429,22 @@ impl Work<'_> {
             guard = claims.next();
         };
         // Without trimmed reads the outputs are files.
-        let staging =
-            if let (Some(staging), Some(trimmer), Some(trimmed)) = (staging, trimmer, trimmed) {
-                let reads: Vec<_> = outputs
-                    .iter()
-                    .filter(|file| file.is_raw_fastq())
-                    .cloned()
-                    .collect();
-                staging.finish(trimmer, trimmed, &reads, self.fence)?;
-                generation.record_streamed(reads)?;
-                Some(staging)
-            } else {
-                None
-            };
+        let mut mapped = None;
+        let staging = if let (Some(staging), Some(trimmer), Some(processed)) =
+            (staging, trimmer, processed)
+        {
+            let reads: Vec<_> = outputs
+                .iter()
+                .filter(|file| file.is_raw_fastq())
+                .cloned()
+                .collect();
+            staging.finish(trimmer, processed.trimmed, &reads, self.fence)?;
+            mapped = processed.mapped;
+            generation.record_streamed(reads)?;
+            Some(staging)
+        } else {
+            None
+        };
         let cpu =
             self.resources
                 .reserve("publication", ResourceRequest::compute(1, 0), self.fence)?;
@@ -459,7 +478,13 @@ impl Work<'_> {
         )?;
         // Release the generation's work claim before its retained control.
         let mut generation = generation;
-        prepared.commit(
+        // The run is ready for the next step as soon as the extraction is committed.
+        let (root, accession) = (&self.paths.root, &self.run.run_accession);
+        match mapped {
+            Some(mapped) => direct::keep(root, accession, mapped),
+            None => direct::forget(root, accession),
+        }
+        let committed = prepared.commit(
             lifecycle::Publication::new(
                 &mut generation,
                 &request,
@@ -471,7 +496,11 @@ impl Work<'_> {
                 source.verify_catalog(db, self.config, self.run)?;
                 complete(db, self.run, false)
             },
-        )?;
+        );
+        if let Err(error) = committed {
+            direct::forget(root, accession);
+            return Err(error);
+        }
         if let Some(staging) = staging {
             staging.keep();
         }

@@ -88,7 +88,9 @@ pub(super) fn publish(
         report,
         fence,
     )?;
-    let required = required_outputs(publication.records(), has_passing_reads);
+    let stored = generation.stored(&outputs);
+    let mut required = required_outputs(publication.records(), has_passing_reads);
+    required.retain(|path| stored.iter().any(|file| file.path() == path));
     let mut commit = lifecycle::Publication::new(&mut generation, request, inputs);
     commit.required = Some(&required);
     let eligible = assessment.descriptor.eligible();

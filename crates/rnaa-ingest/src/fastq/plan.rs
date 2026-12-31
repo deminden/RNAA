@@ -1,12 +1,16 @@
-use super::{FastqLimits, FastqSummary, layout, reader};
+use super::{FastqLimits, FastqSummary, layout, live::LiveReader, reader};
 use crate::joined::{JoinedMates, MateBlocks, Mismatch, header_mate};
 use anyhow::{Context, Result};
 use rnaa_storage::{
-    Fence, LibraryLayout, ManifestArtifact,
+    ArtifactKind, Fence, LibraryLayout, ManifestArtifact,
     error::{Condition, condition},
     manifest::VerifiedArtifactReader,
 };
-use std::path::Path;
+use std::{
+    io::{self, BufRead, Read},
+    path::Path,
+    sync::Mutex,
+};
 
 #[derive(Debug)]
 pub(crate) struct FastqInputs {
@@ -17,6 +21,51 @@ pub(crate) struct FastqInputs {
     encoded_bytes: u64,
     decoded_bytes: [u64; 2],
     max_decoded_lane_bytes: [u64; 2],
+    /// Reads that come from memory, and can be read once.
+    live: Option<Mutex<Vec<Option<LiveReader>>>>,
+}
+
+/// Encoded bytes for each read or pair, by which files are judged.
+const ENCODED_BYTES_PER_FRAGMENT: u64 = 128;
+
+pub(super) enum LaneReader<'a> {
+    File(Box<reader::Decoded<VerifiedArtifactReader<'a>>>),
+    Live(LiveReader),
+}
+
+impl LaneReader<'_> {
+    /// Check that a file was read as it was captured.
+    pub fn finish(self) -> Result<()> {
+        match self {
+            Self::File(input) => input.into_inner().finish(),
+            Self::Live(_) => Ok(()),
+        }
+    }
+}
+
+impl Read for LaneReader<'_> {
+    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Self::File(input) => input.read(bytes),
+            Self::Live(input) => input.read(bytes),
+        }
+    }
+}
+
+impl BufRead for LaneReader<'_> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        match self {
+            Self::File(input) => input.fill_buf(),
+            Self::Live(input) => input.fill_buf(),
+        }
+    }
+
+    fn consume(&mut self, bytes: usize) {
+        match self {
+            Self::File(input) => input.consume(bytes),
+            Self::Live(input) => input.consume(bytes),
+        }
+    }
 }
 
 impl FastqInputs {
@@ -77,6 +126,43 @@ impl FastqInputs {
             encoded_bytes,
             decoded_bytes,
             max_decoded_lane_bytes,
+            live: None,
+        })
+    }
+
+    /// Reads of one or two mates from memory: at most `fragments`, and `text_bytes` of text
+    /// for each mate.
+    pub(crate) fn live(
+        readers: Vec<LiveReader>,
+        limits: FastqLimits,
+        fragments: u64,
+        text_bytes: u64,
+    ) -> Result<Self> {
+        limits.validate()?;
+        let paired = readers.len() == 2;
+        let kinds: &[_] = if paired {
+            &[ArtifactKind::FastqTrimmedR1, ArtifactKind::FastqTrimmedR2]
+        } else {
+            &[ArtifactKind::FastqTrimmedSingle]
+        };
+        let name = |kind: &ArtifactKind| {
+            let path = format!("{} in memory", kind.as_str());
+            ManifestArtifact::from_sha256(kind.as_str(), Path::new(&path), String::new(), 0)
+        };
+        Ok(Self {
+            layout: layout::Layout {
+                lanes: vec![layout::Lane {
+                    first: 0,
+                    second: paired.then_some(1),
+                }],
+            },
+            limits,
+            witnesses: kinds.iter().map(name).collect(),
+            witness_json_bytes: 1024,
+            encoded_bytes: fragments.saturating_mul(ENCODED_BYTES_PER_FRAGMENT),
+            decoded_bytes: [text_bytes, if paired { text_bytes } else { 0 }],
+            max_decoded_lane_bytes: [text_bytes; 2],
+            live: Some(Mutex::new(readers.into_iter().map(Some).collect())),
         })
     }
 
@@ -103,10 +189,16 @@ impl FastqInputs {
         index: usize,
         parallel_gzip: bool,
         fence: &'a Fence<'a>,
-    ) -> Result<(&'a Path, reader::Decoded<VerifiedArtifactReader<'a>>)> {
+    ) -> Result<(&'a Path, LaneReader<'a>)> {
         let witness = &self.witnesses[index];
+        if let Some(live) = &self.live {
+            let reader = live.lock().expect("live reads")[index].take();
+            // A repetition needs files.
+            let reader = reader.context("reads in memory can be read only once")?;
+            return Ok((Path::new(&witness.path), LaneReader::Live(reader)));
+        }
         let reader = reader::Decoded::open(witness.reader_checked(fence)?, parallel_gzip)?;
-        Ok((Path::new(&witness.path), reader))
+        Ok((Path::new(&witness.path), LaneReader::File(Box::new(reader))))
     }
 
     pub(crate) fn inputs(&self) -> &[ManifestArtifact] {
@@ -162,6 +254,9 @@ impl FastqInputs {
     }
 
     pub(crate) fn verify_sources(&self, fence: &Fence<'_>) -> Result<()> {
+        if self.live.is_some() {
+            return Ok(());
+        }
         for input in &self.witnesses {
             input.require_current(
                 fence,

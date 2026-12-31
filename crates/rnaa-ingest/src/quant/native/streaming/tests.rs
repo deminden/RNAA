@@ -62,6 +62,7 @@ impl Fixture {
             inputs,
             index_plan: QuantIndexPlan::inspect(&reference, false, &fence)?,
             assumed_pairs: None,
+            live: false,
         };
         let resources = test_context(root.path(), "streaming", 512)?;
         Ok(Self {

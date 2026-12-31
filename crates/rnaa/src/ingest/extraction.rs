@@ -2,6 +2,7 @@
 use crate::context::ProjectCtx;
 use anyhow::{Context, Result};
 use rnaa_ingest::layout::adopt;
+use rnaa_ingest::quant::direct::{self, DirectMapping};
 use rnaa_ingest::{
     download::{recover_inputs, replace_incomplete_archive},
     extract::{ExtractOptions, IncompleteSpot, ReadDemand, extract_owned, selected_archive},
@@ -31,8 +32,10 @@ pub(super) fn process(
     ProjectCtx { db, paths, config }: ProjectCtx<'_>,
     run: &RunRecord,
     decode_cpu: Option<usize>,
+    direct: Option<&DirectMapping>,
 ) -> Result<()> {
-    let Err(error) = attempt(lease, db, paths, config, run, decode_cpu) else {
+    let project = ProjectCtx::new(paths, db, config);
+    let Err(error) = attempt(lease, project, run, decode_cpu, direct) else {
         return Ok(());
     };
     if decode_cpu.is_none() {
@@ -50,7 +53,7 @@ pub(super) fn process(
             &[RunState::ExtractPending],
         )?
     {
-        failed = attempt(lease, db, paths, config, &run, decode_cpu).err();
+        failed = attempt(lease, project, &run, decode_cpu, direct).err();
     }
     if let Some(error) = failed {
         tracing::warn!(run=%run.run_accession,%error,"SRA extraction failed; prior outputs preserved");
@@ -60,11 +63,10 @@ pub(super) fn process(
 
 fn attempt(
     mut lease: JobLease,
-    db: &Database,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
+    ProjectCtx { db, paths, config }: ProjectCtx<'_>,
     run: &RunRecord,
     decode_cpu: Option<usize>,
+    direct: Option<&DirectMapping>,
 ) -> Result<()> {
     let prepared = (|| {
         let missing = if decode_cpu.is_some() {
@@ -76,6 +78,7 @@ fn attempt(
         let mut options = ExtractOptions::from_config(&config.extract)?;
         let demand = if let Some(cpu) = decode_cpu {
             options.max_cpu_threads = cpu.max(1).try_into()?;
+            options.direct = direct.filter(|_| direct::suits_run(run)).cloned();
             ReadDemand::Physical
         } else {
             ReadDemand::Evidence

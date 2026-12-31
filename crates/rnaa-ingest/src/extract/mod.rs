@@ -7,23 +7,26 @@ use request::*;
 mod fastq;
 mod output;
 mod owned;
+mod processing;
 mod references;
 mod source;
 mod split;
 mod survey;
+use crate::fastq::pipe;
 use crate::joined::{JoinedMates, Library, warn_single};
 use crate::preprocess::streamed::{MateReader, Staging, Trimmed, Trimmer};
+use crate::quant::direct::{Arriving, Direct, DirectMapping};
 use anyhow::{Context, Result};
 use fastq::Fastq;
 use output::{Output, OutputLimits, WINDOW};
 pub use owned::{ReadDemand, extract_owned};
 use references::{ReferenceSequence, References};
 use rnaa_storage::{
-    Fence, LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord,
+    Fence, LibraryLayout, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
     error::{Condition, Need, needs, tag},
     fingerprint::{InputIdentity, StageRequest},
     model::ArtifactKind,
-    resources::{PoolLimits, ResourceRequest, ResourceReservation},
+    resources::{ExecutionResources, PoolLimits, ResourceRequest, ResourceReservation},
     util::HashingWriter,
 };
 use rsra::Archive;
@@ -31,7 +34,7 @@ pub use source::{ExtractionSource, ExtractionValidation, selected_archive};
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
-    io::Write,
+    io::{ErrorKind, Write},
     path::{Component, Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant},
@@ -110,6 +113,8 @@ pub struct ExtractOptions {
     pub disk_wait: Duration,
     /// Local command budget. Cache hits need one CPU.
     pub max_cpu_threads: u64,
+    /// Map the reads as they are trimmed, instead of storing them.
+    pub direct: Option<DirectMapping>,
     /// Lets tests act between the survey of an archive and its decoding.
     #[doc(hidden)]
     pub before_decoding: Option<BeforeDecoding>,
@@ -139,6 +144,7 @@ impl ExtractOptions {
             timeout: Duration::from_secs(config.timeout_seconds),
             disk_wait: Duration::ZERO,
             max_cpu_threads: FILE_THREADS,
+            direct: None,
             before_decoding: None,
         })
     }
@@ -271,46 +277,44 @@ struct Trimming<'a> {
     guard: ResourceReservation,
     directory: PathBuf,
     disk_wait: Duration,
+    mapping: Option<Mapping<'a>>,
 }
 
-impl Trimming<'_> {
-    fn run(self, readers: Vec<MateReader>, fence: &Fence<'_>) -> Result<Trimmed> {
-        self.trimmer
-            .run(readers, &self.directory, self.guard, self.disk_wait, fence)
-    }
+/// Mapping that reads from the trimming instead of files.
+#[derive(Clone, Copy)]
+struct Mapping<'a> {
+    direct: &'a DirectMapping,
+    config: &'a ProjectConfig,
+    resources: &'a ExecutionResources,
+    root: &'a Path,
+    extraction: &'a str,
 }
 
-/// The engine could not trim the reads as they were decoded. Extraction to
-/// files and a separate trimming step decide what that means for the run.
+/// Reads that were processed as they were decoded.
+struct Processed {
+    trimmed: Trimmed,
+    mapped: Option<Direct>,
+}
+
+/// The reads could not be processed as they were decoded. Files and separate steps decide
+/// what that means for the run.
 #[derive(Debug)]
-struct TrimmingFailed(String);
+enum StreamingFailed {
+    Trimming(String),
+    Mapping(String),
+}
 
-impl std::fmt::Display for TrimmingFailed {
+impl std::fmt::Display for StreamingFailed {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "trimming during extraction failed: {}", self.0)
+        let (step, cause) = match self {
+            Self::Trimming(cause) => ("trimming", cause),
+            Self::Mapping(cause) => ("mapping", cause),
+        };
+        write!(formatter, "{step} during extraction failed: {cause}")
     }
 }
 
-impl std::error::Error for TrimmingFailed {}
-
-/// Missing disk space and lost ownership would also stop the longer way.
-fn trimming_failed(cause: anyhow::Error, fence: &Fence<'_>) -> anyhow::Error {
-    if let Err(stopped) = fence.check_now() {
-        return stopped;
-    }
-    if rnaa_storage::error::condition(&cause) == Some(Condition::ResourceRefused) {
-        return cause.context("trimming during extraction failed");
-    }
-    TrimmingFailed(format!("{cause:#}")).into()
-}
-
-fn reader_gone(error: &anyhow::Error) -> bool {
-    error.chain().any(|cause| {
-        cause
-            .downcast_ref::<std::io::Error>()
-            .is_some_and(|error| error.kind() == std::io::ErrorKind::BrokenPipe)
-    })
-}
+impl std::error::Error for StreamingFailed {}
 
 /// Size of trimmed gzip files relative to the text of the reads, with a margin.
 /// SRR22512357 has 0.22, SRR11015891 0.27 and SRR12513944 0.38.
@@ -334,7 +338,7 @@ impl Extractor<'_> {
         claim: ResourceReservation,
         (scientific_request, digest): (&StageRequest<ExtractSettings>, &str),
         trimming: Option<Trimming<'_>>,
-    ) -> Result<(Vec<ManifestArtifact>, Option<Trimmed>)> {
+    ) -> Result<(Vec<ManifestArtifact>, Option<Processed>)> {
         let measurement = rnaa_runtime::metrics::Measurement::start();
         let output_dir = paths.extract_run_dir(&run.run_accession);
         let fence = self.fence.with_deadline(
@@ -346,7 +350,7 @@ impl Extractor<'_> {
             ),
         );
         fence.poll()?;
-        let (extracted, trimmed) = match self.decoding {
+        let (extracted, processed) = match self.decoding {
             None => (self.split(run, &output_dir, claim, &fence)?, None),
             Some(decoding) => self.decode(run, &output_dir, claim, decoding, trimming, &fence)?,
         };
@@ -388,6 +392,6 @@ impl Extractor<'_> {
         )?;
         witnesses.push(manifest);
         drop(claim);
-        Ok((witnesses, trimmed))
+        Ok((witnesses, processed))
     }
 }

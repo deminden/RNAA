@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod admission_tests;
 mod layout;
+mod live;
 mod member_writer;
 mod members;
 mod plan;
@@ -9,6 +10,7 @@ mod reader;
 mod stream;
 mod verified_copy;
 use anyhow::{Context, Result, anyhow};
+pub(crate) use live::{LiveReader, LiveWriter, Written, pipe};
 pub(crate) use member_writer::MemberWriter;
 pub(crate) use plan::FastqInputs;
 pub(crate) use plan::GroupReads;

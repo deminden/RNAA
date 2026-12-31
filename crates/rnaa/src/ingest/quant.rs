@@ -47,6 +47,7 @@ pub(crate) fn process_quant_run(
             run: &run,
         },
     );
+    rnaa_ingest::quant::direct::forget(&paths.root, &run.run_accession);
     let Ok(true) = result else {
         return lease.finish_result(result, |_| JobOutcome::Failed);
     };
@@ -142,7 +143,9 @@ impl<'a> Stage for QuantCommand<'a> {
             }),
         )?;
         let fastqs = RegisteredFastqs::load(db, accession, config.quant.preprocess)?;
-        if fastqs.mapping_reads().is_empty() {
+        if fastqs.mapping_reads().is_empty()
+            && !rnaa_ingest::quant::direct::waits(&paths.root, accession, None)
+        {
             let error = Condition::InvalidInput
                 .with_message(format_args!("no FASTQ artifacts found for {accession}"));
             lifecycle::fail_run(db, accession, JobStage::Quant, &error)?;
@@ -310,9 +313,21 @@ impl QuantWork<'_> {
                 }
                 ManifestArtifact::snapshot_checked(&file.kind, file.path(), fence)
             })
-            .collect::<Result<_>>()?;
+            .collect::<Result<Vec<_>>>()?;
+        // Reads that were mapped as they were trimmed are known by their record alone.
+        let mapped = registered.is_empty()
+            && selected
+                .as_ref()
+                .is_some_and(SelectedGeneration::is_streamed);
+        let reads = if mapped {
+            let mut reads = outputs;
+            reads.retain(ManifestArtifact::is_trimmed_fastq);
+            reads
+        } else {
+            reads
+        };
         let originals = selected
-            .filter(|_| !registered.is_empty())
+            .filter(|_| !reads.is_empty())
             .map_or_else(Vec::new, |selection| selection.into_original_inputs());
         Ok((reads, originals))
     }
@@ -410,6 +425,7 @@ impl QuantWork<'_> {
                     reference_binding: Some(&self.reference_guard),
                     inputs,
                     preprocessing_inputs,
+                    extraction: source.extraction(),
                 },
                 config,
                 &admission,

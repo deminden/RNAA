@@ -409,7 +409,9 @@ fn pending_extraction(
             ) && match super::source::Source::capture(db, run, config, None)? {
                 Some(source) => super::source::decoding_needed(db, paths, config, run, &source)?,
                 None => true,
-            };
+            }
+            || run.state == RunState::PreprocessDone
+                && super::source::counts_lost(db, paths, config, run)?;
         if needed {
             extraction_needed.insert(run.run_accession.clone());
         }

@@ -1,6 +1,7 @@
 mod bootstraps;
 pub use bootstraps::{Kallisto, write_draws, write_kallisto};
 pub mod classes;
+pub mod direct;
 mod external;
 mod index_group;
 mod index_plan;
@@ -39,6 +40,8 @@ pub struct QuantDestination<'a> {
     pub reference_binding: Option<&'a ReferenceSelection>,
     pub inputs: Vec<ManifestArtifact>,
     pub preprocessing_inputs: Vec<ManifestArtifact>,
+    /// The extraction whose reads may have been mapped already.
+    pub extraction: Option<&'a str>,
 }
 
 /// Keep the witnesses written into the manifest and the digest of that document.
@@ -320,13 +323,17 @@ pub fn quant_request<'a>(
 fn bind_quant_request(
     manifest: &mut StageManifest,
     request: &QuantRequest,
+    mapped_in_memory: bool,
     fence: &rnaa_storage::Fence<'_>,
 ) -> Result<()> {
     let inputs = &manifest.input_artifacts;
     if request.stage != "quant" || !InputIdentity::matches_artifacts(&request.inputs, inputs) {
         anyhow::bail!("quantification request differs from its inputs");
     }
-    for input in inputs {
+    let files = inputs
+        .iter()
+        .filter(|input| !(mapped_in_memory && input.is_trimmed_fastq()));
+    for input in files {
         input.require_current(
             fence,
             format_args!(

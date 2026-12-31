@@ -50,6 +50,14 @@ impl Admission<'_> {
         Ok(None)
     }
 
+    /// The threads of the claim stay as they are.
+    fn request(&self, estimate: &QuantResources) -> rnaa_storage::resources::ResourceRequest {
+        let claimed = &self.reservation.snapshot().requested;
+        let mut request = estimate.run_request(&claimed.disks[0].path);
+        request.cpu_threads = claimed.cpu_threads;
+        request
+    }
+
     fn estimate(&self, bounds: StreamingBounds) -> Option<QuantResources> {
         QuantResources::streaming_estimate(
             &self.plan.index_plan,
@@ -89,8 +97,7 @@ impl Admission<'_> {
             || estimate.output_bytes != self.estimate.output_bytes
         {
             // The mapper has yet to write its payload, so the disk promise is unspent.
-            let output = &self.reservation.snapshot().requested.disks[0].path;
-            let request = estimate.run_request(output);
+            let request = self.request(&estimate);
             if self
                 .reservation
                 .try_resize_retaining_disk(request)?
@@ -122,8 +129,7 @@ impl Admission<'_> {
                 }
             }
         }
-        let output = &self.reservation.snapshot().requested.disks[0].path;
-        let request = estimate.run_request(output);
+        let request = self.request(&estimate);
         // Serial mapping has no workers running while the decoder waits.
         let idle_cpu_threads = u64::from(estimate.threads == 1);
         let denied = self.reservation.try_grow_memory(

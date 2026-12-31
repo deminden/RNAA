@@ -48,6 +48,7 @@ impl QuantAttempt {
                     reference_manifest: &index_path.with_file_name("unused-manifest.json"),
                     reference_binding: None,
                     inputs: fastqs.to_vec(),
+                    extraction: None,
                     preprocessing_inputs: Vec::new(),
                 },
                 config,

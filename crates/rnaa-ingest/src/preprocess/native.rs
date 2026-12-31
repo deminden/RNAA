@@ -77,7 +77,7 @@ pub fn run_preprocessing(
         run,
         &report,
         &report_json,
-        (&read1, read2),
+        Some((&read1, read2)),
         &mut metadata_remaining,
         fence,
     )?;
@@ -126,13 +126,13 @@ pub fn run_preprocessing(
     )
 }
 
-/// Write the report of fasterp beside the trimmed reads, if both agree. Returns the
+/// Write the report of fasterp beside the trimmed reads, if there are files and they agree. Returns the
 /// number of reads that passed.
 pub(super) fn record_report(
     run: &RunRecord,
     report: &Value,
     path: &Path,
-    (read1, read2): (&Path, Option<&Path>),
+    files: Option<(&Path, Option<&Path>)>,
     metadata_remaining: &mut u64,
     fence: &Fence<'_>,
 ) -> Result<(usize, ManifestArtifact)> {
@@ -143,7 +143,9 @@ pub(super) fn record_report(
         .context("fasterp did not report its passing reads")?;
     let kind = ArtifactKind::PreprocessReport.as_str();
     let witness = resources::write_metadata(kind, path, report, metadata_remaining, fence)?;
-    if !outputs_ready(read1, read2, path, passed_reads == 0) {
+    if let Some((read1, read2)) = files
+        && !outputs_ready(read1, read2, path, passed_reads == 0)
+    {
         bail!(
             "trimmed reads of {} are missing or inconsistent with passing reads",
             run.run_accession

@@ -10,7 +10,7 @@ pub(super) fn pseudoalign(
     match_cache: kallistors::pseudoalign::MatchCacheSize,
     (admit_shape, release): (Option<&ShapeAdmission<'_>>, Option<&ScratchRelease<'_>>),
     fence: &Fence<'_>,
-) -> Result<Option<(Mapped, FastqSummary, Option<orientation::Evidence>)>> {
+) -> Result<Option<(Counts, FastqSummary, Option<orientation::Evidence>)>> {
     // Without a setting, the sample is that of the threads in use.
     let sampling = config.quant.fragment_length_threads;
     let options = PseudoalignOptions {
@@ -76,7 +76,7 @@ pub(super) fn map_with_orientation<'a>(
     mut options: PseudoalignOptions,
     threads: usize,
     fence: &Fence<'_>,
-) -> Result<(Mapped, Option<orientation::Evidence>)> {
+) -> Result<(Counts, Option<orientation::Evidence>)> {
     if requested == QuantStrand::Unstranded {
         return count_reads(
             index,
@@ -134,7 +134,7 @@ pub(super) fn count_reads<
     options: PseudoalignOptions,
     threads: usize,
     unique: bool,
-) -> kallistors::Result<Mapped> {
+) -> kallistors::Result<Counts> {
     use kallistors::pseudoalign as engine;
     let strand = Strand::Unstranded;
     match (second, unique) {
@@ -177,9 +177,7 @@ impl QuantIndexGroup {
         fence: &Fence<'_>,
     ) -> Result<RunPlan> {
         config.quant.validate()?;
-        let cache_allocation = match_cache(config)?
-            .allocation(config.quant.threads)
-            .map_err(|error| anyhow::anyhow!("invalid quant match cache allocation: {error}"))?;
+        let cache_allocation = allocate_cache(config)?;
         let fastq_limits = crate::fastq::FastqLimits::try_from(&config.quant)?;
         let trimmed = witnesses.iter().any(ManifestArtifact::is_trimmed_fastq);
         let fastqs = witnesses.iter().filter(|file| {
@@ -192,15 +190,7 @@ impl QuantIndexGroup {
         let paths = fastqs.clone().map(|file| Path::new(&file.path));
         let scanning =
             self.acquire_scan(admission, crate::fastq::capture_request(paths)?, fence)?;
-        let mut index_plan = self.preflight(fence)?;
-        index_plan.bootstraps = config.quant.bootstraps;
-        index_plan.keep_bootstraps = config.quant.keep_bootstraps;
-        if config.quant.strand == QuantStrand::Auto && !index_plan.positional {
-            anyhow::bail!(
-                "automatic library orientation requires a quant index group configured for strandedness sampling"
-            );
-        }
-        index_plan.check_memory_limit(admission.limits().memory_bytes, config.quant.threads)?;
+        let index_plan = self.plan_index(config, admission, fence)?;
         let inputs = FastqInputs::from_witnesses(
             run.library_layout,
             fastq_limits,
@@ -213,6 +203,54 @@ impl QuantIndexGroup {
             inputs,
             index_plan,
             assumed_pairs: pairing::AssumedPairs::of(run),
+            live: false,
+        })
+    }
+
+    fn plan_index(
+        &self,
+        config: &ProjectConfig,
+        admission: &ExecutionResources,
+        fence: &Fence<'_>,
+    ) -> Result<QuantIndexPlan> {
+        let mut plan = self.preflight(fence)?;
+        plan.bootstraps = config.quant.bootstraps;
+        plan.keep_bootstraps = config.quant.keep_bootstraps;
+        if config.quant.strand == QuantStrand::Auto && !plan.positional {
+            anyhow::bail!(
+                "automatic library orientation requires a quant index group configured for strandedness sampling"
+            );
+        }
+        plan.check_memory_limit(admission.limits().memory_bytes, config.quant.threads)?;
+        Ok(plan)
+    }
+
+    /// Map reads while they are trimmed. `output` is where the run will be written.
+    pub(crate) fn map_live(
+        &self,
+        run: &RunRecord,
+        reads: direct::Arriving,
+        config: &ProjectConfig,
+        admission: &ExecutionResources,
+        output: &Path,
+        fence: &Fence<'_>,
+    ) -> Result<Mapped> {
+        config.quant.validate()?;
+        let plan = RunPlan {
+            cache_allocation: allocate_cache(config)?,
+            index_plan: self.plan_index(config, admission, fence)?,
+            inputs: FastqInputs::live(
+                reads.readers,
+                crate::fastq::FastqLimits::try_from(&config.quant)?,
+                reads.fragments,
+                reads.text_bytes,
+            )?,
+            assumed_pairs: pairing::AssumedPairs::of(run),
+            live: true,
+        };
+        Ok(Mapped {
+            run: self.map_run(&plan, config, admission, output, fence)?,
+            cache_allocation: plan.cache_allocation,
         })
     }
 
@@ -235,7 +273,12 @@ impl QuantIndexGroup {
             live_memory,
         )?;
         let map = |estimate: resources::QuantResources, bounds| {
-            let index = self.acquire(&estimate, estimate.run_request(out_dir), admission, fence)?;
+            let mut request = estimate.run_request(out_dir);
+            if plan.live {
+                // The job that decodes and trims has claimed the threads.
+                request.cpu_threads = 0;
+            }
+            let index = self.acquire(&estimate, request, admission, fence)?;
             streaming::map(
                 index,
                 plan,
@@ -247,6 +290,10 @@ impl QuantIndexGroup {
         };
         let bounds = match map(estimate, bounds)? {
             ControlFlow::Continue(mapped) => return Ok(mapped),
+            ControlFlow::Break(_) if plan.live => {
+                return Err(Condition::ResourceRefused
+                    .with_message("mapping needs more memory for the reads as they arrive"));
+            }
             ControlFlow::Break(observed) => observed,
         };
         // Acquire the observed prefix before reopening the same witnessed inputs.
@@ -266,5 +313,30 @@ impl QuantIndexGroup {
                 fence,
             ),
         }
+    }
+}
+
+fn allocate_cache(config: &ProjectConfig) -> Result<kallistors::pseudoalign::MatchCacheAllocation> {
+    match_cache(config)?
+        .allocation(config.quant.threads)
+        .map_err(|error| anyhow::anyhow!("invalid quant match cache allocation: {error}"))
+}
+
+impl MappedRun {
+    /// Counts from memory take up threads again for the estimates.
+    pub(super) fn claim_threads(
+        &mut self,
+        threads: usize,
+        admission: &ExecutionResources,
+        fence: &Fence<'_>,
+    ) -> Result<()> {
+        let mut request = self.index.reservation.snapshot().requested.clone();
+        request.cpu_threads = threads as u64;
+        let mut waiting = rnaa_storage::resources::CapacityWait::new(admission.timeout());
+        while let Some(reason) = self.index.reservation.try_resize(request.clone())? {
+            fence.poll()?;
+            index_group::wait(&mut waiting, Some(reason))?;
+        }
+        Ok(())
     }
 }

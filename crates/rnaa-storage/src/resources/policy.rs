@@ -143,6 +143,12 @@ impl ExecutionResources {
     pub fn timeout(&self) -> Duration {
         self.timeout
     }
+
+    /// Wait no longer than this for what other jobs hold.
+    pub fn with_shorter_timeout(mut self, longest: Duration) -> Self {
+        self.timeout = self.timeout.min(longest);
+        self
+    }
     fn phase_owner(&self, phase: &str) -> ReservationOwner {
         let mut owner = self.owner.clone();
         owner.stage = format!("{}.{}", owner.stage, phase);

@@ -81,6 +81,11 @@ pub(super) fn decoding_needed(
     if !source.streamed() || source.handoff(paths, config)?.is_some() {
         return Ok(false);
     }
+    if let Some(extraction) = source.extraction()
+        && rnaa_ingest::quant::direct::waits(&paths.root, &run.run_accession, Some(extraction))
+    {
+        return Ok(false);
+    }
     // Later stages verify the trimmed reads.
     let trimmed = super::inputs::load_trimmed_fastq_artifacts(db, &run.run_accession)?;
     Ok(!config.quant.preprocess
@@ -88,11 +93,39 @@ pub(super) fn decoding_needed(
         || !trimmed.iter().all(|file| file.path().is_file()))
 }
 
+/// Whether a run was mapped as it was trimmed, but the process ended before its counts
+/// were written.
+pub(super) fn counts_lost(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: &RunRecord,
+) -> Result<bool> {
+    let streamed = db
+        .selected_generation(OutputGroup::Preprocess, &run.run_accession)?
+        .is_some_and(|selected| selected.is_streamed());
+    if !streamed {
+        return Ok(false);
+    }
+    match Source::capture(db, run, config, None)? {
+        Some(source) => decoding_needed(db, paths, config, run, &source),
+        None => Ok(false),
+    }
+}
+
 impl Source {
     pub fn raw(&self) -> &[ManifestArtifact] {
         match self {
             Self::Registered(source) => &source.raw,
             Self::Extracted(source) => source.outputs(),
+        }
+    }
+
+    /// The extraction that the reads come from.
+    pub fn extraction(&self) -> Option<&str> {
+        match self {
+            Self::Registered(_) => None,
+            Self::Extracted(source) => Some(&source.head().generation_id),
         }
     }
 

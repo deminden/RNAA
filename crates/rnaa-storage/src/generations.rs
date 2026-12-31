@@ -112,19 +112,22 @@ pub(crate) struct CommitEvidence<'a> {
 }
 
 impl Generation {
-    /// Record extracted reads that went straight to the next stage. They belong
-    /// to the inventory, but no file of theirs is expected in the payload.
+    /// Record extracted or trimmed reads that went straight to the next stage. They
+    /// belong to the inventory, but no file of theirs is expected in the payload.
     pub fn record_streamed(&mut self, files: Vec<ManifestArtifact>) -> Result<()> {
         if self.seal.is_some()
             || self.committed
-            || self.head.output_group != OutputGroup::Extract
+            || !matches!(
+                self.head.output_group,
+                OutputGroup::Extract | OutputGroup::Preprocess
+            )
             || files.iter().any(|file| {
-                !file.is_raw_fastq()
+                !prunable_fastq(self.head.output_group, &file.kind)
                     || file.checksum_type != "sha256"
                     || !file.path().starts_with(&self.head.payload_path)
             })
         {
-            bail!("only extracted reads of an unsealed generation can be streamed");
+            bail!("only reads of an unsealed generation can be streamed");
         }
         self.streamed = files;
         Ok(())

@@ -45,7 +45,10 @@ impl RunLease {
     }
 }
 
-fn wait(waiting: &mut CapacityWait, reason: Option<AdmissionWait>) -> Result<()> {
+pub(in crate::quant) fn wait(
+    waiting: &mut CapacityWait,
+    reason: Option<AdmissionWait>,
+) -> Result<()> {
     // Another worker loads the index; it reports its own wait.
     let over = match &reason {
         Some(reason) => waiting.remaining("quant", reason).is_none(),
