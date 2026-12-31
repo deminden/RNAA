@@ -121,7 +121,9 @@ impl QuantIndexGroup {
             direct::take(root, &run.run_accession, extraction, self, config)
         });
         let in_memory = direct.is_some();
+        let mut one_thread = effective.quant.threads == 1;
         if let Some(mapped) = &direct {
+            one_thread = mapped.one_thread;
             // The memory was reserved for this number.
             effective.quant.threads = effective.quant.threads.min(mapped.run.estimate.threads);
         }
@@ -138,6 +140,7 @@ impl QuantIndexGroup {
                 let Mapped {
                     mut run,
                     cache_allocation,
+                    ..
                 } = direct;
                 run.claim_threads(config.quant.threads, admission, fence)?;
                 (run, cache_allocation, trimmed)
@@ -187,8 +190,14 @@ impl QuantIndexGroup {
         let strand = library_orientation
             .as_ref()
             .and_then(|evidence| orientation::engine_filter(evidence.applied));
-        let (result, observed, mut input, options) =
-            em(&index, counts, paired, settings.is_some(), config)?;
+        let (result, observed, mut input, options) = em(
+            &index,
+            counts,
+            paired,
+            settings.is_some(),
+            one_thread,
+            config,
+        )?;
         let reads = classes
             .zip(genes.as_deref())
             .map(|(classes, genes)| classes.finish(&result, genes));
@@ -390,6 +399,8 @@ struct RunPlan {
 pub(crate) struct Mapped {
     run: MappedRun,
     cache_allocation: kallistors::pseudoalign::MatchCacheAllocation,
+    /// Whether the command counts with one thread, which decides the order of the sums.
+    one_thread: bool,
 }
 
 struct MappedRun {

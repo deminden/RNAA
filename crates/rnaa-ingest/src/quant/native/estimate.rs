@@ -58,6 +58,7 @@ pub(super) fn em(
     mapped: kallistors::pseudoalign::EcCounts,
     paired: bool,
     bootstraps: bool,
+    one_thread: bool,
     config: &ProjectConfig,
 ) -> Result<(
     kallistors::quant::QuantResult,
@@ -91,7 +92,7 @@ pub(super) fn em(
     // One thread alone sums in another order than several.
     let alone = match paired {
         true if config.quant.fragment_length_threads > 0 => config.quant.sampling_threads() == 1,
-        _ => threads == 1,
+        _ => one_thread,
     };
     let idle = (!alone || bootstraps)
         .then(|| rnaa_runtime::spare::borrow(16_usize.saturating_sub(threads)));

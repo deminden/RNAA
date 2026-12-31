@@ -182,12 +182,17 @@ fn a_read_longer_than_the_reserved_memory_allows_is_extracted_to_files_first() {
 #[test]
 fn mapping_while_trimming_gives_the_same_results_without_storing_any_reads() {
     use rnaa_storage::config::QuantStrand;
-    for (paired, strand) in [
-        (false, QuantStrand::Auto),
-        (true, QuantStrand::Auto),
-        (true, QuantStrand::Unstranded),
+    // Sums of one thread have another order than those of several.
+    for (paired, strand, threads) in [
+        (false, QuantStrand::Auto, 1),
+        (false, QuantStrand::Auto, 2),
+        (true, QuantStrand::Auto, 2),
+        (true, QuantStrand::Unstranded, 1),
     ] {
-        let configure = |config: &mut ProjectConfig| config.quant.strand = strand;
+        let configure = |config: &mut ProjectConfig| {
+            config.quant.strand = strand;
+            config.quant.threads = threads;
+        };
         let stored = Fixture::directly(paired, |config| {
             configure(config);
             config.quant.fastq_retention = FastqRetention::Both;

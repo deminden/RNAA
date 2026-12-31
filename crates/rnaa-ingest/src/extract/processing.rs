@@ -26,6 +26,8 @@ impl Trimming<'_> {
             readers: readers_of_trimmed,
             fragments: survey.records / mates as u64,
             text_bytes: survey.text_bytes,
+            one_thread: mapping.config.quant.threads == 1
+                || mapping.resources.limits().cpu_threads == 1,
         };
         let trim = || {
             self.trimmer

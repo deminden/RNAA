@@ -131,6 +131,8 @@ pub(crate) struct Arriving {
     pub fragments: u64,
     /// Of each mate, at most.
     pub text_bytes: u64,
+    /// Whether the command counts with one thread.
+    pub one_thread: bool,
 }
 
 /// Mapping waits only this long for memory. Until it starts, the job holds what it needs

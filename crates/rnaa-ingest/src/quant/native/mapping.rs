@@ -251,6 +251,7 @@ impl QuantIndexGroup {
         Ok(Mapped {
             run: self.map_run(&plan, config, admission, output, fence)?,
             cache_allocation: plan.cache_allocation,
+            one_thread: reads.one_thread,
         })
     }
 
