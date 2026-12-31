@@ -178,7 +178,11 @@ pub(super) fn leave(queue: &Queue, run: &str, reason: Option<&str>) -> Result<()
             format!("{reason}\n").as_bytes(),
         )?;
     }
-    fs::remove_file(file(queue, run, "claim")).context("a claim of draws is not there")
+    match fs::remove_file(file(queue, run, "claim")) {
+        // Two workers can draw the same run, if they claim it at the same moment.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        result => result.context("a claim of draws cannot be removed"),
+    }
 }
 
 /// Remove what a program that was killed while it wrote has left of this run.

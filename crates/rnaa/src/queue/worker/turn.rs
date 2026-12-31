@@ -11,7 +11,7 @@ pub(super) struct Turn {
     drawing: bool,
     /// Claimed already, so that not all workers turn to drawing for the same runs.
     pub run: Option<String>,
-    looked: Option<Instant>,
+    pub looked: Option<Instant>,
 }
 
 impl Turn {
@@ -22,6 +22,10 @@ impl Turn {
             run: None,
             looked: None,
         }
+    }
+
+    pub fn draws(&self) -> bool {
+        self.drawing
     }
 
     /// As many undrawn runs are too many. Who draws goes on for a little longer, as each
@@ -62,7 +66,6 @@ impl Work<'_> {
                 turn.run = Some(run);
             }
         }
-        // A project that is made anew does not know it.
         self.project.hold(turn.drawing)?;
         Ok(turn.drawing)
     }

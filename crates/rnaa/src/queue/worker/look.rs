@@ -16,7 +16,7 @@ impl Work<'_> {
         if !self.processors.is_due(now) {
             return;
         }
-        let drawing = self.drawer.as_ref().and_then(Drawer::command);
+        let drawing = self.drawer.iter().flat_map(Drawer::commands);
         let counting = self.child.as_ref().map(Counting::id);
         let commands: Vec<_> = counting.into_iter().chain(drawing).collect();
         if let Some(used) = processors::used_seconds(&commands) {

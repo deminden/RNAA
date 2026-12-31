@@ -20,12 +20,20 @@ pub(super) struct Drawer {
     wanted: Draws,
     /// Runs that this worker counted and nobody has drawn.
     pub own: Vec<String>,
-    now: Option<(Drawing, Option<ResourceReservation>)>,
+    /// One with processors that counting leaves idle, and one that comes before counting.
+    now: Vec<Running>,
     looked: Option<Instant>,
     idle_since: Option<Instant>,
-    /// When the present drawing was seen at work.
+    /// When the present drawings were seen at work.
     seen: Option<Instant>,
     pub turn: Option<Turn>,
+}
+
+struct Running {
+    drawing: Drawing,
+    /// Whether no run is counted for it.
+    is_first: bool,
+    _memory: Option<ResourceReservation>,
 }
 
 impl Drawer {
@@ -33,7 +41,7 @@ impl Drawer {
         Self {
             wanted,
             own: Vec::new(),
-            now: None,
+            now: Vec::new(),
             looked: None,
             idle_since: None,
             seen: None,
@@ -41,14 +49,47 @@ impl Drawer {
         }
     }
 
-    /// The command that draws now.
-    pub fn command(&self) -> Option<u32> {
-        self.now.as_ref().map(|(now, _)| now.id())
+    /// The commands that draw now.
+    pub fn commands(&self) -> impl Iterator<Item = u32> {
+        self.now.iter().map(|now| now.drawing.id())
     }
 
     pub fn run(&self) -> Option<&str> {
         let next = self.turn.as_ref().and_then(|turn| turn.run.as_deref());
-        self.now.as_ref().map(|(now, _)| now.run.as_str()).or(next)
+        let now = self.now.last().map(|now| now.drawing.run.as_str());
+        now.or(next)
+    }
+
+    /// Threads that draw now.
+    fn threads(&self) -> usize {
+        let now = self.now.iter().filter(|now| !now.drawing.rests());
+        now.map(|now| now.drawing.threads).sum()
+    }
+
+    /// Let drawings end, rest or go on, with so many threads that no run uses.
+    fn look(&mut self, queue: &Queue, idle: usize) -> Result<()> {
+        let mut at = 0;
+        while at < self.now.len() {
+            if self.now[at].drawing.ended(queue)? {
+                self.now.remove(at);
+            } else {
+                at += 1;
+            }
+        }
+        let mut left = idle;
+        for mut now in std::mem::take(&mut self.now) {
+            let rests = now.drawing.pause(left < now.drawing.threads);
+            if rests.is_none() {
+                left -= now.drawing.threads;
+            }
+            if rests.is_some_and(|since| since.elapsed() > REST) {
+                self.own.push(now.drawing.run.clone());
+                now.drawing.stop(queue);
+            } else {
+                self.now.push(now);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -59,20 +100,15 @@ impl Work<'_> {
         let Some(mut drawer) = self.drawer.take() else {
             return false;
         };
+        let (now, threads) = (Instant::now(), drawer.threads());
+        if let Some(seen) = drawer.seen.replace(now) {
+            self.effort.drew(threads, now - seen);
+        }
         let more = self.go_on(&mut drawer).unwrap_or_else(|error| {
             tracing::warn!("no bootstrap samples at the moment: {error:#}");
             self.count_again(&mut drawer);
             false
         });
-        let now = Instant::now();
-        let threads = match &drawer.now {
-            Some((drawing, _)) if !drawing.rests() => Some(drawing.threads),
-            _ => None,
-        };
-        if let (Some(threads), Some(seen)) = (threads, drawer.seen) {
-            self.effort.drew(threads, now - seen);
-        }
-        drawer.seen = threads.map(|_| now);
         self.drawer = Some(drawer);
         more
     }
@@ -87,33 +123,30 @@ impl Work<'_> {
     }
 
     fn go_on(&self, drawer: &mut Drawer) -> Result<bool> {
-        let idle = self.idle_threads();
-        if let Some((now, _)) = &mut drawer.now {
-            if !now.ended(self.queue)? {
-                let rests = now.pause(idle < now.threads);
-                if rests.is_some_and(|since| since.elapsed() > REST)
-                    && let Some((now, _)) = drawer.now.take()
-                {
-                    drawer.own.push(now.run.clone());
-                    now.stop(self.queue);
-                }
-                return Ok(true);
-            }
-            drawer.now = None;
-        }
+        drawer.look(self.queue, self.idle_threads())?;
+        let idle = self.idle_threads().saturating_sub(drawer.threads());
         if self.ends() {
             self.count_again(drawer);
-            return Ok(false);
+            return Ok(!drawer.now.is_empty());
+        }
+        if drawer.now.iter().any(|now| now.is_first) {
+            // A project that was made anew does not know it.
+            let holds = drawer.turn.as_ref().is_some_and(Turn::draws);
+            self.project.hold(holds)?;
+            return Ok(true);
         }
         if self.draws_first(drawer)? {
             // The runs in work come to their end before.
             if 2 * idle >= self.plan.limits.cpu_threads as usize
                 && let Some(run) = drawer.turn.as_ref().and_then(|turn| turn.run.clone())
-                && self.begin(drawer, &run, idle)?
+                && self.begin(drawer, &run, idle, true)?
                 && let Some(turn) = &mut drawer.turn
             {
                 turn.run = None;
             }
+            return Ok(true);
+        }
+        if !drawer.now.is_empty() {
             return Ok(true);
         }
         if idle == 0 {
@@ -127,21 +160,31 @@ impl Work<'_> {
         let Some(run) = self.next_to_draw(drawer)? else {
             return Ok(false);
         };
-        if !self.begin(drawer, &run, idle)? {
+        if !self.begin(drawer, &run, idle, false)? {
             drawer.own.push(run);
         }
         Ok(true)
     }
 
     /// Draw a run, or not as long as the runs in work need the memory.
-    fn begin(&self, drawer: &mut Drawer, run: &str, threads: usize) -> Result<bool> {
+    fn begin(
+        &self,
+        drawer: &mut Drawer,
+        run: &str,
+        threads: usize,
+        is_first: bool,
+    ) -> Result<bool> {
         // The command itself tells what is wrong with damaged files.
         let bytes = draws::bytes(self.queue, run, drawer.wanted).unwrap_or(0);
         let Some(memory) = self.memory(run, bytes)? else {
             return Ok(false);
         };
         let drawing = Drawing::start(self.queue, (run, &self.id), threads, &self.project.log)?;
-        drawer.now = Some((drawing, memory));
+        drawer.now.push(Running {
+            drawing,
+            is_first,
+            _memory: memory,
+        });
         Ok(true)
     }
 
@@ -182,14 +225,14 @@ impl Work<'_> {
         }
     }
 
-    /// End the present drawing. Another worker begins it again.
+    /// End the present drawings. Another worker begins them again.
     pub(super) fn stop_drawing(&mut self) {
         let Some(mut drawer) = self.drawer.take() else {
             return;
         };
         self.count_again(&mut drawer);
-        if let Some((now, _)) = drawer.now {
-            now.stop(self.queue);
+        for now in drawer.now {
+            now.drawing.stop(self.queue);
         }
     }
 }

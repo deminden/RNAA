@@ -61,6 +61,10 @@ impl Work<'_> {
             && let Some(drawer) = &mut self.drawer
         {
             drawer.own.push(run.into());
+            // One more lacks samples.
+            if let Some(turn) = &mut drawer.turn {
+                turn.looked = None;
+            }
         }
         if outcome != Outcome::Returned {
             let reason = record.reason.as_deref().unwrap_or_default();
