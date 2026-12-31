@@ -157,16 +157,9 @@ pub(crate) fn report_excluded(
             continue;
         };
         eprintln!(
-            "excluded: {} after trimming: {}{}{}",
+            "excluded: {} after trimming: {}{}",
             run.run_accession,
-            decision
-                .descriptor
-                .reason
-                .as_deref()
-                .unwrap_or("no reason was recorded"),
-            run.qc
-                .as_ref()
-                .map_or_else(String::new, |qc| format!(". {}", trimming_rates(qc))),
+            why_excluded(decision, run.qc.as_ref()),
             decision
                 .descriptor
                 .evidence
@@ -188,6 +181,56 @@ pub(crate) fn report_excluded(
         );
     }
     Ok(blocked)
+}
+
+/// The limits that a run crossed, and what trimming did with its reads.
+fn why_excluded(
+    decision: &eligibility::StoredEligibility,
+    qc: Option<&rnaa_storage::ReportRunQc>,
+) -> String {
+    let reason = decision.descriptor.reason.as_deref();
+    format!(
+        "{}{}",
+        reason.unwrap_or("no reason was recorded"),
+        qc.map_or_else(String::new, |qc| format!(". {}", trimming_rates(qc))),
+    )
+}
+
+/// The runs that trimming excluded by the present limits, and why. They stay excluded
+/// until a limit changes.
+pub(crate) fn exclusions(
+    db: &Database,
+    config: &ProjectConfig,
+    runs: &[RunRecord],
+) -> Result<BTreeMap<String, String>> {
+    if !config.quant.preprocess {
+        return Ok(BTreeMap::new());
+    }
+    let policy = QcPolicy::from_config(config);
+    let candidates = qc_candidates(runs).filter(|run| run.state != RunState::QuantDone);
+    let mut decisions = db.eligibilities_for(candidates.map(|run| run.run_accession.as_str()))?;
+    decisions.retain(|_, decision| {
+        decision.descriptor.state == EligibilityState::Rejected
+            && decision.descriptor.policy == policy
+    });
+    if decisions.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let reported = db.report_runs(&db.job_fence())?;
+    let explained = decisions.into_iter().map(|(run, decision)| {
+        let qc = reported
+            .iter()
+            .find(|reported| reported.run_accession == run)
+            .and_then(|reported| reported.qc.as_ref());
+        let mut why = why_excluded(&decision, qc);
+        if let Some(evidence) = &decision.descriptor.evidence
+            && let Some(hint) = short_mate_hint(Path::new(&evidence.report.path))
+        {
+            why = format!("{why}. {hint}");
+        }
+        (run, why)
+    });
+    Ok(explained.collect())
 }
 
 /// Name the likely library if one mate of nearly all pairs is only a tag.

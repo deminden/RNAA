@@ -218,6 +218,10 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
     println!("waiting\t{}", report.waiting);
     println!("to_repeat\t{}", report.to_repeat);
     println!("failed\t{}", report.failed);
+    let excluded = Outcome::ExcludedByQuality.as_str();
+    if let Some(runs) = report.failed_by_class.get(excluded) {
+        println!("{excluded}\t{runs} of the failed ones");
+    }
     println!(
         "downloads\t{} of {} finished{}",
         gigabytes(report.download_bytes_done),
@@ -374,7 +378,7 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
 }
 
 /// Put back runs that are not tried again by themselves: those that are named, or
-/// all but those with unusable data.
+/// all but those with unusable data or reads that did not pass.
 pub(super) fn retry(directory: &Path, runs: &[String]) -> Result<()> {
     let (queue, description) = Queue::open(directory)?;
     let now = queue.now()?;
@@ -389,7 +393,7 @@ pub(super) fn retry(directory: &Path, runs: &[String]) -> Result<()> {
     if let Some(run) = runs.iter().find(|run| !known.contains(run.as_str())) {
         bail!("{run} is not in this queue");
     }
-    let mut back = 0;
+    let (mut back, mut excluded) = (0, 0);
     for unit in &units {
         let attempts = snapshot.of(&unit.run);
         let state = queue.state(&unit.run, &attempts, &living, description.max_attempts);
@@ -397,7 +401,8 @@ pub(super) fn retry(directory: &Path, runs: &[String]) -> Result<()> {
             continue;
         };
         let chosen = if runs.is_empty() {
-            outcome != Outcome::PermanentData
+            excluded += usize::from(outcome == Outcome::ExcludedByQuality);
+            !matches!(outcome, Outcome::PermanentData | Outcome::ExcludedByQuality)
         } else {
             runs.contains(&unit.run)
         };
@@ -411,6 +416,11 @@ pub(super) fn retry(directory: &Path, runs: &[String]) -> Result<()> {
         std::fs::remove_file(queue.stop_file())?;
     }
     println!("put_back\t{back}");
+    if excluded > 0 {
+        eprintln!(
+            "note: {excluded} run(s) that trimming excluded stay as they are. After a change of [quant.qc_gate] in the rnaa.toml of the queue, name them here and start new workers"
+        );
+    }
     let draws = draws::retry(&queue, runs)?;
     if draws > 0 {
         println!("draws_put_back\t{draws}");

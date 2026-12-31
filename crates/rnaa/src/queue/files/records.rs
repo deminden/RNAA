@@ -13,10 +13,12 @@ pub(in crate::queue) enum Outcome {
     Returned,
     /// The worker could not count, whatever the run. Another one can take it.
     WorkerFailed,
+    /// Too few of its reads passed trimming, which another attempt cannot change.
+    ExcludedByQuality,
 }
 
 impl Outcome {
-    pub(super) const ALL: [Self; 7] = [
+    pub(super) const ALL: [Self; 8] = [
         Self::Done,
         Self::PermanentData,
         Self::NeedsSetting,
@@ -24,9 +26,10 @@ impl Outcome {
         Self::Temporary,
         Self::Returned,
         Self::WorkerFailed,
+        Self::ExcludedByQuality,
     ];
 
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Done => "done",
             Self::PermanentData => "permanent_data",
@@ -35,6 +38,16 @@ impl Outcome {
             Self::Temporary => "temporary",
             Self::Returned => "returned",
             Self::WorkerFailed => "worker_failed",
+            Self::ExcludedByQuality => "excluded_by_quality",
+        }
+    }
+
+    /// How the record is named. Workers before 0.15.3 would take a run again whose record
+    /// has a name that they do not know, so an excluded run has theirs and a mark beside it.
+    pub(super) fn in_name(self) -> &'static str {
+        match self {
+            Self::ExcludedByQuality => Self::NeedsSetting.as_str(),
+            outcome => outcome.as_str(),
         }
     }
 }
@@ -179,6 +192,8 @@ pub(in crate::queue) struct Attempts {
     pub last: u32,
     pub(super) outcome: Option<Outcome>,
     pub(super) retry: bool,
+    /// Whether the mark of an excluded run is there.
+    pub(super) excluded: bool,
     /// Attempts whose worker gave the run back.
     pub(super) returned: u32,
     /// Attempts whose worker could not count.

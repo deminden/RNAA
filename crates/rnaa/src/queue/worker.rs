@@ -14,6 +14,7 @@ use crate::{
     export,
     failures::FailedRun,
     ingest::{fragments, usage},
+    quality,
     run_state::is_ingest_failure,
 };
 use anyhow::{Context, Result, bail};
@@ -389,6 +390,9 @@ fn work_on(
         "worker_done\t{}\nworker_failed\t{}",
         counts.done, counts.failed
     );
+    if let Some(runs) = counts.attempts.get(Outcome::ExcludedByQuality.as_str()) {
+        println!("worker_excluded\t{runs}");
+    }
     result.context("this worker stopped; its runs were given back to the queue")
 }
 

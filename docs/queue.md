@@ -207,7 +207,7 @@ draw the runs all the same, with the same samples as others.
 | --- | --- |
 | `runs/RUN/` | What `rnaa export --per-run` writes: abundances, gene counts, read classes, reports, manifests |
 | `draws/RUN.h5`, `draws/RUN.json` | Bootstrap samples, if the queue wants them |
-| `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, why, and the seconds of each step |
+| `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, why, and the seconds of each step. The record of an excluded run is `RUN.N.needs_setting.json`, a name that workers before 0.15.3 know, with the empty file `RUN.N.excluded_by_quality` beside it; `outcome` in the record is `excluded_by_quality` |
 | `workers/WORKER.json` | What a worker did: attempts by outcome, how well it used its threads and its network, and why it stopped |
 | `logs/WORKER.log` | Output of the commands of one worker |
 | `resolved.tsv`, `rnaa.toml`, `options.json`, `reference/` | What the workers start from |
@@ -222,11 +222,12 @@ A directory in `runs/` appears only when it is complete.
 | `needs_resources` | It did not fit alone in a fresh process, or found too little disk. Tried again by a worker with at least half as much memory or disk again. `needs_larger_worker` in `queue status` names the runs that no worker at work can take; start a larger one for them |
 | `needs_setting` | Waits for you. `needs` in the record names the setting |
 | `permanent_data` | Not tried again |
+| `excluded_by_quality` | Too few of its reads passed trimming, by the limits under `[quant.qc_gate]`. `reason` in the record has the limit and the rates. Not tried again, and counted among the failed ones |
 | `worker_failed` | Taken by another worker at once. The first six of a run do not count as attempts |
 
 If a node dies, its runs are taken over after 15 minutes, and a worker without other work waits for them. Such an attempt counts, so a run that kills its worker cannot do so for ever.
 
-`rnaa queue retry QUEUE` puts failed runs back, except those with `permanent_data`; `rnaa queue retry QUEUE RUN...` takes any run. `rnaa queue stop
+`rnaa queue retry QUEUE` puts failed runs back, except those with `permanent_data` and `excluded_by_quality`; `rnaa queue retry QUEUE RUN...` takes any run. To give excluded runs another chance, change the limits in the `rnaa.toml` of the queue, name the runs, and start new workers. `rnaa queue stop
 QUEUE` lets workers finish what they have and take no more, until the next `retry`.
 
 A run that is interrupted because its command ends is no failure: the same worker goes on with it. A wait for processors or memory behind other tasks is `temporary`, and `needs_resources` means

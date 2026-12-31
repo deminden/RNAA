@@ -80,7 +80,7 @@ impl Work<'_> {
             *worker.attempts.entry(outcome.as_str().into()).or_default() += 1;
             match outcome {
                 Outcome::Done => worker.done += 1,
-                Outcome::Returned | Outcome::WorkerFailed => {}
+                Outcome::Returned | Outcome::WorkerFailed | Outcome::ExcludedByQuality => {}
                 _ => worker.failed += 1,
             }
         });
@@ -97,11 +97,28 @@ impl Work<'_> {
     pub(super) fn collect(&mut self) -> Result<()> {
         let fence = Fence::never();
         let counting = self.child.is_some();
-        for run in self.project.db.list_active_runs_for_progress()? {
+        let runs = self.project.db.list_active_runs_for_progress()?;
+        let mut excluded = quality::exclusions(&self.project.db, &self.project.config, &runs)?;
+        for run in runs {
             let accession = run.run_accession.clone();
             let Some(owned) = self.owned.get_mut(&accession) else {
                 continue;
             };
+            if let Some(reason) = excluded.remove(&accession) {
+                // The job that decided it may still write.
+                let since = *owned.failed_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= SETTLED {
+                    let cause = Cause {
+                        stage: Some("preprocess".into()),
+                        reason: Some(one_line(&reason)),
+                        needs: Some("quant.qc_gate".into()),
+                    };
+                    self.finish(&accession, Outcome::ExcludedByQuality, cause)?;
+                    self.fruitless = 0;
+                    self.project.failed.push(accession);
+                }
+                continue;
+            }
             if !is_ingest_failure(run.state) {
                 owned.failed_since = None;
             }
