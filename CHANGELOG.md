@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.15.1
+
+Projects and queues of 0.15.0 go on unchanged. Counts and tests are the same.
+
+### Added
+
+- **`rnaa add --exclude-run SRR1234567`** leaves out a single run, and `rnaa remove --exclude-run` takes it back. Versions before 0.15.1 understand this filter too. [Filters](docs/metadata-refresh.md#filters)
+
+### Changed
+
+- **`rnaa add` refuses a filter that matches no run of the resolved project**, instead of keeping it with a warning at each resolution. `--force` adds it all the same. For a run accession after `--exclude-sample` it names `--exclude-run`.
+- `rnaa run` no longer repeats the warnings that the last resolution gave, such as runs without a value for a `--where`. `rnaa resolve` gives them all, and says how to forget a filter without effect.
+
+### Fixed
+
+- **A closed pipe, as in `rnaa status | head`, no longer ends a command with a panic.** The command goes on without its output.
+- `rnaa remove` with a run or sample that came with a study says so, and names the option that leaves it out. It had said that the project does not have it.
+- `rnaa export --help` describes each value of `--format` and `--what`.
+
 ## 0.15.0
 
 Projects of 0.8.0 to 0.14.2 open unchanged and keep their references, reads and counts. New counts, effective lengths, read classes and draws are the same as with 0.14.2, bit for bit, in 14 public

@@ -9,7 +9,7 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 The current source uses rsdeseq2 0.14.2, kallistors 0.11.0, mincorr 0.5.1,
 rsfgsea 0.5.1 and fasterp 0.4.0. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Projects made with
-0.5.0 to 0.6.3 open in 0.15.0 and need `rnaa quant` first, with the original
+0.5.0 to 0.6.3 open in 0.15.1 and need `rnaa quant` first, with the original
 FASTQ files available. Those from 0.7.0 on keep their counts, except counts made
 with `--strand forward` or `reverse`. Export older projects with their producing release, then
 create a fresh one.
@@ -21,7 +21,7 @@ create a fresh one.
 
 - project init, add, remove, resolve, status, doctor
 - ENA resolution for run, experiment, sample, study, project and submission accessions of ENA, NCBI and DDBJ
-- filters by sample (`--include-sample`, `--exclude-sample`) and by any ENA field or metadata column (`--where`,
+- filters by run (`--exclude-run`), by sample (`--include-sample`, `--exclude-sample`) and by any ENA field or metadata column (`--where`,
   `--exclude-where`), which can be [removed again](metadata-refresh.md#filters)
 - local FASTQ files beside or instead of accessions
 - restart-safe download worker with verification and manifests
@@ -956,7 +956,7 @@ seal remains unchanged. Verification accepts the authorized absence while requir
 all remaining files to match; reports and manifests cannot be pruned this way.
 
 Catalogs from before 0.5.0 require their producing release. Create a fresh project
-to rerun the workflow on 0.15.0. Run normalization or DE before using the default correlation
+to rerun the workflow on 0.15.1. Run normalization or DE before using the default correlation
 matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Retained and abandoned generations count toward storage limits until explicitly
