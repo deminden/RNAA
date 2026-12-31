@@ -2,6 +2,9 @@
 
 ## 0.15.0
 
+Projects of 0.8.0 to 0.14.2 open unchanged and keep their references, reads and counts. New counts, effective lengths, read classes and draws are the same as with 0.14.2, bit for bit, in 14 public
+runs. Queues of 0.13.0 to 0.14.2 go on, also with workers of both versions at once.
+
 ### Added
 
 - **`queue status` shows what each worker does now:** MB/s over the last ten minutes, connections, runs that arrive, wait or are counted, threads, free disk, and what it waits for. A note names a worker whose files arrive more than five times slower than those of the others.
@@ -16,9 +19,9 @@
 
 - **An edited metadata table is used by the next `resolve` or `run`**, which also names the runs that leave or join the project. Before, only the copy that the project had made counted, without a word.
   [Edited tables](docs/metadata-refresh.md#edited-tables)
-- **Trimmed reads go straight into mapping** where they would be deleted after counting, as in a queue. They were compressed, written, read back and decompressed, which took about a
-  quarter of the processor time of a queue worker. Counts, effective lengths, read classes and unique counts stay the same.
-  [When reads are not stored](docs/operations.md#runtime-behavior)
+- **Trimmed reads go straight into mapping** where they would be deleted after counting, as in a queue. Before, they were compressed, written, read back and decompressed. In a test with 10 public
+  runs, a worker with 8 threads needed 13% less processor time, 17 to 25% less time, and 6 instead of 17 to 21 GB of local disk. Counts, effective lengths,
+  read classes and unique counts stay the same. Joined mates still go through files. [When reads are not stored](docs/operations.md#runtime-behavior)
 - A large file that has just arrived is read once for its checksum, not two or three times.
 
 ### Fixed

@@ -28,13 +28,19 @@ pub(super) fn resize_phase(
 }
 
 /// Say how much disk the run needs beside the results of other runs.
-pub(super) fn announce_disk(run: &RunRecord, archive: u64, text: u64, streamed: bool, trims: bool) {
+pub(super) fn announce_disk(
+    run: &RunRecord,
+    archive: u64,
+    text: u64,
+    (streamed, mapped): (bool, bool),
+    trims: bool,
+) {
     use rnaa_runtime::usage::gigabytes;
     let mut parts = vec![(archive, "archive")];
     if !streamed {
         parts.push((text, "extracted reads"));
     }
-    if streamed || trims {
+    if (streamed || trims) && !mapped {
         parts.push(((text as f64 * TRIMMED_RATIO) as u64, "trimmed reads"));
     }
     let total: u64 = parts.iter().map(|(bytes, _)| bytes).sum();
@@ -148,7 +154,10 @@ impl Extractor<'_> {
             run,
             self.archive.bytes,
             survey.text_bytes,
-            trimming.is_some(),
+            (
+                trimming.is_some(),
+                trimming.as_ref().is_some_and(|t| t.mapping.is_some()),
+            ),
             self.trims,
         );
         let mut fastq = Fastq::new(run);
