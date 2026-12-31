@@ -129,6 +129,29 @@ pub(crate) fn reusable_identity(
     })
 }
 
+/// Reading files of this size takes longer than the wait for their timestamp to settle.
+const WORTH_WAITING: u64 = 64 * 1024 * 1024;
+
+/// Start to read a file for its digest. The digest of a large file that was changed just
+/// now, such as a finished download, is worth a short wait: without it the digest could
+/// not be remembered, and the next step would read the whole file again.
+pub(crate) fn settled(metadata: &Metadata) -> DigestStart {
+    let start = DigestStart::now();
+    let recent = FileIdentity::of(metadata)
+        .filter(|identity| enabled() && identity.has_subsecond_times())
+        .and_then(|identity| {
+            let now = start.wall.duration_since(UNIX_EPOCH).ok()?;
+            FINE_MARGIN.checked_sub(now.checked_sub(identity.last_change())?)
+        });
+    match recent {
+        Some(left) if metadata.len() >= WORTH_WAITING => {
+            std::thread::park_timeout(left + Duration::from_millis(5));
+            DigestStart::now()
+        }
+        _ => start,
+    }
+}
+
 type Entries = HashMap<(PathBuf, Algorithm), (FileIdentity, String)>;
 static ENTRIES: LazyLock<Mutex<Entries>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 thread_local! {
@@ -193,6 +216,17 @@ pub(crate) fn remember(path: &Path, algorithm: Algorithm, identity: FileIdentity
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn a_large_file_is_read_once_even_right_after_a_change() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("reads.sra");
+        let file = fs::File::create(&path).unwrap();
+        file.set_len(WORTH_WAITING).unwrap();
+        crate::ManifestArtifact::snapshot("SRA", &path).unwrap();
+        let metadata = fs::metadata(&path).unwrap();
+        assert!(lookup(&path, Algorithm::Sha256, &metadata).is_some());
+    }
 
     #[test]
     fn only_qualified_subsecond_timestamps_can_be_reused_immediately() {

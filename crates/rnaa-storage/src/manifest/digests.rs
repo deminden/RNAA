@@ -82,7 +82,7 @@ pub(super) fn digest_once<D: FileDigest>(
             return Ok(matches.then_some((cached, before_path.len())));
         }
     }
-    let read_started = digest_cache::DigestStart::now();
+    let read_started = digest_cache::settled(&before_path);
     let mut input =
         File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
     let before = input.metadata()?;
