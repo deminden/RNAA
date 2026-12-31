@@ -55,6 +55,20 @@ fn print_json(value: &impl serde::Serialize) -> Result<()> {
 fn main() {
     rnaa_storage::process_memory::limit_stores();
     if let Err(err) = run() {
+        #[cfg(unix)]
+        if failures::wants_fresh_command(&err)
+            && !std::env::args_os().any(|argument| argument == "--end-for-memory")
+        {
+            use std::os::unix::process::CommandExt;
+            eprintln!("note: {err:#}");
+            if let Ok(program) = std::env::current_exe() {
+                // It returns only if the program cannot be started.
+                let error = std::process::Command::new(program)
+                    .args(std::env::args_os().skip(1))
+                    .exec();
+                eprintln!("warning: no fresh process: {error}; repeat the command");
+            }
+        }
         eprintln!("error: {err:#}");
         std::process::exit(failures::exit_code(&err));
     }

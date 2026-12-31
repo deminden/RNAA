@@ -142,10 +142,13 @@ impl Fixture {
         let mut command = Command::new(env!("CARGO_BIN_EXE_rnaa"));
         command
             .args(["queue", "work", self.queue()])
-            .args(["--cpu-threads", "2", "--memory", "4", "--disk", "8"])
+            .args(["--cpu-threads", "2", "--disk", "8"])
             .args(options)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if !options.contains(&"--memory") {
+            command.args(["--memory", "4"]);
+        }
         for name in ["SLURM_JOB_ID", "SLURM_JOB_END_TIME"] {
             command.env_remove(name);
         }
@@ -693,4 +696,67 @@ fn an_interrupted_or_failed_run_goes_on_in_the_same_worker() {
     assert_eq!(first["worker"], failed["worker"]);
     // Nothing else was held against a run.
     assert_eq!(fixture.records(".json").len(), 6, "{}", fixture.logs());
+}
+
+#[test]
+fn memory_of_earlier_runs_is_not_held_against_a_small_run() {
+    let fixture = Fixture::with_runs(3);
+    // Another worker ended with this record.
+    let blame = |version: &str| {
+        let run = RUNS[0];
+        let record = serde_json::json!({
+            "schema_version": 1, "run": run, "attempt": 1, "outcome": "needs_resources",
+            "stage": "quant", "needs": "memory", "worker": "another", "rnaa_version": version,
+            "reason": "quantification reached its memory limit: this process uses 2100 MB of the 2048 MB",
+            "limits": {"cpu_threads": 2, "memory_mb": 2048, "disk_mb": 8192},
+            "claimed_at": "", "finished_at": "", "seconds": 1.0, "download_bytes": 1,
+        });
+        let name = format!("{run}.1.needs_resources.json");
+        fs::write(fixture.queue.join("records").join(name), record.to_string()).unwrap();
+    };
+    blame("0.15.1");
+    assert_eq!(fixture.status()["needs_larger_worker"][0], RUNS[0]);
+    let text = checked_output(fixture.root.path(), &["queue", "status", fixture.queue()]);
+    let text = String::from_utf8_lossy(&text.stdout);
+    assert!(text.contains("needs_larger_worker\t1\t"), "{text}");
+    // An older version could be wrong about it.
+    blame("0.15.0");
+
+    let mut worker = fixture.work(&["--memory", "2"]);
+    worker.env("RNAA_TEST_HELD_MB", "2100");
+    finish(worker.spawn().unwrap(), &fixture);
+    let status = fixture.status();
+    assert_eq!(status["done"], 3, "{status}\n{}", fixture.logs());
+    let records = fixture.records(".json");
+    assert_eq!(
+        records.len(),
+        4,
+        "nothing is held against a run: {records:?}"
+    );
+    let logs = fixture.logs();
+    assert!(logs.contains("a fresh one counts SRR9000"), "{logs}");
+    let commands = &status["ended_workers"][0]["utilisation"]["commands"];
+    assert!(commands.as_u64().unwrap() >= 2, "{commands}");
+}
+
+#[test]
+fn a_run_command_starts_afresh_when_its_memory_is_used_up() {
+    let fixture = Fixture::with_runs(2);
+    let settings = fixture.project().join("rnaa.toml");
+    let text = fs::read_to_string(&settings).unwrap();
+    let limited = text.replace("memory_mb = 0", "memory_mb = 2048");
+    assert_ne!(text, limited);
+    fs::write(&settings, limited).unwrap();
+    let mut run = Command::new(env!("CARGO_BIN_EXE_rnaa"));
+    run.arg("--root").arg(fixture.project());
+    run.args(["run", "--until", "quant", "--no-resolve"]);
+    let output = run.env("RNAA_TEST_HELD_MB", "2100").output().unwrap();
+    let notes = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{notes}");
+    assert!(
+        notes.contains("note: the memory of this command"),
+        "{notes}"
+    );
+    let counted = String::from_utf8_lossy(&output.stdout);
+    assert!(counted.contains("quant_failed\t0"), "{counted}");
 }

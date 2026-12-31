@@ -8,6 +8,8 @@ use std::collections::HashSet;
 const NO_RETRY: i32 = 3;
 /// At least one failed run may succeed when the command is repeated.
 const RETRY: i32 = 4;
+/// The runs are not to blame: the memory of this process is used up, and a fresh one goes on.
+pub(crate) const FRESH_COMMAND: i32 = 5;
 
 pub(crate) struct FailedRun<'a> {
     pub(crate) run: &'a RunRecord,
@@ -187,7 +189,16 @@ impl std::fmt::Display for RunFailures {
 impl std::error::Error for RunFailures {}
 
 pub(crate) fn exit_code(error: &anyhow::Error) -> i32 {
+    if wants_fresh_command(error) {
+        return FRESH_COMMAND;
+    }
     error
         .downcast_ref::<RunFailures>()
         .map_or(1, |failures| failures.code)
+}
+
+pub(crate) fn wants_fresh_command(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<rnaa_storage::memory_turn::FreshCommandNeeded>()
+        .is_some()
 }

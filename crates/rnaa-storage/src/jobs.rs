@@ -398,6 +398,15 @@ impl JobIdentity {
             )
             .optional()?
             .context("attempt no longer owns the job")?;
+        let outcome = match (outcome, &job.1) {
+            // The run is not to blame, and the next command goes on with it.
+            (JobOutcome::Failed, Some(run))
+                if crate::memory_turn::stepped_aside(&db.root()?, run) =>
+            {
+                JobOutcome::Interrupted
+            }
+            (outcome, _) => outcome,
+        };
         let status = if job.2 { "CANCELLED" } else { outcome.as_str() };
         let detail = if job.2 {
             job.3.or_else(|| Some("cancellation requested".into()))

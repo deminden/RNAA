@@ -169,6 +169,9 @@ pub(crate) struct RunArgs {
     /// Work on the runs that are resolved, without looking the accessions up again.
     #[arg(long, hide = true)]
     pub(crate) no_resolve: bool,
+    /// End with exit code 5 when a fresh process should go on, instead of starting it.
+    #[arg(long, hide = true)]
+    pub(crate) end_for_memory: bool,
     /// Use only reads that are already downloaded.
     #[arg(long, default_value_t = false)]
     pub(crate) no_download: bool,

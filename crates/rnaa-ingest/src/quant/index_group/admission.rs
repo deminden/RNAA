@@ -5,6 +5,7 @@ use rnaa_storage::resources::{
     Admission, AdmissionWait, BundleAdmission, CapacityWait, ExecutionResources,
     ReservationSnapshot, ResourceAdmissionError, ResourceRequest, ResourceReservation,
 };
+use rnaa_storage::{memory_turn, process_memory};
 use std::{ops::Deref, path::PathBuf, sync::TryLockError, time::Duration};
 
 pub(in crate::quant) struct ResidentIndex {
@@ -200,9 +201,24 @@ impl QuantIndexGroup {
                 if Arc::strong_count(index) == 2 {
                     // Only the cache and this scan hold the index. A previous
                     // mapper can leave resident pages outside the graph claim.
-                    let retained = rnaa_storage::process_memory::current_process_rss()
-                        .unwrap_or(0)
-                        .saturating_sub(index.reservation.snapshot().requested.memory_bytes);
+                    let claimed = index.reservation.snapshot().requested.memory_bytes;
+                    let held = || process_memory::current_process_rss().unwrap_or(0);
+                    let limit = context.limits().memory_bytes;
+                    let fits = |retained: u64| actual.memory_bytes + retained <= limit;
+                    let mut retained = held().saturating_sub(claimed);
+                    if !fits(retained) && fits(0) {
+                        process_memory::give_back();
+                        retained = held().saturating_sub(claimed);
+                        if !fits(retained) {
+                            return Err(memory_turn::refuse(
+                                context,
+                                format_args!(
+                                    "this process holds {} of memory from earlier runs",
+                                    rnaa_runtime::usage::gigabytes(retained)
+                                ),
+                            ));
+                        }
+                    }
                     actual.memory_bytes = actual
                         .memory_bytes
                         .checked_add(retained)

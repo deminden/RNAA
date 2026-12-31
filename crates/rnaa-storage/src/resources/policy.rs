@@ -128,6 +128,13 @@ impl ExecutionResources {
     pub fn limits(&self) -> PoolLimits {
         self.limits
     }
+    /// The project and the run that these resources are for.
+    pub fn run(&self) -> (&std::path::Path, Option<&str>) {
+        (
+            &self.owner.project_root,
+            self.owner.run_accession.as_deref(),
+        )
+    }
     pub fn pool(&self) -> &ResourcePool {
         &self.pool
     }

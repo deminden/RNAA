@@ -364,7 +364,7 @@ impl Queue {
         run: &str,
         attempts: &Attempts,
         state: &State,
-        limits: Limits,
+        (limits, most): (Limits, u32),
         now: SystemTime,
     ) -> bool {
         match state {
@@ -380,7 +380,7 @@ impl Queue {
             }
             State::Given(Outcome::NeedsResources) => self
                 .record(run, attempts)
-                .is_some_and(|record| limits.exceed(record.limits)),
+                .is_some_and(|record| record.suits(limits, attempts, most)),
             State::Given(_) | State::Running | State::Uncertain | State::Done => false,
         }
     }

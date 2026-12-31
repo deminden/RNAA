@@ -48,7 +48,7 @@ fn an_attempt_has_one_owner_and_failures_are_tried_again_by_class() -> Result<()
     let free = |run: &str, limits, later: u64| {
         let (attempts, state) = look(run, &living);
         let now = SystemTime::now() + Duration::from_secs(later);
-        queue.is_free(run, &attempts, &state, limits, now)
+        queue.is_free(run, &attempts, &state, (limits, 3), now)
     };
     assert!(free("R1", limits, 0));
     let (attempts, _) = look("R1", &living);
@@ -67,7 +67,7 @@ fn an_attempt_has_one_owner_and_failures_are_tried_again_by_class() -> Result<()
     for (later, expected) in [(0, false), (2 * LEASE.as_secs(), true)] {
         let now = SystemTime::now() + Duration::from_secs(later);
         assert_eq!(
-            queue.is_free("R1", &attempts, &state, limits, now),
+            queue.is_free("R1", &attempts, &state, (limits, 3), now),
             expected
         );
     }
@@ -109,6 +109,16 @@ fn an_attempt_has_one_owner_and_failures_are_tried_again_by_class() -> Result<()
         ..limits
     };
     assert!(free("R2", larger, 0));
+    // Workers before 0.15.1 could blame a small run for the memory of earlier ones.
+    for (version, again) in [("0.14.2", true), ("0.15.0", true), ("0.15.1", false)] {
+        let record = Record {
+            reason: Some("quantification reached its memory limit: ...".into()),
+            rnaa_version: version.into(),
+            ..record("R5", 1, Outcome::NeedsResources)
+        };
+        queue.finish(&record)?;
+        assert_eq!(free("R5", limits, 0), again, "{version}");
+    }
     for outcome in [Outcome::PermanentData, Outcome::NeedsSetting, Outcome::Done] {
         queue.finish(&record("R3", 1, outcome))?;
         assert!(!free("R3", larger, 1_000_000), "{outcome:?}");

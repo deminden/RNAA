@@ -94,6 +94,14 @@ A worker whose disk cannot hold a download leaves that run to others, and stops 
 
 `logs/WORKER.log` has the details. Exclude the node or give the job more memory, and start another worker.
 
+### The memory of a worker
+
+`--memory` is the limit for the whole counting command: the index, which stays, and the runs in work. Freed memory goes back to the system after each run, so a worker may count for days.
+Near the limit, a command maps one run at a time. If it goes above the limit all the same, the run that is mapped then need not be the reason. The command finishes the other runs in work and ends,
+and a fresh one counts this run first and alone. Only a run that does not fit even then is recorded as `needs_resources`. `rnaa run` outside of a queue does the same.
+
+Versions before 0.15.1 recorded the first case as `needs_resources` too. A worker of 0.15.1 takes such runs again, as long as they have attempts left.
+
 ## What the workers do now
 
 `rnaa queue status` has a line for each active worker, which is at most half a minute old:
@@ -189,7 +197,7 @@ A directory in `runs/` appears only when it is complete.
 | Outcome | What happens |
 | --- | --- |
 | `temporary` | Tried again by any worker after 1, 5 and 30 minutes, up to four attempts (`queue create --max-attempts`) |
-| `needs_resources` | Tried again by a worker with at least half as much memory or disk again. Start a larger one for them |
+| `needs_resources` | It did not fit alone in a fresh process, or found too little disk. Tried again by a worker with at least half as much memory or disk again. `needs_larger_worker` in `queue status` names the runs that no worker at work can take; start a larger one for them |
 | `needs_setting` | Waits for you. `needs` in the record names the setting |
 | `permanent_data` | Not tried again |
 | `worker_failed` | Taken by another worker at once. The first six of a run do not count as attempts |

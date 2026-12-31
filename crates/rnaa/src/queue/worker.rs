@@ -114,7 +114,7 @@ impl Work<'_> {
             self.child = None;
             self.note_effort(&ended);
             self.collect()?;
-            if !self.owned.is_empty() {
+            if !self.owned.is_empty() && !ended.goes_on {
                 self.fruitless += 1;
                 if ended.is_hopeless() || self.fruitless >= FRUITLESS {
                     return self.give_back(&ended);

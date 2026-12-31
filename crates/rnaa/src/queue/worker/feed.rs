@@ -133,10 +133,13 @@ impl Work<'_> {
             if self.given_back.get(&unit.run).is_some_and(|n| *n >= AGAIN) {
                 continue;
             }
-            if !self
-                .queue
-                .is_free(&unit.run, &attempts, &state, self.plan.limits, now)
-            {
+            if !self.queue.is_free(
+                &unit.run,
+                &attempts,
+                &state,
+                (self.plan.limits, self.most_attempts),
+                now,
+            ) {
                 let soon = matches!(
                     state,
                     State::Failed(_) | State::Uncertain | State::Abandoned

@@ -204,7 +204,13 @@ impl Project {
         let child = Self::command(&self.root, &self.log)?
             .arg("--metrics-json")
             .arg(&metrics)
-            .args(["run", "--until", "quant", "--no-resolve"])
+            .args([
+                "run",
+                "--until",
+                "quant",
+                "--no-resolve",
+                "--end-for-memory",
+            ])
             .spawn()?;
         Ok(Counting {
             child,
@@ -258,6 +264,7 @@ impl Counting {
         Ok(Some(Ended {
             used,
             signal,
+            goes_on: status.code() == Some(crate::failures::FRESH_COMMAND),
             reason: self.reason(signal, status.code()),
         }))
     }
@@ -321,6 +328,8 @@ pub(super) fn last_error(log: &Path, from: u64) -> Option<String> {
 pub(super) struct Ended {
     pub used: Option<Value>,
     signal: Option<i32>,
+    /// Its memory was used up by earlier runs, so that a fresh command goes on.
+    pub goes_on: bool,
     pub reason: String,
 }
 

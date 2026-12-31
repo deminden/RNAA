@@ -18,6 +18,7 @@ pub mod generations;
 pub mod jobs;
 pub mod layout;
 pub mod manifest;
+pub mod memory_turn;
 pub use rnaa_analysis::metadata;
 pub mod model;
 pub mod paths;

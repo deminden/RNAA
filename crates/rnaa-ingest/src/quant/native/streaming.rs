@@ -4,7 +4,7 @@ use crate::fastq::{
     MAX_FRAGMENTS, MateObservation, NORMALIZER_BYTES_PER_RECORD_BYTE, grow_bound, reduced_scratch,
 };
 use resources::{MAX_PACKED_SEQUENCE_BYTES, QuantResources};
-use rnaa_storage::resources::ResourceReservation;
+use rnaa_storage::{memory_turn, process_memory, resources::ResourceReservation};
 use std::{
     sync::Mutex,
     time::{Duration, Instant},
@@ -426,38 +426,47 @@ fn observe_mate(bounds: &mut StreamingBounds, mate: usize, seen: &FastqSummary) 
 
 /// Stops mapping when the process itself reaches the declared memory. The
 /// estimate is what depth normally needs, not a bound, whenever this is used.
-struct MemoryWatch {
-    capacity: u64,
+struct MemoryWatch<'a> {
+    resources: &'a ExecutionResources,
     throttle: rnaa_runtime::ProbeThrottle,
 }
 
-impl MemoryWatch {
-    fn new(capacity: u64) -> Self {
+impl<'a> MemoryWatch<'a> {
+    fn new(resources: &'a ExecutionResources) -> Self {
         Self {
-            capacity,
+            resources,
             throttle: rnaa_runtime::ProbeThrottle::new(Duration::from_secs(1)),
         }
     }
 
-    fn check(&self, used: Option<u64>) -> Result<()> {
+    /// Freed memory goes back first. If that is too little, earlier runs or those beside
+    /// this one may hold the rest, and the run is repeated without them.
+    fn check(&self, used: impl Fn() -> Option<u64>) -> Result<()> {
         const MIB: u64 = 1024 * 1024;
-        match used {
-            Some(used) if used > self.capacity => {
-                Err(rnaa_storage::error::needs(Condition::ResourceRefused.with_message(format_args!(
-                    "quantification reached its memory limit: this process uses {} MB of the {} MB in resources.memory_mb; raise the limit or run fewer samples at once (quant.workers)",
-                    used / MIB,
-                    self.capacity / MIB
-                )), rnaa_storage::error::Need::Resource("memory")))
-            }
-            _ => Ok(()),
+        let capacity = self.resources.limits().memory_bytes;
+        let above = || used().filter(|&used| used > capacity);
+        if above().is_none() {
+            return Ok(());
         }
+        process_memory::give_back();
+        let Some(used) = above() else {
+            return Ok(());
+        };
+        Err(memory_turn::refuse(
+            self.resources,
+            format_args!(
+                "this process uses {} MB of the {} MB in resources.memory_mb",
+                used / MIB,
+                capacity / MIB
+            ),
+        ))
     }
 }
 
-impl rnaa_runtime::FenceProbe for MemoryWatch {
+impl rnaa_runtime::FenceProbe for MemoryWatch<'_> {
     fn probe(&self, _force: bool) -> Result<()> {
         self.throttle
-            .check(|| self.check(rnaa_storage::process_memory::current_process_rss()))
+            .check(|| self.check(process_memory::current_process_rss))
     }
 
     fn has_current_success(&self) -> bool {
@@ -496,7 +505,7 @@ pub(super) fn map(
         reservation: &mut index.reservation,
         fence,
     });
-    let watch = MemoryWatch::new(resources.limits().memory_bytes);
+    let watch = MemoryWatch::new(resources);
     let watch = Fence::for_probe(&watch);
     let guarded = Fence::join(fence, &watch);
     let fence = if watch_memory { &guarded } else { fence };

@@ -52,6 +52,10 @@ impl Trimming<'_> {
                 }
                 (_, Err(cause)) => {
                     fence.check_now()?;
+                    // With files instead of memory it would need even longer.
+                    if rnaa_storage::memory_turn::stepped_aside(mapping.root, &run.run_accession) {
+                        return Err(cause);
+                    }
                     Err(StreamingFailed::Mapping(format!("{cause:#}")).into())
                 }
                 (Err(error), Ok(_)) => Err(error),

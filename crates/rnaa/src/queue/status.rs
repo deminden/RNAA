@@ -56,6 +56,9 @@ struct Report {
     workers: Vec<Worker>,
     ended_workers: Vec<Worker>,
     failures: Vec<Record>,
+    /// Runs that lacked memory or disk, and no active worker has enough more.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    needs_larger_worker: Vec<String>,
 }
 
 #[derive(Default, Serialize)]
@@ -124,6 +127,7 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         workers,
         ended_workers,
         failures: Vec::new(),
+        needs_larger_worker: Vec::new(),
     };
     let mut recent = Vec::new();
     let mut done = Vec::new();
@@ -152,7 +156,17 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
                 report.failed += 1;
                 left = 0;
                 *report.failed_by_class.entry(outcome.as_str()).or_default() += 1;
-                report.failures.extend(queue.record(&unit.run, &attempts));
+                let record = queue.record(&unit.run, &attempts);
+                if let (Outcome::NeedsResources, Some(record)) = (outcome, &record)
+                    && !report
+                        .workers
+                        .iter()
+                        .filter(|worker| !worker.only_draws)
+                        .any(|worker| record.suits(worker.limits, &attempts, most))
+                {
+                    report.needs_larger_worker.push(unit.run.clone());
+                }
+                report.failures.extend(record);
             }
         }
         report.download_bytes_left += left;
@@ -321,6 +335,18 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
     }
     for slow in &report.slow_workers {
         eprintln!("note: {slow}");
+    }
+    if !report.needs_larger_worker.is_empty() {
+        let runs: Vec<_> = report
+            .needs_larger_worker
+            .iter()
+            .map(String::as_str)
+            .collect();
+        println!(
+            "needs_larger_worker\t{}\tno worker at work can take {}",
+            runs.len(),
+            rnaa_storage::util::some_of(&runs)
+        );
     }
     if report
         .failed_by_class

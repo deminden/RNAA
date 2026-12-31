@@ -352,9 +352,11 @@ fn run_resolved(
             };
             Ok((did_work, pending_download))
         },
-    )?;
-
-    usage::print_idle(&observed.finish(db, scheduler.cpu_budget)?);
+    );
+    // What was used counts also if a fresh command goes on.
+    let used = observed.finish(db, scheduler.cpu_budget);
+    let summary = summary?;
+    usage::print_idle(&used?);
     if until == LastStep::Quant {
         return report_counts(paths, db, config, scheduler, summary);
     }

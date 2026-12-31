@@ -13,6 +13,8 @@ pub(super) struct Dispatch<'a> {
     pub(super) quant_heads: &'a HashMap<String, String>,
     pub(super) available_cpu: usize,
     pub(super) did_work: bool,
+    /// Whether little memory is left, once that is known.
+    pub(super) one_at_a_time: Option<bool>,
 }
 
 impl<'a> Dispatch<'a> {
@@ -99,6 +101,30 @@ impl<'a> Dispatch<'a> {
         direct::waits(&self.ctx.paths.root, &run.run_accession, None)
     }
 
+    /// Whether the next run waits until the one that is mapped now is done, as this process
+    /// is close to its limit.
+    fn waits_for_memory(&mut self) -> Result<bool> {
+        let tasks = &self.state.workers.tasks;
+        if !tasks
+            .iter()
+            .any(|task| matches!(task.stage, JobStage::Extract | JobStage::Quant))
+        {
+            return Ok(false);
+        }
+        if let Some(known) = self.one_at_a_time {
+            return Ok(known);
+        }
+        let limit = self.ctx.config.resources.limits()?.memory_bytes;
+        let is_near =
+            || process_memory::current_process_rss().is_some_and(|used| used > limit / 8 * 7);
+        let near = is_near() && {
+            process_memory::give_back();
+            is_near()
+        };
+        self.one_at_a_time = Some(near);
+        Ok(near)
+    }
+
     fn prepare_index(&self) -> Result<()> {
         if self.state.index_group.get().is_some() {
             return Ok(());
@@ -147,7 +173,10 @@ impl<'a> Dispatch<'a> {
             .filter(|run| run.state == running_state)
             .count();
         for run in ready {
-            if self.available_cpu < threads || running >= workers {
+            if self.available_cpu < threads
+                || running >= workers
+                || stage == JobStage::Quant && self.waits_for_memory()?
+            {
                 break;
             }
             let starting = waiting.min(workers - running);
@@ -363,7 +392,10 @@ impl<'a> Dispatch<'a> {
             };
             let threads_used = share(self.available_cpu, wants, fewest, beside);
             waiting = waiting.saturating_sub(1);
-            if threads_used == 0 || running > 0 && !self.room_beside(run, running, threads_used)? {
+            if threads_used == 0
+                || running > 0 && !self.room_beside(run, running, threads_used)?
+                || self.waits_for_memory()?
+            {
                 break;
             }
             self.start(

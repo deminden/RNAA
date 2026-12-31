@@ -16,7 +16,7 @@ use rnaa_storage::generations::OutputGroup;
 use rnaa_storage::jobs::{JobLease, JobStage};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
-use rnaa_storage::{Database, ReferenceBundle, RunRecord};
+use rnaa_storage::{Database, ReferenceBundle, RunRecord, memory_turn, process_memory};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -42,6 +42,8 @@ struct QuantSchedulerState {
     pipeline: Option<Arc<download::Pipeline>>,
     /// Processors have nothing to do, and no run waits for them.
     hungry: bool,
+    /// The only run that is counted for now, as it stepped aside in the last command.
+    alone: Option<String>,
 }
 
 // Worker completion order and the bits used to track attempts by run.
@@ -164,8 +166,11 @@ where
         failed_dependencies: preparation.failed_dependencies,
         resident_bytes: preparation.resident_bytes,
         pipeline: preparation.pipeline,
+        alone: memory_turn::begin(paths),
         ..Default::default()
     };
+    #[cfg(debug_assertions)]
+    hold_memory(scheduler_state.alone.is_some());
     for job in preparation.observed_sources {
         sources::remember(db, &mut scheduler_state, job)?;
     }
@@ -200,6 +205,15 @@ where
         )?;
         did_work |= scheduled;
         rnaa_runtime::usage::PROCESSORS.set(scheduler_state.cpu_in_use());
+        if memory_turn::is_over(&paths.root) {
+            // The runs in work come to their end, and nothing else begins.
+            if scheduler_state.has_workers() {
+                scheduler_state.workers.wait(Duration::from_secs(2));
+                continue;
+            }
+            rnaa_runtime::usage::PROCESSORS.set(0);
+            return Err(memory_turn::end(paths)?.into());
+        }
         if let Some(pipeline) = &scheduler_state.pipeline {
             pipeline.set_busy(!quant_scheduler_is_idle(db, config, &scheduler_state)?);
             pipeline.set_hungry(scheduler_state.hungry, &config.download);
@@ -239,6 +253,17 @@ where
     })
 }
 
+/// For tests: act like a process with memory from earlier runs, which a fresh one lacks.
+#[cfg(debug_assertions)]
+fn hold_memory(fresh: bool) {
+    let megabytes = std::env::var("RNAA_TEST_HELD_MB").ok();
+    if let Some(megabytes) = megabytes.and_then(|text| text.parse::<usize>().ok())
+        && !fresh
+    {
+        std::mem::forget(vec![1_u8; megabytes << 20]);
+    }
+}
+
 fn schedule_quant_iteration(
     paths: &ProjectPaths,
     db: &Database,
@@ -249,6 +274,9 @@ fn schedule_quant_iteration(
 ) -> Result<bool> {
     let completed = state.workers.reap()?;
     sources::completed(db, state, completed)?;
+    if memory_turn::is_over(&paths.root) {
+        return Ok(false);
+    }
     if !state.has_workers() {
         db.recover_jobs()?;
         db.recover_generations()?;
@@ -262,6 +290,9 @@ fn schedule_quant_iteration(
         runs = db.list_active_runs_for_progress()?;
     }
     download::sort_runs(&mut runs, config);
+    if let Some(alone) = &state.alone {
+        runs.retain(|run| run.run_accession == *alone);
+    }
     let extraction_needed = pending_extraction(paths, db, config, state, &runs)?;
     // A run that is counted again has reads again.
     let counted: HashSet<_> = runs
@@ -305,12 +336,18 @@ fn schedule_quant_iteration(
         extraction_needed: &extraction_needed,
         quant_heads: &quant_heads,
         did_work: source_work.unwrap_or(false),
+        one_at_a_time: None,
     };
     pass.dispatch_fastq()?;
     pass.extract()?;
     pass.state.hungry = pass.available_cpu > 0 && !pass.waits(None);
     pass.offer_idle();
-    let dispatched = pass.did_work;
+    let mut dispatched = pass.did_work;
+    if !dispatched && !state.has_workers() && state.alone.take().is_some() {
+        // It is counted, or cannot be now.
+        memory_turn::all_together(&paths.root);
+        dispatched = true;
+    }
     let recovered =
         state
             .interrupted

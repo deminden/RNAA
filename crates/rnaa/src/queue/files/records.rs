@@ -76,6 +76,23 @@ pub(in crate::queue) struct Record {
     pub download_bytes: u64,
 }
 
+impl Record {
+    /// Whether a worker with these limits can take a run that lacked memory or disk.
+    pub fn suits(&self, limits: Limits, attempts: &Attempts, most: u32) -> bool {
+        limits.exceed(self.limits) || self.may_be_wrong() && attempts.used() < most
+    }
+
+    /// Workers before 0.15.1 blamed the run that was mapped when the memory was used up,
+    /// also if earlier runs held it.
+    fn may_be_wrong(&self) -> bool {
+        let old = ["0.13.", "0.14.", "0.15.0"];
+        self.reason
+            .as_deref()
+            .is_some_and(|reason| reason.contains("reached its memory limit"))
+            && old.iter().any(|old| self.rnaa_version.starts_with(old))
+    }
+}
+
 /// What a worker can use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(in crate::queue) struct Limits {

@@ -3,25 +3,57 @@ use crate::{
     fastq::{FastqLimits, fixture_mates},
     quant::index_group::{test_context, test_reference},
 };
-use rnaa_storage::resources::ResourceRequest;
+use rnaa_storage::{error::FailureClass, resources::ResourceRequest};
 
 const MIB: u64 = 1024 * 1024;
 
 #[test]
-fn watched_mapping_stops_only_at_the_declared_memory() {
-    let watch = MemoryWatch::new(100 * MIB);
+fn watched_mapping_stops_only_at_the_declared_memory() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let resources = resources_for(root.path(), 100)?;
+    let watch = MemoryWatch::new(&resources);
     for used in [None, Some(0), Some(100 * MIB)] {
-        watch.check(used).unwrap();
+        watch.check(|| used)?;
     }
-    let error = watch.check(Some(101 * MIB)).unwrap_err();
-    assert_eq!(
-        rnaa_storage::error::condition(&error),
-        Some(Condition::ResourceRefused)
-    );
+    // What the process gives back is enough.
+    let used = std::cell::Cell::new(101);
+    watch.check(|| Some(used.replace(90) * MIB))?;
+
+    let failure = |error: &anyhow::Error| rnaa_storage::error::Failure::of(error).class;
+    let paths = rnaa_storage::ProjectPaths::new(root.path());
+    memory_turn::begin(&paths);
+    let error = watch.check(|| Some(101 * MIB)).unwrap_err();
     assert!(
         error.to_string().contains("101 MB of the 100 MB"),
         "{error}"
     );
+    assert_eq!(failure(&error), FailureClass::Temporary);
+    assert_eq!(memory_turn::end(&paths)?.run, "RUN");
+    // Alone in a fresh command, it is the run that needs the memory.
+    memory_turn::begin(&paths);
+    let error = watch.check(|| Some(101 * MIB)).unwrap_err();
+    assert_eq!(
+        rnaa_storage::error::condition(&error),
+        Some(Condition::ResourceRefused)
+    );
+    assert_eq!(failure(&error), FailureClass::NeedsResources);
+    assert!(!memory_turn::is_over(root.path()));
+    Ok(())
+}
+
+fn resources_for(root: &std::path::Path, memory_mb: u64) -> Result<ExecutionResources> {
+    let config = rnaa_storage::resources::ResourceConfig {
+        pool_root: root.join("pool").display().to_string(),
+        memory_mb,
+        ..Default::default()
+    };
+    let owner = rnaa_storage::resources::ReservationOwner::new(
+        root.canonicalize()?,
+        "quant",
+        "attempt",
+        Some("RUN"),
+    );
+    ExecutionResources::open(&config, owner)
 }
 
 struct Fixture {
