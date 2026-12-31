@@ -5,7 +5,8 @@
 
 QUEUE should have about 60 small runs and one worker, on a machine with many processors:
 the growth that this looks for was in proportion to their number. The lowest use while
-some runs are counted says what the command keeps, as the highest depends on the runs.
+some runs are counted says what the command keeps, as the highest depends on the runs. It takes
+twenty runs to see it, because a moment without a run in work is short.
 """
 
 import argparse
@@ -57,7 +58,7 @@ def main():
             done = len(list((options.queue / "records").glob("*.done.json")))
             samples.append((done, used))
     last = max((done for done, _ in samples), default=0)
-    if worker.returncode or last < options.first + 20:
+    if worker.returncode or last < options.first + 40:
         sys.exit(f"the worker ended with {worker.returncode} after {last} runs")
 
     def kept(first, end):
@@ -65,8 +66,8 @@ def main():
 
     report = {
         "runs": last,
-        "early_mb": round(kept(options.first - 2, options.first + 5)),
-        "late_mb": round(kept(last - 7, last - 1)),
+        "early_mb": round(kept(options.first - 5, options.first + 15)),
+        "late_mb": round(kept(last - 20, last - 1)),
         "highest_mb": round(max(used for _, used in samples)),
     }
     print(json.dumps(report))
