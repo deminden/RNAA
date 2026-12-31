@@ -23,6 +23,10 @@ pub(super) struct Live {
     /// Of those that the worker has.
     pub threads_used: usize,
     pub free_disk_mb: u64,
+    /// Reads of finished runs that are still there.
+    pub finished_reads_mb: u64,
+    /// Whether it takes no more runs as the disk has no room for them.
+    pub short_of_disk: bool,
     /// Why no file arrives, if none does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waits_for: Option<String>,
@@ -115,7 +119,7 @@ pub(super) fn print(workers: &[Worker]) {
         return;
     }
     println!(
-        "worker\tspeed\treceiving\tconnections\tnot_begun\tdownloading\tready\tcounting\tthreads\tfree_disk\twaits_for"
+        "worker\tspeed\treceiving\tconnections\tnot_begun\tdownloading\tready\tcounting\tthreads\tfree_disk\tof_finished_runs\twaits_for"
     );
     for worker in workers {
         let Some(live) = &worker.live else {
@@ -130,7 +134,7 @@ pub(super) fn print(workers: &[Worker]) {
             ],
         };
         println!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{}{}{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{:.1} GB\t{}{}{}{}",
             worker.id,
             received.join("\t"),
             live.connections,
@@ -141,7 +145,13 @@ pub(super) fn print(workers: &[Worker]) {
             live.threads_used,
             worker.limits.cpu_threads,
             live.free_disk_mb / 1024,
+            live.finished_reads_mb as f64 / 1024.0,
             live.waits_for.as_deref().unwrap_or("-"),
+            if live.short_of_disk {
+                " (no disk for more runs)"
+            } else {
+                ""
+            },
             if live.drawing.is_some() {
                 " (drawing)"
             } else {

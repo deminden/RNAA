@@ -22,6 +22,11 @@ pub use types::{
 pub use waiting::CapacityWait;
 
 /// Available bytes on the filesystem containing the nearest existing ancestor.
+/// The size of the filesystem that holds `path`, or will.
+pub fn total_disk_bytes(path: &std::path::Path) -> anyhow::Result<u64> {
+    platform::total_disk_bytes(&files::existing_path(path)?)
+}
+
 pub fn available_disk_bytes(path: &std::path::Path) -> anyhow::Result<u64> {
     platform::available_disk_bytes(&files::existing_path(path)?)
 }

@@ -2,6 +2,7 @@
 use super::files::Limits;
 use crate::cli::QueueWorkArgs;
 use anyhow::{Result, bail};
+use rnaa_storage::resources::{available_disk_bytes, total_disk_bytes};
 use std::{
     fs,
     path::PathBuf,
@@ -15,11 +16,15 @@ const LEAST_LEFT: Duration = Duration::from_secs(20 * 60);
 pub(super) struct Plan {
     pub local: PathBuf,
     pub limits: Limits,
+    /// Disk that stays free for other programs.
+    pub keep_free_mb: u64,
     pub connections: Option<usize>,
     pub files: Option<usize>,
     /// When no more runs are started.
     pub until: Option<Instant>,
 }
+
+const MB: u64 = 1024 * 1024;
 
 impl Plan {
     /// `began` is when the command started, which may have worked on other queues.
@@ -37,10 +42,23 @@ impl Plan {
             Some(memory) => memory.saturating_mul(1024),
             None => memory_share(cpu_threads)?,
         };
+        let free_mb = available_disk_bytes(&parent)? / MB;
+        let keep_free_mb = match args.keep_free_gb {
+            Some(gigabytes) => (gigabytes.max(0.0) * 1024.0) as u64,
+            None => super::disk::usual_reserve_mb(total_disk_bytes(&parent)?),
+        };
         let disk_mb = match args.disk_gb {
             Some(disk) => disk.saturating_mul(1024),
-            None => rnaa_storage::resources::available_disk_bytes(&parent)? / 5 * 4 / (1024 * 1024),
+            None => free_mb.saturating_sub(keep_free_mb),
         };
+        if free_mb <= keep_free_mb {
+            bail!(
+                "{} has {} GB free, and {} GB are to stay free for other programs. Use another node or disk, or `--keep-free GB`",
+                parent.display(),
+                free_mb / 1024,
+                keep_free_mb / 1024
+            );
+        }
         let now = Instant::now();
         let hours = args
             .max_hours
@@ -48,7 +66,8 @@ impl Plan {
             .map(|time| time.saturating_sub(began.elapsed()));
         let batch = batch_time_left().map(|left| left.saturating_sub(LEAST_LEFT));
         Ok(Self {
-            local: parent.join(format!("rnaa-queue-{id}")),
+            local: parent.join(format!("{}{id}", super::disk::PREFIX)),
+            keep_free_mb,
             limits: Limits {
                 cpu_threads,
                 memory_mb,

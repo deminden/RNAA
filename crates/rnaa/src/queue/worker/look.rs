@@ -1,6 +1,6 @@
 //! What a worker tells about its present state, and how it ends when it is drained.
 use super::*;
-use crate::queue::{drain, live::Live};
+use crate::queue::{disk, drain, live::Live};
 
 impl Work<'_> {
     pub(super) fn states(&self) -> HashMap<String, RunState> {
@@ -13,7 +13,16 @@ impl Work<'_> {
 
     pub(super) fn tell(&self) {
         let states = self.states();
+        let used = self.project.used_bytes();
+        if let Err(error) = disk::tell(&self.plan.local, self.needed_mb(&used)) {
+            tracing::warn!("other workers of this node do not know what is needed: {error:#}");
+        }
+        let finished = used
+            .iter()
+            .filter(|(run, _)| !self.owned.contains_key(*run));
         let mut live = Live {
+            finished_reads_mb: finished.map(|(_, bytes)| bytes).sum::<u64>() / (1024 * 1024),
+            short_of_disk: self.short_of_disk,
             threads_used: self.project.threads_used(),
             free_disk_mb: available_disk_bytes(&self.plan.local).unwrap_or(0) / (1024 * 1024),
             waits_for: self.shortage.0.reason().map(str::to_owned),

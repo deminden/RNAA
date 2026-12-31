@@ -7,13 +7,15 @@
 - **`queue status` shows what each worker does now:** MB/s over the last ten minutes, connections, runs that arrive, wait or are counted, threads, free disk, and what it waits for. A note names a worker whose files arrive more than five times slower than those of the others.
 - **`rnaa queue drain QUEUE WORKER...`** and `SIGUSR1` let one worker end: it gives back at once what it has not begun and finishes the rest. `--now-if-under 0.3` gives back downloads too that have just begun.
 - **`rnaa queue prioritize QUEUE --complete-groups[=WITHIN]`** lets workers finish groups that are begun before they begin new ones of equal, or nearly equal, priority. It is off by default.
-- **Queues draw bootstrap samples.** With `queue create --draws 100 --draw-seed 7`, workers draw them for each counted run with processors that counting leaves free, and write them to `draws/` in the form of `export --draws`. `queue status` shows what is left. A failed draw never fails a count.
+- **Queues draw bootstrap samples.** With `queue create --draws 100 --draw-seed 7`, workers draw them for each counted run with processors that counting leaves idle, `queue draw` does nothing else, and both write them to `draws/` in the form of `export --draws`. `queue status` shows what is left. A failed draw never fails a count.
 - **`export --draws DIR --per-run-values`** also writes the effective lengths, counts and draws of each run for samples with several runs, checked against the sample's own values.
 
 ### Fixed
 
 - **Queue workers no longer fill the disks of their nodes.** The archive and trimmed reads of a run were only deleted when no other run was being decoded or counted, or when the command ended. A busy
-  worker of 0.14.2 never came to that point, and kept the reads of up to 150 finished runs. They are now deleted as soon as a run is counted, also in `rnaa run` with `--cleanup`.
+  worker of 0.14.2 never came to that point, and kept the reads of up to 150 finished runs. They are now deleted as soon as a run is counted, also in `rnaa run` with `--cleanup`. `queue status` shows what is left of finished runs, and the log says it too.
+- **Workers on one node share one account of its disk.** Each had planned with four fifths of what was free when it started. They now count what the runs of all of them can still need, and keep `--keep-free GB`
+  for other programs, by default a tenth of the disk and at least 20 GB. With less, a worker takes no new runs and says so.
 - **The automatic number of connections no longer falls on a crowded line.** 0.14.2 decided after 2 turns of 6 seconds, which bursts could turn round. Now 3 to 12 turns are compared until the difference is
   larger than its uncertainty, and in doubt the number stays. Each file has at least 4 connections. The log says which speeds led to a decision.
 

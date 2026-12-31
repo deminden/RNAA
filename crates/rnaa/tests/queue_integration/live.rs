@@ -140,3 +140,33 @@ fn downloads_that_have_just_begun_can_go_back_too() {
     finish(fixture.work(&[]).spawn().unwrap(), &fixture);
     assert_eq!(fixture.status()["done"], 2);
 }
+
+/// `mount -t tmpfs -o size=200m tmpfs DIR; RNAA_SMALL_DISK=DIR cargo test ... -- --ignored`
+#[test]
+#[ignore = "needs RNAA_SMALL_DISK, a filesystem of 200 MB"]
+fn workers_on_a_small_disk_leave_room_for_others() {
+    let disk = PathBuf::from(std::env::var("RNAA_SMALL_DISK").unwrap());
+    let free = || rnaa_storage::resources::available_disk_bytes(&disk).unwrap();
+    let fixture = Fixture::with_runs(20);
+    let mut workers = [(); 3].map(|()| {
+        let options = ["--files", "4", "--keep-free", "0.17", "--local"];
+        let command = &mut fixture.work(&options);
+        Worker(command.arg(&disk).spawn().unwrap())
+    });
+    let (mut least, mut short) = (u64::MAX, false);
+    until(Duration::from_secs(240), "all runs", || {
+        least = least.min(free());
+        short |= !fixture.records(".done.json").is_empty()
+            && fixture.status()["workers"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|worker| worker["live"]["short_of_disk"] == true);
+        let ends = |worker: &mut Worker| worker.0.try_wait().unwrap().is_some();
+        workers.iter_mut().all(ends)
+    });
+    println!("least free: {} MB; short: {short}", least >> 20);
+    assert_eq!(fixture.records(".json").len(), 20, "no attempt failed");
+    assert_eq!(fixture.records(".done.json").len(), 20);
+    assert!(least >= (0.17 * f64::from(1 << 30)) as u64, "{least}");
+}

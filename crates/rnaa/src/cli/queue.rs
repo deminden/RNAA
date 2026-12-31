@@ -126,9 +126,13 @@ pub(crate) struct QueueWorkArgs {
     /// Memory in GB (default: that of the batch job, or a share of the node by its CPUs).
     #[arg(long = "memory", value_name = "GB")]
     pub(crate) memory_gb: Option<u64>,
-    /// Local disk in GB (default: four fifths of what is free).
+    /// Local disk in GB (default: what is free, without --keep-free).
     #[arg(long = "disk", value_name = "GB")]
     pub(crate) disk_gb: Option<u64>,
+    /// Disk in GB that stays free for other programs. No new runs are taken while more would
+    /// be needed (default: a tenth of the disk, and at least 20).
+    #[arg(long = "keep-free", value_name = "GB")]
+    pub(crate) keep_free_gb: Option<f64>,
     /// Take no new runs after so many hours. In a Slurm job RNAA knows the end itself.
     #[arg(long, value_name = "HOURS")]
     pub(crate) max_hours: Option<f64>,

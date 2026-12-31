@@ -101,7 +101,8 @@ fn read_boot_session() -> String {
 }
 
 #[cfg(unix)]
-pub(super) fn available_disk_bytes(path: &Path) -> Result<u64> {
+/// Free bytes for this user, and the size of the filesystem.
+fn disk_bytes(path: &Path) -> Result<(u64, u64)> {
     use std::{ffi::CString, mem::MaybeUninit, os::unix::ffi::OsStrExt};
     let path =
         CString::new(path.as_os_str().as_bytes()).context("filesystem path contains a NUL byte")?;
@@ -118,8 +119,30 @@ pub(super) fn available_disk_bytes(path: &Path) -> Result<u64> {
     } else {
         info.f_frsize
     };
-    let bytes = u128::from(info.f_bavail) * u128::from(block);
-    u64::try_from(bytes).context("available disk space exceeds supported byte accounting")
+    let bytes = |blocks: u128| {
+        u64::try_from(blocks * u128::from(block))
+            .context("available disk space exceeds supported byte accounting")
+    };
+    Ok((
+        bytes(u128::from(info.f_bavail))?,
+        bytes(u128::from(info.f_blocks))?,
+    ))
+}
+
+#[cfg(unix)]
+pub(super) fn available_disk_bytes(path: &Path) -> Result<u64> {
+    Ok(disk_bytes(path)?.0)
+}
+
+/// The size of the filesystem of `path`.
+#[cfg(unix)]
+pub(super) fn total_disk_bytes(path: &Path) -> Result<u64> {
+    Ok(disk_bytes(path)?.1)
+}
+
+#[cfg(not(unix))]
+pub(super) fn total_disk_bytes(_path: &Path) -> Result<u64> {
+    anyhow::bail!("disk reservation probing is supported on Unix hosts")
 }
 
 #[cfg(not(unix))]

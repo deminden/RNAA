@@ -139,17 +139,19 @@ impl Fixture {
     }
 
     fn work(&self, options: &[&str]) -> Command {
-        let local = self.root.path().join("local");
         let mut command = Command::new(env!("CARGO_BIN_EXE_rnaa"));
         command
-            .args(["queue", "work", self.queue(), "--local"])
-            .arg(local)
+            .args(["queue", "work", self.queue()])
             .args(["--cpu-threads", "2", "--memory", "4", "--disk", "8"])
             .args(options)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         for name in ["SLURM_JOB_ID", "SLURM_JOB_END_TIME"] {
             command.env_remove(name);
+        }
+        if !options.contains(&"--local") {
+            let local = self.root.path().join("local");
+            command.args(["--keep-free", "0.5", "--local"]).arg(local);
         }
         command
     }
@@ -396,7 +398,8 @@ fn two_workers_count_every_run_once_and_the_project_collects_them() {
     assert!(status["workers"].as_array().unwrap().is_empty());
     // The disk of the node is free again.
     let local = fs::read_dir(fixture.root.path().join("local")).unwrap();
-    assert_eq!(local.count(), 0);
+    let names = local.map(|entry| entry.unwrap().file_name());
+    assert_eq!(names.collect::<Vec<_>>(), [".rnaa-queue-disk.lock"]);
 
     success(&project, &["queue", "collect", fixture.queue()]);
     let output = checked_output(&project, &["queue", "collect", fixture.queue()]);

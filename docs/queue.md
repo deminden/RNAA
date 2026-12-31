@@ -43,7 +43,8 @@ corrected metadata such as a layout. It refuses other settings or another refere
 | `--local DIR` | `$TMPDIR` or `/tmp`. Must be a disk of the node, not a network filesystem |
 | `--cpu-threads N` | The CPUs of the batch job |
 | `--memory GB` | The memory of the Slurm job, or a share of the node by the CPUs |
-| `--disk GB` | Four fifths of what is free there |
+| `--disk GB` | What is free there, without `--keep-free` |
+| `--keep-free GB` | A tenth of the disk, and at least 20 GB, stay free for other programs |
 | `--files N` | 2 at once, and up to 8 while processors wait for reads |
 | `--connections N` | Found by measuring |
 | `--max-hours H` | None. In a Slurm job, no run is started in its last 20 minutes |
@@ -54,6 +55,12 @@ this, the signal has to reach it: start it with `exec`, as above, or as the last
 
 On one node, one worker with 32 CPUs needs less memory than four with 8, because the index of the reference is loaded once per worker:
 about 2 GB for human transcripts. Several smaller workers use the free places of a busy cluster better.
+
+### The disk of a node
+
+Workers on one node that share `--local` keep one account of its disk. Each tells the others what its runs can still need, and takes a run only if `--keep-free` stays free besides. Otherwise it finishes the
+runs that it has, and `queue status` says `no disk for more runs`. A worker that has none left waits 20 minutes for room and then ends. Workers whose jobs have a private `/tmp` do not see
+each other's files, but in this case Slurm usually gives each job its own space. Workers before 0.15.0 do not take part.
 
 ### Threads for each worker
 
@@ -99,6 +106,7 @@ A worker whose disk cannot hold a download leaves that run to others, and stops 
 | `not_begun`, `downloading`, `ready`, `counting` | Its runs. `ready` ones wait for processors or memory |
 | `threads` | Threads at work, of those that it has |
 | `free_disk` | On the disk of its node |
+| `of_finished_runs` | Reads of counted runs that are still on this disk. They go within seconds, so this should be near 0 |
 | `waits_for` | Why no file arrives, if none does. The reasons are those of `network_waited_for` below |
 
 `workers_wait` counts these reasons over all workers. If a worker receives its files more than five times slower than the median of the others, a note names it:
@@ -148,8 +156,14 @@ It is off by default. Workers before 0.15.0 do not know it.
 rnaa --root project queue create /shared/me/queue --draws 100 --draw-seed 7
 ```
 
-lets the workers also draw 100 bootstrap samples of each counted run. The command works for a queue that exists too, also when it is finished. `rnaa queue draw` runs beside the counting
-with the lowest priority, so that it gets the processors that counting leaves free. A worker without runs to count draws those that others counted. Only the read classes are needed, and no index.
+lets the workers also draw 100 bootstrap samples of each counted run. The command works for a queue that exists too, also when it is finished. Counting comes first: a worker draws only with threads that no run uses, and the
+drawing rests as soon as a run wants them. A worker without runs to count draws those that others counted. Only the read classes are needed, and no index.
+
+```bash
+sbatch --cpus-per-task=4 --time=8:00:00 --wrap "exec rnaa queue draw /shared/me/queue --follow"
+```
+
+starts a job that only draws. It needs no internet and hardly any local disk, so it suits nodes with a slow line. It ends when no counted run is left, and with `--follow` when no worker counts either.
 
 `draws/RUN.h5` and `draws/RUN.json` are the same files as those of [`rnaa export --draws`](export.md) for one run. The seed of a run is the first 8 bytes, as a little-endian number, of the SHA-256
 of `<seed> <run>`, and `kallistors quant --from-classes` with it gives the same samples. Without `--draw-seed`, the seed is `quant.bootstrap_seed`, and the samples are those of the project.

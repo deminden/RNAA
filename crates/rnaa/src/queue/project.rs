@@ -13,7 +13,7 @@ use rnaa_storage::{
 };
 use serde_json::Value;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs::{self, File},
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
@@ -82,6 +82,9 @@ impl Project {
         config.resources.memory_mb = plan.limits.memory_mb;
         // A queue of 0.13.0 has only `threads`.
         config.quant.fragment_length_threads = config.quant.sampling_threads();
+        // The account of the workers keeps more free. This is for the case that others take it.
+        config.resources.disk_headroom_mb =
+            config.resources.disk_headroom_mb.max(plan.keep_free_mb / 2);
         config.quant.worker_budget = plan.limits.cpu_threads.try_into()?;
         config.quant.cleanup = CleanupMode::All;
         config.quant.cleanup_on = CleanupWhen::Success;
@@ -177,6 +180,11 @@ impl Project {
         self.speed()
             .map_or(0, |live| live.files)
             .max(self.config.download.concurrency)
+    }
+
+    /// Local disk that the files of each run take now.
+    pub fn used_bytes(&self) -> HashMap<String, u64> {
+        super::disk::used_bytes(&self.root)
     }
 
     /// A command that writes to the same log.

@@ -96,6 +96,8 @@ struct Work<'a> {
     effort: Effort,
     shortage: (Shortage, Instant),
     draining: bool,
+    /// Runs are left, but the disk has no room for them.
+    short_of_disk: bool,
     /// If the queue wants bootstrap samples.
     drawer: Option<Drawer>,
     /// Runs that were given back, but may still arrive.
@@ -362,6 +364,7 @@ fn work_on(
         effort: Effort::default(),
         shortage: (Shortage::None, Instant::now()),
         draining: false,
+        short_of_disk: false,
         drawer,
         unwanted: Vec::new(),
     };

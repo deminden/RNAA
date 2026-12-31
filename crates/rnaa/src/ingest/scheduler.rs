@@ -326,6 +326,7 @@ fn cleanup_completed_counts(
     eligibility: &quality::SchedulingEligibility,
     heads: &HashMap<String, String>,
 ) -> Result<()> {
+    let before = state.cleaned.len();
     for run in runs {
         if !state.to_clean(run)
             || state.awaits_source(&run.run_accession)
@@ -347,6 +348,17 @@ fn cleanup_completed_counts(
                 state.cleaned.insert(key);
             }
         }
+    }
+    if state.cleaned.len() > before {
+        let left: Vec<_> = runs.iter().filter(|run| state.to_clean(run)).collect();
+        let files = left.iter().flat_map(|run| &run.remote_files);
+        let bytes: u64 = files.filter_map(|file| file.bytes).sum();
+        tracing::info!(
+            "deleted the reads of {} counted run(s); {} are left, whose downloads had {}",
+            state.cleaned.len() - before,
+            left.len(),
+            rnaa_runtime::usage::gigabytes(bytes)
+        );
     }
     Ok(())
 }

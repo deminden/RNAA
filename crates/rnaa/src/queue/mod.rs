@@ -1,5 +1,6 @@
 //! `rnaa queue`: many batch jobs share one list of runs on network storage.
 mod collect;
+mod disk;
 mod drain;
 mod draws;
 mod effort;

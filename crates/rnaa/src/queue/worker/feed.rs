@@ -1,6 +1,6 @@
 //! Taking runs from the queue.
 use super::*;
-use crate::queue::order;
+use crate::queue::{disk, order};
 
 /// Why no file arrives.
 #[derive(Clone, Copy)]
@@ -47,6 +47,15 @@ impl Work<'_> {
     pub(super) fn living(&self, now: SystemTime) -> Result<BTreeMap<String, Life>> {
         let workers = self.queue.workers(now)?.into_iter();
         Ok(workers.map(|(worker, life)| (worker.id, life)).collect())
+    }
+
+    /// Disk that the files of the runs in work can still need.
+    pub(super) fn needed_mb(&self, used: &HashMap<String, u64>) -> u64 {
+        let runs = self.owned.iter().map(|(run, owned)| {
+            let used = used.get(run).copied().unwrap_or_default() / (1024 * 1024);
+            self.project.disk_mb(&owned.unit).saturating_sub(used)
+        });
+        runs.sum()
     }
 
     /// Take runs while downloads would soon run out, and the disk has room.
@@ -97,9 +106,10 @@ impl Work<'_> {
             .values()
             .map(|owned| self.project.disk_mb(&owned.unit))
             .sum();
-        // The files of finished runs, or of other programs, can still be there.
-        let free = available_disk_bytes(&self.plan.local)? / (1024 * 1024);
-        let mut room = self.plan.limits.disk_mb.min(free).saturating_sub(in_work);
+        let _alone = disk::lock(&self.plan.local);
+        let needed_later = self.needed_mb(&self.project.used_bytes());
+        let common = disk::room_mb(&self.plan.local, self.plan.keep_free_mb, needed_later)?;
+        let mut room = self.plan.limits.disk_mb.saturating_sub(in_work).min(common);
         let mut supply = Supply::Ended;
         let mut taken = Vec::new();
         let mut too_large = 0;
@@ -143,8 +153,13 @@ impl Work<'_> {
             }
             supply = Supply::Open;
             let needed = self.project.disk_mb(&unit);
-            // A run that is larger than the whole allowance can still work alone.
-            if needed > room && !(self.owned.is_empty() && taken.is_empty()) {
+            // The need is an estimate from above, so that a run that is larger than the whole
+            // allowance can still work alone.
+            let alone = self.owned.is_empty()
+                && taken.is_empty()
+                && needed > self.plan.limits.disk_mb
+                && self.plan.limits.disk_mb <= common;
+            if needed > room && !alone {
                 shortage = Shortage::Disk;
                 continue;
             }
@@ -163,6 +178,12 @@ impl Work<'_> {
                     },
                 );
             }
+        }
+        disk::tell(&self.plan.local, self.needed_mb(&self.project.used_bytes()))?;
+        self.short_of_disk = matches!(shortage, Shortage::Disk);
+        if self.short_of_disk && self.owned.is_empty() {
+            // Other programs have the disk now. It is not worth waiting for ever.
+            supply = Supply::Later;
         }
         self.note_idle(match arriving + taken.len() {
             0 => shortage,
