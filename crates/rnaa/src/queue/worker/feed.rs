@@ -146,19 +146,19 @@ impl Work<'_> {
                 }
                 continue;
             }
-            // Its download alone is more than this disk can ever hold.
-            if unit.bytes / (1024 * 1024) >= self.plan.limits.disk_mb {
+            // It needs more than this disk can ever hold.
+            if self.project.disk_mb(&unit) / 3 * 2 > self.plan.limits.disk_mb {
                 too_large += 1;
                 continue;
             }
             supply = Supply::Open;
             let needed = self.project.disk_mb(&unit);
-            // The need is an estimate from above, so that a run that is larger than the whole
-            // allowance can still work alone.
+            // The need is an estimate from above, so that a run that is a little larger than
+            // the whole allowance can still work alone.
             let alone = self.owned.is_empty()
                 && taken.is_empty()
                 && needed > self.plan.limits.disk_mb
-                && self.plan.limits.disk_mb <= common;
+                && needed / 3 * 2 <= room;
             if needed > room && !alone {
                 shortage = Shortage::Disk;
                 continue;

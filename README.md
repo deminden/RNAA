@@ -20,7 +20,7 @@ are unchanged.
 cargo install rnaa --locked                  # Rust 1.97.1 or newer
 ```
 
-This checkout builds RNAA 0.14.2, which also opens projects made with 0.5.0 and later. For older
+This checkout builds RNAA 0.15.0, which also opens projects made with 0.5.0 and later. For older
 projects, export the results with their producing release and start a fresh one.
 [Upgrade guide](docs/releasing.md#upgrade-from-an-earlier-release)
 
@@ -94,12 +94,13 @@ No step after `quant` needs the reads, so they can be deleted. [Genes and isofor
 ```sh
 rnaa --root project queue create /shared/queue                          # runs, settings and reference
 sbatch --array=1-20 -c 8 --wrap "exec rnaa queue work /shared/queue"    # as many workers as you like
-rnaa queue status /shared/queue                                         # progress, failures, unused CPUs
+rnaa queue status /shared/queue                                         # progress, failures, speed of each worker
 rnaa --root project queue collect /shared/queue                         # then deseq2, corr and export as usual
 ```
 
 Workers share one list, need no database, and count alike with any number of threads. A failed run is tried again by its kind of failure. If a
-node is the problem and not the run, the run loses no attempt. `queue prioritize` changes the order while workers are active. [Queue](docs/queue.md)
+node is the problem and not the run, the run loses no attempt. `queue prioritize` changes the order while workers are active, and `queue drain`
+ends single workers without losing what they have begun. Workers on one node share its disk, and can draw bootstrap samples with processors that counting leaves idle. [Queue](docs/queue.md)
 
 A complete public walkthrough with pinned checksums is [the yeast example](examples/public_yeast.md).
 
