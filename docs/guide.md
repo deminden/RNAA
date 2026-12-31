@@ -20,6 +20,8 @@ Details are in the [operations reference](operations.md). `rnaa COMMAND --help` 
 | Use local FASTQ files | `rnaa add --fastq R1.fastq.gz R2.fastq.gz --run NAME` |
 | See or undo what was added | `rnaa remove`, `rnaa remove ACCESSION`, `rnaa remove --where FIELD=VALUE` |
 | Look up the runs | `rnaa resolve`, which writes `metadata/samplesheet.tsv` |
+| Change the runs through a table | Edit the table that was added, and `rnaa resolve`. [Metadata tables](metadata-refresh.md#edited-tables) |
+| See which runs are still open, and why | `rnaa runs` |
 | Build the reference | `rnaa refs prepare`. Human by default; set `custom_cdna` and `custom_gtf` under `[refs]` for your own |
 | Get counts | `rnaa run --until quant` |
 | Add runs while that works | `rnaa add ACCESSION`, then `rnaa resolve` |

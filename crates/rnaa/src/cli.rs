@@ -78,6 +78,17 @@ pub(crate) struct Cli {
     )]
     pub(crate) metrics_json: Option<PathBuf>,
 
+    /// Try for this many seconds while a command on another computer has the project, and
+    /// then end with an error. Without it, RNAA waits only until it is clear whether that
+    /// command still works, for at most 120 seconds.
+    #[arg(
+        long,
+        global = true,
+        value_name = "SECONDS",
+        help_heading = "Global options"
+    )]
+    pub(crate) wait: Option<u64>,
+
     #[command(subcommand)]
     pub(crate) command: Commands,
 }
@@ -101,6 +112,7 @@ impl Commands {
             Self::Qc(_) => "qc",
             Self::Run(_) => "run",
             Self::Status { .. } => "status",
+            Self::Runs(_) => "runs",
             Self::Storage(_) => "storage",
             Self::Jobs(_) => "jobs",
             Self::Doctor { .. } => "doctor",
@@ -165,6 +177,10 @@ pub(crate) enum Commands {
         #[arg(long, conflicts_with_all = ["json", "details"])]
         reads: bool,
     },
+    /// List the runs that are not counted yet, with state, attempts and last error.
+    ///
+    /// The run that has not moved for longest comes first.
+    Runs(RunsArgs),
     /// Measure, clean up and restore project and shared storage.
     Storage(StorageArgs),
     /// List or cancel jobs.
@@ -197,6 +213,26 @@ pub(crate) struct InitArgs {
     /// `storage.catalog_dir = "project"` keeps the catalog there, where it can be damaged.
     #[arg(long, default_value_t = false)]
     pub(crate) allow_network_filesystem: bool,
+}
+
+#[derive(Args, Debug)]
+pub(crate) struct RunsArgs {
+    /// Only runs in these states, such as DOWNLOADING or QUANT_FAILED.
+    #[arg(long = "state", value_name = "STATE", value_delimiter = ',', value_parser = parse_state)]
+    pub(crate) states: Vec<rnaa_storage::RunState>,
+    /// Also list the counted runs.
+    #[arg(long, conflicts_with = "states")]
+    pub(crate) all: bool,
+    /// Print a list for programs.
+    #[arg(long)]
+    pub(crate) json: bool,
+}
+
+fn parse_state(text: &str) -> Result<rnaa_storage::RunState, String> {
+    text.to_ascii_uppercase().parse().map_err(|_| {
+        let known = rnaa_storage::RunState::ALL.map(rnaa_storage::RunState::as_str);
+        format!("the states are {}", known.join(", "))
+    })
 }
 
 #[derive(Args, Debug)]

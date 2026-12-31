@@ -237,7 +237,7 @@ idle	processors 14% | network 67% of 17 s; 1.7 of 2 threads in use on average, 4
 ```
 
 `--metrics-json` has the same numbers and more under `utilisation`: the total speed every five seconds with the number of
-connections, under `steps` the seconds in which any run was in a step, and for each run the seconds of `downloading`, `waiting`, `extracting`, `trimming` and `mapping`. Reads that are trimmed while
+connections, under `steps` the seconds in which any run was in a step, and for each run the seconds of `downloading`, `waiting`, `extracting`, `trimming` and `mapping`. Reads that are trimmed, or trimmed and mapped, while
 their archive is decoded count as `extracting`. If the network idles most, more processors help.
 If the processors idle, the connection or the servers set the speed. The two speeds in that line are totals of all connections.
 
@@ -438,6 +438,13 @@ When preprocessing is enabled, RNAA can prune FASTQ inputs after a successful qu
 
 Reads that are trimmed while their SRA archive is decoded have no original FASTQ files, so
 no setting can keep them. See [disk space](sra-extraction.md#disk-space).
+
+If the trimmed reads would be deleted as soon as the run is counted, they are not stored either: they go from
+trimming to mapping in memory. This holds for runs from SRA archives with `--fastq-retention none` or `original`, with `--cleanup fastq` or `all` and
+`trash_days = 0`, and for the workers of a [queue](queue.md). The counts are the same. The records then name the
+trimmed reads by checksums that follow from the original reads, the settings and the version of fasterp, because no file was read.
+Runs with joined mates, or without enough memory for all steps at once, store their reads as before. If a command is stopped
+before the counts of such a run are written, the next one decodes its archive again.
 
 Scheduling is budget-first:
 
@@ -1035,9 +1042,10 @@ copy every 30 seconds and at the end of a command. Reads, counts and results sta
 | `"project"` | In the project, also on a network filesystem. Not safe there |
 
 - **One computer at a time changes a project.** Several commands on this computer can work together, as usual. A command on another one stops after a few
-  seconds and names the computer that has the project.
+  seconds and names the computer that has the project. `--wait 600` lets it try for 10 minutes first, and `--wait 10` ends it after 10 seconds in any case. Both end with an error if the project
+  does not become free.
 - **`status`, `report`, `lineage` and plans work on every computer.** While another one has the project, they show the last copy, say how old it is, and change nothing.
-- **After a kill.** With SIGTERM, such as at a time limit of Slurm, nothing is lost. After SIGKILL or a crash, a command on the same computer goes on with the local file.
+- **After a kill.** With SIGTERM, such as at a time limit of Slurm, nothing is lost. A command that still hangs 90 seconds later, for example at a filesystem that does not answer, is stopped. After SIGKILL or a crash, a command on the same computer goes on with the local file.
   Another computer takes the project over after two minutes without a sign of the first one, and repeats what the last 30 seconds recorded.
 - **Older versions** find the catalog in its old place. Do not use them while a newer one works.
 
@@ -1100,18 +1108,23 @@ written last. After a kill they still say `DOWNLOADING` or `QUANT_RUNNING`. `sta
 | `active_runs` | For each run: `run_accession`, `state`, `last_error`, `updated_at`, and the class of its failure |
 | `state_counts` | Number of runs in each state |
 
-A run goes through the states `RESOLVED`, `DOWNLOADING`, `DOWNLOADED`, `VERIFIED`, `EXTRACT_…` (archives), `PREPROCESS_…` (trimming), `QUANT_RUNNING` and
-`QUANT_DONE`, or ends in one with `FAILED`. The runs that are not counted yet:
+A run goes through the states `RESOLVED`, `DOWNLOADING`, `VERIFIED`, `EXTRACT_…` (archives), `PREPROCESS_…` (trimming), `QUANT_RUNNING` and
+`QUANT_DONE`, or ends in one with `FAILED`.
 
-```bash
-rnaa status --json | jq -r '.active_runs[] | select(.state != "QUANT_DONE") | [.run_accession, .state] | @tsv'
-```
+**Which run holds everything up?** `rnaa runs` lists the runs that are not counted yet, first the one that has not moved for longest, with its state, the time in it, the
+attempts at its last step and the last error. `--state DOWNLOADING,DOWNLOAD_FAILED` selects, `--all` adds the counted runs, and `--json` is for programs. `rnaa status` names
+the last five in lines that begin with `unfinished`.
 
 ### Start and resume
 
 A command that is started again first makes sure that the known files are unchanged. It reads files that it does not know yet, several at a time, and says how far it is
 (`Stage  verifying files | 412/1942`). Checksums are kept, so the next start only looks at size and times. `run` also uses the answers of ENA from
 earlier commands: for a week about a run, and for a day about a study, which can get more runs. `rnaa resolve` always asks again.
+
+**How long a restart takes** follows from the files, not from the counts that are left. With known checksums, some thousand files are looked at within seconds to a few minutes, slower on a
+busy cluster filesystem. The check of the counted runs then takes some hundredths of a second for each run. Files without a known checksum are read
+in full: 1 TB at 1 GB/s takes about 17 minutes. Both show their progress, so a line that still counts is not a command that hangs.
+
 
 `quant` and `run` print a status block with the stage, the active work and the workers. On a
 terminal it is refreshed every 10 seconds. In a log file the block appears once.
@@ -1151,3 +1164,10 @@ quantified and passed QC; the others are reported and excluded. Below that
 fraction, or when no run is usable, it stops with an error as before. Use
 `--min-success-fraction 1` for the previous all-or-nothing behaviour. A contrast
 that loses its minimum replicates still fails in the DE stage.
+
+So one run out of 1,944 does not hold up an analysis. `--min-success-fraction 0.99` accepts at most 1% without counts. `deseq2`, `normalize` and `corr` alone also work
+with the runs that are counted.
+
+**A download that no longer moves ends.** If less than 1 MB of a file arrives in 15 minutes, its run becomes `DOWNLOAD_FAILED` with this
+reason, and the others go on. The next `run` or `download` tries it again. A run that is marked as in work although no command works on it, such as after the repair of a damaged
+catalog, begins again when a command starts or looks for work.

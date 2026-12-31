@@ -115,6 +115,9 @@ fn print_summary(status: &StatusSnapshot) {
         Some(limit) => println!(" of {}", gigabytes(limit)),
         None => println!(),
     }
+    for run in crate::runs::unfinished(&status.runs) {
+        println!("unfinished\t{run}");
+    }
     print_inputs(status);
     print_layout_changes(status);
     print_assumed_lengths(status);

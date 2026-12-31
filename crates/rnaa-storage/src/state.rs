@@ -18,7 +18,7 @@ catalog_enum! {
         QuantDone => "QUANT_DONE",
         QuantFailed => "QUANT_FAILED",
     }
-    invalid = "unknown run state: "
+    invalid = "unknown run state: ", all = ALL
 }
 
 catalog_enum! {

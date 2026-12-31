@@ -8,10 +8,26 @@
 - **`rnaa queue drain QUEUE WORKER...`** and `SIGUSR1` let one worker end: it gives back at once what it has not begun and finishes the rest. `--now-if-under 0.3` gives back downloads too that have just begun.
 - **`rnaa queue prioritize QUEUE --complete-groups[=WITHIN]`** lets workers finish groups that are begun before they begin new ones of equal, or nearly equal, priority. It is off by default.
 - **Queues draw bootstrap samples.** With `queue create --draws 100 --draw-seed 7`, workers draw them for each counted run with processors that counting leaves idle, `queue draw` does nothing else, and both write them to `draws/` in the form of `export --draws`. `queue status` shows what is left. A failed draw never fails a count.
+- **`rnaa runs`** lists the runs that are not counted yet, with state, time in it, attempts and last error. `rnaa status` names the last five.
+- **`--wait SECONDS`** for all commands says how long to try while another computer has the project.
 - **`export --draws DIR --per-run-values`** also writes the effective lengths, counts and draws of each run for samples with several runs, checked against the sample's own values.
+
+### Changed
+
+- **An edited metadata table is used by the next `resolve` or `run`**, which also names the runs that leave or join the project. Before, only the copy that the project had made counted, without a word.
+  [Edited tables](docs/metadata-refresh.md#edited-tables)
+- **Trimmed reads go straight into mapping** where they would be deleted after counting, as in a queue. They were compressed, written, read back and decompressed, which took about a
+  quarter of the processor time of a queue worker. Counts, effective lengths, read classes and unique counts stay the same.
+  [When reads are not stored](docs/operations.md#runtime-behavior)
+- A large file that has just arrived is read once for its checksum, not two or three times.
 
 ### Fixed
 
+- **One run no longer holds up a project for days.** A run could be marked as `DOWNLOADING` although no command worked on it, after a damaged catalog was repaired, and `run` then waited for it
+  without end. Such runs begin again. A download of which less than 1 MB arrives in 15 minutes ends with this reason, and `--min-success-fraction` (0.9 by default) decides
+  whether the analysis goes on without it. [Partial failures](docs/operations.md#partial-failures-in-rnaa-run)
+- **A command no longer waits without a word or an end** when another one on the same computer hangs. After SIGTERM, a command that hangs at a filesystem is stopped after 90 seconds.
+- **Counting with all processors no longer waits for downloads.** Each download had reserved one, so that `quant.threads` equal to the number of processors could wait until all downloads had ended.
 - **Queue workers no longer fill the disks of their nodes.** The archive and trimmed reads of a run were only deleted when no other run was being decoded or counted, or when the command ended. A busy
   worker of 0.14.2 never came to that point, and kept the reads of up to 150 finished runs. They are now deleted as soon as a run is counted, also in `rnaa run` with `--cleanup`. `queue status` shows what is left of finished runs, and the log says it too.
 - **Workers on one node share one account of its disk.** Each had planned with four fifths of what was free when it started. They now count what the runs of all of them can still need, and keep `--keep-free GB`

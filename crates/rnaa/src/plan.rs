@@ -157,6 +157,15 @@ impl Plan {
                 ),
             );
         }
+        for table in crate::project::tables::edited(db)? {
+            self.warn(
+                "metadata",
+                format_args!(
+                    "{} was edited since the project took it. The next `rnaa resolve` or `rnaa run` uses the new version, which can change the runs of the project",
+                    table.source_path
+                ),
+            );
+        }
         for input in db.unresolved_inputs()? {
             self.warn(
                 "accession",

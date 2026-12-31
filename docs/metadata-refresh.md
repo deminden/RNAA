@@ -54,7 +54,7 @@ library layout, instrument information and explicit biological identity. Changin
 those in the editable sheet fails refresh. For persistent source corrections or
 biological grouping changes, register an override with `rnaa add --metadata ...`
 and resolve again. Override registration uses unique paths even when filenames
-match, and verifies the copy before recording it. The same file added again replaces its earlier version. Files at different
+match, and verifies the copy before recording it. The same file added again replaces its earlier version, and so does an [edited file](#edited-tables). Files at different
 paths are used in the order in which they were added, and the last one wins; `rnaa status` lists them. `rnaa resolve` says when runs
 join or leave the project. `--merge-strategy` says which value wins if ENA has the
 same column: yours (`prefer_local`, the default), ENA's (`prefer_remote`) or both under different names
@@ -72,6 +72,12 @@ to the same conflict rules if its source values have changed.
 `rnaa remove` lists the accessions, filters and tables of a project. `rnaa remove --metadata TABLE`
 forgets a table, by its file name or its number in the list. If the project's copy of a table is lost,
 `rnaa resolve` stops, because without it runs would silently get other conditions or library layouts.
+
+### Edited tables
+
+The project keeps its own copy of each table, but follows your file: `rnaa resolve` and `rnaa run` take the new version if the file was edited, and say so.
+With `--where keep=yes`, changing a `yes` to `no` takes that run out of the project, and the command names the runs that left or joined. If the edited table has
+errors, the earlier version stays, with a warning. If the file was moved or deleted, the project goes on with its copy. `run --dry-run` changes nothing and says which tables were edited.
 
 ## Filters
 

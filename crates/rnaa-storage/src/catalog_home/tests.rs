@@ -10,6 +10,8 @@ struct Project {
 const PATIENCE: owner::Patience = owner::Patience {
     gone: Duration::from_millis(400),
     interval: Duration::from_millis(50),
+    beside: Duration::from_millis(600),
+    longest: Duration::MAX,
 };
 
 impl Project {
@@ -229,10 +231,46 @@ fn a_local_project_keeps_its_catalog_unless_told_otherwise() -> Result<()> {
     let mut config = ProjectConfig::default();
     for setting in ["", IN_PROJECT] {
         config.storage.catalog_dir = setting.into();
-        let home = Home::enter(project.root.path(), &config, "run", Use::Write)?;
+        let home = Home::enter(project.root.path(), &config, "run", Use::Write, None)?;
         assert!(!home.is_local() && home.shown().is_none());
         assert_eq!(project.open()?.path(), project.root.path().join(CATALOG));
     }
     assert!(!project.root.path().join(".rnaa_catalog").exists());
     Ok(())
+}
+
+#[test]
+fn a_command_waits_as_long_as_asked_and_not_longer() -> Result<()> {
+    let project = Project::new()?;
+    let home = project.enter(0, Use::Write)?;
+    let mut config = ProjectConfig::default();
+    config.storage.catalog_dir = project.computers[1].path().display().to_string();
+    let started = Instant::now();
+    let wait = Some(Duration::from_secs(1));
+    let root = project.root.path();
+    let refused = Home::enter(root, &config, "remove", Use::Write, wait).err();
+    let refused = refused.expect("the project is in use");
+    assert!(
+        error::find::<owner::InUse>(&refused).is_some(),
+        "{refused:#}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(20));
+    drop(home);
+    Home::enter(root, &config, "remove", Use::Write, wait)?.leave()
+}
+
+#[test]
+fn a_command_that_hangs_on_this_computer_does_not_hold_up_others_for_ever() -> Result<()> {
+    let project = Project::new()?;
+    // It has the files, but the project belongs to another computer.
+    let copies = project.copies(0)?;
+    let hangs = lock_options(true).open(copies.local("users.lock"))?;
+    assert!(try_file_lock(&hangs, LockMode::Shared)?);
+    let refused = project.enter(0, Use::Write).err().expect("in use");
+    assert!(
+        format!("{refused:#}").contains("on this computer"),
+        "{refused:#}"
+    );
+    drop(hangs);
+    project.enter(0, Use::Write)?.leave()
 }

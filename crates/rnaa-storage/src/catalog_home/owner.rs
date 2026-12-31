@@ -23,7 +23,29 @@ use std::{
 pub(super) struct Patience {
     pub gone: Duration,
     pub interval: Duration,
+    /// How long to wait for a command on this computer that has the project only for itself.
+    pub beside: Duration,
+    /// The user's own limit for all of this.
+    pub longest: Duration,
 }
+
+/// Someone else has the project now.
+#[derive(Debug)]
+pub(super) struct InUse(pub String);
+
+impl InUse {
+    pub fn error(message: String) -> anyhow::Error {
+        crate::error::tag(Self(message).into(), Condition::ResourceRefused)
+    }
+}
+
+impl std::fmt::Display for InUse {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for InUse {}
 
 impl Default for Patience {
     fn default() -> Self {
@@ -31,6 +53,9 @@ impl Default for Patience {
             // A cluster filesystem can stand still for a minute.
             gone: Duration::from_secs(120),
             interval: Duration::from_secs(1),
+            // Copying a large catalog can take minutes.
+            beside: Duration::from_secs(600),
+            longest: Duration::MAX,
         }
     }
 }
@@ -199,6 +224,11 @@ impl Owner {
         let started = Instant::now();
         let mut told = false;
         while !self.is_dead_here() && started.elapsed() < patience.gone {
+            if started.elapsed() >= patience.longest {
+                return Err(InUse::error(format!(
+                    "this project was last used {who}, and it is not known yet whether that ended"
+                )));
+            }
             std::thread::sleep(patience.interval);
             let now = Self::last(copies.root())?;
             let same = now
@@ -207,7 +237,7 @@ impl Owner {
             if !same {
                 if let Seen::Taken(other) = Self::look(copies)? {
                     let who = other.sign.as_ref().map_or(who, Sign::name);
-                    return Err(Condition::ResourceRefused.with_message(format_args!(
+                    return Err(InUse::error(format!(
                         "this project is in use {who}. One computer at a time can change it; `rnaa status` works meanwhile"
                     )));
                 }

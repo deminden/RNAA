@@ -23,6 +23,7 @@ mod reference;
 mod report;
 mod resources;
 mod run_state;
+mod runs;
 mod status;
 mod storage;
 #[cfg(test)]
@@ -117,6 +118,7 @@ fn use_of(command: &Commands) -> Option<Use> {
         Commands::Storage(args) if !args.command.needs_project() => return None,
         Commands::Storage(args) => args.command.only_reads(),
         Commands::Status { .. }
+        | Commands::Runs(_)
         | Commands::Lineage(_)
         | Commands::Report(_)
         | Commands::Doctor { .. } => true,
@@ -130,7 +132,7 @@ fn use_of(command: &Commands) -> Option<Use> {
 }
 
 /// Find the catalog before anything opens it.
-fn enter_project(root: &Path, command: &Commands) -> Result<Option<Home>> {
+fn enter_project(root: &Path, command: &Commands, wait: Option<u64>) -> Result<Option<Home>> {
     let Some(use_) = use_of(command) else {
         return Ok(None);
     };
@@ -144,7 +146,13 @@ fn enter_project(root: &Path, command: &Commands) -> Result<Option<Home>> {
         Err(_) if path.exists() => return Ok(None),
         config => config.unwrap_or_default(),
     };
-    let home = match Home::enter(root, &config, command.name(), use_) {
+    let home = match Home::enter(
+        root,
+        &config,
+        command.name(),
+        use_,
+        wait.map(std::time::Duration::from_secs),
+    ) {
         // This command is there to tell what is wrong.
         Err(_) if matches!(command, Commands::Doctor { .. }) => return Ok(None),
         home => home?,
@@ -183,7 +191,7 @@ fn dispatch(cli: Cli, home: &mut Option<Home>) -> Result<()> {
     } else {
         None
     };
-    *home = enter_project(&root, &cli.command)?;
+    *home = enter_project(&root, &cli.command, cli.wait)?;
     let command = match cli.command {
         Commands::Init(args) => return cmd_init(&root, args, log_file),
         Commands::Storage(args) => return storage::cmd_storage(&root, args),
@@ -236,6 +244,7 @@ fn dispatch(cli: Cli, home: &mut Option<Home>) -> Result<()> {
             let shown = home.as_ref().and_then(Home::shown);
             cmd_status(&paths, &db, &config, (json, details), shown)
         }
+        Commands::Runs(args) => runs::cmd_runs(&paths, &db, &args),
         Commands::Download(args) => cmd_download(&paths, db, config, args),
         Commands::Refs(args) => cmd_refs(&paths, &db, config, args),
         Commands::Quant(args) => cmd_quant(&paths, &db, config, args),

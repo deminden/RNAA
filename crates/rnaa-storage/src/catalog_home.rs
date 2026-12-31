@@ -143,8 +143,37 @@ impl Home {
     }
 
     /// Find the catalog of `root`, and copy it to local disk if that is its place.
-    pub fn enter(root: &Path, config: &ProjectConfig, command: &str, use_: Use) -> Result<Self> {
-        Self::enter_with(root, config, command, use_, owner::Patience::default())
+    /// While another command has the project, try for the time of `wait`.
+    pub fn enter(
+        root: &Path,
+        config: &ProjectConfig,
+        command: &str,
+        use_: Use,
+        wait: Option<Duration>,
+    ) -> Result<Self> {
+        let started = Instant::now();
+        let mut told = false;
+        loop {
+            let left = wait.map(|wait| wait.saturating_sub(started.elapsed()));
+            let patience = owner::Patience {
+                longest: left.unwrap_or(Duration::MAX),
+                ..Default::default()
+            };
+            let error = match Self::enter_with(root, config, command, use_, patience) {
+                Err(error) if crate::error::find::<owner::InUse>(&error).is_some() => error,
+                entered => return entered,
+            };
+            let Some(left) = left.filter(|left| !left.is_zero()) else {
+                return Err(error);
+            };
+            if !std::mem::replace(&mut told, true) {
+                eprintln!(
+                    "waiting: {error:#}. Gives up in {} s",
+                    left.as_secs().max(1)
+                );
+            }
+            std::thread::sleep(left.min(Duration::from_secs(1)));
+        }
     }
 
     fn enter_with(
@@ -166,6 +195,7 @@ impl Home {
         let root = fs::canonicalize(root)?;
         let copies = Arc::new(Copies::new(&root, &base)?);
         let mut users = lock_options(true).open(copies.local("users.lock"))?;
+        let started = Instant::now();
         loop {
             // Alone, this command looks after the local file. Others use it as it is.
             let alone = try_file_lock(&users, LockMode::Exclusive)?;
@@ -179,6 +209,13 @@ impl Home {
             if try_file_lock(&users, LockMode::Shared)? && Owner::is(&copies)? {
                 break;
             }
+            // One that starts or ends beside this takes seconds. One that hangs, or lost the
+            // project to another computer, would keep the others waiting for ever.
+            if started.elapsed() >= patience.beside.min(patience.longest) {
+                return Err(owner::InUse::error(
+                    "another rnaa command on this computer uses this project and neither gives it back nor shares it. `ps` lists it; end it, or try again".into(),
+                ));
+            }
             users = lock_options(true).open(copies.local("users.lock"))?;
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -189,6 +226,7 @@ impl Home {
             let (copies, users) = (Arc::clone(&copies), Arc::clone(&users));
             let command = command.to_owned();
             signals::note_termination();
+            signals::end_in_time();
             std::thread::Builder::new()
                 .name("rnaa-catalog-home".into())
                 .spawn(move || publish_until(&copies, &users, &command, &stopped))?

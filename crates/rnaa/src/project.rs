@@ -12,9 +12,8 @@ use rnaa_storage::Database;
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::model::InputType;
 use rnaa_storage::paths::ProjectPaths;
-use rnaa_storage::util::sanitize_basename;
-use std::fs;
 use std::path::Path;
+pub(crate) mod tables;
 
 pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> Result<()> {
     let paths = ProjectPaths::new(root);
@@ -166,29 +165,7 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
 
     let mut replaced = 0;
     for metadata_path in &args.metadata {
-        let file_name = metadata_path
-            .file_name()
-            .and_then(|value| value.to_str())
-            .ok_or_else(|| {
-                anyhow::anyhow!("invalid metadata file name {}", metadata_path.display())
-            })?;
-        let observed =
-            rnaa_storage::ManifestArtifact::snapshot("METADATA_OVERRIDE", metadata_path)?;
-        let mut staged = tempfile::Builder::new()
-            .prefix("override-")
-            .suffix(&format!("-{}", sanitize_basename(file_name)))
-            .tempfile_in(&paths.overrides_dir)?;
-        observed.copy_into(staged.as_file_mut(), &db.job_fence())?;
-        staged.as_file().sync_all()?;
-        let (_file, dest) = staged.keep()?;
-        #[cfg(unix)]
-        fs::File::open(&paths.overrides_dir)?.sync_all()?;
-        // The same file again is a new version of it, not one more table.
-        let source = std::path::absolute(metadata_path)?;
-        let earlier = db.replace_metadata_override(&source, &dest, merge_strategy, |known| {
-            std::path::absolute(known).is_ok_and(|known| known == source)
-        })?;
-        if earlier > 0 {
+        if tables::add(paths, db, metadata_path, merge_strategy)? {
             replaced += 1;
             eprintln!(
                 "note: {} replaces the version that was added before",
@@ -351,6 +328,7 @@ pub(crate) fn resolve_runs(
     args: ResolveArgs,
 ) -> Result<Option<crate::failures::RunFailures>> {
     let before = db.active_cohort()?;
+    tables::follow(paths, db)?;
     let resolver = EnaResolver::new(config.resolver.fields.clone())?
         .with_metadata_conflicts(args.metadata_conflicts)
         .with_earlier_answers(args.uses_earlier);

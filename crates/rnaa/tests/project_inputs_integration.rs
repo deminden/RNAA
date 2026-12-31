@@ -132,3 +132,65 @@ fn no_value_of_the_metrics_variable_stops_a_command() {
         assert_eq!(text.contains("metrics\t"), measured, "{value:?}: {text}");
     }
 }
+
+#[test]
+fn an_edited_table_changes_the_runs_and_the_open_ones_are_listed() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    success(root, &["init"]);
+    for run in ["a", "b", "c"] {
+        let reads = root.join(format!("{run}.fastq"));
+        fs::write(&reads, format!("@{run}\nACGT\n+\nIIII\n")).unwrap();
+        success(
+            root,
+            &["add", "--fastq", reads.to_str().unwrap(), "--run", run],
+        );
+    }
+    let table = root.join("keep.tsv");
+    let write = |keep: [&str; 3]| {
+        let [a, b, c] = keep;
+        let text = format!("run_accession\tkeep\na\t{a}\nb\t{b}\nc\t{c}\n");
+        fs::write(&table, text).unwrap();
+    };
+    let listed = |options: &[&str]| -> Vec<String> {
+        let output = command(root, &[&["runs", "--json"], options].concat());
+        assert!(output.status.success(), "{output:?}");
+        let rows: Vec<serde_json::Value> = serde_json::from_slice(&output.stdout).unwrap();
+        let mut runs: Vec<_> = rows
+            .iter()
+            .map(|row| row["run_accession"].as_str().unwrap().to_owned())
+            .collect();
+        runs.sort();
+        runs
+    };
+    write(["yes", "yes", "no"]);
+    let path = table.to_str().unwrap();
+    success(root, &["add", "--metadata", path, "--where", "keep=yes"]);
+    success(root, &["resolve"]);
+    assert_eq!(listed(&[]), ["a", "b"]);
+    assert_eq!(listed(&["--state", "verified,quant_failed"]), ["a", "b"]);
+    assert!(listed(&["--state", "DOWNLOADING"]).is_empty());
+    refusal(root, &["runs", "--state", "LOST"]);
+
+    write(["yes", "no", "no"]);
+    let output = command(root, &["resolve"]);
+    let told = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{told}");
+    assert!(told.contains("was edited"), "{told}");
+    assert!(told.contains("left: 1 (b)"), "{told}");
+    assert_eq!(listed(&["--all"]), ["a"]);
+
+    // A table that cannot be read changes nothing.
+    fs::write(&table, "run\tkeep\na\tno\n").unwrap();
+    let output = command(root, &["resolve"]);
+    let told = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{told}");
+    assert!(told.contains("the earlier version stays"), "{told}");
+    assert_eq!(listed(&[]), ["a"]);
+    let status = command(root, &["status"]);
+    let status = String::from_utf8(status.stdout).unwrap();
+    assert!(
+        status.contains("unfinished\ta\tVERIFIED for 0 min"),
+        "{status}"
+    );
+}
