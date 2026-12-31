@@ -68,7 +68,9 @@ Ask for 4 to 8 threads. With fewer, the trimming of one large run holds up all o
 153 runs and 100 bootstraps, four workers with 4 threads each had 2.4 of them at work on average, and all idle for 2 to 4% of the time. Their network was idle for
 80 to 88% of the time, so more workers would have finished sooner.
 
-`rnaa queue status` shows the share for your queue as `unused_cpu`. If it is above a third, use fewer threads for each worker. It covers ended commands. The [lines of the workers](#what-the-workers-do-now) say what happens now.
+`rnaa queue status` says how much processor time is unused. `unused_cpu_last_hour` is what the system measured for the programs of the active workers in the last hour, or since they began. If it is above a third, use fewer threads for each worker.
+`unused_cpu` covers all ended counting commands since the queue began, also those of ended workers and earlier versions. It counts the threads that runs and drawings reserved, so that a thread which only fetches files is unused there, and it is usually higher.
+The [lines of the workers](#what-the-workers-do-now) have the last hour of each worker.
 If a queue draws bootstraps with the counts, they take most of the time of a run: 2 to 4 processor-seconds for each sample of a human run with 250,000 transcripts or more.
 Queues from new projects do not. Their runs keep [the classes of the reads](guide.md#genes-and-isoforms), from which `deseq2` draws the samples that it needs, also after `queue collect`.
 
@@ -89,7 +91,7 @@ runs            153
 done            121
 ...
 attempts        121 done, 3 temporary, 9 worker_failed
-unused_cpu      31% (14.2 h)
+unused_cpu      31% (14.2 h) of all ended commands since the start
 worker_stopped  sonic55.compute-1498921-755205  sonic55.compute  no run can be counted on this machine: `rnaa run` was killed, which often means ...
 ```
 
@@ -118,7 +120,8 @@ Versions before 0.15.1 recorded the first case as `needs_resources` too. A worke
 | `threads` | Threads at work, of those that it has |
 | `free_disk` | On the disk of its node |
 | `of_finished_runs` | Reads of counted runs that are still on this disk. They go within seconds, so this should be near 0 |
-| `waits_for` | Why no file arrives, if none does. The reasons are those of `network_waited_for` below |
+| `waits_for` | Why no file arrives, if none does. The reasons are those of `network_waited_for` above |
+| `unused_cpu` | Processor time that the programs of this worker did not use in the last hour. Only on Linux, after a minute |
 
 `workers_wait` counts these reasons over all workers. If a worker receives its files more than five times slower than the median of the others, a note names it:
 

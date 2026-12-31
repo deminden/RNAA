@@ -23,6 +23,8 @@ pub(super) struct Drawer {
     now: Option<(Drawing, Option<ResourceReservation>)>,
     looked: Option<Instant>,
     idle_since: Option<Instant>,
+    /// When the present drawing was seen at work.
+    seen: Option<Instant>,
     pub turn: Option<Turn>,
 }
 
@@ -34,8 +36,14 @@ impl Drawer {
             now: None,
             looked: None,
             idle_since: None,
+            seen: None,
             turn: max_undrawn.map(Turn::new),
         }
+    }
+
+    /// The command that draws now.
+    pub fn command(&self) -> Option<u32> {
+        self.now.as_ref().map(|(now, _)| now.id())
     }
 
     pub fn run(&self) -> Option<&str> {
@@ -56,6 +64,15 @@ impl Work<'_> {
             self.count_again(&mut drawer);
             false
         });
+        let now = Instant::now();
+        let threads = match &drawer.now {
+            Some((drawing, _)) if !drawing.rests() => Some(drawing.threads),
+            _ => None,
+        };
+        if let (Some(threads), Some(seen)) = (threads, drawer.seen) {
+            self.effort.drew(threads, now - seen);
+        }
+        drawer.seen = threads.map(|_| now);
         self.drawer = Some(drawer);
         more
     }

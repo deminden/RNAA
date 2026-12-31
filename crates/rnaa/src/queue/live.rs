@@ -22,6 +22,11 @@ pub(super) struct Live {
     pub counting: usize,
     /// Of those that the worker has.
     pub threads_used: usize,
+    /// Part of its processor time that no program of this worker used in the last hour,
+    /// and the seconds of it that were measured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unused_cpu_share: Option<f64>,
+    pub processor_seconds: f64,
     pub free_disk_mb: u64,
     /// Reads of finished runs that are still there.
     pub finished_reads_mb: u64,
@@ -46,6 +51,23 @@ impl Live {
             Some(_) => &mut self.ready,
         } += 1;
     }
+}
+
+/// Processor time that the counting workers did not use in the last hour, and how many
+/// workers know it.
+pub(super) fn unused(workers: &[Worker]) -> Option<(f64, usize)> {
+    let (mut free, mut all, mut known) = (0.0, 0.0, 0);
+    for worker in workers {
+        if let Some(live) = &worker.live
+            && let Some(share) = live.unused_cpu_share
+        {
+            let time = worker.limits.cpu_threads as f64 * live.processor_seconds;
+            free += share * time;
+            all += time;
+            known += 1;
+        }
+    }
+    (all > 0.0).then_some((free / all, known))
 }
 
 /// A speed over less time says little.
@@ -119,7 +141,7 @@ pub(super) fn print(workers: &[Worker]) {
         return;
     }
     println!(
-        "worker\tspeed\treceiving\tconnections\tnot_begun\tdownloading\tready\tcounting\tthreads\tfree_disk\tof_finished_runs\twaits_for"
+        "worker\tspeed\treceiving\tconnections\tnot_begun\tdownloading\tready\tcounting\tthreads\tfree_disk\tof_finished_runs\twaits_for\tunused_cpu"
     );
     for worker in workers {
         if worker.only_draws {
@@ -146,7 +168,7 @@ pub(super) fn print(workers: &[Worker]) {
             ],
         };
         println!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{:.1} GB\t{}{}{}{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{} of {}\t{} GB\t{:.1} GB\t{}{}{}{}\t{}",
             worker.id,
             received.join("\t"),
             live.connections,
@@ -170,6 +192,8 @@ pub(super) fn print(workers: &[Worker]) {
                 ""
             },
             if worker.draining { " (draining)" } else { "" },
+            live.unused_cpu_share
+                .map_or_else(|| "-".into(), |share| format!("{:.0}%", 100.0 * share)),
         );
     }
 }
@@ -191,6 +215,25 @@ mod tests {
             }),
             ..Worker::default()
         }
+    }
+
+    #[test]
+    fn unused_processors_count_by_their_time() {
+        let with = |threads, processor_seconds, share| {
+            let mut worker = worker("a", 0.0, 0.0);
+            worker.limits.cpu_threads = threads;
+            let live = worker.live.as_mut().unwrap();
+            live.processor_seconds = processor_seconds;
+            live.unused_cpu_share = share;
+            worker
+        };
+        let workers = [
+            with(4, 3600.0, Some(0.25)),
+            with(8, 1800.0, Some(0.75)),
+            with(4, 0.0, None),
+        ];
+        assert_eq!(unused(&workers), Some((0.5, 2)));
+        assert_eq!(unused(&workers[2..]), None);
     }
 
     #[test]

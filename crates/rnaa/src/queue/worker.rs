@@ -5,6 +5,7 @@ use super::{
     files::{Attempts, Description, Life, Outcome, Queue, Record, State, Unit, VERSION, Worker},
     options::Options,
     plan::Plan,
+    processors::Meter,
     project::{Counting, Ended, Project},
     pulse::Pulse,
 };
@@ -97,6 +98,7 @@ struct Work<'a> {
     /// Why no run can be counted here.
     problem: Option<String>,
     effort: Effort,
+    processors: Meter,
     shortage: (Shortage, Instant),
     pace: Pace,
     draining: bool,
@@ -367,6 +369,7 @@ fn work_on(
         given_back: HashMap::new(),
         problem: None,
         effort: Effort::default(),
+        processors: Meter::default(),
         shortage: (Shortage::None, Instant::now()),
         draining: false,
         short_of_disk: false,

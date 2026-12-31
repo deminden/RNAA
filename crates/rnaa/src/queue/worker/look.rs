@@ -1,6 +1,6 @@
 //! What a worker tells about its present state, and how it ends when it is drained.
 use super::*;
-use crate::queue::{disk, drain, live::Live};
+use crate::queue::{disk, drain, live::Live, processors};
 
 impl Work<'_> {
     pub(super) fn states(&self) -> HashMap<String, RunState> {
@@ -11,7 +11,21 @@ impl Work<'_> {
             .collect()
     }
 
-    pub(super) fn tell(&self) {
+    fn measure(&mut self) {
+        let now = Instant::now();
+        if !self.processors.is_due(now) {
+            return;
+        }
+        let drawing = self.drawer.as_ref().and_then(Drawer::command);
+        let counting = self.child.as_ref().map(Counting::id);
+        let commands: Vec<_> = counting.into_iter().chain(drawing).collect();
+        if let Some(used) = processors::used_seconds(&commands) {
+            self.processors.add(now, used);
+        }
+    }
+
+    pub(super) fn tell(&mut self) {
+        self.measure();
         let states = self.states();
         let used = self.project.used_bytes();
         if let Err(error) = disk::tell(&self.plan.local, self.needed_mb(&used)) {
@@ -33,6 +47,10 @@ impl Work<'_> {
                 .map(str::to_owned),
             ..Live::default()
         };
+        if let Some((seconds, share)) = self.processors.idle(self.plan.limits.cpu_threads) {
+            live.processor_seconds = seconds;
+            live.unused_cpu_share = Some(share);
+        }
         if let Some(now) = self.project.speed() {
             let speed = now.speed;
             live.connections = now.connections;

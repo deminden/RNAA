@@ -9,6 +9,8 @@ Projects and queues of 0.15.1 go on unchanged, also with workers of both version
 - **`rnaa queue work --max-undrawn N` keeps counting and drawing in balance.** While more than N counted runs lack bootstrap samples, a worker draws the next one instead of counting. Without the option, counting comes first as before.
   [Bootstrap samples](docs/queue.md#bootstrap-samples)
 - **`rnaa queue create --draws N --draws-except FILE` and `--draws-from-now`** leave out runs whose samples exist elsewhere, or all that are counted already. `queue status` counts them apart. Workers of 0.15.0 and 0.15.1 do not know this and draw them too.
+- **`queue status` shows `unused_cpu_last_hour`**, the processor time that active workers did not use, as the system measures it, for all of them and for each. `unused_cpu` stays the value since the start of the queue, says so, and no longer counts
+  drawing as unused. [Threads for each worker](docs/queue.md#threads-for-each-worker)
 
 ### Fixed
 

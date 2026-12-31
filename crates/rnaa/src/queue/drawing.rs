@@ -61,6 +61,10 @@ impl Drawing {
         })
     }
 
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
     /// Whether it ended. Then the outcome is written and told.
     pub fn ended(&mut self, queue: &Queue) -> Result<bool> {
         let Some(status) = self.child.try_wait()? else {
@@ -108,6 +112,10 @@ impl Drawing {
             _ => {}
         }
         self.paused
+    }
+
+    pub fn rests(&self) -> bool {
+        self.paused.is_some()
     }
 
     /// End it. Another worker begins the run again.

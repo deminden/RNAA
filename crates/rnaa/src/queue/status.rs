@@ -38,6 +38,10 @@ struct Report {
     unused_cpu_share: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     unused_cpu_hours: Option<f64>,
+    /// Part of the processor time that active workers did not use in the last hour, as the
+    /// system measures it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unused_cpu_last_hour_share: Option<f64>,
     /// Hours in which a worker received nothing, by the reason.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     network_waited_hours: BTreeMap<String, f64>,
@@ -119,6 +123,7 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         attempts: snapshot.outcomes.clone(),
         unused_cpu_share: None,
         unused_cpu_hours: None,
+        unused_cpu_last_hour_share: live::unused(&workers).map(|(share, _)| share),
         network_waited_hours: BTreeMap::new(),
         draws: None,
         groups: BTreeMap::new(),
@@ -254,7 +259,16 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
         println!("attempts\t{}", list.join(", "));
     }
     if let (Some(share), Some(hours)) = (report.unused_cpu_share, report.unused_cpu_hours) {
-        println!("unused_cpu\t{:.0}% ({hours:.1} h)", 100.0 * share);
+        println!(
+            "unused_cpu\t{:.0}% ({hours:.1} h) of all ended commands since the start",
+            100.0 * share
+        );
+    }
+    if let Some((share, workers)) = live::unused(&report.workers) {
+        println!(
+            "unused_cpu_last_hour\t{:.0}% of {workers} active workers",
+            100.0 * share
+        );
     }
     if !report.network_waited_hours.is_empty() {
         let mut list: Vec<_> = report.network_waited_hours.iter().collect();

@@ -9,6 +9,8 @@ pub(super) struct Effort {
     budget_threads: u64,
     thread_seconds: f64,
     idle_seconds: f64,
+    /// Of bootstrap samples beside or between the counts.
+    drawing_thread_seconds: f64,
     bytes: u64,
     quiet_seconds: f64,
     peak_memory: u64,
@@ -44,6 +46,10 @@ impl Effort {
         }
     }
 
+    pub fn drew(&mut self, threads: usize, time: std::time::Duration) {
+        self.drawing_thread_seconds += threads as f64 * time.as_secs_f64();
+    }
+
     /// Nothing arrived for so long, and why.
     pub fn waited(&mut self, reason: &str, seconds: f64) {
         *self.waited.entry(reason.into()).or_default() += seconds;
@@ -56,6 +62,7 @@ impl Effort {
         self.budget_threads = self.budget_threads.max(other.budget_threads);
         self.thread_seconds += other.thread_seconds;
         self.idle_seconds += other.idle_seconds;
+        self.drawing_thread_seconds += other.drawing_thread_seconds;
         self.bytes += other.bytes;
         self.quiet_seconds += other.quiet_seconds;
         self.peak_memory = self.peak_memory.max(other.peak_memory);
@@ -83,6 +90,7 @@ impl Effort {
                 "budget_threads": self.budget_threads,
                 "mean_threads": share(self.thread_seconds, self.seconds),
                 "idle_seconds": self.idle_seconds,
+                "drawing_thread_seconds": self.drawing_thread_seconds,
                 "idle_share": share(self.idle_seconds, self.seconds),
             },
             "network": {
@@ -116,7 +124,8 @@ pub(super) fn waited_for<'a>(reports: impl Iterator<Item = &'a Value>) -> BTreeM
     all
 }
 
-/// CPU time of ended commands that no step used: the part of it, and how long it was.
+/// CPU time of ended commands that no step and no drawing used: the part of it, and how
+/// long it was.
 pub(super) fn unused<'a>(reports: impl Iterator<Item = &'a Value>) -> Option<(f64, f64)> {
     let (mut free, mut all) = (0.0, 0.0);
     for report in reports {
@@ -124,7 +133,9 @@ pub(super) fn unused<'a>(reports: impl Iterator<Item = &'a Value>) -> Option<(f6
         let seconds = number(&report["seconds"]);
         let budget = number(&report["processors"]["budget_threads"]);
         all += budget * seconds;
-        free += (budget - number(&report["processors"]["mean_threads"])).max(0.0) * seconds;
+        let used = number(&report["processors"]["mean_threads"]) * seconds
+            + number(&report["processors"]["drawing_thread_seconds"]);
+        free += (budget * seconds - used).max(0.0);
     }
     (all > 0.0).then_some((free / all, free / 3600.0))
 }
@@ -160,5 +171,8 @@ mod tests {
         assert_eq!(report["runs"].as_object().unwrap().len(), 2);
         assert_eq!(unused([report].iter()), Some((0.25, 40.0 / 3600.0)));
         assert_eq!(unused([].iter()), None);
+        effort.drew(2, std::time::Duration::from_secs(10));
+        let report = effort.report(true).unwrap();
+        assert_eq!(unused([report].iter()), Some((0.125, 20.0 / 3600.0)));
     }
 }

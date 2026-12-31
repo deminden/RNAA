@@ -10,6 +10,7 @@ mod live;
 mod options;
 mod order;
 mod plan;
+mod processors;
 mod project;
 mod pulse;
 mod status;

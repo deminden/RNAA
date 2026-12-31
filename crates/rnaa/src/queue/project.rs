@@ -253,6 +253,10 @@ pub(super) struct Counting {
 }
 
 impl Counting {
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
     /// What is known after its end, if it ended.
     pub fn ended(&mut self) -> Result<Option<Ended>> {
         let Some(status) = self.child.try_wait()? else {
