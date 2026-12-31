@@ -39,7 +39,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-const TICK: Duration = Duration::from_secs(3);
+pub(super) const TICK: Duration = Duration::from_secs(3);
 /// How long a run must have failed before it counts, as RNAA can still find another
 /// layout or source for it.
 const SETTLED: Duration = Duration::from_secs(9);
@@ -69,7 +69,7 @@ struct Owned {
 }
 
 /// Sleep, but not past a request to end.
-fn sleep(time: Duration) {
+pub(super) fn sleep(time: Duration) {
     let until = Instant::now() + time;
     while !termination_requested() && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(200).min(until - Instant::now()));
@@ -313,15 +313,7 @@ fn work_on(
     began: Instant,
     all: &mut Effort,
 ) -> Result<()> {
-    let node = node_name();
-    let job = ["SLURM_JOB_ID", "PBS_JOBID", "JOB_ID"]
-        .into_iter()
-        .find_map(|name| std::env::var(name).ok());
-    let id = rnaa_runtime::sanitize_basename(&format!(
-        "{node}-{}-{}",
-        job.as_deref().unwrap_or("local"),
-        std::process::id()
-    ));
+    let (id, node, job) = identity();
     let plan = Plan::new(args, &id, began)?;
     let limits = plan.limits;
     println!(
@@ -382,6 +374,20 @@ fn work_on(
         counts.done, counts.failed
     );
     result.context("this worker stopped; its runs were given back to the queue")
+}
+
+/// The identifier of this process among the workers, its node and its batch job.
+pub(super) fn identity() -> (String, String, Option<String>) {
+    let node = node_name();
+    let job = ["SLURM_JOB_ID", "PBS_JOBID", "JOB_ID"]
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok());
+    let id = rnaa_runtime::sanitize_basename(&format!(
+        "{node}-{}-{}",
+        job.as_deref().unwrap_or("local"),
+        std::process::id()
+    ));
+    (id, node, job)
 }
 
 fn node_name() -> String {

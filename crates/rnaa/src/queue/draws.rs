@@ -20,6 +20,8 @@ use std::{
 };
 
 const DIRECTORY: &str = "draws";
+pub(super) const NOT_WANTED: &str =
+    "this queue wants no draws; `rnaa queue create QUEUE --draws N` changes that";
 
 /// Wish for samples in a new or an old queue. Those that exist stay valid.
 pub(super) fn want(queue: &Queue, wanted: Draws) -> Result<()> {
@@ -120,7 +122,7 @@ pub(super) fn bytes(queue: &Queue, run: &str, wanted: Draws) -> Result<u64> {
     export::bytes_of_run(&queue.directory("runs").join(run), wanted.samples)
 }
 
-/// `rnaa queue draw`, which a worker starts beside its counting command. Whatever
+/// `rnaa queue draw QUEUE RUN`, which a worker starts beside its counting command. Whatever
 /// happens here cannot harm the counts, and the processors are for them first.
 pub(super) fn draw(directory: &Path, run: &str, threads: usize) -> Result<()> {
     #[cfg(unix)]
@@ -130,7 +132,7 @@ pub(super) fn draw(directory: &Path, run: &str, threads: usize) -> Result<()> {
     }
     let (queue, _) = Queue::open(directory)?;
     let wanted = Options::read(&queue)?.draws;
-    let wanted = wanted.context("this queue wants no draws; see `rnaa queue create --draws`")?;
+    let wanted = wanted.context(NOT_WANTED)?;
     let source = queue.directory("runs").join(run);
     let drawn = (wanted.samples, run_seed(wanted.seed, run));
     export::draw_run(run, &source, &queue.directory(DIRECTORY), drawn, threads)

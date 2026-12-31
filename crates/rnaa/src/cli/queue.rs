@@ -32,16 +32,21 @@ pub(crate) enum QueueCommand {
         #[arg(long, value_name = "SEED", requires = "draws")]
         draw_seed: Option<u64>,
     },
-    /// Draw the bootstrap samples of one run of a queue.
-    #[command(hide = true)]
+    /// Only draw bootstrap samples of counted runs, for a queue with `create --draws`.
+    ///
+    /// Such a job needs no internet and little disk. It ends when no counted run is left.
     Draw {
         /// Directory of the queue.
         directory: PathBuf,
-        /// A run that is counted.
-        run: String,
-        /// Threads, which get only processors that nobody else wants.
-        #[arg(long, default_value_t = 1)]
-        threads: usize,
+        /// Only this run, whatever others do.
+        #[arg(hide = true)]
+        run: Option<String>,
+        /// CPU threads (default: those of the batch job).
+        #[arg(long, value_name = "N")]
+        cpu_threads: Option<usize>,
+        /// Wait for more runs as long as a worker counts.
+        #[arg(long, conflicts_with = "run")]
+        follow: bool,
     },
     /// Say which runs come first, also while workers are active.
     ///

@@ -124,6 +124,9 @@ pub(in crate::queue) struct Worker {
     /// Whether it knows `queue drain`.
     #[serde(default)]
     pub can_drain: bool,
+    /// It counts nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only_draws: bool,
     /// It finishes what it has begun, and takes no more.
     #[serde(default)]
     pub draining: bool,

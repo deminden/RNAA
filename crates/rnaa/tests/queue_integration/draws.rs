@@ -99,7 +99,7 @@ fn workers_draw_samples_and_never_lose_a_count_for_them() {
             .status
             .success()
     );
-    // A worker without runs to count draws them, and one that fails harms no other.
+    // A job that only draws needs no worker, and one that fails harms no other.
     let classes = fixture
         .queue
         .join("runs")
@@ -107,7 +107,15 @@ fn workers_draw_samples_and_never_lose_a_count_for_them() {
         .join("classes.kec");
     let whole = fs::read(&classes).unwrap();
     fs::write(&classes, &whole[..whole.len() / 2]).unwrap();
-    let output = work();
+    let draw = [
+        "queue",
+        "draw",
+        fixture.queue(),
+        "--cpu-threads",
+        "2",
+        "--follow",
+    ];
+    let output = String::from_utf8(checked_output(&project, &draw).stdout).unwrap();
     assert_eq!(output.matches("drawn\tSRR").count(), 3, "{output}");
     let status = fixture.status();
     assert_eq!((&status["done"], &status["failed"]), (&3.into(), &0.into()));

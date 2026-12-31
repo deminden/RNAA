@@ -1,35 +1,28 @@
-//! Drawing bootstrap samples with processors that counting leaves free.
+//! Drawing bootstrap samples with processors that counting leaves idle.
 use super::*;
 use crate::queue::{
+    drawing::{self, Drawing},
     draws::{self, Shelf},
     options::Draws,
-    project::last_error,
 };
 use rnaa_storage::resources::{
     Admission, ReservationOwner, ResourceConfig, ResourcePool, ResourceRequest, ResourceReservation,
 };
-use std::{
-    os::unix::process::ExitStatusExt,
-    process::{Child, ExitStatus},
-};
 
 /// How often a worker that waits for runs to count looks for runs without samples.
 const LOOK: Duration = Duration::from_secs(30);
+/// Processors must be idle for so long. Between two runs they are for a moment.
+const IDLE: Duration = Duration::from_secs(6);
+/// The memory of a drawing that rests is worth more after this time.
+const REST: Duration = Duration::from_secs(600);
 
 pub(super) struct Drawer {
     wanted: Draws,
     /// Runs that this worker counted and nobody has drawn.
     pub own: Vec<String>,
-    now: Option<Drawing>,
+    now: Option<(Drawing, Option<ResourceReservation>)>,
     looked: Option<Instant>,
-}
-
-struct Drawing {
-    run: String,
-    child: Child,
-    /// Where its part of the log begins.
-    from: u64,
-    _memory: Option<ResourceReservation>,
+    idle_since: Option<Instant>,
 }
 
 impl Drawer {
@@ -39,11 +32,12 @@ impl Drawer {
             own: Vec::new(),
             now: None,
             looked: None,
+            idle_since: None,
         }
     }
 
     pub fn run(&self) -> Option<&str> {
-        self.now.as_ref().map(|now| now.run.as_str())
+        self.now.as_ref().map(|(now, _)| now.run.as_str())
     }
 }
 
@@ -62,27 +56,39 @@ impl Work<'_> {
         more
     }
 
+    /// Threads of this worker that no run uses.
+    fn idle_threads(&self) -> usize {
+        let used = match self.owned.is_empty() {
+            true => 0,
+            false => self.project.threads_used(),
+        };
+        (self.plan.limits.cpu_threads as usize).saturating_sub(used)
+    }
+
     fn go_on(&self, drawer: &mut Drawer) -> Result<bool> {
-        if let Some(now) = &mut drawer.now {
-            let Some(status) = now.child.try_wait()? else {
+        let idle = self.idle_threads();
+        if let Some((now, _)) = &mut drawer.now {
+            if !now.ended(self.queue)? {
+                let rests = now.pause(idle < now.threads);
+                if rests.is_some_and(|since| since.elapsed() > REST)
+                    && let Some((now, _)) = drawer.now.take()
+                {
+                    drawer.own.push(now.run.clone());
+                    now.stop(self.queue);
+                }
                 return Ok(true);
-            };
-            // A request to end reaches all programs of a job, and says nothing about the run.
-            let asked = matches!(
-                status.signal(),
-                Some(libc::SIGTERM | libc::SIGINT | libc::SIGHUP)
-            );
-            let reason = (!status.success() && !asked).then(|| self.why(now, status));
-            let run = now.run.clone();
-            drawer.now = None;
-            draws::leave(self.queue, &run, reason.as_deref())?;
-            match reason {
-                None if asked => {}
-                None => println!("drawn\t{run}"),
-                Some(reason) => println!("not_drawn\t{run}\t{reason}"),
             }
+            drawer.now = None;
         }
         if self.ends() {
+            return Ok(false);
+        }
+        if idle == 0 {
+            drawer.idle_since = None;
+            return Ok(false);
+        }
+        let since = *drawer.idle_since.get_or_insert_with(Instant::now);
+        if since.elapsed() < IDLE && !self.owned.is_empty() {
             return Ok(false);
         }
         let Some(run) = self.next_to_draw(drawer)? else {
@@ -95,52 +101,32 @@ impl Work<'_> {
             drawer.own.push(run);
             return Ok(true);
         };
-        draws::claim(self.queue, &run, &self.id)?;
-        let from = fs::metadata(&self.project.log).map_or(0, |log| log.len());
-        let child = self
-            .project
-            .beside()?
-            .args(["queue", "draw"])
-            .arg(&self.queue.root)
-            .arg(&run)
-            .args(["--threads", &self.plan.limits.cpu_threads.to_string()])
-            .spawn()?;
-        drawer.now = Some(Drawing {
-            run,
-            child,
-            from,
-            _memory: memory,
-        });
+        let names = (run.as_str(), self.id.as_str());
+        let drawing = Drawing::start(self.queue, names, idle, &self.project.log)?;
+        drawer.now = Some((drawing, memory));
         Ok(true)
     }
 
     /// One of its own runs, or with nothing left to count, one that any worker counted.
     fn next_to_draw(&self, drawer: &mut Drawer) -> Result<Option<String>> {
-        let idle =
+        let look =
             self.owned.is_empty() && drawer.looked.is_none_or(|looked| looked.elapsed() >= LOOK);
-        if drawer.own.is_empty() && !idle {
+        if drawer.own.is_empty() && !look {
             return Ok(None);
         }
         let living = self.living(self.queue.now()?)?;
         let shelf = Shelf::look(self.queue)?;
-        let free = |run: &str| shelf.is_free(self.queue, run, &living);
         while let Some(run) = drawer.own.pop() {
-            if free(&run) {
+            if shelf.is_free(self.queue, &run, &living) {
                 return Ok(Some(run));
             }
         }
-        if !idle {
+        if !look {
             return Ok(None);
         }
-        let snapshot = self.queue.snapshot()?;
-        let units = self.queue.units()?;
-        // Several workers that look at the same time begin at different places.
-        let start = self.id.bytes().map(usize::from).sum::<usize>() % units.len().max(1);
-        let mut order = units[start..].iter().chain(&units[..start]);
-        let done = |run: &str| snapshot.of(run).outcome() == Some(Outcome::Done);
-        let found = order.find(|unit| done(&unit.run) && free(&unit.run));
+        let found = drawing::next(self.queue, &self.id, &living)?;
         drawer.looked = found.is_none().then(Instant::now);
-        Ok(found.map(|unit| unit.run.clone()))
+        Ok(found)
     }
 
     /// Memory beside that of the runs in work, or nothing while they need all.
@@ -158,19 +144,10 @@ impl Work<'_> {
         }
     }
 
-    fn why(&self, now: &Drawing, status: ExitStatus) -> String {
-        last_error(&self.project.log, now.from)
-            .unwrap_or_else(|| format!("`rnaa queue draw` ended with {status}"))
-    }
-
     /// End the present drawing. Another worker begins it again.
     pub(super) fn stop_drawing(&mut self) {
-        if let Some(mut now) = self.drawer.take().and_then(|drawer| drawer.now) {
-            let _ = now.child.kill();
-            let _ = now.child.wait();
-            if let Err(error) = draws::leave(self.queue, &now.run, None) {
-                tracing::warn!("{error:#}");
-            }
+        if let Some((now, _)) = self.drawer.take().and_then(|drawer| drawer.now) {
+            now.stop(self.queue);
         }
     }
 }

@@ -122,6 +122,18 @@ pub(super) fn print(workers: &[Worker]) {
         "worker\tspeed\treceiving\tconnections\tnot_begun\tdownloading\tready\tcounting\tthreads\tfree_disk\tof_finished_runs\twaits_for"
     );
     for worker in workers {
+        if worker.only_draws {
+            let run = worker
+                .live
+                .as_ref()
+                .and_then(|live| live.drawing.as_deref());
+            println!(
+                "{}\tonly draws, now {}",
+                worker.id,
+                run.unwrap_or("nothing")
+            );
+            continue;
+        }
         let Some(live) = &worker.live else {
             println!("{}\tRNAA {} does not tell", worker.id, worker.rnaa_version);
             continue;

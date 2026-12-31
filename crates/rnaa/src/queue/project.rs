@@ -187,11 +187,6 @@ impl Project {
         super::disk::used_bytes(&self.root)
     }
 
-    /// A command that writes to the same log.
-    pub fn beside(&self) -> Result<Command> {
-        Self::command(&self.root, &self.log)
-    }
-
     /// Whether an exchange failed halfway.
     pub fn is_incomplete(&self) -> bool {
         self.unresolved

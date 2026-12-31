@@ -2,6 +2,7 @@
 mod collect;
 mod disk;
 mod drain;
+mod drawing;
 mod draws;
 mod effort;
 mod files;
@@ -45,8 +46,12 @@ pub(crate) fn run(args: QueueArgs) -> Result<()> {
         QueueCommand::Draw {
             directory,
             run,
-            threads,
-        } => draws::draw(&directory, &run, threads),
+            cpu_threads,
+            follow,
+        } => match run {
+            Some(run) => draws::draw(&directory, &run, cpu_threads.unwrap_or(1)),
+            None => drawing::work(&absolute(&directory)?, cpu_threads, follow),
+        },
         QueueCommand::Status { directory, json } => status::run(&directory, json),
         QueueCommand::Retry { directory, runs } => status::retry(&directory, &runs),
         QueueCommand::Drain {

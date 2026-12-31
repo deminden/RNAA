@@ -311,7 +311,9 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
         eprintln!(
             "note: the queue is stopped, so workers take no more runs; `rnaa queue retry` lets it go on"
         );
-    } else if report.workers.is_empty() && report.waiting + report.to_repeat > 0 {
+    } else if report.workers.iter().all(|worker| worker.only_draws)
+        && report.waiting + report.to_repeat > 0
+    {
         eprintln!(
             "note: no worker is active; start some with `rnaa queue work {}`",
             directory.display()
