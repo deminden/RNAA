@@ -11,6 +11,7 @@ mod fence;
 pub mod file_identity;
 pub mod json;
 pub mod metrics;
+pub mod output;
 pub mod sha256;
 mod sorted_words;
 pub mod spare;

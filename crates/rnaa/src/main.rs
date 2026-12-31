@@ -1,4 +1,7 @@
 //! Command dispatch; workflow and storage logic live in dedicated modules.
+#[macro_use(println, eprintln)]
+extern crate rnaa_runtime;
+
 use clap::Parser;
 mod analysis;
 mod assay;
@@ -38,11 +41,11 @@ use crate::quality::cmd_qc;
 use crate::status::cmd_status;
 use anyhow::{Result, bail};
 use rnaa_storage::catalog_home::{Home, Use};
-use std::io::{self, BufWriter, Write};
+use std::io::{BufWriter, Write};
 use std::path::Path;
 
 fn print_json(value: &impl serde::Serialize) -> Result<()> {
-    let mut output = BufWriter::new(io::stdout().lock());
+    let mut output = BufWriter::new(rnaa_runtime::output::stdout());
     serde_json::to_writer_pretty(&mut output, value)?;
     writeln!(output)?;
     output.flush()?;

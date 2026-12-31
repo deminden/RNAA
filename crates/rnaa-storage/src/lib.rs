@@ -1,4 +1,7 @@
 //! Project catalogs and transactional storage for RNAA.
+#[macro_use(eprintln)]
+extern crate rnaa_runtime;
+
 pub mod activity;
 mod catalog_enum;
 pub mod catalog_home;

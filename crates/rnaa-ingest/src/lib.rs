@@ -1,5 +1,7 @@
 //! Project-backed read ingestion and reference preparation.
 #![forbid(unsafe_code)]
+#[macro_use(eprintln)]
+extern crate rnaa_runtime;
 
 mod bounded_line;
 mod config_observation;
