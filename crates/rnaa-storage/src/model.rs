@@ -1,3 +1,7 @@
+mod quant_files;
+pub use quant_files::*;
+mod choices;
+pub use choices::*;
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::path::{Path, PathBuf};
@@ -461,71 +465,6 @@ pub struct ReferenceBundle {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct QuantArtifacts {
-    pub run_accession: String,
-    pub out_dir: PathBuf,
-    pub abundance_h5: PathBuf,
-    pub run_info_json: PathBuf,
-    /// Written only when unique fragments were requested.
-    pub unique_counts: PathBuf,
-    /// Mean and spread of the bootstrap samples, unless there are none.
-    pub bootstrap_summary: PathBuf,
-    /// Every bootstrap sample, in the file format of kallisto.
-    pub bootstraps: PathBuf,
-    /// Reads by the set of transcripts that they fit.
-    pub classes: PathBuf,
-    pub manifest_path: PathBuf,
-}
-
-impl QuantArtifacts {
-    pub const ABUNDANCE_H5: &str = "abundance.h5";
-    pub const RUN_INFO: &str = "run_info.json";
-    pub const UNIQUE_COUNTS: &str = "unique_counts.tsv";
-    pub const BOOTSTRAP_SUMMARY: &str = "bootstrap_summary.h5";
-    pub const BOOTSTRAPS: &str = "bootstraps.h5";
-    pub const CLASSES: &str = "classes.kec";
-    pub const MANIFEST: &str = "rnaa_quant_manifest.json";
-    pub const EXTERNAL_ABUNDANCE: &str = "abundance.tsv";
-    /// Trimming report that came with counts from outside.
-    pub const EXTERNAL_TRIMMING: &str = "fasterp.json";
-    pub const EXTERNAL_DECLARATION: &str = "rnaa_quant_import.json";
-    pub const DATA_KINDS: [ArtifactKind; 2] =
-        [ArtifactKind::QuantAbundanceH5, ArtifactKind::QuantRunInfo];
-
-    pub fn for_run(paths: &crate::ProjectPaths, run: &str) -> Self {
-        Self::in_directory(run, paths.quant_run_dir(run))
-    }
-
-    pub fn in_directory(run: &str, out_dir: PathBuf) -> Self {
-        Self {
-            run_accession: run.into(),
-            abundance_h5: out_dir.join(Self::ABUNDANCE_H5),
-            run_info_json: out_dir.join(Self::RUN_INFO),
-            unique_counts: out_dir.join(Self::UNIQUE_COUNTS),
-            bootstrap_summary: out_dir.join(Self::BOOTSTRAP_SUMMARY),
-            bootstraps: out_dir.join(Self::BOOTSTRAPS),
-            classes: out_dir.join(Self::CLASSES),
-            manifest_path: out_dir.join(Self::MANIFEST),
-            out_dir,
-        }
-    }
-
-    /// Files that a run has only if they were asked for.
-    pub fn optional_paths(&self) -> [(ArtifactKind, &Path); 4] {
-        [
-            (ArtifactKind::QuantUniqueCounts, &self.unique_counts),
-            (ArtifactKind::QuantBootstrapSummary, &self.bootstrap_summary),
-            (ArtifactKind::QuantBootstraps, &self.bootstraps),
-            (ArtifactKind::QuantClasses, &self.classes),
-        ]
-    }
-
-    pub fn data_paths(&self) -> [&Path; 2] {
-        [&self.abundance_h5, &self.run_info_json]
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PreprocessQcRecord {
     pub project_id: String,
     pub run_accession: String,
@@ -551,126 +490,6 @@ pub struct PreprocessQcRecord {
 }
 
 pub use rnaa_analysis::correlation::CorrelationMethod;
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum OutputMode {
-    TopK { k: usize },
-    Threshold { min_abs_r: f64 },
-    Dense,
-}
-
-impl OutputMode {
-    pub fn validate(self) -> Result<()> {
-        use crate::error::Condition;
-        match self {
-            Self::TopK { k: 0 } => Err(Condition::InvalidInput
-                .with_message("top-k correlation requires k greater than zero")),
-            Self::Threshold { min_abs_r } if !(0.0..=1.0).contains(&min_abs_r) => {
-                Err(Condition::InvalidInput
-                    .with_message("correlation threshold must be finite and within [0, 1]"))
-            }
-            _ => Ok(()),
-        }
-    }
-}
-
-impl FromStr for OutputMode {
-    type Err = anyhow::Error;
-
-    /// Parse `dense`, `edges:topk=N` or `edges:threshold=R` (case-insensitive).
-    fn from_str(spec: &str) -> Result<Self> {
-        use anyhow::Context;
-        let normalized = spec.trim().to_ascii_lowercase();
-        let mode = if normalized == "dense" {
-            Self::Dense
-        } else if let Some(value) = normalized.strip_prefix("edges:topk=") {
-            let k = value
-                .parse::<usize>()
-                .with_context(|| format!("invalid topk value in output spec '{spec}'"))?;
-            Self::TopK { k }
-        } else if let Some(value) = normalized.strip_prefix("edges:threshold=") {
-            let min_abs_r = value
-                .parse::<f64>()
-                .with_context(|| format!("invalid threshold value in output spec '{spec}'"))?;
-            Self::Threshold { min_abs_r }
-        } else {
-            bail!(
-                "unsupported output spec '{spec}'; expected dense | edges:topk=N | edges:threshold=R"
-            );
-        };
-        mode.validate()
-            .with_context(|| format!("invalid output spec '{spec}'"))?;
-        Ok(mode)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum GeneSet {
-    All,
-    TopVariance(usize),
-    MeanGreater(f64),
-    Genes(PathBuf),
-    Pattern(String),
-    Biotype(String),
-}
-
-impl GeneSet {
-    pub const REGEX_BYTES: usize = 10 * 1024 * 1024;
-    pub const REGEX_CACHE_BYTES: usize = 2 * 1024 * 1024;
-
-    pub fn compile_pattern(pattern: &str) -> Result<regex::Regex, regex::Error> {
-        regex::RegexBuilder::new(pattern)
-            .size_limit(Self::REGEX_BYTES)
-            .dfa_size_limit(Self::REGEX_CACHE_BYTES)
-            .build()
-    }
-}
-
-impl FromStr for GeneSet {
-    type Err = anyhow::Error;
-
-    fn from_str(spec: &str) -> Result<Self> {
-        use anyhow::Context;
-        let spec = spec.trim();
-        if spec.is_empty() || spec.eq_ignore_ascii_case("all") {
-            return Ok(Self::All);
-        }
-        let (kind, value) = spec
-            .split_once(':')
-            .with_context(|| format!("unsupported geneset spec '{spec}'"))?;
-        let value = value.trim();
-        match kind {
-            "topvar" => {
-                let n: usize = value
-                    .parse()
-                    .with_context(|| format!("invalid topvar geneset: '{spec}'"))?;
-                if n == 0 {
-                    bail!("topvar geneset must select at least one gene");
-                }
-                Ok(Self::TopVariance(n))
-            }
-            "mean_gt" => {
-                let minimum: f64 = value
-                    .parse()
-                    .with_context(|| format!("invalid mean_gt geneset: '{spec}'"))?;
-                if !minimum.is_finite() {
-                    bail!("mean_gt geneset threshold must be finite");
-                }
-                Ok(Self::MeanGreater(minimum))
-            }
-            "genes" if !value.is_empty() => Ok(Self::Genes(value.into())),
-            "genes" => bail!("genes: geneset requires a path"),
-            "regex" => {
-                Self::compile_pattern(value)
-                    .with_context(|| format!("invalid regex geneset '{spec}'"))?;
-                Ok(Self::Pattern(value.into()))
-            }
-            "biotype" if !value.is_empty() => Ok(Self::Biotype(value.into())),
-            "biotype" => bail!("biotype selection requires a nonempty gene biotype"),
-            _ => bail!("unsupported geneset spec '{spec}'"),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResolvedProject {

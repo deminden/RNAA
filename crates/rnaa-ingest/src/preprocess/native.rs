@@ -72,25 +72,15 @@ pub fn run_preprocessing(
         )
     })?;
     fence.check_now()?;
-    note_encoding(run, &report);
-    let passed_reads = report["passed_reads"]
-        .as_u64()
-        .and_then(|reads| usize::try_from(reads).ok())
-        .context("fasterp did not report its passing reads")?;
     let mut metadata_remaining = estimate.metadata_bytes;
-    let report_witness = resources::write_metadata(
-        ArtifactKind::PreprocessReport.as_str(),
-        &report_json,
+    let (passed_reads, report_witness) = record_report(
+        run,
         &report,
+        &report_json,
+        (&read1, read2),
         &mut metadata_remaining,
         fence,
     )?;
-    if !outputs_ready(&read1, read2, &report_json, passed_reads == 0) {
-        bail!(
-            "fasterp outputs missing or inconsistent with passing reads for {}",
-            run.run_accession
-        );
-    }
     let fastqs = capture_trimmed_reads(
         generation,
         (kind, &read1),
@@ -136,7 +126,33 @@ pub fn run_preprocessing(
     )
 }
 
-pub(super) fn note_encoding(run: &RunRecord, report: &Value) {
+/// Write the report of fasterp beside the trimmed reads, if both agree. Returns the
+/// number of reads that passed.
+pub(super) fn record_report(
+    run: &RunRecord,
+    report: &Value,
+    path: &Path,
+    (read1, read2): (&Path, Option<&Path>),
+    metadata_remaining: &mut u64,
+    fence: &Fence<'_>,
+) -> Result<(usize, ManifestArtifact)> {
+    note_encoding(run, report);
+    let passed_reads = report["passed_reads"]
+        .as_u64()
+        .and_then(|reads| usize::try_from(reads).ok())
+        .context("fasterp did not report its passing reads")?;
+    let kind = ArtifactKind::PreprocessReport.as_str();
+    let witness = resources::write_metadata(kind, path, report, metadata_remaining, fence)?;
+    if !outputs_ready(read1, read2, path, passed_reads == 0) {
+        bail!(
+            "trimmed reads of {} are missing or inconsistent with passing reads",
+            run.run_accession
+        );
+    }
+    Ok((passed_reads, witness))
+}
+
+fn note_encoding(run: &RunRecord, report: &Value) {
     if !report["converted_quality_encoding"].is_null() {
         let line = format!(
             "{}: the base qualities have the old Phred+64 encoding; the trimmed reads have today's",

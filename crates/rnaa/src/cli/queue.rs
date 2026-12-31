@@ -35,8 +35,11 @@ pub(crate) enum QueueCommand {
     /// Draw the bootstrap samples of one run of a queue.
     #[command(hide = true)]
     Draw {
+        /// Directory of the queue.
         directory: PathBuf,
+        /// A run that is counted.
         run: String,
+        /// Threads, which get only processors that nobody else wants.
         #[arg(long, default_value_t = 1)]
         threads: usize,
     },

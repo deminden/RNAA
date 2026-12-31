@@ -399,25 +399,15 @@ impl Handoff {
         }
         let read2 = read2.as_deref();
         let report_json = out_dir.join("fasterp.json");
-        native::note_encoding(run, &document.report);
-        let passed_reads = document.report["passed_reads"]
-            .as_u64()
-            .and_then(|reads| usize::try_from(reads).ok())
-            .context("fasterp did not report its passing reads")?;
         let mut metadata_remaining = document.metadata_bytes;
-        let report = resources::write_metadata(
-            ArtifactKind::PreprocessReport.as_str(),
-            &report_json,
+        let (passed_reads, report) = native::record_report(
+            run,
             &document.report,
+            &report_json,
+            (&read1, read2),
             &mut metadata_remaining,
             fence,
         )?;
-        if !outputs_ready(&read1, read2, &report_json, passed_reads == 0) {
-            bail!(
-                "trimmed reads of {} are missing or inconsistent with passing reads",
-                run.run_accession
-            );
-        }
         let fastqs =
             native::capture_trimmed_reads(generation, (kind, &read1), read2, u64::MAX, fence)?;
         let mut input_artifacts = inputs.to_vec();
