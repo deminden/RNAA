@@ -15,6 +15,7 @@ pub mod export_recovery;
 pub mod filesystem;
 pub mod fingerprint;
 pub mod generations;
+pub mod hold;
 pub mod jobs;
 pub mod layout;
 pub mod manifest;

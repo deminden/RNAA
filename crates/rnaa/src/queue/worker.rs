@@ -21,6 +21,7 @@ mod draws;
 mod feed;
 mod look;
 mod results;
+mod turn;
 use ahead::{Load, Pace};
 use draws::Drawer;
 use feed::{Shortage, Supply};
@@ -342,7 +343,15 @@ fn work_on(
     let log = queue.directory("logs").join(format!("{id}.log"));
     let project = Project::create(queue, &plan, &log)
         .inspect_err(|_| drop(fs::remove_dir_all(&plan.local)))?;
-    let drawer = Options::read(queue)?.draws.map(Drawer::new);
+    let drawer = Options::read(queue)?
+        .draws
+        .map(|wanted| Drawer::new(wanted, args.max_undrawn));
+    if drawer.is_none() && args.max_undrawn.is_some() {
+        eprintln!(
+            "note: --max-undrawn does nothing here, as {}",
+            super::draws::NOT_WANTED
+        );
+    }
     let mut work = Work {
         pace: Pace::new(limits.cpu_threads),
         queue,

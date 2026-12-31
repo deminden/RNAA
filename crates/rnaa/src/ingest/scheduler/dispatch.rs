@@ -15,6 +15,8 @@ pub(super) struct Dispatch<'a> {
     pub(super) did_work: bool,
     /// Whether little memory is left, once that is known.
     pub(super) one_at_a_time: Option<bool>,
+    /// Whether no run may begin now. Those that are mapped still get their estimates.
+    pub(super) on_hold: bool,
 }
 
 impl<'a> Dispatch<'a> {
@@ -162,6 +164,9 @@ impl<'a> Dispatch<'a> {
                 break;
             }
             self.start(stage, run, threads, eligible)?;
+        }
+        if self.on_hold {
+            return Ok(());
         }
         let mut waiting = ready.len();
         let running_state = stage
@@ -333,7 +338,7 @@ impl<'a> Dispatch<'a> {
     }
 
     pub(super) fn extract(&mut self) -> Result<()> {
-        if self.available_cpu == 0 {
+        if self.available_cpu == 0 || self.on_hold {
             return Ok(());
         }
         let ProjectCtx { db, config, .. } = self.ctx;

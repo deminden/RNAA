@@ -1,5 +1,5 @@
 //! Drawing bootstrap samples with processors that counting leaves idle.
-use super::*;
+use super::{turn::Turn, *};
 use crate::queue::{
     drawing::{self, Drawing},
     draws::{self, Shelf},
@@ -10,7 +10,7 @@ use rnaa_storage::resources::{
 };
 
 /// How often a worker that waits for runs to count looks for runs without samples.
-const LOOK: Duration = Duration::from_secs(30);
+pub(super) const LOOK: Duration = Duration::from_secs(30);
 /// Processors must be idle for so long. Between two runs they are for a moment.
 const IDLE: Duration = Duration::from_secs(6);
 /// The memory of a drawing that rests is worth more after this time.
@@ -23,21 +23,24 @@ pub(super) struct Drawer {
     now: Option<(Drawing, Option<ResourceReservation>)>,
     looked: Option<Instant>,
     idle_since: Option<Instant>,
+    pub turn: Option<Turn>,
 }
 
 impl Drawer {
-    pub fn new(wanted: Draws) -> Self {
+    pub fn new(wanted: Draws, max_undrawn: Option<usize>) -> Self {
         Self {
             wanted,
             own: Vec::new(),
             now: None,
             looked: None,
             idle_since: None,
+            turn: max_undrawn.map(Turn::new),
         }
     }
 
     pub fn run(&self) -> Option<&str> {
-        self.now.as_ref().map(|(now, _)| now.run.as_str())
+        let next = self.turn.as_ref().and_then(|turn| turn.run.as_deref());
+        self.now.as_ref().map(|(now, _)| now.run.as_str()).or(next)
     }
 }
 
@@ -50,6 +53,7 @@ impl Work<'_> {
         };
         let more = self.go_on(&mut drawer).unwrap_or_else(|error| {
             tracing::warn!("no bootstrap samples at the moment: {error:#}");
+            self.count_again(&mut drawer);
             false
         });
         self.drawer = Some(drawer);
@@ -81,7 +85,19 @@ impl Work<'_> {
             drawer.now = None;
         }
         if self.ends() {
+            self.count_again(drawer);
             return Ok(false);
+        }
+        if self.draws_first(drawer)? {
+            // The runs in work come to their end before.
+            if 2 * idle >= self.plan.limits.cpu_threads as usize
+                && let Some(run) = drawer.turn.as_ref().and_then(|turn| turn.run.clone())
+                && self.begin(drawer, &run, idle)?
+                && let Some(turn) = &mut drawer.turn
+            {
+                turn.run = None;
+            }
+            return Ok(true);
         }
         if idle == 0 {
             drawer.idle_since = None;
@@ -94,15 +110,20 @@ impl Work<'_> {
         let Some(run) = self.next_to_draw(drawer)? else {
             return Ok(false);
         };
-        // The command itself tells what is wrong with damaged files.
-        let bytes = draws::bytes(self.queue, &run, drawer.wanted).unwrap_or(0);
-        let Some(memory) = self.memory(&run, bytes)? else {
-            // The runs in work need it now.
+        if !self.begin(drawer, &run, idle)? {
             drawer.own.push(run);
-            return Ok(true);
+        }
+        Ok(true)
+    }
+
+    /// Draw a run, or not as long as the runs in work need the memory.
+    fn begin(&self, drawer: &mut Drawer, run: &str, threads: usize) -> Result<bool> {
+        // The command itself tells what is wrong with damaged files.
+        let bytes = draws::bytes(self.queue, run, drawer.wanted).unwrap_or(0);
+        let Some(memory) = self.memory(run, bytes)? else {
+            return Ok(false);
         };
-        let names = (run.as_str(), self.id.as_str());
-        let drawing = Drawing::start(self.queue, names, idle, &self.project.log)?;
+        let drawing = Drawing::start(self.queue, (run, &self.id), threads, &self.project.log)?;
         drawer.now = Some((drawing, memory));
         Ok(true)
     }
@@ -146,7 +167,11 @@ impl Work<'_> {
 
     /// End the present drawing. Another worker begins it again.
     pub(super) fn stop_drawing(&mut self) {
-        if let Some((now, _)) = self.drawer.take().and_then(|drawer| drawer.now) {
+        let Some(mut drawer) = self.drawer.take() else {
+            return;
+        };
+        self.count_again(&mut drawer);
+        if let Some((now, _)) = drawer.now {
             now.stop(self.queue);
         }
     }

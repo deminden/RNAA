@@ -138,6 +138,10 @@ pub(crate) struct QueueWorkArgs {
     /// be needed (default: a tenth of the disk, and at least 20).
     #[arg(long = "keep-free", value_name = "GB")]
     pub(crate) keep_free_gb: Option<f64>,
+    /// Draw bootstrap samples instead of counting the next run while more than N counted runs
+    /// of the queue lack them. Without it, counting comes first. For `create --draws`.
+    #[arg(long, value_name = "N")]
+    pub(crate) max_undrawn: Option<usize>,
     /// Take no new runs after so many hours. In a Slurm job RNAA knows the end itself.
     #[arg(long, value_name = "HOURS")]
     pub(crate) max_hours: Option<f64>,

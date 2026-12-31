@@ -17,9 +17,12 @@ use std::{
     collections::{BTreeMap, HashSet},
     fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 const DIRECTORY: &str = "draws";
+/// Nobody writes the samples of a run for so long.
+const STALE: Duration = Duration::from_secs(3600);
 pub(super) const NOT_WANTED: &str =
     "this queue wants no draws; `rnaa queue create QUEUE --draws N` changes that";
 
@@ -93,6 +96,10 @@ pub(super) fn claim(queue: &Queue, run: &str, worker: &str) -> Result<()> {
     queue.replace(&file(queue, run, "claim"), worker.as_bytes())
 }
 
+pub(super) fn holds(queue: &Queue, run: &str, worker: &str) -> bool {
+    fs::read_to_string(file(queue, run, "claim")).is_ok_and(|owner| owner.trim() == worker)
+}
+
 /// The worker does not draw this run any more. With a reason, no other one tries it.
 pub(super) fn leave(queue: &Queue, run: &str, reason: Option<&str>) -> Result<()> {
     if let Some(reason) = reason {
@@ -102,6 +109,23 @@ pub(super) fn leave(queue: &Queue, run: &str, reason: Option<&str>) -> Result<()
         )?;
     }
     fs::remove_file(file(queue, run, "claim")).context("a claim of draws is not there")
+}
+
+/// Remove what a program that was killed while it wrote has left of this run.
+pub(super) fn sweep(queue: &Queue, run: &str, older_than: Duration) -> Result<()> {
+    let prefixes = ["h5", "json"].map(|kind| export::staged_prefix(&file(queue, run, kind)));
+    for entry in fs::read_dir(queue.directory(DIRECTORY))? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if prefixes.iter().any(|prefix| name.starts_with(prefix)) {
+            let age = entry.metadata()?.modified()?.elapsed().unwrap_or_default();
+            if age >= older_than {
+                fs::remove_file(entry.path())?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Try failed ones again: of these runs, or of all.
@@ -133,6 +157,8 @@ pub(super) fn draw(directory: &Path, run: &str, threads: usize) -> Result<()> {
     let (queue, _) = Queue::open(directory)?;
     let wanted = Options::read(&queue)?.draws;
     let wanted = wanted.context(NOT_WANTED)?;
+    // Another worker may have been killed with its whole job.
+    sweep(&queue, run, STALE)?;
     let source = queue.directory("runs").join(run);
     let drawn = (wanted.samples, run_seed(wanted.seed, run));
     export::draw_run(run, &source, &queue.directory(DIRECTORY), drawn, threads)

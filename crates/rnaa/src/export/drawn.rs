@@ -133,12 +133,18 @@ impl Drawn {
 pub(super) fn publish(target: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
     let parent = target.parent().context("a file has no directory")?;
     let staged = tempfile::Builder::new()
-        .prefix(".rnaa-")
+        .prefix(&staged_prefix(target))
         .permissions(like_others())
         .tempfile_in(parent)?;
     write(staged.path())?;
     staged.persist(target)?;
     Ok(())
+}
+
+/// How the names of its incomplete files begin, for those who end such a program.
+pub(crate) fn staged_prefix(target: &Path) -> String {
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    format!(".rnaa-{name}-")
 }
 
 /// The umask of the user still applies.

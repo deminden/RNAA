@@ -10,6 +10,7 @@ use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, RunState,
     activity::Activity,
     config::{CleanupMode, CleanupWhen, DownloadPreference},
+    hold,
 };
 use serde_json::Value;
 use std::{
@@ -173,6 +174,11 @@ impl Project {
     pub fn threads_used(&self) -> usize {
         let known = Activity::read(&ProjectPaths::new(&self.root));
         known.map_or(0, |known| known.threads)
+    }
+
+    /// Whether the counting command begins no new run for now.
+    pub fn hold(&self, wanted: bool) -> Result<()> {
+        Ok(hold::set(&ProjectPaths::new(&self.root), wanted)?)
     }
 
     /// Files that the counting command fetches at once now.

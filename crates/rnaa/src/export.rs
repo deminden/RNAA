@@ -290,6 +290,7 @@ pub(crate) fn run(
     )
 }
 
+pub(crate) use drawn::staged_prefix;
 pub(crate) use draws::{bytes_of_run, draw_run, parse_shard};
 pub(crate) use kallisto::check_number;
 

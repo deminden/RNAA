@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.2
+
+Projects and queues of 0.15.1 go on unchanged, also with workers of both versions at once. Counts, effective lengths, read classes and draws are the same.
+
+### Added
+
+- **`rnaa queue work --max-undrawn N` keeps counting and drawing in balance.** While more than N counted runs lack bootstrap samples, a worker draws the next one instead of counting. Without the option, counting comes first as before.
+  [Bootstrap samples](docs/queue.md#bootstrap-samples)
+
+### Fixed
+
+- A worker that ends while it writes samples removes the incomplete file from `draws/`. What a killed job left there is removed when the run is drawn again.
+
 ## 0.15.1
 
 Projects and queues of 0.15.0 go on unchanged, also with workers of both versions at once. Counts, effective lengths, read classes, draws and tests are the same.

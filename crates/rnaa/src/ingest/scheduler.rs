@@ -337,13 +337,14 @@ fn schedule_quant_iteration(
         quant_heads: &quant_heads,
         did_work: source_work.unwrap_or(false),
         one_at_a_time: None,
+        on_hold: rnaa_storage::hold::is_set(paths),
     };
     pass.dispatch_fastq()?;
     pass.extract()?;
-    pass.state.hungry = pass.available_cpu > 0 && !pass.waits(None);
+    pass.state.hungry = pass.available_cpu > 0 && !pass.on_hold && !pass.waits(None);
     pass.offer_idle();
-    let mut dispatched = pass.did_work;
-    if !dispatched && !state.has_workers() && state.alone.take().is_some() {
+    let (mut dispatched, on_hold) = (pass.did_work, pass.on_hold);
+    if !dispatched && !on_hold && !state.has_workers() && state.alone.take().is_some() {
         // It is counted, or cannot be now.
         memory_turn::all_together(&paths.root);
         dispatched = true;

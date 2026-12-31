@@ -176,6 +176,15 @@ sbatch --cpus-per-task=4 --time=8:00:00 --wrap "exec rnaa queue draw /shared/me/
 
 starts a job that only draws. It needs no internet and hardly any local disk, so it suits nodes with a slow line. It ends when no counted run is left, and with `--follow` when no worker counts either.
 
+100 samples of a human run take about 150 processor-seconds, which can be more than the threads that counting leaves idle. Then the draws fall behind. Instead of guessing how many jobs should only draw, let the workers decide:
+
+```bash
+rnaa queue work /shared/me/queue --max-undrawn 20
+```
+
+While more than 20 counted runs lack samples and nobody draws them, this worker finishes the runs in work, begins no other, and draws with all its threads. Its downloads go on. A worker claims the run that it will draw at once, so that no more
+workers change than there are runs too many. It counts again when a quarter fewer than 20 are left. If thousands of counted runs lack samples, all workers with this option draw until they are done. Without the option, counting comes first.
+
 `draws/RUN.h5` and `draws/RUN.json` are the same files as those of [`rnaa export --draws`](export.md) for one run. The seed of a run is the first 8 bytes, as a little-endian number, of the SHA-256
 of `<seed> <run>`, and `kallistors quant --from-classes` with it gives the same samples. Without `--draw-seed`, the seed is `quant.bootstrap_seed`, and the samples are those of the project.
 

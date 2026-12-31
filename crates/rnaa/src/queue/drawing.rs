@@ -18,7 +18,7 @@ use std::{
     os::unix::process::ExitStatusExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 /// `rnaa queue draw QUEUE RUN` for one run, whose claim it holds.
@@ -76,6 +76,7 @@ impl Drawing {
             println!("drawn\t{run}");
             draws::leave(queue, run, None)?;
         } else if asked {
+            draws::sweep(queue, run, Duration::ZERO)?;
             draws::leave(queue, run, None)?;
         } else {
             let reason = last_error(&self.log, self.from)
@@ -113,29 +114,40 @@ impl Drawing {
     pub fn stop(mut self, queue: &Queue) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        if let Err(error) = draws::leave(queue, &self.run, None) {
+        let left = draws::sweep(queue, &self.run, Duration::ZERO)
+            .and_then(|()| draws::leave(queue, &self.run, None));
+        if let Err(error) = left {
             tracing::warn!("{error:#}");
         }
     }
 }
 
-/// A counted run without samples that nobody draws now. Workers that look at the same
+/// The counted runs without samples that nobody draws now. Workers that look at the same
 /// time begin at different places.
+pub(super) fn undrawn(
+    queue: &Queue,
+    worker: &str,
+    living: &BTreeMap<String, Life>,
+    most: usize,
+) -> Result<Vec<String>> {
+    let shelf = Shelf::look(queue)?;
+    let snapshot = queue.snapshot()?;
+    let units = queue.units()?;
+    let start = worker.bytes().map(usize::from).sum::<usize>() % units.len().max(1);
+    let order = units[start..].iter().chain(&units[..start]);
+    let free = order.filter(|unit| {
+        snapshot.of(&unit.run).outcome() == Some(Outcome::Done)
+            && shelf.is_free(queue, &unit.run, living)
+    });
+    Ok(free.take(most).map(|unit| unit.run.clone()).collect())
+}
+
 pub(super) fn next(
     queue: &Queue,
     worker: &str,
     living: &BTreeMap<String, Life>,
 ) -> Result<Option<String>> {
-    let shelf = Shelf::look(queue)?;
-    let snapshot = queue.snapshot()?;
-    let units = queue.units()?;
-    let start = worker.bytes().map(usize::from).sum::<usize>() % units.len().max(1);
-    let mut order = units[start..].iter().chain(&units[..start]);
-    let found = order.find(|unit| {
-        snapshot.of(&unit.run).outcome() == Some(Outcome::Done)
-            && shelf.is_free(queue, &unit.run, living)
-    });
-    Ok(found.map(|unit| unit.run.clone()))
+    Ok(undrawn(queue, worker, living, 1)?.pop())
 }
 
 /// A job that only draws: until no counted run is left, or with `follow` until no worker
