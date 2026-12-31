@@ -69,6 +69,7 @@ impl Workers {
     pub(super) fn reap(&mut self) -> Result<Vec<(String, String)>> {
         let ready = self.take_ready();
         let mut completed = Vec::new();
+        let mut counted = false;
         for stage in WORKER_STAGES {
             for task in self.tasks.extract_if(.., |task| {
                 task.stage == stage
@@ -77,10 +78,15 @@ impl Workers {
                 task.handle
                     .join()
                     .map_err(|_| anyhow::anyhow!("worker thread panicked"))??;
+                counted |= stage == JobStage::Quant;
                 if let Some(run) = task.reconcile_run {
                     completed.push((run, task.attempt_id));
                 }
             }
+        }
+        if counted {
+            // The next run would not use all that this one freed.
+            rnaa_storage::process_memory::give_back();
         }
         Ok(completed)
     }

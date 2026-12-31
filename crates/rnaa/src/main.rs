@@ -53,6 +53,7 @@ fn print_json(value: &impl serde::Serialize) -> Result<()> {
 }
 
 fn main() {
+    rnaa_storage::process_memory::limit_stores();
     if let Err(err) = run() {
         eprintln!("error: {err:#}");
         std::process::exit(failures::exit_code(&err));

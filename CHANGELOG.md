@@ -2,7 +2,7 @@
 
 ## 0.15.1
 
-Projects and queues of 0.15.0 go on unchanged. Counts and tests are the same.
+Projects and queues of 0.15.0 go on unchanged, also with workers of both versions at once. Counts, effective lengths, read classes, draws and tests are the same.
 
 ### Added
 
@@ -15,6 +15,8 @@ Projects and queues of 0.15.0 go on unchanged. Counts and tests are the same.
 
 ### Fixed
 
+- **The memory of `rnaa run` no longer grows with the number of runs.** glibc keeps what is freed in up to eight stores for each processor of the machine, and the threads of the next run seldom find it there. A command now uses eight stores in all
+  and gives freed memory back after each run. With 60 small runs and 4 threads on 48 processors, it kept 0.8 GB after 10 runs and 1.0 GB at the end, instead of 2.8 and 9.8 GB, and took the same time. `scripts/queue_memory.py` checks this.
 - **A closed pipe, as in `rnaa status | head`, no longer ends a command with a panic.** The command goes on without its output.
 - `rnaa remove` with a run or sample that came with a study says so, and names the option that leaves it out. It had said that the project does not have it.
 - `rnaa export --help` describes each value of `--format` and `--what`.

@@ -55,6 +55,33 @@ pub fn current_process_rss() -> Option<u64> {
     }
 }
 
+/// glibc gives each new thread its own store of freed memory, up to eight for each processor
+/// of the machine. A command starts many threads for each run, and what one run frees would
+/// stay in stores that the next one does not look into.
+const MOST_STORES: i32 = 8;
+
+/// Keep the memory of a long command small. Call this before any thread starts.
+pub fn limit_stores() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    if std::env::var_os("MALLOC_ARENA_MAX").is_none() {
+        // SAFETY: it only sets a number of the allocator.
+        unsafe {
+            libc::mallopt(libc::M_ARENA_MAX, MOST_STORES);
+        }
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    let _ = MOST_STORES;
+}
+
+/// Return freed memory to the operating system, where the allocator keeps it.
+pub fn give_back() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: it only gives back memory that is free, and locks what it looks at.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 /// Resident memory of this process without the code pages of its executable,
 /// where the platform tells them apart. A debug build can map over 64 MiB of code.
 pub fn current_process_data_rss() -> Option<u64> {
