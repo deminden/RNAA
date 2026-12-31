@@ -250,6 +250,10 @@ pub(crate) struct RemoveArgs {
     #[arg(long = "include-sample")]
     pub(crate) include_samples: Vec<String>,
 
+    /// Forget an --exclude-run, so that the run can come back.
+    #[arg(long = "exclude-run", value_name = "RUN")]
+    pub(crate) exclude_runs: Vec<String>,
+
     /// Forget an --exclude-sample.
     #[arg(long = "exclude-sample")]
     pub(crate) exclude_samples: Vec<String>,
@@ -285,7 +289,11 @@ pub(crate) struct AddArgs {
     #[arg(long = "include-sample")]
     pub(crate) include_samples: Vec<String>,
 
-    /// Leave out these samples; repeat as needed.
+    /// Leave out this run, such as SRR1234567; repeat as needed.
+    #[arg(long = "exclude-run", value_name = "RUN")]
+    pub(crate) exclude_runs: Vec<String>,
+
+    /// Leave out these samples, by sample accession; repeat as needed.
     #[arg(long = "exclude-sample")]
     pub(crate) exclude_samples: Vec<String>,
 
@@ -315,6 +323,10 @@ pub(crate) struct AddArgs {
     /// fastq_2. Other columns become metadata.
     #[arg(long, value_name = "TABLE")]
     pub(crate) fastq_table: Vec<PathBuf>,
+
+    /// Add filters that match no run of the project, too.
+    #[arg(long)]
+    pub(crate) force: bool,
 
     /// Copy the files of --fastq and --fastq-table into the project.
     #[arg(long)]

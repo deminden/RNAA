@@ -50,6 +50,12 @@ pub(super) struct FieldPredicate {
     value: String,
 }
 
+impl FieldPredicate {
+    pub(super) fn field(&self) -> &str {
+        &self.field
+    }
+}
+
 pub(super) fn parse_filter_predicates(raw: &[String]) -> Result<Vec<FieldPredicate>> {
     raw.iter()
         .map(|item| parse_filter_predicate(item))
@@ -118,11 +124,11 @@ pub(super) fn filter_runs_by_selectors(
     Ok(selected)
 }
 
-fn normalize_sample_selector(value: &str) -> String {
+pub(super) fn normalize_sample_selector(value: &str) -> String {
     value.trim().to_ascii_uppercase()
 }
 
-fn run_matches_predicate(run: &RunRecord, predicate: &FieldPredicate) -> bool {
+pub(super) fn run_matches_predicate(run: &RunRecord, predicate: &FieldPredicate) -> bool {
     let Some(field_value) = run_field_value(run, &predicate.field) else {
         return false;
     };
@@ -133,7 +139,7 @@ fn run_matches_predicate(run: &RunRecord, predicate: &FieldPredicate) -> bool {
     }
 }
 
-fn run_field_value<'a>(run: &'a RunRecord, field: &str) -> Option<&'a str> {
+pub(super) fn run_field_value<'a>(run: &'a RunRecord, field: &str) -> Option<&'a str> {
     match field {
         "run_accession" => Some(run.run_accession.as_str()),
         "sample_accession" => run.sample_accession.as_deref(),
@@ -191,7 +197,7 @@ pub(super) fn warn(message: std::fmt::Arguments<'_>) {
     tracing::warn!("{message}");
 }
 
-/// Refuse filters that name an unknown field, and report those without effect.
+/// Refuse filters that name an unknown field, and return warnings about those without effect.
 /// Otherwise a mistyped filter would look like one that worked.
 pub(super) fn check_selectors(
     runs: &[RunRecord],
@@ -199,7 +205,8 @@ pub(super) fn check_selectors(
     include: &[FieldPredicate],
     exclude: &[FieldPredicate],
     known: &BTreeSet<String>,
-) -> Result<()> {
+) -> Result<Vec<String>> {
+    let mut warnings = Vec::new();
     let total = runs
         .iter()
         .map(|run| &run.run_accession)
@@ -228,7 +235,7 @@ pub(super) fn check_selectors(
             if runs.iter().any(|run| run_matches_predicate(run, predicate)) {
                 let with_value = values.values().flatten().collect::<BTreeSet<_>>().len();
                 if with_value < total {
-                    warn(format_args!(
+                    warnings.push(format!(
                         "{option} {raw:?}: {} of {total} runs have no value for this field, so they do not match",
                         total - with_value
                     ));
@@ -240,13 +247,16 @@ pub(super) fn check_selectors(
             } else {
                 format!("they have {}", common_values(&values))
             };
-            let message = format!("{option} {raw:?} matches none of {total} runs; {found}");
+            let filter = effect::written(option, raw);
+            let message = format!("{filter} matches none of {total} runs; {found}");
             if option == "--where" {
                 return Err(Condition::InvalidInput.with_message(format_args!(
                     "{message}. `rnaa remove {option} {raw:?}` forgets this filter"
                 )));
             }
-            warn(format_args!("{message}"));
+            warnings.push(format!(
+                "{message}. `rnaa remove {filter}` forgets this filter"
+            ));
         }
     }
     let samples: BTreeSet<_> = runs
@@ -259,16 +269,16 @@ pub(super) fn check_selectors(
         ("--exclude-sample", &selectors.exclude_samples),
     ] {
         for sample in wanted.difference(&samples) {
-            warn(format_args!(
-                "{option} {sample}: none of {total} runs is from this sample"
+            warnings.push(format!(
+                "{option} {sample}: none of {total} runs is from this sample. `rnaa remove {option} {sample}` forgets this filter"
             ));
         }
     }
-    Ok(())
+    Ok(warnings)
 }
 
 /// The most common values and their numbers of runs.
-fn common_values(values: &BTreeMap<&str, BTreeSet<&str>>) -> String {
+pub(super) fn common_values(values: &BTreeMap<&str, BTreeSet<&str>>) -> String {
     const SHOWN: usize = 6;
     let mut counts: Vec<_> = values
         .iter()

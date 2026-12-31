@@ -82,11 +82,14 @@ errors, the earlier version stays, with a warning. If the file was moved or dele
 ## Filters
 
 `rnaa add --where field=value` keeps matching runs and `--exclude-where` leaves them out; `field!=value` works too.
-A run must match every `--where`. `--include-sample` and `--exclude-sample` do the same by sample accession. A field
+A run must match every `--where`. `--exclude-run SRR1234567` leaves out a single run, and `--include-sample` and `--exclude-sample` select by sample accession. A field
 can be a column of a metadata table or any [read_run field of ENA](https://www.ebi.ac.uk/ena/portal/api/returnFields?result=read_run),
 such as `library_strategy`. RNAA asks ENA for fields that only a filter names. Capital letters do not matter.
 `rnaa resolve` fails if a field does not exist or a `--where` matches no run, and says which values the runs have.
-It warns about an `--exclude-where`, a sample or a metadata table without effect.
+It warns about an `--exclude-where`, a run, a sample or a metadata table without effect. `rnaa run` repeats only warnings that the last resolution did not give.
+
+If the project is resolved, `rnaa add` refuses a filter that matches none of its runs, so that a typing error does not stay in the project. `--force` adds it all the same.
+Filters take effect with the next `rnaa resolve` or `rnaa run`. `rnaa remove` with the same option forgets one: `rnaa remove --exclude-run SRR1234567` takes the run back, with its counts if they still exist.
 
 ## Retained evidence and recovery
 

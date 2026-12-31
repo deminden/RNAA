@@ -9,7 +9,8 @@ pub(super) fn resolve_selected_runs(
     resolve_input: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,
     is_member: impl Fn(&str) -> Result<bool>,
     fence: &Fence<'_>,
-) -> Result<(Vec<RunRecord>, Vec<UnresolvedInput>)> {
+) -> Result<(Vec<RunRecord>, Vec<UnresolvedInput>, Vec<String>)> {
+    let mut warnings = Vec::new();
     let mut runs = Vec::new();
     let mut unresolved = Vec::new();
     let mut first_error = None;
@@ -51,7 +52,7 @@ pub(super) fn resolve_selected_runs(
         return Err(error);
     }
     for table in unused_tables(tables, overrides, &runs) {
-        warn(format_args!(
+        warnings.push(format!(
             "the metadata table {} describes none of the {} runs; check its accessions",
             table.source_path,
             runs.len()
@@ -59,7 +60,13 @@ pub(super) fn resolve_selected_runs(
     }
     let mut known = table_columns(overrides);
     known.extend(fields.iter().cloned());
-    check_selectors(&runs, selectors, include_filters, exclude_filters, &known)?;
+    warnings.extend(check_selectors(
+        &runs,
+        selectors,
+        include_filters,
+        exclude_filters,
+        &known,
+    )?);
     runs = filter_runs_by_selectors(
         runs,
         &selectors.include_samples,
@@ -74,7 +81,7 @@ pub(super) fn resolve_selected_runs(
             return Err(Condition::InvalidInput
                 .with_message(format_args!("{message}; `rnaa remove` lists them")));
         }
-        warn(format_args!("{message}"));
+        warnings.push(message.into());
     }
     // Overlapping accessions commonly return the same run. Compare provider
     // metadata after aligning the local observation timestamps.
@@ -97,7 +104,7 @@ pub(super) fn resolve_selected_runs(
             }
         }
     }
-    Ok((unique.into_values().collect(), unresolved))
+    Ok((unique.into_values().collect(), unresolved, warnings))
 }
 
 pub(super) fn metadata_columns(runs: &[RunRecord]) -> Vec<String> {
@@ -136,6 +143,7 @@ pub(super) fn record_resolution(
     db: &Database,
     inputs: &[InputRecord],
     parameters: &ResolveParameters<'_>,
+    warnings: &[String],
 ) -> Result<()> {
     db.append_event(
         "resolve",
@@ -149,7 +157,8 @@ pub(super) fn record_resolution(
             "exclude_samples": parameters.exclude_samples,
             "include_filters": parameters.include_filters,
             "exclude_filters": parameters.exclude_filters,
-            "unresolved": parameters.unresolved
+            "unresolved": parameters.unresolved,
+            "warnings": warnings
         }),
     )
 }

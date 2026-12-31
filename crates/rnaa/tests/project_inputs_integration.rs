@@ -1,7 +1,7 @@
 //! Adding, checking and removing what a project is made of.
-use crate::support::commands;
+use crate::support::{commands, project};
 use commands::{command, root_command, success};
-use rnaa_storage::{Database, model::InputType};
+use rnaa_storage::{Database, RunState, model::InputType};
 use std::{fs, path::Path};
 
 fn refusal(root: &Path, args: &[&str]) -> String {
@@ -193,4 +193,134 @@ fn an_edited_table_changes_the_runs_and_the_open_ones_are_listed() {
         status.contains("unfinished\ta\tVERIFIED for 0 min"),
         "{status}"
     );
+}
+
+/// Three local runs, each its own sample.
+fn three_runs(root: &Path) {
+    success(root, &["init"]);
+    for run in ["a", "b", "c"] {
+        let reads = root.join(format!("{run}.fastq"));
+        fs::write(&reads, format!("@{run}\nACGT\n+\nIIII\n")).unwrap();
+        let reads = reads.to_str().unwrap();
+        success(
+            root,
+            &["add", "--fastq", reads, "--run", run, "--sample", "SAMD1"],
+        );
+    }
+    success(root, &["resolve"]);
+}
+
+fn listed(root: &Path, command_: &str) -> String {
+    let output = command(root, &[command_]);
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn single_runs_are_left_out_and_taken_back_by_name() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    three_runs(root);
+    success(root, &["add", "--exclude-run", "B"]);
+    success(root, &["resolve"]);
+    let runs = listed(root, "runs");
+    assert!(runs.contains("\na\t") && !runs.contains("\nb\t"), "{runs}");
+    assert!(listed(root, "remove").contains("--exclude-run\tB\t"));
+    // The same again changes nothing and is no mistake.
+    success(root, &["add", "--exclude-run", "b"]);
+    success(root, &["remove", "--exclude-run", "b"]);
+    refusal(root, &["remove", "--exclude-run", "b"]);
+    success(root, &["resolve"]);
+    assert!(listed(root, "runs").contains("\nb\t"));
+}
+
+#[test]
+fn filters_that_match_nothing_are_refused_and_not_kept() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    three_runs(root);
+    let before = listed(root, "remove");
+    for (options, says) in [
+        (["--exclude-run", "d"], "3 runs, but not this one"),
+        (["--exclude-sample", "SAMD2"], "none of the 3 runs"),
+        (["--include-sample", "SAMD2"], "none of the 3 runs"),
+        (["--exclude-sample", "DRR176871"], "--exclude-run DRR176871"),
+        (
+            ["--exclude-where", "library_layout=OTHER"],
+            "\"SINGLE\" (3)",
+        ),
+        (["--where", "library_layout=OTHER"], "\"SINGLE\" (3)"),
+    ] {
+        let told = refusal(root, &["add", options[0], options[1]]);
+        assert!(told.contains(says) && told.contains("--force"), "{told}");
+    }
+    assert_eq!(listed(root, "remove"), before);
+    success(root, &["add", "--force", "--exclude-sample", "SAMD2"]);
+    let told = |arguments: &[&str]| {
+        let output = command(root, arguments);
+        String::from_utf8(output.stderr).unwrap()
+    };
+    // An explicit resolution always says it, with the way out.
+    for _ in 0..2 {
+        let told = told(&["resolve"]);
+        assert!(
+            told.contains("`rnaa remove --exclude-sample SAMD2`"),
+            "{told}"
+        );
+    }
+    // `run` resolves each time, and says only what is new.
+    let run = told(&["run", "--until", "download"]);
+    assert!(!run.contains("SAMD2"), "{run}");
+    success(root, &["add", "--force", "--exclude-run", "d"]);
+    let run = told(&["run", "--until", "download"]);
+    assert!(
+        !run.contains("SAMD2") && run.contains("--exclude-run d"),
+        "{run}"
+    );
+}
+
+#[test]
+fn a_run_that_came_with_its_study_is_not_called_unknown() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    success(root, &["init"]);
+    success(root, &["add", "DRP1"]);
+    let db = Database::open(root).unwrap();
+    let mut run = project::run_record(db.project_id(), "DRP1", "DRR1", RunState::Resolved);
+    project::mock_run_metadata(&mut run);
+    db.upsert_run(&run).unwrap();
+    project::select_initial_cohort(&db, &[]);
+    let told = refusal(root, &["remove", "drr1"]);
+    assert!(told.contains("DRR1 is a run of this project"), "{told}");
+    assert!(told.contains("`rnaa add --exclude-run DRR1`"), "{told}");
+    let told = refusal(root, &["remove", "SAMP_DRR1"]);
+    assert!(
+        told.contains("`rnaa add --exclude-sample SAMP_DRR1`"),
+        "{told}"
+    );
+    let told = refusal(root, &["remove", "DRR2"]);
+    assert!(told.contains("this project has no DRR2"), "{told}");
+    success(root, &["add", "--exclude-run", "DRR1"]);
+    let told = refusal(root, &["remove", "DRR1"]);
+    assert!(told.contains("`rnaa remove --exclude-run DRR1`"), "{told}");
+}
+
+#[test]
+fn a_closed_pipe_ends_no_command() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    three_runs(root);
+    for arguments in [&["runs"][..], &["runs", "--json"], &["resolve"]] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let status = std::process::Command::new(env!("CARGO_BIN_EXE_rnaa"))
+            .arg("--root")
+            .arg(root)
+            .args(arguments)
+            .stdout(writer.try_clone().unwrap())
+            .stderr(writer)
+            .status()
+            .unwrap();
+        assert!(status.success(), "{arguments:?}: {status}");
+    }
 }

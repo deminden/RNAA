@@ -7,12 +7,13 @@ use crate::cli::{
 use anyhow::{Result, bail};
 use rnaa_ingest::local::{self, LocalReads};
 use rnaa_ingest::refs::{ExportedReference, export_reference, import_reference, prepare_reference};
-use rnaa_ingest::resolver::{EnaResolver, check_metadata_table};
+use rnaa_ingest::resolver::{EnaResolver, check_metadata_table, excluded_run, excluding_run};
 use rnaa_storage::Database;
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::model::InputType;
 use rnaa_storage::paths::ProjectPaths;
 use std::path::Path;
+mod filters;
 pub(crate) mod tables;
 
 pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> Result<()> {
@@ -139,27 +140,38 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
     for table in &args.metadata {
         check_metadata_table(table)?;
     }
+    let filters = filters::of(&args);
+    if !args.force {
+        let adds_runs = !(accessions.is_empty()
+            && args.samples.is_empty()
+            && args.metadata.is_empty()
+            && args.fastq.is_empty()
+            && args.fastq_table.is_empty());
+        filters::check(db, &filters, adds_runs)?;
+    }
     let local = add_local_runs(paths, db, &mut args)?;
     let mut total_inputs = local;
     for (input_id, input_type) in accessions {
         db.add_input(&input_id, input_type)?;
         total_inputs += 1;
     }
-    for (inputs, kind) in [
-        (&args.samples, InputType::Sample),
-        (&args.include_samples, InputType::SampleInclude),
-        (&args.exclude_samples, InputType::SampleExclude),
-        (&args.where_predicates, InputType::FilterInclude),
-        (&args.exclude_where_predicates, InputType::FilterExclude),
-    ] {
-        for input in inputs {
-            db.add_input(input, kind)?;
-        }
-        total_inputs += inputs.len();
+    for sample in &args.samples {
+        db.add_input(sample, InputType::Sample)?;
     }
+    let known = db.list_inputs()?;
+    for (kind, filter) in &filters {
+        // Filters do not mind capital letters, so this would be the same one twice.
+        let is_known = known
+            .iter()
+            .any(|input| input.input_type == *kind && input.input_id.eq_ignore_ascii_case(filter));
+        if !is_known {
+            db.add_input(filter, *kind)?;
+        }
+    }
+    total_inputs += args.samples.len() + filters.len();
     if total_inputs == 0 && args.metadata.is_empty() {
         bail!(
-            "nothing to add; give an accession or at least one --sample/--include-sample/--exclude-sample/--where/--exclude-where, --fastq, --fastq-table or --metadata"
+            "nothing to add; give an accession or at least one --sample/--include-sample/--exclude-run/--exclude-sample/--where/--exclude-where, --fastq, --fastq-table or --metadata"
         );
     }
 
@@ -179,9 +191,13 @@ pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Res
     if local > 0 {
         eprintln!("note: run `rnaa resolve` to make the local runs part of the project");
     }
+    if !filters.is_empty() {
+        eprintln!("note: `rnaa resolve` or `rnaa run` selects the runs with these filters");
+    }
     println!("added_accessions\t{}", args.ids.len());
     println!("added_samples\t{}", args.samples.len());
     println!("added_include_samples\t{}", args.include_samples.len());
+    println!("added_exclude_runs\t{}", args.exclude_runs.len());
     println!("added_exclude_samples\t{}", args.exclude_samples.len());
     println!("added_where_predicates\t{}", args.where_predicates.len());
     println!(
@@ -197,7 +213,9 @@ pub(crate) fn cmd_remove(db: &Database, mut args: RemoveArgs) -> Result<()> {
     args.accessions.append(&mut args.ids);
     let inputs = db.list_inputs()?;
     let tables = db.list_metadata_overrides()?;
+    let runs = args.exclude_runs.iter().map(|run| excluding_run(run));
     let options = [
+        (InputType::FilterExclude, "--exclude-run", runs.collect()),
         (
             InputType::SampleInclude,
             "--include-sample",
@@ -221,11 +239,15 @@ pub(crate) fn cmd_remove(db: &Database, mut args: RemoveArgs) -> Result<()> {
     if nothing {
         println!("kind\tvalue\tadded_at");
         for input in inputs {
-            let kind = options
+            let run = excluded_run(&input.input_id)
+                .filter(|_| input.input_type == InputType::FilterExclude);
+            // The first option of this kind is for a single run.
+            let kind = options[usize::from(run.is_none())..]
                 .iter()
                 .find(|(kind, _, _)| *kind == input.input_type)
                 .map_or(input.input_type.as_str(), |(_, option, _)| option);
-            println!("{kind}\t{}\t{}", input.input_id, input.added_at);
+            let value = run.unwrap_or(&input.input_id);
+            println!("{kind}\t{value}\t{}", input.added_at);
         }
         for table in tables {
             let gone = if Path::new(&table.stored_path).try_exists()? {
@@ -251,7 +273,12 @@ pub(crate) fn cmd_remove(db: &Database, mut args: RemoveArgs) -> Result<()> {
                         input.input_type == *kind
                             && input.input_id.trim().eq_ignore_ascii_case(value.trim())
                     })
-                    .ok_or_else(|| missing(&format!("{option} {value:?}")))?,
+                    .ok_or_else(|| {
+                        let shown = excluded_run(value)
+                            .filter(|_| *option == "--exclude-run")
+                            .unwrap_or(value);
+                        missing(&format!("{option} {shown}"))
+                    })?,
             );
         }
     }
@@ -261,7 +288,10 @@ pub(crate) fn cmd_remove(db: &Database, mut args: RemoveArgs) -> Result<()> {
             input.input_type.adds_runs() && input.input_id.eq_ignore_ascii_case(value)
         }));
         if chosen.len() == before {
-            return Err(missing(value));
+            return Err(match filters::known_otherwise(db, &inputs, value) {
+                Some(known) => anyhow::anyhow!(known),
+                None => missing(value),
+            });
         }
     }
     let mut forgotten = Vec::new();

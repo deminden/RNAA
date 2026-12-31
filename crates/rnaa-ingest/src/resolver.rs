@@ -1,3 +1,4 @@
+mod effect;
 mod report;
 mod selection;
 use selection::*;
@@ -11,6 +12,7 @@ mod sra;
 mod together;
 
 use earlier::Earlier;
+pub use effect::{excluded_run, excluding_run, without_effect};
 pub(crate) use overrides::layout_is_set;
 use overrides::{
     OverrideRow, apply_overrides, load_override_tables, require_table, table_columns, unused_tables,
@@ -396,7 +398,7 @@ impl EnaResolver {
             })
             .collect::<Result<Vec<_>>>()?;
         let overrides = load_override_tables(&override_records, fence)?;
-        let (mut runs, unresolved) = resolve_selected_runs(
+        let (mut runs, unresolved, warnings) = resolve_selected_runs(
             &selectors,
             [&include_filters, &exclude_filters],
             (&override_records, &overrides),
@@ -405,6 +407,14 @@ impl EnaResolver {
             |accession| has_runs_of(db, accession),
             fence,
         )?;
+        // `run` resolves each time. What the last resolution said is not news then.
+        let said = match self.uses_earlier {
+            true => db.resolution_warnings()?,
+            false => Vec::new(),
+        };
+        for warning in warnings.iter().filter(|warning| !said.contains(warning)) {
+            warn(format_args!("{warning}"));
+        }
         let local = inputs
             .iter()
             .filter(|input| input.input_type == InputType::Local)
@@ -492,7 +502,7 @@ impl EnaResolver {
             exclude_filters: &selectors.exclude_filters_raw,
             unresolved: &unresolved,
         };
-        record_resolution(db, &inputs, &parameters)?;
+        record_resolution(db, &inputs, &parameters, &warnings)?;
         write_samplesheet_schema(&paths.samplesheet_schema_path(), fence)?;
         write_resolve_manifest(
             &paths.manifest_path("resolve", db.project_id()),

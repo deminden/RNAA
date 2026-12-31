@@ -60,6 +60,15 @@ impl Database {
 
     /// The accessions that gave no run when the project was last resolved.
     pub fn unresolved_inputs(&self) -> Result<Vec<crate::model::UnresolvedInput>> {
+        self.of_last_resolution("unresolved")
+    }
+
+    /// What the last resolution warned about.
+    pub fn resolution_warnings(&self) -> Result<Vec<String>> {
+        self.of_last_resolution("warnings")
+    }
+
+    fn of_last_resolution<T: serde::de::DeserializeOwned>(&self, list: &str) -> Result<Vec<T>> {
         let context: Option<String> = self.read_optional(
             "SELECT context_json FROM events
              WHERE run_accession IS NULL AND stage = 'resolve' AND message = ?1
@@ -71,7 +80,7 @@ impl Database {
             return Ok(Vec::new());
         };
         let mut context: serde_json::Value = serde_json::from_str(&context)?;
-        match context.get_mut("unresolved") {
+        match context.get_mut(list) {
             Some(list) => Ok(serde_json::from_value(list.take())?),
             None => Ok(Vec::new()),
         }
