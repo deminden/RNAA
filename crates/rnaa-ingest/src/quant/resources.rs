@@ -11,6 +11,8 @@ use rnaa_storage::{
     resources::{PoolLimits, ResourceRequest},
 };
 use std::path::Path;
+/// A match cache that runs get also when memory is short.
+const SMALL_CACHE_BYTES: usize = 64 * 1024 * 1024;
 const MIB: u128 = 1024 * 1024;
 /// Whole mebibytes, the unit of `resources.memory_mb`, rounded up.
 fn megabytes(bytes: u128) -> u128 {
@@ -266,8 +268,18 @@ impl QuantResources {
             estimate_for(bounds, cache)
                 .map_or(Ok(cache), |estimate| estimate.fit_cache(cache, memory))
         };
-        let fitted = fit(usual, cache, capacity)?;
         let memory = live_memory.unwrap_or(capacity).min(capacity);
+        // A run may turn out to be larger than its first reads say. A large cache only makes
+        // it faster, so it does not take the room for that.
+        let is_roomy = cache.total_bytes() <= SMALL_CACHE_BYTES
+            || estimate_for(widened, cache)
+                .is_ok_and(|estimate| estimate.resident_fits(memory / 4 * 3));
+        let cache = if is_roomy {
+            cache
+        } else {
+            MatchCacheSize::from_bytes(SMALL_CACHE_BYTES as u64)?.allocation(threads)?
+        };
+        let fitted = fit(usual, cache, capacity)?;
         let cache = if fitted != cache || cpu_slots == 1 || memory < capacity {
             // Keep room for packed read growth when the cache is constrained
             // or the run is starting beside an existing memory claim.

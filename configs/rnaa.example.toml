@@ -94,7 +94,7 @@ mix_fragment_length_threads = false # count paired-end runs also beside others w
 keep_classes = true # reads by set of transcripts, 2 to 4 MB for a human run; isoform tests draw bootstraps from them
 bootstraps = 0 # also draw this number with the counts of every run, which takes much longer
 keep_bootstraps = false # keep all of those, in kallisto's format, not only their mean and spread
-match_cache_mb = 64 # aggregate exact-match lookup cache across mapping threads per run, MiB
+match_cache_mb = 256 # aggregate exact-match lookup cache across mapping threads per run, MiB
 fastq_max_line_mb = 1 # positive decoded line limit, including line terminator
 fastq_max_decoded_mb = 0 # total decoded bytes across all mates/lanes per run; 0 = unlimited
 workers = 0 # optional cap on parallel quant runs; 0 = derived from worker_budget

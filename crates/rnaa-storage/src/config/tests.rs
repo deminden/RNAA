@@ -44,7 +44,7 @@ mod quant_validation_tests {
     #[test]
     fn mapping_cache_defaults_and_invalid_allowances_are_checked_before_allocation() {
         let config = QuantConfig::default();
-        assert_eq!(config.match_cache_bytes().unwrap(), 64 * 1024 * 1024);
+        assert_eq!(config.match_cache_bytes().unwrap(), 256 * 1024 * 1024);
         for mb in [0, usize::MAX] {
             let invalid = QuantConfig {
                 match_cache_mb: mb,
@@ -55,7 +55,7 @@ mod quant_validation_tests {
         let mut legacy = serde_json::to_value(&config).unwrap();
         legacy.as_object_mut().unwrap().remove("match_cache_mb");
         let legacy: QuantConfig = serde_json::from_value(legacy).unwrap();
-        assert_eq!(legacy.match_cache_mb, 64);
+        assert_eq!(legacy.match_cache_mb, 256);
     }
     #[test]
     fn scientific_parameters_must_be_positive_and_finite() {

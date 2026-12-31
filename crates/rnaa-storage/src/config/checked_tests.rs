@@ -4,7 +4,7 @@ use super::*;
 fn partial_sections_keep_defaults_without_enabling_omitted_qc_thresholds() -> Result<()> {
     let defaults: QuantConfig = toml::from_str("threads = 3")?;
     assert_eq!(defaults.threads, 3);
-    assert_eq!(defaults.match_cache_mb, 64);
+    assert_eq!(defaults.match_cache_mb, 256);
     assert_eq!(defaults.qc_gate.min_pass_rate, Some(0.60));
 
     let explicit: QuantConfig = toml::from_str("[qc_gate]\nmin_pass_rate = 0.75")?;

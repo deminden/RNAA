@@ -80,6 +80,9 @@ Queues from new projects do not. Their runs keep [the classes of the reads](guid
 A worker takes no more runs while at least two are ready and last for 20 minutes at its own speed, which it measures from the runs that it counted. It also looks at the runs that still
 arrive: if they and the ready ones last for 40 minutes, it waits. Its other runs stay in the queue for workers that have nothing to count, and use no disk.
 
+Queues that were made before 0.15.3 have `match_cache_mb = 64` in their `rnaa.toml`. With 256, the default since then, mapping a human run took 38% less processor time in a test, with the same counts and about 0.2 GB more memory for each run that is
+mapped. You can change it in the `rnaa.toml` of the queue at any time. Workers of all versions read it when they start.
+
 ### A worker that cannot count
 
 If a worker cannot count anything, for example because the processor of the node lacks an instruction or the job has too little memory, its runs go back with the outcome

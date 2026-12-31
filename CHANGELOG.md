@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.3
+
+Projects and queues of 0.15.2 go on unchanged, also with workers of both versions at once. Counts, effective lengths, read classes and draws are the same.
+
+### Changed
+
+- **Mapping is faster: `quant.match_cache_mb` is now 256 and not 64.** Five human runs took 38% less processor time in a test, with the same counts, for about 0.2 GB more memory for each run that is mapped. Where less than a quarter of the memory limit would stay free, a run gets 64 MB as before.
+  Projects and queues that exist have 64 in their `rnaa.toml` and keep it until you change that line. [Threads for each worker](docs/queue.md#threads-for-each-worker)
+
 ## 0.15.2
 
 Projects and queues of 0.15.1 go on unchanged, also with workers of both versions at once. Counts, effective lengths, read classes and draws are the same.

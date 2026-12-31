@@ -184,7 +184,7 @@ fn all_worker_waves_share_one_index_and_resource_changes_preserve_reuse() {
             .unwrap()
             .quant
             .match_cache_mb,
-        64
+        256
     );
     success(
         root.path(),

@@ -86,7 +86,7 @@ impl Default for QuantConfig {
             threads: 2,
             fragment_length_threads: 2,
             mix_fragment_length_threads: false,
-            match_cache_mb: 64,
+            match_cache_mb: 256,
             fastq_max_line_mb: 1,
             fastq_max_decoded_mb: 0,
             workers: 0,

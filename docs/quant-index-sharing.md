@@ -65,11 +65,14 @@ guards.
 ## Execution observations
 
 `quant.match_cache_mb` sets a separate exact-match lookup-cache allowance across
-the mapping threads of each run, defaulting to 64 MiB. `quant` and `run` accept
+the mapping threads of each run, defaulting to 256 MiB (64 MiB before 0.15.3; an existing `rnaa.toml` keeps its
+value). With five human runs of 2.5 GB and three mapping threads, 256 MiB took
+38% less processor time than 64 MiB, and 512 MiB saved no more. `quant` and `run` accept
 `--match-cache-mb N`. Zero and unaddressable sizes fail validation. RNAA may
 lower the allowance before mapping to leave room for the index and streaming
 read buffers under the pool's memory limit. The library rounds individual
-thread tables down to powers of two. Manifests record both requested and
+thread tables down to powers of two. A run gets more than 64 MiB only if a quarter
+of the memory limit stays free beside it, for reads that need more than expected. Manifests record both requested and
 allocated bytes. Status prints the configured per-run MiB. This allowance covers
 only the exact-match cache, not the graph, other lookup structures, reads or EM.
 The engine restores its default 8 MiB thread-local table on scope exit; run memory

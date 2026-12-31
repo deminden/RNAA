@@ -76,7 +76,7 @@ pub(crate) struct QuantOverrides {
     /// CPU threads for trimming and quantification together; 0 is automatic (default).
     #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) worker_budget: Option<usize>,
-    /// Exact-match cache allowance across mapping threads of each run, MiB (default 64).
+    /// Exact-match cache allowance across mapping threads of each run, MiB (default 256).
     #[arg(long, help_heading = FINE_TUNING, hide_short_help = true)]
     pub(crate) match_cache_mb: Option<usize>,
     /// FASTQ files to keep after quantification (default both).
