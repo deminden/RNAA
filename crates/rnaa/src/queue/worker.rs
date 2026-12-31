@@ -16,10 +16,12 @@ use crate::{
     run_state::is_ingest_failure,
 };
 use anyhow::{Context, Result, bail};
+mod ahead;
 mod draws;
 mod feed;
 mod look;
 mod results;
+use ahead::{Load, Pace};
 use draws::Drawer;
 use feed::{Shortage, Supply};
 use results::{Cause, one_line};
@@ -95,6 +97,7 @@ struct Work<'a> {
     problem: Option<String>,
     effort: Effort,
     shortage: (Shortage, Instant),
+    pace: Pace,
     draining: bool,
     /// Runs are left, but the disk has no room for them.
     short_of_disk: bool,
@@ -341,6 +344,7 @@ fn work_on(
         .inspect_err(|_| drop(fs::remove_dir_all(&plan.local)))?;
     let drawer = Options::read(queue)?.draws.map(Drawer::new);
     let mut work = Work {
+        pace: Pace::new(limits.cpu_threads),
         queue,
         most_attempts: description.max_attempts,
         plan,

@@ -10,6 +10,8 @@ Projects and queues of 0.15.0 go on unchanged, also with workers of both version
 
 ### Changed
 
+- **Workers hold fewer runs that wait.** A worker takes no more while at least two runs are ready and last for 20 minutes at its own measured speed, so that nine or ten of them no longer wait for an hour on one disk while others have none.
+  [Threads for each worker](docs/queue.md#threads-for-each-worker)
 - **`rnaa add` refuses a filter that matches no run of the resolved project**, instead of keeping it with a warning at each resolution. `--force` adds it all the same. For a run accession after `--exclude-sample` it names `--exclude-run`.
 - `rnaa run` no longer repeats the warnings that the last resolution gave, such as runs without a value for a `--where`. `rnaa resolve` gives them all, and says how to forget a filter without effect.
 

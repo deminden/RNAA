@@ -54,6 +54,9 @@ impl Work<'_> {
         };
         self.queue.finish(&record)?;
         self.owned.remove(run);
+        if outcome == Outcome::Done {
+            self.pace.done(record.download_bytes);
+        }
         if outcome == Outcome::Done
             && let Some(drawer) = &mut self.drawer
         {

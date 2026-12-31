@@ -1,6 +1,6 @@
 //! Taking runs from the queue.
 use super::*;
-use crate::queue::{disk, order};
+use crate::queue::{disk, live::Live, order};
 
 /// Why no file arrives.
 #[derive(Clone, Copy)]
@@ -58,7 +58,25 @@ impl Work<'_> {
         runs.sum()
     }
 
-    /// Take runs while downloads would soon run out, and the disk has room.
+    /// The runs that still arrive and those that are ready, and whether any is here.
+    fn held(&self, states: &HashMap<String, RunState>) -> ([Load; 2], bool) {
+        let mut loads = [Load::default(); 2];
+        let mut busy = false;
+        for (run, owned) in &self.owned {
+            let mut live = Live::default();
+            live.add(states.get(run).copied());
+            busy |= live.ready + live.counting > 0;
+            if live.ready > 0 {
+                loads[1].add(owned.unit.bytes);
+            } else if live.not_begun + live.downloading > 0 {
+                loads[0].add(owned.unit.bytes);
+            }
+        }
+        (loads, busy)
+    }
+
+    /// Take runs while downloads would soon run out, the disk has room, and the work that
+    /// is here does not last for long.
     pub(super) fn feed(&mut self) -> Result<Supply> {
         if self.ends() {
             self.note_idle(Shortage::NoRuns);
@@ -73,24 +91,20 @@ impl Work<'_> {
             self.project = Project::create(self.queue, &self.plan, &self.project.log)?;
         }
         let states = self.states();
-        let arriving = self
-            .owned
-            .keys()
-            .filter(|run| {
-                matches!(
-                    states.get(*run),
-                    None | Some(RunState::Resolved | RunState::Downloading)
-                )
-            })
-            .count();
+        let (ahead, busy) = self.held(&states);
+        self.pace.look(busy, Instant::now());
+        let arriving = ahead[0].runs;
         let files = self.project.files_at_once();
         let most = match self.sick {
             0 => files + 2 + self.plan.limits.cpu_threads as usize / 4,
             _ => 1,
         };
-        let wanted = (files + 1)
-            .saturating_sub(arriving)
-            .min(most.saturating_sub(self.owned.len()));
+        let wanted = match self.pace.is_enough(ahead[1], ahead[0]) {
+            true => 0,
+            false => (files + 1)
+                .saturating_sub(arriving)
+                .min(most.saturating_sub(self.owned.len())),
+        };
         if wanted == 0 {
             self.note_idle(match arriving {
                 0 => Shortage::Counting,

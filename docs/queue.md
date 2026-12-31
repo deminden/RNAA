@@ -75,6 +75,9 @@ Queues from new projects do not. Their runs keep [the classes of the reads](guid
 `network_waited_for` in `queue status` says why no file arrived: `counting` (all runs of a worker are here and wait for its processors or memory), `disk`, `no_runs_left` or
 `new_project` (a worker makes its local project anew after 150 runs). If it is mostly `counting`, more files or connections do not help, but more workers do.
 
+A worker takes no more runs while at least two are ready and last for 20 minutes at its own speed, which it measures from the runs that it counted. It also looks at the runs that still
+arrive: if they and the ready ones last for 40 minutes, it waits. Its other runs stay in the queue for workers that have nothing to count, and use no disk.
+
 ### A worker that cannot count
 
 If a worker cannot count anything, for example because the processor of the node lacks an instruction or the job has too little memory, its runs go back with the outcome
