@@ -2,28 +2,6 @@ use super::*;
 use rnaa_storage::{ArtifactRecord, LibraryLayout, ManifestArtifact};
 
 #[test]
-fn a_mate_that_is_only_a_barcode_is_named() -> Result<()> {
-    let report = |first: u32, second: u32, too_short: u32| -> Result<Option<String>> {
-        let file = tempfile::NamedTempFile::new()?;
-        let report = serde_json::json!({
-            "summary": {"before_filtering": {"total_reads": 1000,
-                "read1_mean_length": first, "read2_mean_length": second}},
-            "filtering_result": {"too_short_reads": too_short},
-        });
-        std::fs::write(file.path(), report.to_string())?;
-        Ok(short_mate_hint(file.path()))
-    };
-    let hint = report(68, 8, 976)?.context("no hint")?;
-    assert!(hint.contains("mate 1 has 68") && hint.contains("mate 2 has 8"));
-    assert!(hint.contains("the file of mate 1 alone"));
-    assert!(report(26, 98, 900)?.is_some_and(|hint| hint.contains("mate 2 alone")));
-    assert!(report(76, 76, 976)?.is_none());
-    assert!(report(68, 8, 100)?.is_none());
-    assert!(short_mate_hint(Path::new("/nonexistent")).is_none());
-    Ok(())
-}
-
-#[test]
 fn frozen_admission_detects_new_members_evidence_and_policy_changes_and_busy_runs() -> Result<()> {
     let root = tempfile::tempdir()?;
     let mut config = ProjectConfig::default();

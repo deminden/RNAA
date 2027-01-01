@@ -16,7 +16,7 @@ use rnaa_analysis::{
         fitting::{self, Outliers},
         results, stagewise,
     },
-    design::DesignContract,
+    design::{DesignContract, ResolvedContrast},
 };
 use rnaa_formats::bootstrap_h5::BootstrapSummary;
 use rnaa_storage::{
@@ -24,7 +24,8 @@ use rnaa_storage::{
     util::normalize_feature_id,
 };
 use rsdeseq2::{
-    matrix::RowMajorMatrix,
+    core::DeseqFit,
+    matrix::{CountMatrix, RowMajorMatrix},
     options::SizeFactorMethod,
     prelude::DeseqBuilder,
     transcript::{
@@ -367,6 +368,61 @@ pub(super) struct Cohort<'a, 'i> {
     pub screening: Option<&'i Screening>,
 }
 
+/// The fit of the transcripts, and what its tests need.
+struct Fitted<'a> {
+    fit: &'a DeseqFit,
+    counts: &'a CountMatrix,
+    /// The counts that the fit belongs to.
+    fitted_counts: &'a CountMatrix,
+    overdispersion: &'a [f64],
+    groups: &'a FeatureGroups,
+    annotation: &'a Annotation,
+    design: &'a DesignContract,
+    config: &'a Deseq2Config,
+    screening: Option<&'a Screening>,
+    pool: &'a rayon::ThreadPool,
+}
+
+impl Fitted<'_> {
+    /// Test the changes and the usage of the transcripts in one contrast.
+    fn write_contrast(
+        &self,
+        contrast: &ResolvedContrast,
+        path: &Path,
+        fence: &Fence<'_>,
+        admit: &mut dyn FnMut(u64) -> Result<()>,
+    ) -> Result<results::ResultPolicy> {
+        let (fit, counts, design) = (self.fit, self.counts, self.design);
+        let alpha = self.config.filter_alpha();
+        let mut rows = contrast_results(fit, counts, contrast, self.config)?;
+        let mut policy = results::finalize(&mut rows, fit, counts, design, alpha, &[])?;
+        if let Some(method) = self.config.lfc_shrinkage {
+            policy.shrinkage_warnings = results::shrink(&mut rows, method, admit)?;
+        }
+        let options = UsageOptions::contrast(contrast.weights.clone());
+        let usage = self
+            .pool
+            .install(|| fit.differential_usage(self.fitted_counts, self.groups, &options))?;
+        let stagewise = self
+            .screening
+            .map(|genes| genes.adjust(&contrast.name, self.groups, &rows.rows, &usage, alpha))
+            .transpose()?;
+        tables::write_isoforms(
+            path,
+            tables::Isoforms {
+                results: &rows.rows,
+                overdispersion: self.overdispersion,
+                usage: &usage,
+                stagewise: stagewise.as_ref(),
+            },
+            self.annotation,
+            super::estimability(design, contrast).as_str(),
+            fence,
+        )?;
+        Ok(policy)
+    }
+}
+
 /// Test the transcripts for every contrast. The caller has dropped the gene-level
 /// fit, and `admit` asks for memory beyond what it needed.
 pub(super) fn analyse<'a>(
@@ -462,8 +518,6 @@ pub(super) fn analyse<'a>(
     let fitted = fitting::fit_formula(&builder, &counts, design, None, outliers)
         .context("the isoform-level fit failed")?;
     let (fit, replacement) = (fitted.model, fitted.replacement);
-    // The counts that the fit belongs to.
-    let fitted_counts = replacement.counts.as_ref().unwrap_or(&counts);
     let gene_annotation: Annotation = names
         .iter()
         .zip(&tested.genes)
@@ -482,36 +536,24 @@ pub(super) fn analyse<'a>(
     let mut outputs = vec![(ArtifactKind::TranscriptCounts, path)];
     let groups = FeatureGroups::from_labels(&tested.genes)?;
     let mut policies = BTreeMap::new();
+    let fitted = Fitted {
+        fit: &fit,
+        counts: &counts,
+        // The counts that the fit belongs to.
+        fitted_counts: replacement.counts.as_ref().unwrap_or(&counts),
+        overdispersion: &tested.overdispersion,
+        groups: &groups,
+        annotation: &gene_annotation,
+        design,
+        config,
+        screening,
+        pool: &pool,
+    };
     for contrast in &design.contrasts {
         fence.poll()?;
-        let mut rows = contrast_results(&fit, &counts, contrast, config)?;
-        let mut policy =
-            results::finalize(&mut rows, &fit, &counts, design, config.filter_alpha(), &[])?;
-        if let Some(method) = config.lfc_shrinkage {
-            policy.shrinkage_warnings = results::shrink(&mut rows, method, &mut *admit)?;
-        }
-        policies.insert(contrast.name.as_str(), policy);
-        let options = UsageOptions::contrast(contrast.weights.clone());
-        let usage = pool.install(|| fit.differential_usage(fitted_counts, &groups, &options))?;
-        let stagewise = screening
-            .map(|genes| {
-                let alpha = config.filter_alpha();
-                genes.adjust(&contrast.name, &groups, &rows.rows, &usage, alpha)
-            })
-            .transpose()?;
         let path = directory.join(table_name(&contrast.name));
-        tables::write_isoforms(
-            &path,
-            tables::Isoforms {
-                results: &rows.rows,
-                overdispersion: &tested.overdispersion,
-                usage: &usage,
-                stagewise: stagewise.as_ref(),
-            },
-            &gene_annotation,
-            super::estimability(design, contrast).as_str(),
-            fence,
-        )?;
+        let policy = fitted.write_contrast(contrast, &path, fence, admit)?;
+        policies.insert(contrast.name.as_str(), policy);
         outputs.push((ArtifactKind::TranscriptDeTable, path));
     }
     let summary = Summary {

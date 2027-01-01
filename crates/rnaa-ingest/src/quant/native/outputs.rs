@@ -40,6 +40,54 @@ pub(super) fn write_abundance(
     })
 }
 
+/// Draw the bootstrap samples, and publish their spread and, if they are kept, all of them.
+pub(super) fn write_bootstraps(
+    (settings, source, threads): (&bootstraps::Settings, bootstraps::Source<'_>, usize),
+    (index, result, observed): (
+        &kallistors::pseudoalign::BifrostIndex,
+        &kallistors::quant::QuantResult,
+        &Observed,
+    ),
+    (call, start_time): (&str, &str),
+    artifacts: &QuantArtifacts,
+    writer: &QuantOutput<'_>,
+) -> Result<Vec<ManifestArtifact>> {
+    let samples = settings
+        .kept
+        .then(|| source.all(settings.samples, threads))
+        .transpose()?;
+    let summary = match &samples {
+        Some(samples) => source.summary_of(samples)?,
+        None => source.summary(settings.samples, threads, writer.fence)?,
+    };
+    let path = &artifacts.bootstrap_summary;
+    let mut written = vec![writer.write("BOOTSTRAP_SUMMARY.H5", path, |output| {
+        summary.write(output, writer.fence)
+    })?];
+    if let Some(samples) = &samples {
+        let version = format!("kallistors {}", rnaa_storage::engines::KALLISTORS);
+        let names: Vec<_> = index.transcript_names.iter().map(String::as_str).collect();
+        let values = bootstraps::Kallisto {
+            names: &names,
+            lengths: &index.transcript_lengths,
+            counts: &result.est_counts,
+            effective_lengths: &result.eff_lengths,
+            processed: observed.processed,
+            fragment_lengths: observed.fragment_length_hist.as_deref(),
+            index_version: index.index_version,
+            version: &version,
+            call,
+            start_time,
+        };
+        written.push(
+            writer.write("BOOTSTRAPS.H5", &artifacts.bootstraps, |output| {
+                bootstraps::write_kallisto(output, &artifacts.out_dir, values, samples, threads)
+            })?,
+        );
+    }
+    Ok(written)
+}
+
 pub(super) fn write_run_info(
     run_info_json: &std::path::Path,
     index: &kallistors::pseudoalign::BifrostIndex,

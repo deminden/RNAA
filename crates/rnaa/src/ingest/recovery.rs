@@ -90,6 +90,89 @@ pub(crate) struct Plan {
     /// The counts are valid and only lack the requested unique fragments or bootstraps.
     pub(super) for_extras: bool,
 }
+/// What there is of a run that lacks counts.
+struct Found {
+    qc_rejected: bool,
+    source_current: bool,
+    sra: bool,
+    trimmed: bool,
+    /// Reads that were trimmed during their extraction.
+    handoff: bool,
+    raw: bool,
+}
+
+impl Found {
+    /// The shortest way to the counts, and why.
+    fn action(
+        &self,
+        db: &Database,
+        config: &ProjectConfig,
+        run: &RunRecord,
+        fence: &Fence<'_>,
+    ) -> Result<(Action, &'static str)> {
+        Ok(if self.qc_rejected {
+            (
+                Action::Blocked,
+                "current QC policy rejects the verified preprocessing evidence",
+            )
+        } else if self.trimmed {
+            (
+                Action::QuantifyTrimmed,
+                "compatible retained trimmed reads are available",
+            )
+        } else if self.handoff {
+            (
+                Action::PreprocessRaw,
+                "reads trimmed during extraction wait for their registration",
+            )
+        } else if self.raw {
+            (
+                if config.quant.preprocess {
+                    Action::PreprocessRaw
+                } else {
+                    Action::QuantifyRaw
+                },
+                "a complete verified original FASTQ group is available",
+            )
+        } else if self.source_current
+            && db.can_restore_run_inputs(&run.run_accession, CleanupMode::Fastq)?
+        {
+            (
+                Action::RestoreTrash,
+                "restore a complete verified read group from project trash",
+            )
+        } else if self.sra && super::extraction::archive_available(db, run, config, fence)? {
+            (
+                Action::ExtractArchive,
+                "decode the complete current archive before reprocessing reads",
+            )
+        } else if self.source_current
+            && self.sra
+            && db.can_restore_run_inputs(&run.run_accession, CleanupMode::Sra)?
+        {
+            (
+                Action::RestoreArchive,
+                "restore the current verified archive before extraction",
+            )
+        } else if download::sra_recovery_available(run, config.download.prefer) {
+            (
+                Action::DownloadSra,
+                "restage the complete selected SRA source before extraction",
+            )
+        } else if download::fastq_recovery_available(run, config.download.prefer) {
+            (
+                Action::Download,
+                "required reads are missing, incomplete or invalid; restage the complete selected FASTQ source",
+            )
+        } else {
+            (
+                Action::Blocked,
+                "required reads are unavailable and no complete supported FASTQ source is selected; restore/register original reads or resolve a downloadable FASTQ source",
+            )
+        })
+    }
+}
+
 impl Plan {
     pub(crate) fn capture(
         db: &Database,
@@ -138,66 +221,15 @@ impl Plan {
             _ => false,
         };
         drop(extracted);
-        let (action, reason) = if qc_rejected {
-            (
-                Action::Blocked,
-                "current QC policy rejects the verified preprocessing evidence",
-            )
-        } else if trimmed.is_some() {
-            (
-                Action::QuantifyTrimmed,
-                "compatible retained trimmed reads are available",
-            )
-        } else if handoff {
-            (
-                Action::PreprocessRaw,
-                "reads trimmed during extraction wait for their registration",
-            )
-        } else if raw.is_some() {
-            (
-                if config.quant.preprocess {
-                    Action::PreprocessRaw
-                } else {
-                    Action::QuantifyRaw
-                },
-                "a complete verified original FASTQ group is available",
-            )
-        } else if source_current
-            && db.can_restore_run_inputs(&run.run_accession, CleanupMode::Fastq)?
-        {
-            (
-                Action::RestoreTrash,
-                "restore a complete verified read group from project trash",
-            )
-        } else if sra && super::extraction::archive_available(db, run, config, &fence)? {
-            (
-                Action::ExtractArchive,
-                "decode the complete current archive before reprocessing reads",
-            )
-        } else if source_current
-            && sra
-            && db.can_restore_run_inputs(&run.run_accession, CleanupMode::Sra)?
-        {
-            (
-                Action::RestoreArchive,
-                "restore the current verified archive before extraction",
-            )
-        } else if download::sra_recovery_available(run, config.download.prefer) {
-            (
-                Action::DownloadSra,
-                "restage the complete selected SRA source before extraction",
-            )
-        } else if download::fastq_recovery_available(run, config.download.prefer) {
-            (
-                Action::Download,
-                "required reads are missing, incomplete or invalid; restage the complete selected FASTQ source",
-            )
-        } else {
-            (
-                Action::Blocked,
-                "required reads are unavailable and no complete supported FASTQ source is selected; restore/register original reads or resolve a downloadable FASTQ source",
-            )
+        let found = Found {
+            qc_rejected,
+            source_current,
+            sra,
+            trimmed: trimmed.is_some(),
+            handoff,
+            raw: raw.is_some(),
         };
+        let (action, reason) = found.action(db, config, run, &fence)?;
         let local = (action == Action::Blocked)
             .then(|| {
                 let registered = super::inputs::load_raw_fastq_artifacts(db, &run.run_accession)?;

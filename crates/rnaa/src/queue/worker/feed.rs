@@ -38,6 +38,27 @@ pub(super) enum Supply {
     Ended,
 }
 
+/// What a look at the queue gave.
+struct Choice {
+    taken: Vec<String>,
+    supply: Supply,
+    /// Why nothing was taken, if so.
+    shortage: Shortage,
+    /// Runs that this disk can never hold.
+    too_large: usize,
+}
+
+impl Default for Choice {
+    fn default() -> Self {
+        Self {
+            taken: Vec::new(),
+            supply: Supply::Ended,
+            shortage: Shortage::NoRuns,
+            too_large: 0,
+        }
+    }
+}
+
 impl Work<'_> {
     /// Whether this worker begins nothing new.
     pub(super) fn ends(&self) -> bool {
@@ -119,90 +140,13 @@ impl Work<'_> {
             });
             return Ok(Supply::Open);
         }
-        let now = self.queue.now()?;
-        let living = self.living(now)?;
-        let snapshot = self.queue.snapshot()?;
-        let in_work = self
-            .owned
-            .values()
-            .map(|owned| self.project.disk_mb(&owned.unit))
-            .sum();
         let _alone = disk::lock(&self.plan.local);
-        let needed_later = self.needed_mb(&self.project.used_bytes());
-        let common = disk::room_mb(&self.plan.local, self.plan.keep_free_mb, needed_later)?;
-        let mut room = self.plan.limits.disk_mb.saturating_sub(in_work).min(common);
-        let mut supply = Supply::Ended;
-        let mut taken = Vec::new();
-        let mut too_large = 0;
-        let mut shortage = Shortage::NoRuns;
-        let mut units = self.queue.units()?;
-        if let Some(within) = Options::read(self.queue)?.complete_groups {
-            order::complete_groups(&mut units, within, |unit| snapshot.of(&unit.run).last > 0);
-        }
-        for unit in units {
-            if taken.len() == wanted {
-                break;
-            }
-            let attempts = snapshot.of(&unit.run);
-            let state = self
-                .queue
-                .state(&unit.run, &attempts, &living, self.most_attempts);
-            if self.owned.contains_key(&unit.run) {
-                supply = Supply::Open;
-                continue;
-            }
-            if self.given_back.get(&unit.run).is_some_and(|n| *n >= AGAIN) {
-                continue;
-            }
-            if !self.queue.is_free(
-                &unit.run,
-                &attempts,
-                &state,
-                (self.plan.limits, self.most_attempts),
-                now,
-            ) {
-                let soon = matches!(
-                    state,
-                    State::Failed(_) | State::Uncertain | State::Abandoned
-                );
-                if soon && supply == Supply::Ended {
-                    supply = Supply::Later;
-                }
-                continue;
-            }
-            // It needs more than this disk can ever hold.
-            if self.project.disk_mb(&unit) / 3 * 2 > self.plan.limits.disk_mb {
-                too_large += 1;
-                continue;
-            }
-            supply = Supply::Open;
-            let needed = self.project.disk_mb(&unit);
-            // The need is an estimate from above, so that a run that is a little larger than
-            // the whole allowance can still work alone.
-            let alone = self.owned.is_empty()
-                && taken.is_empty()
-                && needed > self.plan.limits.disk_mb
-                && needed / 3 * 2 <= room;
-            if needed > room && !alone {
-                shortage = Shortage::Disk;
-                continue;
-            }
-            if let Some(attempt) = self.claim(&unit, &attempts)? {
-                room = room.saturating_sub(needed);
-                taken.push(unit.run.clone());
-                self.owned.insert(
-                    unit.run.clone(),
-                    Owned {
-                        unit,
-                        attempt,
-                        claimed: Instant::now(),
-                        claimed_at: now_rfc3339(),
-                        failed_since: None,
-                        unpublished_since: None,
-                    },
-                );
-            }
-        }
+        let Choice {
+            taken,
+            mut supply,
+            shortage,
+            too_large,
+        } = self.choose(wanted)?;
         disk::tell(&self.plan.local, self.needed_mb(&self.project.used_bytes()))?;
         self.short_of_disk = matches!(shortage, Shortage::Disk);
         if self.short_of_disk && self.owned.is_empty() {
@@ -228,6 +172,91 @@ impl Work<'_> {
             self.project.exchange(self.queue)?;
         }
         Ok(supply)
+    }
+
+    /// Claim up to so many runs that this disk has room for.
+    fn choose(&mut self, wanted: usize) -> Result<Choice> {
+        let now = self.queue.now()?;
+        let living = self.living(now)?;
+        let snapshot = self.queue.snapshot()?;
+        let in_work = self
+            .owned
+            .values()
+            .map(|owned| self.project.disk_mb(&owned.unit))
+            .sum();
+        let needed_later = self.needed_mb(&self.project.used_bytes());
+        let common = disk::room_mb(&self.plan.local, self.plan.keep_free_mb, needed_later)?;
+        let mut room = self.plan.limits.disk_mb.saturating_sub(in_work).min(common);
+        let mut choice = Choice::default();
+        let mut units = self.queue.units()?;
+        if let Some(within) = Options::read(self.queue)?.complete_groups {
+            order::complete_groups(&mut units, within, |unit| snapshot.of(&unit.run).last > 0);
+        }
+        for unit in units {
+            if choice.taken.len() == wanted {
+                break;
+            }
+            let attempts = snapshot.of(&unit.run);
+            let state = self
+                .queue
+                .state(&unit.run, &attempts, &living, self.most_attempts);
+            if self.owned.contains_key(&unit.run) {
+                choice.supply = Supply::Open;
+                continue;
+            }
+            if self.given_back.get(&unit.run).is_some_and(|n| *n >= AGAIN) {
+                continue;
+            }
+            if !self.queue.is_free(
+                &unit.run,
+                &attempts,
+                &state,
+                (self.plan.limits, self.most_attempts),
+                now,
+            ) {
+                let soon = matches!(
+                    state,
+                    State::Failed(_) | State::Uncertain | State::Abandoned
+                );
+                if soon && choice.supply == Supply::Ended {
+                    choice.supply = Supply::Later;
+                }
+                continue;
+            }
+            // It needs more than this disk can ever hold.
+            if self.project.disk_mb(&unit) / 3 * 2 > self.plan.limits.disk_mb {
+                choice.too_large += 1;
+                continue;
+            }
+            choice.supply = Supply::Open;
+            let needed = self.project.disk_mb(&unit);
+            // The need is an estimate from above, so that a run that is a little larger than
+            // the whole allowance can still work alone.
+            let alone = self.owned.is_empty()
+                && choice.taken.is_empty()
+                && needed > self.plan.limits.disk_mb
+                && needed / 3 * 2 <= room;
+            if needed > room && !alone {
+                choice.shortage = Shortage::Disk;
+                continue;
+            }
+            if let Some(attempt) = self.claim(&unit, &attempts)? {
+                room = room.saturating_sub(needed);
+                choice.taken.push(unit.run.clone());
+                self.owned.insert(
+                    unit.run.clone(),
+                    Owned {
+                        unit,
+                        attempt,
+                        claimed: Instant::now(),
+                        claimed_at: now_rfc3339(),
+                        failed_since: None,
+                        unpublished_since: None,
+                    },
+                );
+            }
+        }
+        Ok(choice)
     }
 
     /// Add the time since the last look, if nothing arrived then for this reason.

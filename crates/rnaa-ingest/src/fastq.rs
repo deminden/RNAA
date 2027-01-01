@@ -3,6 +3,7 @@
 mod admission_tests;
 mod layout;
 mod live;
+mod member_worker;
 mod member_writer;
 mod members;
 mod plan;

@@ -332,27 +332,16 @@ impl Work<'_> {
         }
         Ok(None)
     }
-    fn publish(
+    /// Decode the archive. If its reads cannot be trimmed or mapped meanwhile, do it again
+    /// with files in place of that step.
+    fn decode(
         &self,
-        plan: Plan,
+        request: (&StageRequest<ExtractSettings>, &str),
+        output_paths: &ProjectPaths,
+        extraction: &GenerationHead,
         decoding: Option<Decoding>,
-        metadata: ResourceReservation,
-        execution: ResourceReservation,
-        trimming: Option<(&Trimmer, ResourceReservation)>,
-    ) -> Result<GenerationHead> {
-        let Plan {
-            metadata: planned,
-            request,
-            digest,
-            earlier: _,
-        } = plan;
-        let mut generation = Generation::begin(self.db, OutputGroup::Extract)?;
-        let db = self.db.with_inspection_limits(planned.limits)?;
-        // Decode only after admission, so these observations also drop before
-        // the generation returns its publication allowance on every exit path.
-        let source = ArchiveSource::capture(&db, self)?;
-        db.set_job_request(&digest)?;
-        let output_paths = generation.paths(self.paths)?;
+        (execution, trimming): (ResourceReservation, Option<(&Trimmer, ResourceReservation)>),
+    ) -> Result<(Vec<ManifestArtifact>, Option<Processed>, Option<Staging>)> {
         let trimmer = trimming.as_ref().map(|(trimmer, _)| *trimmer);
         let decode = |execution, trimming| {
             Extractor {
@@ -363,13 +352,7 @@ impl Work<'_> {
                 decoding,
                 fence: self.fence,
             }
-            .execute_admitted(
-                self.run,
-                &output_paths,
-                execution,
-                (&request, &digest),
-                trimming,
-            )
+            .execute_admitted(self.run, output_paths, execution, request, trimming)
         };
         let mut phases = vec![("execution", execution.snapshot().requested.clone())];
         phases.extend(
@@ -377,19 +360,18 @@ impl Work<'_> {
                 .iter()
                 .map(|(_, guard)| ("trimming", guard.snapshot().requested.clone())),
         );
-        let extraction = generation.head().generation_id.clone();
         let mut mapping = self.options.direct.as_ref().map(|direct| Mapping {
             direct,
             config: self.config,
             resources: self.resources,
             root: &self.paths.root,
-            extraction: &extraction,
+            extraction: &extraction.generation_id,
         });
         let (mut execution, mut guard) = (execution, trimming.map(|(_, guard)| guard));
-        let (outputs, processed, staging) = loop {
+        loop {
             let staging = guard
                 .is_some()
-                .then(|| Staging::create(self.paths, generation.head()))
+                .then(|| Staging::create(self.paths, extraction))
                 .transpose()?;
             let trimming =
                 trimmer
@@ -403,7 +385,7 @@ impl Work<'_> {
                         mapping,
                     });
             let error = match decode(execution, trimming) {
-                Ok((outputs, processed)) => break (outputs, processed, staging),
+                Ok((outputs, processed)) => return Ok((outputs, processed, staging)),
                 Err(error) => error,
             };
             let instead = match error.downcast_ref() {
@@ -427,7 +409,37 @@ impl Work<'_> {
                 .into_iter();
             execution = claims.next().context("execution allowance missing")?;
             guard = claims.next();
-        };
+        }
+    }
+    fn publish(
+        &self,
+        plan: Plan,
+        decoding: Option<Decoding>,
+        metadata: ResourceReservation,
+        execution: ResourceReservation,
+        trimming: Option<(&Trimmer, ResourceReservation)>,
+    ) -> Result<GenerationHead> {
+        let Plan {
+            metadata: planned,
+            request,
+            digest,
+            earlier: _,
+        } = plan;
+        let mut generation = Generation::begin(self.db, OutputGroup::Extract)?;
+        let db = self.db.with_inspection_limits(planned.limits)?;
+        // Decode only after admission, so these observations also drop before
+        // the generation returns its publication allowance on every exit path.
+        let source = ArchiveSource::capture(&db, self)?;
+        db.set_job_request(&digest)?;
+        let output_paths = generation.paths(self.paths)?;
+        let trimmer = trimming.as_ref().map(|(trimmer, _)| *trimmer);
+        let (outputs, processed, staging) = self.decode(
+            (&request, &digest),
+            &output_paths,
+            generation.head(),
+            decoding,
+            (execution, trimming),
+        )?;
         // Without trimmed reads the outputs are files.
         let mut mapped = None;
         let staging = if let (Some(staging), Some(trimmer), Some(processed)) =

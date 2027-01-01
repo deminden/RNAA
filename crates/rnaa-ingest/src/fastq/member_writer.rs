@@ -3,16 +3,14 @@
 //! Members are compressed on worker threads in rotation and written by the
 //! caller in order. Their boundaries do not depend on the worker count, so
 //! neither do the output bytes. `members` decodes such files in parallel.
+use super::member_worker::{MemberWorker, QUEUED};
 use std::{
     collections::VecDeque,
     io::{self, Write},
-    sync::mpsc::{Receiver, SyncSender, sync_channel},
-    thread::JoinHandle,
 };
 use zenflate::{CompressionLevel, Compressor, Unstoppable, crc32};
 
 const MEMBER_BYTES: usize = 256 * 1024;
-const QUEUED_PER_WORKER: usize = 2;
 /// Trimmed reads are read back once or twice, so speed matters more than size.
 const LEVEL: u32 = 1;
 /// A gzip header whose extra field holds one `FP` entry for the member size.
@@ -41,10 +39,9 @@ fn compressor() -> Compressor {
     Compressor::new(CompressionLevel::libdeflate(LEVEL))
 }
 
-struct Worker {
-    blocks: SyncSender<Vec<u8>>,
-    members: Receiver<io::Result<Vec<u8>>>,
-    thread: JoinHandle<()>,
+fn encoder() -> impl FnMut(Vec<u8>) -> io::Result<Vec<u8>> {
+    let mut compressor = compressor();
+    move |block| encode(&mut compressor, &block)
 }
 
 pub(crate) struct MemberWriter<W> {
@@ -52,7 +49,7 @@ pub(crate) struct MemberWriter<W> {
     block: Vec<u8>,
     /// Compresses on the calling thread when there are no workers.
     inline: Option<Compressor>,
-    workers: Vec<Worker>,
+    workers: Vec<MemberWorker>,
     // Blocks go to the workers in rotation, so these counters give the order.
     pending: VecDeque<usize>,
     next: usize,
@@ -69,8 +66,7 @@ impl MemberWriter<()> {
     pub(crate) const fn memory_bytes(threads: usize) -> u64 {
         let workers = Self::workers(threads);
         let encoders = if workers == 0 { 1 } else { workers };
-        (MEMBER_BYTES + encoders * (3 * 1024 * 1024 + (QUEUED_PER_WORKER + 1) * 2 * MEMBER_BYTES))
-            as u64
+        (MEMBER_BYTES + encoders * (3 * 1024 * 1024 + (QUEUED + 1) * 2 * MEMBER_BYTES)) as u64
     }
 }
 
@@ -78,26 +74,7 @@ impl<W: Write> MemberWriter<W> {
     pub(crate) fn new(output: W, workers: usize) -> io::Result<Self> {
         let inline = (workers == 0).then(compressor);
         let workers = (0..workers)
-            .map(|_| {
-                let (blocks, queue) = sync_channel::<Vec<u8>>(QUEUED_PER_WORKER);
-                let (results, members) = sync_channel(QUEUED_PER_WORKER);
-                let thread =
-                    std::thread::Builder::new()
-                        .name("rnaa-gzip".into())
-                        .spawn(move || {
-                            let mut compressor = compressor();
-                            for block in queue {
-                                if results.send(encode(&mut compressor, &block)).is_err() {
-                                    break;
-                                }
-                            }
-                        })?;
-                Ok(Worker {
-                    blocks,
-                    members,
-                    thread,
-                })
-            })
+            .map(|_| MemberWorker::start("rnaa-gzip", encoder))
             .collect::<io::Result<_>>()?;
         Ok(Self {
             output,
@@ -114,10 +91,7 @@ impl<W: Write> MemberWriter<W> {
         let Some(worker) = self.pending.pop_front() else {
             return Ok(());
         };
-        let member = self.workers[worker]
-            .members
-            .recv()
-            .map_err(|_| io::Error::other("gzip compression thread stopped"))??;
+        let member = self.workers[worker].take()?;
         self.output.write_all(&member)
     }
 
@@ -128,14 +102,11 @@ impl<W: Write> MemberWriter<W> {
             self.block.clear();
             return self.output.write_all(&member);
         }
-        if self.pending.len() == self.workers.len() * QUEUED_PER_WORKER {
+        if self.pending.len() == self.workers.len() * QUEUED {
             self.write_pending()?;
         }
         let block = std::mem::replace(&mut self.block, Vec::with_capacity(MEMBER_BYTES));
-        self.workers[self.next]
-            .blocks
-            .send(block)
-            .map_err(|_| io::Error::other("gzip compression thread stopped"))?;
+        self.workers[self.next].give(block)?;
         self.pending.push_back(self.next);
         self.next = (self.next + 1) % self.workers.len();
         Ok(())
@@ -166,20 +137,6 @@ impl<W: Write> Write for MemberWriter<W> {
     /// Members end only at their fixed size, so buffered bytes stay here.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
-    }
-}
-
-impl<W> Drop for MemberWriter<W> {
-    fn drop(&mut self) {
-        for Worker {
-            blocks,
-            members,
-            thread,
-        } in self.workers.drain(..)
-        {
-            drop((blocks, members));
-            let _ = thread.join();
-        }
     }
 }
 

@@ -280,7 +280,11 @@ fn unequal(lengths: [usize; 2], spots: usize, alone: std::ops::Range<usize>) -> 
     let quality = "I".repeat(1024);
     let mut text = String::new();
     for spot in 1..=spots {
-        let lengths = if spot % 50 == 0 { [100; 2] } else { lengths };
+        let lengths = if spot.is_multiple_of(50) {
+            [100; 2]
+        } else {
+            lengths
+        };
         for (place, length) in [1, 3].into_iter().zip(lengths) {
             if place == 3 && alone.contains(&spot) {
                 continue;

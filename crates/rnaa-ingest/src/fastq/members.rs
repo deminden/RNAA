@@ -5,21 +5,16 @@
 //! authenticates) the encoded bytes, cuts them into members and hands them to
 //! the workers in turn. A file without usable sizes is decoded serially from
 //! that point, so the output always equals serial multi-member decoding.
+use super::member_worker::{MemberWorker, QUEUED};
 use flate2::read::MultiGzDecoder;
-use std::{
-    io::{self, BufReader, Chain, Cursor, Read},
-    sync::mpsc::{Receiver, SyncSender, sync_channel},
-    thread::JoinHandle,
-};
+use std::io::{self, BufReader, Chain, Cursor, Read};
 
 const WORKERS: usize = 2;
-const QUEUED_PER_WORKER: usize = 2;
 /// Larger members are decoded serially, which bounds the buffers held here.
 /// fasterp writes 256 KiB of FASTQ per member and BGZF at most 64 KiB.
 const MAX_MEMBER_BYTES: usize = 1024 * 1024;
 /// Queued members in both forms, the member being read and the one consumed.
-pub(super) const BUFFER_BYTES: u64 =
-    (2 * (WORKERS * QUEUED_PER_WORKER + 1) * MAX_MEMBER_BYTES) as u64;
+pub(super) const BUFFER_BYTES: u64 = (2 * (WORKERS * QUEUED + 1) * MAX_MEMBER_BYTES) as u64;
 pub(super) const THREADS: u64 = WORKERS as u64;
 
 /// Gzip header bytes up to and including XLEN.
@@ -33,15 +28,9 @@ enum Source<R> {
     Serial(Box<Serial<R>>),
 }
 
-struct Worker {
-    jobs: SyncSender<Vec<u8>>,
-    decoded: Receiver<io::Result<Vec<u8>>>,
-    thread: JoinHandle<()>,
-}
-
 pub(super) struct MemberDecoder<R> {
     source: Option<Source<R>>,
-    workers: Vec<Worker>,
+    workers: Vec<MemberWorker>,
     // Members go to the workers in rotation, so these counters give the order.
     sent: usize,
     received: usize,
@@ -111,24 +100,7 @@ fn decoded_size(member: &[u8]) -> usize {
 impl<R: Read> MemberDecoder<R> {
     pub(super) fn new(input: BufReader<R>) -> io::Result<Self> {
         let workers = (0..WORKERS)
-            .map(|_| {
-                let (jobs, queue) = sync_channel::<Vec<u8>>(QUEUED_PER_WORKER);
-                let (results, decoded) = sync_channel(QUEUED_PER_WORKER);
-                let thread = std::thread::Builder::new()
-                    .name("rnaa-gunzip".into())
-                    .spawn(move || {
-                        for member in queue {
-                            if results.send(inflate(&member)).is_err() {
-                                break;
-                            }
-                        }
-                    })?;
-                Ok(Worker {
-                    jobs,
-                    decoded,
-                    thread,
-                })
-            })
+            .map(|_| MemberWorker::start("rnaa-gunzip", || |member: Vec<u8>| inflate(&member)))
             .collect::<io::Result<_>>()?;
         Ok(Self {
             source: Some(Source::Members(input)),
@@ -197,13 +169,11 @@ impl<R: Read> MemberDecoder<R> {
     }
 
     fn fill_queue(&mut self) {
-        while !self.finished && self.sent - self.received < self.workers.len() * QUEUED_PER_WORKER {
+        while !self.finished && self.sent - self.received < self.workers.len() * QUEUED {
             match self.next_member() {
                 Ok(Some(member)) => {
                     // A stopped worker is reported when its result is due.
-                    let _ = self.workers[self.sent % self.workers.len()]
-                        .jobs
-                        .send(member);
+                    let _ = self.workers[self.sent % self.workers.len()].give(member);
                     self.sent += 1;
                 }
                 Ok(None) => self.finished = true,
@@ -232,10 +202,7 @@ impl<R: Read> Read for MemberDecoder<R> {
                 self.received += 1;
                 self.position = 0;
                 self.current = Vec::new();
-                self.current = worker
-                    .decoded
-                    .recv()
-                    .map_err(|_| io::Error::other("gzip decoding thread stopped"))??;
+                self.current = worker.take()?;
                 continue;
             }
             if let Some(error) = self.failure.take() {
@@ -245,20 +212,6 @@ impl<R: Read> Read for MemberDecoder<R> {
                 Some(Source::Serial(decoder)) => decoder.read(bytes),
                 _ => Ok(0),
             };
-        }
-    }
-}
-
-impl<R> Drop for MemberDecoder<R> {
-    fn drop(&mut self) {
-        for Worker {
-            jobs,
-            decoded,
-            thread,
-        } in self.workers.drain(..)
-        {
-            drop((jobs, decoded));
-            let _ = thread.join();
         }
     }
 }

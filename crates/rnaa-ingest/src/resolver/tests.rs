@@ -5,6 +5,28 @@ use rnaa_storage::error::condition;
 use rnaa_storage::model::InputType;
 mod archives;
 
+/// Resolve with these answers of ENA, and without any archive of NCBI.
+fn resolve(
+    resolver: &EnaResolver,
+    (db, paths, config): (&Database, &ProjectPaths, &ProjectConfig),
+    fetch: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,
+) -> Result<ResolvedProject> {
+    resolver.resolve_project_owned(db, paths, config, &Fence::never(), fetch, |_: &str| {
+        Ok(None)
+    })
+}
+
+fn table_record(table: &Path) -> MetadataOverrideRecord {
+    MetadataOverrideRecord {
+        id: 1,
+        project_id: "project-1".into(),
+        source_path: table.display().to_string(),
+        stored_path: table.display().to_string(),
+        merge_strategy: MetadataMergeStrategy::PreferLocal,
+        added_at: "now".into(),
+    }
+}
+
 type StudyFixture = (
     tempfile::TempDir,
     ProjectPaths,
@@ -38,26 +60,14 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
         }
         Ok(runs)
     };
-    resolver.resolve_project_owned(
-        &db,
-        &paths,
-        &config,
-        &Fence::never(),
-        |_| fetch("control"),
-        |_: &str| Ok(None),
-    )?;
+    resolve(&resolver, (&db, &paths, &config), |_| fetch("control"))?;
     let cohort = db.active_cohort()?.unwrap();
     let publication = db.metadata_publication()?.unwrap();
     let edited = fs::read_to_string(paths.samplesheet_path())?.replace("control", "edited");
     fs::write(paths.samplesheet_path(), &edited)?;
-    let failure = resolver.resolve_project_owned(
-        &db,
-        &paths,
-        &config,
-        &Fence::never(),
-        |_| fetch("source-update"),
-        |_: &str| Ok(None),
-    );
+    let failure = resolve(&resolver, (&db, &paths, &config), |_| {
+        fetch("source-update")
+    });
     assert_eq!(
         condition(&failure.unwrap_err()),
         Some(Condition::InputChanged)
@@ -74,16 +84,11 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
             .all(|run| run.metadata["condition"] == "control")
     );
     assert_eq!(fs::read_to_string(paths.samplesheet_path())?, edited);
-    resolver
-        .with_metadata_conflicts(ConflictPolicy::KeepLocal)
-        .resolve_project_owned(
-            &db,
-            &paths,
-            &config,
-            &Fence::never(),
-            |_| fetch("source-update"),
-            |_: &str| Ok(None),
-        )?;
+    resolve(
+        &resolver.with_metadata_conflicts(ConflictPolicy::KeepLocal),
+        (&db, &paths, &config),
+        |_| fetch("source-update"),
+    )?;
     assert_ne!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
     assert!(
         CohortSnapshot::capture(&db)?
@@ -102,14 +107,7 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
     let (_root, paths, config, db, resolver) = study_fixture(ProjectConfig::default())?;
     let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
     let fetch = |_: &InputRecord| EnaResolver::parse_report_rows(fixture, db.project_id());
-    let first = resolver.resolve_project_owned(
-        &db,
-        &paths,
-        &config,
-        &Fence::never(),
-        fetch,
-        |_: &str| Ok(None),
-    )?;
+    let first = resolve(&resolver, (&db, &paths, &config), fetch)?;
     assert_eq!(first.runs.len(), 2);
     let excluded = first.runs[0].sample_accession.as_deref().unwrap();
     db.add_input(excluded, InputType::SampleExclude)?;
@@ -117,14 +115,7 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
         condition(&db.list_active_runs_for_progress().unwrap_err()),
         Some(Condition::InputChanged)
     );
-    let second = resolver.resolve_project_owned(
-        &db,
-        &paths,
-        &config,
-        &Fence::never(),
-        fetch,
-        |_: &str| Ok(None),
-    )?;
+    let second = resolve(&resolver, (&db, &paths, &config), fetch)?;
     assert_eq!(second.runs.len(), 1);
     assert_eq!(db.list_runs()?.len(), 2);
     assert_eq!(
@@ -135,14 +126,7 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
         second.runs[0].sample_accession.as_deref().unwrap(),
         InputType::SampleExclude,
     )?;
-    let empty = resolver.resolve_project_owned(
-        &db,
-        &paths,
-        &config,
-        &Fence::never(),
-        fetch,
-        |_: &str| Ok(None),
-    )?;
+    let empty = resolve(&resolver, (&db, &paths, &config), fetch)?;
     assert!(empty.runs.is_empty());
     assert!(db.list_active_runs_for_progress()?.is_empty());
     assert_eq!(db.list_runs()?.len(), 2);
@@ -455,14 +439,7 @@ fn a_metadata_table_can_correct_the_library_layout() -> Result<()> {
         &table,
         "run_accession\tlibrary_layout\tcondition\nRUN1\tsingle\tA\n",
     )?;
-    let record = MetadataOverrideRecord {
-        id: 1,
-        project_id: "project-1".into(),
-        source_path: table.display().to_string(),
-        stored_path: table.display().to_string(),
-        merge_strategy: MetadataMergeStrategy::PreferLocal,
-        added_at: "now".into(),
-    };
+    let record = table_record(&table);
     let overrides = load_override_tables(&[record], &Fence::never())?;
     // ENA lists one FASTQ for a run that it declares as paired.
     let mut runs = EnaResolver::parse_report_rows(
@@ -490,14 +467,7 @@ fn a_metadata_table_can_correct_the_library_layout() -> Result<()> {
     assert_eq!(runs[1].library_layout, LibraryLayout::Paired);
 
     fs::write(&table, "run_accession\tlibrary_layout\nRUN1\tmixed\n")?;
-    let record = MetadataOverrideRecord {
-        id: 1,
-        project_id: "project-1".into(),
-        source_path: table.display().to_string(),
-        stored_path: table.display().to_string(),
-        merge_strategy: MetadataMergeStrategy::PreferLocal,
-        added_at: "now".into(),
-    };
+    let record = table_record(&table);
     let invalid = load_override_tables(&[record], &Fence::never())?;
     assert!(apply_overrides(&mut runs[0], &invalid, &Fence::never()).is_err());
     Ok(())

@@ -26,77 +26,64 @@ use std::{
 };
 
 mod outputs;
+mod parameters;
 mod streaming;
-use outputs::{Auxiliary, QuantOutput, write_abundance, write_run_info};
-
-#[derive(serde::Serialize)]
-struct QuantParameters<'a> {
-    engine: &'static str,
-    engine_version: &'static str,
-    algorithm_version: u32,
-    payload_format: &'static str,
-    preprocess_requested: bool,
-    strand: QuantStrand,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    library_orientation: Option<orientation::Evidence>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    unique_counts: Option<unique::Summary>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    library: Option<UsedLibrary>,
-    threads: usize,
-    match_cache: MatchCacheParameters,
-    layout: &'static str,
-    single_fragment_length: Option<f64>,
-    single_fragment_sd: Option<f64>,
-    index: String,
-    index_sha256: &'a str,
-    index_execution: &'a QuantIndexStats,
-    resource_execution: QuantExecution,
-    fastq_execution: FastqSummary,
-    reference_manifest: String,
-    // Retain preprocessing provenance when only the trimmed reads remain.
-    input_lineage: Vec<ManifestArtifact>,
-}
-
-/// How the reads were used, if not as two files or one of a declared layout.
-#[derive(serde::Serialize)]
-struct UsedLibrary {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    declared_layout: Option<&'static str>,
-    layout_used: &'static str,
-    #[serde(flatten)]
-    taken_from_reads: Option<crate::joined::Facts>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pairing_check: Option<pairing::PairingCheck>,
-}
-
-impl UsedLibrary {
-    fn new(run: &RunRecord, pairing_check: Option<pairing::PairingCheck>) -> Option<Self> {
-        let change = run.layout_change();
-        (change.is_some() || pairing_check.is_some()).then(|| Self {
-            declared_layout: change.map(|change| change.evidence.declared_layout.as_str()),
-            layout_used: run.library_layout.as_str(),
-            taken_from_reads: change.map(Into::into),
-            pairing_check,
-        })
-    }
-}
-
-#[derive(serde::Serialize)]
-struct MatchCacheParameters {
-    scope: &'static str,
-    requested_bytes: usize,
-    allocated_bytes: u64,
-    mapping_workers: usize,
-}
-
-#[derive(serde::Serialize)]
-struct QuantExecution {
-    estimate: resources::QuantResources,
-    reservations: Vec<ReservationSnapshot>,
-}
+use outputs::{Auxiliary, QuantOutput, write_abundance, write_bootstraps, write_run_info};
+use parameters::{MatchCacheParameters, QuantExecution, QuantParameters, UsedLibrary};
 
 impl QuantIndexGroup {
+    /// The mapped reads of a run: those that were mapped while its archive was decoded, or
+    /// its files, which are mapped now.
+    fn ready(
+        &self,
+        run: &RunRecord,
+        destination: &QuantDestination<'_>,
+        config: &ProjectConfig,
+        admission: &ExecutionResources,
+        fence: &Fence<'_>,
+    ) -> Result<Ready> {
+        let mut config = config.clone();
+        let cpu_limit = usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX);
+        config.quant.threads = config.quant.threads.clamp(1, cpu_limit);
+        let direct = destination.extraction.and_then(|extraction| {
+            let root = &destination.paths.root;
+            direct::take(root, &run.run_accession, extraction, self, &config)
+        });
+        if let Some(Mapped {
+            run: mut mapped,
+            cache_allocation,
+            one_thread,
+            ..
+        }) = direct
+        {
+            // The memory was reserved for this number.
+            config.quant.threads = config.quant.threads.min(mapped.estimate.threads);
+            mapped.claim_threads(config.quant.threads, admission, fence)?;
+            let trimmed = destination.inputs.iter();
+            return Ok(Ready {
+                mapped,
+                cache_allocation,
+                input_lineage: trimmed
+                    .filter(|input| input.is_trimmed_fastq())
+                    .cloned()
+                    .collect(),
+                one_thread,
+                in_memory: true,
+                config,
+            });
+        }
+        let out_dir = QuantArtifacts::for_run(destination.paths, &run.run_accession).out_dir;
+        let plan = self.plan_run(run, &destination.inputs, &config, admission, fence)?;
+        Ok(Ready {
+            mapped: self.map_run(&plan, &config, admission, &out_dir, fence)?,
+            cache_allocation: plan.cache_allocation,
+            input_lineage: plan.inputs.into_inputs(),
+            one_thread: config.quant.threads == 1,
+            in_memory: false,
+            config,
+        })
+    }
+
     /// Quantify one run against this group's authenticated index.
     pub fn quantify(
         &self,
@@ -108,49 +95,24 @@ impl QuantIndexGroup {
         fence: &Fence<'_>,
     ) -> Result<ProducedQuant> {
         let measurement = rnaa_runtime::metrics::Measurement::start();
+        let started_at = now_rfc3339();
+        let start_time = unix_seconds();
         if index_path != self.index_path() {
             return Err(Condition::InputChanged.with_message(
                 "quant worker group's frozen reference index changed; retry with the current reference",
             ));
         }
-        let mut effective = config.clone();
-        let cpu_limit = usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX);
-        effective.quant.threads = config.quant.threads.clamp(1, cpu_limit);
-        let direct = destination.extraction.and_then(|extraction| {
-            let root = &destination.paths.root;
-            direct::take(root, &run.run_accession, extraction, self, config)
-        });
-        let in_memory = direct.is_some();
-        let mut one_thread = effective.quant.threads == 1;
-        if let Some(mapped) = &direct {
-            one_thread = mapped.one_thread;
-            // The memory was reserved for this number.
-            effective.quant.threads = effective.quant.threads.min(mapped.run.estimate.threads);
-        }
-        let config = &effective;
+        let Ready {
+            mapped,
+            cache_allocation,
+            mut input_lineage,
+            one_thread,
+            in_memory,
+            config,
+        } = self.ready(run, &destination, config, admission, fence)?;
+        let config = &config;
         let artifacts = QuantArtifacts::for_run(destination.paths, &run.run_accession);
         let out_dir = &artifacts.out_dir;
-        let started_at = now_rfc3339();
-        let start_time = unix_seconds();
-        let (mapped, cache_allocation, mut input_lineage) = match direct {
-            Some(direct) => {
-                let trimmed = destination.inputs.iter();
-                let trimmed = trimmed.filter(|input| input.is_trimmed_fastq()).cloned();
-                let trimmed = trimmed.collect();
-                let Mapped {
-                    mut run,
-                    cache_allocation,
-                    ..
-                } = direct;
-                run.claim_threads(config.quant.threads, admission, fence)?;
-                (run, cache_allocation, trimmed)
-            }
-            None => {
-                let plan = self.plan_run(run, &destination.inputs, config, admission, fence)?;
-                let mapped = self.map_run(&plan, config, admission, out_dir, fence)?;
-                (mapped, plan.cache_allocation, plan.inputs.into_inputs())
-            }
-        };
         let MappedRun {
             index,
             estimate,
@@ -227,17 +189,7 @@ impl QuantIndexGroup {
                 run: &run.run_accession,
                 processed: observed.processed,
                 strand,
-                fragments: match (paired, observed.fragment_lengths()) {
-                    (true, Some(lengths)) => Fragments::Observed(lengths.to_vec()),
-                    (true, None) => Fragments::Given {
-                        mean: options.quant.mean_fragment_length,
-                        sd: options.quant.fragment_length_sd,
-                    },
-                    (false, _) => Fragments::Given {
-                        mean: config.quant.single_fragment_length,
-                        sd: config.quant.single_fragment_sd,
-                    },
-                },
+                fragments: fragments(paired, &observed, &options.quant, &config.quant),
                 config: &config.quant,
                 start_time: &start_time,
             };
@@ -253,40 +205,13 @@ impl QuantIndexGroup {
                 options: options.quant,
                 seed,
             };
-            let threads = options.threads;
-            let samples = settings
-                .kept
-                .then(|| source.all(settings.samples, threads))
-                .transpose()?;
-            let summary = match &samples {
-                Some(samples) => source.summary_of(samples)?,
-                None => source.summary(settings.samples, threads, fence)?,
-            };
-            let path = &artifacts.bootstrap_summary;
-            optional.push(writer.write("BOOTSTRAP_SUMMARY.H5", path, |output| {
-                summary.write(output, fence)
-            })?);
-            if let Some(samples) = &samples {
-                let version = format!("kallistors {}", rnaa_storage::engines::KALLISTORS);
-                let names: Vec<_> = index.transcript_names.iter().map(String::as_str).collect();
-                let values = bootstraps::Kallisto {
-                    names: &names,
-                    lengths: &index.transcript_lengths,
-                    counts: &result.est_counts,
-                    effective_lengths: &result.eff_lengths,
-                    processed: observed.processed,
-                    fragment_lengths: observed.fragment_length_hist.as_deref(),
-                    index_version: index.index_version,
-                    version: &version,
-                    call: &call,
-                    start_time: &start_time,
-                };
-                optional.push(
-                    writer.write("BOOTSTRAPS.H5", &artifacts.bootstraps, |output| {
-                        bootstraps::write_kallisto(output, out_dir, values, samples, threads)
-                    })?,
-                );
-            }
+            optional.extend(write_bootstraps(
+                (settings, source, options.threads),
+                (&index, &result, &observed),
+                (&call, &start_time),
+                &artifacts,
+                &writer,
+            )?);
         }
         drop((input, options));
         let abundance = write_abundance(&artifacts.abundance_h5, &index, &result, &writer)?;
@@ -366,6 +291,38 @@ impl QuantIndexGroup {
 fn match_cache(config: &ProjectConfig) -> Result<kallistors::pseudoalign::MatchCacheSize> {
     kallistors::pseudoalign::MatchCacheSize::from_bytes(config.quant.match_cache_bytes()?)
         .map_err(|error| anyhow::anyhow!("invalid quant match cache: {error}"))
+}
+
+/// The fragment lengths that a run was counted with.
+fn fragments(
+    paired: bool,
+    observed: &Observed,
+    used: &kallistors::quant::QuantOptions,
+    config: &rnaa_storage::config::QuantConfig,
+) -> Fragments {
+    match (paired, observed.fragment_lengths()) {
+        (true, Some(lengths)) => Fragments::Observed(lengths.to_vec()),
+        (true, None) => Fragments::Given {
+            mean: used.mean_fragment_length,
+            sd: used.fragment_length_sd,
+        },
+        (false, _) => Fragments::Given {
+            mean: config.single_fragment_length,
+            sd: config.single_fragment_sd,
+        },
+    }
+}
+
+/// A mapped run and what its counts need to know of the mapping.
+struct Ready {
+    mapped: MappedRun,
+    cache_allocation: kallistors::pseudoalign::MatchCacheAllocation,
+    input_lineage: Vec<ManifestArtifact>,
+    one_thread: bool,
+    /// The reads were never stored.
+    in_memory: bool,
+    /// With the threads that the run has.
+    config: ProjectConfig,
 }
 
 /// Class counts of a run, with those of both orientations if requested.

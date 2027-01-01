@@ -391,6 +391,55 @@ pub(crate) fn bytes_of_run(source: &Path, samples: u32) -> Result<u64> {
     draws::bytes_each([classes.as_path()], (samples, true))
 }
 
+fn digest(path: &Path) -> Result<String> {
+    Ok(ManifestArtifact::snapshot_checked("FILE", path, &Fence::never())?.checksum)
+}
+
+impl Wanted {
+    /// The numbers of samples whose summaries others may ask for.
+    fn summaries(&self, origin: &Origin) -> Vec<Origin> {
+        let usual = Deseq2Config::usual_draws().into_iter();
+        let numbers: BTreeSet<_> = usual
+            .filter(|&number| number <= self.samples)
+            .chain((self.samples > 1).then_some(self.samples))
+            .collect();
+        let of = |samples| Origin {
+            samples,
+            ..origin.clone()
+        };
+        numbers.into_iter().map(of).collect()
+    }
+}
+
+/// What an earlier command wrote for this sample, if it is complete and the same.
+fn known_sample(
+    sample: &Sample,
+    wanted: &Wanted,
+    origins: &[Origin],
+    with_runs: bool,
+) -> Result<Option<Complete>> {
+    let Ok(known) = read_complete(&sample.file.with_extension("json")) else {
+        return Ok(None);
+    };
+    let is = |path: &Path, sha256: &str| digest(path).is_ok_and(|now| now == sha256);
+    let runs_file = runs_file(&sample.file);
+    let has_runs = || {
+        let part = known.per_run_values.as_ref();
+        part.is_some_and(|part| is(&runs_file, &part.sha256))
+    };
+    let current = known.description.is_of(origins, wanted.samples)
+        && is(&sample.file, &known.sha256)
+        && (!with_runs || has_runs());
+    let cached = || {
+        let mut all = origins.iter().flat_map(|origin| wanted.summaries(origin));
+        wanted
+            .cache
+            .as_ref()
+            .is_none_or(|cache| all.all(|origin| cache.has(&origin).unwrap_or(false)))
+    };
+    Ok((current && cached()).then_some(known))
+}
+
 /// The complete file of a sample, and whether it was there before.
 fn write_sample(
     sample: &Sample,
@@ -398,9 +447,6 @@ fn write_sample(
     threads: usize,
 ) -> Result<(Complete, bool)> {
     let fence = &Fence::never();
-    let digest = |path: &Path| -> Result<String> {
-        Ok(ManifestArtifact::snapshot_checked("FILE", path, fence)?.checksum)
-    };
     let mut origins = Vec::new();
     for (run, seed) in &sample.runs {
         let seed = match seed {
@@ -411,38 +457,11 @@ fn write_sample(
         let drawn = (wanted.samples, seed);
         origins.push(Origin::of(&run.run_accession, files, drawn, fence)?);
     }
-    let summaries = |origin: &Origin| -> Vec<Origin> {
-        let usual = Deseq2Config::usual_draws().into_iter();
-        let numbers: BTreeSet<_> = usual
-            .filter(|&number| number <= wanted.samples)
-            .chain((wanted.samples > 1).then_some(wanted.samples))
-            .collect();
-        let of = |samples| Origin {
-            samples,
-            ..origin.clone()
-        };
-        numbers.into_iter().map(of).collect()
-    };
     let record = sample.file.with_extension("json");
     let runs_file = runs_file(&sample.file);
     let with_runs = wanted.per_run_values && sample.runs.len() > 1;
-    if let Ok(known) = read_complete(&record)
-        && known.description.is_of(&origins, wanted.samples)
-        && digest(&sample.file).is_ok_and(|now| now == known.sha256)
-        && (!with_runs
-            || known
-                .per_run_values
-                .as_ref()
-                .is_some_and(|known| digest(&runs_file).is_ok_and(|now| now == known.sha256)))
-    {
-        let mut all = origins.iter().flat_map(&summaries);
-        let cached = wanted
-            .cache
-            .as_ref()
-            .is_none_or(|cache| all.all(|origin| cache.has(&origin).unwrap_or(false)));
-        if cached {
-            return Ok((known, true));
-        }
+    if let Some(known) = known_sample(sample, wanted, &origins, with_runs)? {
+        return Ok((known, true));
     }
 
     let mut sum: Option<Drawn> = None;
@@ -452,7 +471,7 @@ fn write_sample(
         let drawn = Drawn::new(run, wanted.samples, Some(origin.seed), threads, fence)
             .with_context(|| format!("run {}", run.run_accession))?;
         if let Some(cache) = &wanted.cache {
-            for origin in summaries(origin) {
+            for origin in wanted.summaries(origin) {
                 let samples = &drawn.samples[..origin.samples as usize];
                 let summary = RunClasses::summary_of(samples, origin.seed)?;
                 let mut file = tempfile::NamedTempFile::new()?;
