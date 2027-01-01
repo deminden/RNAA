@@ -30,6 +30,22 @@ mod lock;
 mod tests {
     use super::lock::{dependency_digest, locked_packages};
 
+    /// Every change of a dependency, also of a build tool, gives other digests, and then RNAA
+    /// counts all runs again. If the results are the same, name the digests under
+    /// `same-results` in `Cargo.toml`; if they are not, change them here.
+    #[test]
+    fn new_dependencies_do_not_make_counts_outdated_unnoticed() {
+        let digests = [
+            super::KALLISTORS_DEPENDENCIES_SHA256,
+            super::FASTERP_DEPENDENCIES_SHA256,
+        ];
+        let known = [
+            "91f12f7746750b9a2e941cab8e7c769cbd06a143394a196cbafaefa5e18dc212",
+            "43a10c531ecb4ac7bcdd0284e7ce94391e2ef6122745853c6870d8588dceebe6",
+        ];
+        assert_eq!(digests, known);
+    }
+
     #[test]
     fn counts_of_every_release_with_equal_results_stay_valid() {
         for version in [

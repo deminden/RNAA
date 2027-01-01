@@ -16,8 +16,8 @@ Projects and queues of 0.15.3 go on unchanged, also with workers of both version
 - **`rnaa resolve` asks the archives only about runs that it does not know yet.** Adding 104 runs to a project with 26,000 took 12 minutes, as NCBI was asked about each of the 26,000 again. Now it takes seconds. The runs of a study are still looked up each
   time. `rnaa resolve --force`, which had no effect before, asks about everything again. [Start and resume](docs/operations.md#start-and-resume)
 - **Runs with a barcode for a mate are excluded before they are decoded** by workers of a queue, if the lengths of the reads alone show that too few can pass trimming. The outcome, `excluded_by_quality`, and the advice are the same as after trimming.
-
 - kallistors 0.11.1, which reads and writes HDF5 with hdf5-pure 0.49. Counts, read classes and bootstrap samples are those of 0.11.0, and results and cached samples of earlier releases stay valid. The other dependencies are at their latest releases.
+- rsdeseq2 0.14.3. It changes only a file reader that RNAA does not use, so that results stay the same.
 
 ### Added
 
