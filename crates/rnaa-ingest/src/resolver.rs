@@ -12,6 +12,7 @@ mod sra;
 mod together;
 
 use earlier::Earlier;
+pub use earlier::Reuse;
 pub use effect::{excluded_run, excluding_run, without_effect};
 pub(crate) use overrides::layout_is_set;
 use overrides::{
@@ -106,8 +107,8 @@ pub struct EnaResolver {
     client: Client,
     fields: Vec<String>,
     metadata_conflicts: ConflictPolicy,
-    /// Answers that an earlier command of the project got are good enough.
-    uses_earlier: bool,
+    /// Which answers that an earlier command of the project got are good enough.
+    reuse: Reuse,
 }
 
 /// Runs that another project resolved.
@@ -127,7 +128,7 @@ impl EnaResolver {
             client: crate::metadata_http_client()?,
             fields,
             metadata_conflicts: ConflictPolicy::Fail,
-            uses_earlier: false,
+            reuse: Reuse::Nothing,
         })
     }
 
@@ -136,8 +137,8 @@ impl EnaResolver {
         self
     }
 
-    pub fn with_earlier_answers(mut self, used: bool) -> Self {
-        self.uses_earlier = used;
+    pub fn with_earlier_answers(mut self, reuse: Reuse) -> Self {
+        self.reuse = reuse;
         self
     }
 
@@ -155,9 +156,9 @@ impl EnaResolver {
         let fence = owned.job_fence();
         let extended = self.with_filter_fields(&owned, &fence, || self.fetch_field_names());
         let result = extended.and_then(|resolver| {
-            let used = self.uses_earlier;
-            let earlier = Earlier::read(paths, "ena", resolver.fields.join(","), used);
-            let earlier_archives = Earlier::read(paths, "archive", "sra".into(), used);
+            let reuse = self.reuse;
+            let earlier = Earlier::read(paths, "ena", resolver.fields.join(","), reuse);
+            let earlier_archives = Earlier::read(paths, "archive", "sra".into(), reuse);
             let answers = resolver.ask_ahead(&owned, &earlier, &fence)?;
             let archives = Archives {
                 client: &self.client,
@@ -190,7 +191,10 @@ impl EnaResolver {
                     let runs = answers
                         .take(&input.input_id)
                         .unwrap_or_else(|| resolver.ask(input, &fence))?;
-                    earlier.put(&input.input_id, &runs);
+                    // Files that are missing today may come tomorrow.
+                    if runs.iter().all(|run| !run.remote_files.is_empty()) {
+                        earlier.put(&input.input_id, &runs);
+                    }
                     Ok(runs)
                 },
                 archives,
@@ -211,6 +215,10 @@ impl EnaResolver {
         config: &ProjectConfig,
         known: &[RunRecord],
     ) -> Result<ResolvedProject> {
+        let known: HashMap<_, _> = known
+            .iter()
+            .map(|run| (run.run_accession.as_str(), run))
+            .collect();
         let mut lease = rnaa_storage::jobs::lifecycle::wait_for_project(
             db,
             rnaa_storage::jobs::JobStage::Resolve,
@@ -222,14 +230,14 @@ impl EnaResolver {
             config,
             &owned.job_fence(),
             |input| {
-                let run = known.iter().find(|run| run.run_accession == input.input_id);
-                let run =
-                    run.with_context(|| format!("nothing is known about {}", input.input_id))?;
+                let run = known
+                    .get(input.input_id.as_str())
+                    .with_context(|| format!("nothing is known about {}", input.input_id))?;
                 Ok(vec![RunRecord {
                     project_id: db.project_id().into(),
                     state: rnaa_storage::RunState::Resolved,
                     last_error: None,
-                    ..run.clone()
+                    ..(*run).clone()
                 }])
             },
             |_: &str| Ok(None),
@@ -271,7 +279,7 @@ impl EnaResolver {
             match all - remote.len() {
                 0 => eprintln!("Looking up accessions in the European Nucleotide Archive"),
                 known => eprintln!(
-                    "note: what the archive said about {known} of {all} accession(s) is known from an earlier command; `rnaa resolve` asks again"
+                    "note: what the archive said about {known} of {all} accession(s) is known from an earlier command; `rnaa resolve --force` asks again"
                 ),
             }
         }
@@ -408,9 +416,10 @@ impl EnaResolver {
             fence,
         )?;
         // `run` resolves each time. What the last resolution said is not news then.
-        let said = match self.uses_earlier {
-            true => db.resolution_warnings()?,
-            false => Vec::new(),
+        let said = if self.reuse == Reuse::All {
+            db.resolution_warnings()?
+        } else {
+            Vec::new()
         };
         for warning in warnings.iter().filter(|warning| !said.contains(warning)) {
             warn(format_args!("{warning}"));

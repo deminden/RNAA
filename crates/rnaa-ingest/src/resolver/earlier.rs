@@ -15,6 +15,28 @@ use std::{
 
 const HOUR_MS: i64 = 3_600_000;
 
+/// Which answers of an earlier command are good enough.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Reuse {
+    /// Everything is asked again.
+    Nothing,
+    /// What is known about a run, but a study, a sample or a project is asked for its runs.
+    #[default]
+    Runs,
+    /// Also the runs of a study, for a command that is started again and again.
+    All,
+}
+
+impl Reuse {
+    fn allows(self, kind: InputType) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Runs => kind == InputType::Run,
+            Self::All => true,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(bound = "T: Serialize + DeserializeOwned")]
 struct Stored<T> {
@@ -32,8 +54,7 @@ struct Answer<T> {
 pub(super) struct Earlier<T> {
     path: PathBuf,
     question: String,
-    /// The answers may be used, not only replaced.
-    used: bool,
+    reuse: Reuse,
     known: BTreeMap<String, Answer<T>>,
     new: Mutex<BTreeMap<String, Answer<T>>>,
 }
@@ -44,13 +65,13 @@ fn now_ms() -> i64 {
 
 fn hours(kind: InputType) -> i64 {
     match kind {
-        InputType::Run => 24 * 7,
+        InputType::Run => 24 * 90,
         _ => 24,
     }
 }
 
 impl<T: Clone + Serialize + DeserializeOwned> Earlier<T> {
-    pub fn read(paths: &ProjectPaths, name: &str, question: String, used: bool) -> Self {
+    pub fn read(paths: &ProjectPaths, name: &str, question: String, reuse: Reuse) -> Self {
         let path = paths
             .manifests_dir
             .join("resolve")
@@ -65,14 +86,14 @@ impl<T: Clone + Serialize + DeserializeOwned> Earlier<T> {
         Self {
             path,
             question,
-            used,
+            reuse,
             known,
             new: Mutex::default(),
         }
     }
 
     pub fn get(&self, id: &str, kind: InputType) -> Option<T> {
-        let answer = self.known.get(id).filter(|_| self.used)?;
+        let answer = self.known.get(id).filter(|_| self.reuse.allows(kind))?;
         let age = now_ms() - answer.asked_ms;
         (0..hours(kind) * HOUR_MS)
             .contains(&age)
@@ -128,26 +149,28 @@ mod tests {
         let root = tempfile::tempdir()?;
         let paths = ProjectPaths::new(root.path());
         paths.ensure_layout()?;
-        let open = |question: &str, used| Earlier::read(&paths, "ena", question.into(), used);
-        let first: Earlier<u32> = open("fields", true);
+        let open = |question: &str, reuse| Earlier::read(&paths, "ena", question.into(), reuse);
+        let first: Earlier<u32> = open("fields", Reuse::All);
         assert_eq!(first.get("SRR1", InputType::Run), None);
         first.put("SRR1", &7);
         first.save();
         let get = |earlier: Earlier<u32>, kind| earlier.get("SRR1", kind);
-        assert_eq!(get(open("fields", true), InputType::Run), Some(7));
-        // `rnaa resolve` asks again.
-        assert_eq!(get(open("fields", false), InputType::Run), None);
-        assert_eq!(get(open("other fields", true), InputType::Run), None);
+        assert_eq!(get(open("fields", Reuse::All), InputType::Run), Some(7));
+        // `rnaa resolve` asks for the runs of a study again, and with `--force` for all.
+        assert_eq!(get(open("fields", Reuse::Runs), InputType::Run), Some(7));
+        assert_eq!(get(open("fields", Reuse::Runs), InputType::Study), None);
+        assert_eq!(get(open("fields", Reuse::Nothing), InputType::Run), None);
+        assert_eq!(get(open("other fields", Reuse::All), InputType::Run), None);
 
-        let mut old: Earlier<u32> = open("fields", true);
+        let mut old: Earlier<u32> = open("fields", Reuse::All);
         old.known.get_mut("SRR1").unwrap().asked_ms -= 25 * HOUR_MS;
         assert_eq!(old.get("SRR1", InputType::Run), Some(7));
         assert_eq!(old.get("SRR1", InputType::Study), None);
-        old.known.get_mut("SRR1").unwrap().asked_ms -= 8 * 24 * HOUR_MS;
+        old.known.get_mut("SRR1").unwrap().asked_ms -= 90 * 24 * HOUR_MS;
         assert_eq!(old.get("SRR1", InputType::Run), None);
         old.put("SRR2", &8);
         old.save();
-        let last: Earlier<u32> = open("fields", true);
+        let last: Earlier<u32> = open("fields", Reuse::All);
         assert_eq!(last.known.keys().collect::<Vec<_>>(), ["SRR2"]);
         Ok(())
     }

@@ -264,7 +264,7 @@ fn run_command(
     } else {
         rnaa_storage::activity::set("looking up accessions", None);
         let options = ResolveArgs {
-            uses_earlier: true,
+            by_run: true,
             ..command_defaults("resolve")?
         };
         resolve_runs(paths, db, config, options)?

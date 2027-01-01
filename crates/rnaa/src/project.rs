@@ -7,7 +7,9 @@ use crate::cli::{
 use anyhow::{Result, bail};
 use rnaa_ingest::local::{self, LocalReads};
 use rnaa_ingest::refs::{ExportedReference, export_reference, import_reference, prepare_reference};
-use rnaa_ingest::resolver::{EnaResolver, check_metadata_table, excluded_run, excluding_run};
+use rnaa_ingest::resolver::{
+    EnaResolver, Reuse, check_metadata_table, excluded_run, excluding_run,
+};
 use rnaa_storage::Database;
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::model::InputType;
@@ -359,9 +361,14 @@ pub(crate) fn resolve_runs(
 ) -> Result<Option<crate::failures::RunFailures>> {
     let before = db.active_cohort()?;
     tables::follow(paths, db)?;
+    let reuse = match (args.force, args.by_run) {
+        (true, _) => Reuse::Nothing,
+        (false, true) => Reuse::All,
+        (false, false) => Reuse::Runs,
+    };
     let resolver = EnaResolver::new(config.resolver.fields.clone())?
         .with_metadata_conflicts(args.metadata_conflicts)
-        .with_earlier_answers(args.uses_earlier);
+        .with_earlier_answers(reuse);
     // Beside a command that downloads or counts, its settings hold: with others, the
     // runs that it works on would get other sources.
     let at_work;
@@ -372,11 +379,6 @@ pub(crate) fn resolve_runs(
         at_work = db.catalog_config()?;
         &at_work
     };
-    if args.force {
-        tracing::info!(
-            "force flag set; resolver will refresh ENA metadata and upsert existing runs"
-        );
-    }
     let known = args.known.as_deref().map(rnaa_ingest::resolver::read_known);
     let known = known.transpose()?;
     let mut attempts = 1..5;

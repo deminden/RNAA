@@ -339,7 +339,7 @@ pub(crate) struct AddArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct ResolveArgs {
-    /// Has no effect: every `resolve` looks up the accessions again.
+    /// Ask the archives again about runs that are known already.
     #[arg(long)]
     pub(crate) force: bool,
     /// What to do when a source value and your edit both changed.
@@ -348,9 +348,9 @@ pub(crate) struct ResolveArgs {
     /// Take the runs from this file of another project instead of asking the archive.
     #[arg(long, hide = true, value_name = "FILE")]
     pub(crate) known: Option<PathBuf>,
-    /// Set by `run`, which is often started again.
+    /// Set by `run`, which is often started again and also keeps the runs of a study.
     #[arg(skip)]
-    pub(crate) uses_earlier: bool,
+    pub(crate) by_run: bool,
 }
 
 #[derive(Args, Debug)]

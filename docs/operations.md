@@ -1118,8 +1118,9 @@ the last five in lines that begin with `unfinished`.
 ### Start and resume
 
 A command that is started again first makes sure that the known files are unchanged. It reads files that it does not know yet, several at a time, and says how far it is
-(`Stage  verifying files | 412/1942`). Checksums are kept, so the next start only looks at size and times. `run` also uses the answers of ENA from
-earlier commands: for a week about a run, and for a day about a study, which can get more runs. `rnaa resolve` always asks again.
+(`Stage  verifying files | 412/1942`). Checksums are kept, so the next start only looks at size and times. `run` and `resolve` also use the answers
+of the archives from earlier commands: for 90 days about a run, and `run` for a day about a study, which can get more runs. So adding 100 runs to a project with 26,000 asks for
+these 100 only and takes seconds. `rnaa resolve --force` asks for everything again, which takes minutes for thousands of runs.
 
 **How long a restart takes** follows from the files, not from the counts that are left. With known checksums, some thousand files are looked at within seconds to a few minutes, slower on a
 busy cluster filesystem. The check of the counted runs then takes some hundredths of a second for each run. Files without a known checksum are read
