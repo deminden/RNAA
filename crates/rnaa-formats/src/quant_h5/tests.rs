@@ -149,7 +149,7 @@ fn identifiers_cross_row_windows_without_fixed_width_padding() -> Result<()> {
 #[test]
 fn historical_schema_and_malformed_shapes_are_rejected() -> Result<()> {
     let mut file = FileBuilder::new();
-    file.create_dataset("est_counts").with_f64_data(&[1.0]);
+    file.create_dataset("est_counts").with_data::<f64>(&[1.0]);
     assert!(QuantReader::open(frozen(&file.finish()?)?, None, &Fence::never()).is_err());
     let mut bytes = Vec::new();
     write(&mut bytes, values(&["a", "b", "c"]), &Fence::never())?;
@@ -181,14 +181,14 @@ fn both_schemas_of_identifiers_are_read_in_any_window() -> Result<()> {
         &Fence::never(),
     )?;
     let mut old = FileBuilder::new();
-    old.create_dataset("rnaa_schema").with_u32_data(&[1]);
+    old.create_dataset("rnaa_schema").with_data::<u32>(&[1]);
     let packing = crate::hdf_output::Packing::None;
     let labels = ids.iter().copied().map(Ok);
     crate::hdf_output::add_strings(&mut old, "ids", packing, labels, &Fence::never())?;
     old.create_dataset("lengths")
-        .with_u32_data(&vec![100; ids.len()]);
+        .with_data::<u32>(&vec![100; ids.len()]);
     for name in ["eff_lengths", "est_counts", "tpm"] {
-        old.create_dataset(name).with_f64_data(&ones);
+        old.create_dataset(name).with_data::<f64>(&ones);
     }
     let old = old.finish()?;
     let text = names.concat().len();
@@ -216,23 +216,23 @@ fn invalid_offsets_types_and_compressed_layouts_fail_closed() -> Result<()> {
     for invalid in ["offsets", "type", "compressed", "values", "schema", "shape"] {
         let mut file = FileBuilder::new();
         file.create_dataset("rnaa_schema")
-            .with_u32_data(&[if invalid == "schema" { 3 } else { 1 }]);
-        file.create_dataset("lengths").with_u32_data(&[10, 20]);
+            .with_data::<u32>(&[if invalid == "schema" { 3 } else { 1 }]);
+        file.create_dataset("lengths").with_data::<u32>(&[10, 20]);
         file.create_dataset("ids_offsets")
-            .with_u64_data(if invalid == "offsets" {
+            .with_data::<u64>(if invalid == "offsets" {
                 &[0, 9, 2]
             } else {
                 &[0, 1, 2]
             });
-        file.create_dataset("ids_bytes").with_u8_data(b"ab");
+        file.create_dataset("ids_bytes").with_data::<u8>(b"ab");
         file.create_dataset("eff_lengths")
-            .with_f64_data(&[5.0, 10.0]);
+            .with_data::<f64>(&[5.0, 10.0]);
         let counts = file.create_dataset("est_counts");
         if invalid == "type" {
-            counts.with_f32_data(&[1.0, 2.0]);
+            counts.with_data::<f32>(&[1.0, 2.0]);
         } else {
             let values = [1.0, 2.0];
-            counts.with_f64_data(&values[..if invalid == "shape" { 1 } else { 2 }]);
+            counts.with_data::<f64>(&values[..if invalid == "shape" { 1 } else { 2 }]);
             if invalid == "compressed" {
                 counts
                     .with_chunks(&[2])
@@ -240,7 +240,7 @@ fn invalid_offsets_types_and_compressed_layouts_fail_closed() -> Result<()> {
             }
         }
         file.create_dataset("tpm")
-            .with_f64_data(if invalid == "values" {
+            .with_data::<f64>(if invalid == "values" {
                 &[f64::INFINITY, 1.0]
             } else {
                 &[1.0, 1.0]

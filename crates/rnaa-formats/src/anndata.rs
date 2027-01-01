@@ -182,10 +182,10 @@ mod tests {
             assert_eq!(x.filters()?, [hdf5_pure::FilterId::Deflate]);
             let expected = [0.0, 10.0, 1.0, 11.0, 2.0, 12.0];
             if kind == MatrixKind::Counts {
-                let read = x.read_u32()?;
+                let read = x.read::<u32>()?;
                 assert_eq!(read, expected.map(|v| v as u32));
             } else {
-                assert_eq!(x.read_f64()?, expected.map(|v| v + 0.5));
+                assert_eq!(x.read::<f64>()?, expected.map(|v| v + 0.5));
             }
             assert_eq!(
                 file.dataset("obs/_index")?.read_string()?,
@@ -230,8 +230,8 @@ mod tests {
         let x = hdf5_pure::File::from_bytes(bytes)?.dataset("X")?;
         let chunks = x.chunks()?;
         assert_eq!(chunks.len(), 4);
-        assert!(chunks.iter().map(|chunk| chunk.storage_size).sum::<u64>() < genes * 8);
-        let counts = x.read_u32()?;
+        assert!(chunks.iter().map(|chunk| chunk.storage_size()).sum::<u64>() < genes * 8);
+        let counts = x.read::<u32>()?;
         let (first_sample, second_sample) = counts.split_at(genes as usize);
         assert_eq!(first_sample.first(), Some(&u32::MAX));
         assert_eq!(first_sample.last(), Some(&0));

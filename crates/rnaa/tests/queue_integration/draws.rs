@@ -75,7 +75,7 @@ fn workers_draw_samples_and_never_lose_a_count_for_them() {
     assert_eq!(names, [first, second.clone()]);
     let own = hdf5_pure::File::open(draws.join(format!("{second}.h5"))).unwrap();
     let floats = |file: &hdf5_pure::File, name: &str| {
-        let values = file.dataset(name).unwrap().read_f32().unwrap();
+        let values = file.dataset(name).unwrap().read::<f32>().unwrap();
         values
             .into_iter()
             .filter(|value| *value > 0.0)

@@ -1,10 +1,10 @@
 //! Bounded numeric and byte-array chunks shared by the native HDF5 formats.
-use crate::hdf_source::HdfSource;
+use crate::hdf_source::{HdfSource, element_bytes};
 use anyhow::{Result, bail};
 use flate2::{Decompress, FlushDecompress, Status};
 use hdf5_pure::{
     ChunkIndex, Dataset, DatasetBuilder, Datatype, DeflateLevel, FileAccessProperties, FileBuilder,
-    FilterDisposition, Layout, MaxExtent, MemoryStrategy, MetadataCacheConfig, SyncPolicy,
+    FilterDisposition, Layout, MaxExtent, MetadataCacheConfig, SyncPolicy,
 };
 use rnaa_runtime::{Fence, error::Condition};
 use std::{
@@ -28,7 +28,7 @@ pub(crate) fn chunk_storage_bound(raw_bytes: u64, filtered: bool) -> u64 {
 
 pub(crate) fn extendible_chunks(data: &mut DatasetBuilder, elements: u64, deflate: bool) {
     data.with_shape(&[0])
-        .with_maxshape(&[MaxExtent::Unlimited])
+        .with_maxshape(&[MaxExtent::unlimited()])
         .with_chunks(&[elements]);
     if deflate {
         data.with_deflate(DeflateLevel::One);
@@ -77,7 +77,6 @@ impl ChunkOutput {
         let file = hdf5_pure::File::open_rw_with_options(
             path,
             FileAccessProperties::new()
-                .with_memory_strategy(MemoryStrategy::Bounded)
                 .with_metadata_cache(MetadataCacheConfig::new(cache_bytes))
                 .with_sync_policy(SyncPolicy::OnClose),
         )?;
@@ -166,7 +165,7 @@ impl ChunkLayout {
         let &[elements] = shape.as_slice() else {
             bail!("native chunked HDF5 data must be one-dimensional");
         };
-        let element_bytes = datatype.type_size() as u64;
+        let element_bytes = element_bytes(&datatype)?;
         if elements == 0
             || expected_elements.is_some_and(|expected| elements != expected)
             || elements
@@ -174,7 +173,7 @@ impl ChunkLayout {
                 .is_none_or(|bytes| !filtered && bytes > file_bytes)
             || (filtered && elements.div_ceil(chunk_elements) > MAX_FILTERED_CHUNKS)
             || data.datatype()? != datatype
-            || !matches!(data.layout()?, Layout::Chunked { chunk_shape, index: ChunkIndex::ExtensibleArray }
+            || !matches!(data.layout()?, Layout::Chunked { chunk_shape, index: ChunkIndex::ExtensibleArray, .. }
                 if chunk_shape == [chunk_elements])
         {
             bail!("invalid native HDF5 data type, extent or chunk layout");
@@ -205,30 +204,30 @@ impl ChunkLayout {
                 Some((filter, FilterDisposition::Skipped)) if filtered && filter.is_optional() => {
                     false
                 }
-                Some((_, FilterDisposition::BypassedRaw)) if filtered => false,
+                Some((_, FilterDisposition::PipelineBypassed)) if filtered => false,
                 _ => bail!("unsupported native dataset chunk filter disposition"),
             };
-            let size = chunk.storage_size;
+            let (size, address) = (chunk.storage_size(), chunk.address().get());
             let valid_size = if deflated {
                 (1..=chunk_storage_bound(raw_bytes, true)).contains(&size)
             } else {
                 size == raw_bytes
             };
-            if chunk.offset != [i as u64 * self.chunk_elements]
+            if chunk.offset() != [i as u64 * self.chunk_elements]
                 || !valid_size
                 || chunk.filters().uninterpreted_bits() != 0
-                || (!filtered && chunk.address < end)
-                || chunk.address.checked_add(size).is_none_or(|n| n > bytes)
+                || (!filtered && address < end)
+                || address.checked_add(size).is_none_or(|n| n > bytes)
             {
                 bail!(
                     "invalid native dataset chunk {i}: offset {:?}, stored {size}, address {}, previous end {end}, file {bytes}, deflated {deflated}",
-                    chunk.offset,
-                    chunk.address
+                    chunk.offset(),
+                    address
                 );
             }
-            end = chunk.address + size;
+            end = address + size;
             chunks.push(ChunkSpan {
-                address: chunk.address,
+                address,
                 bytes: u32::try_from(size)?,
                 deflated,
             });

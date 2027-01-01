@@ -116,10 +116,11 @@ fn sealed_sparse_hdf5_exports_with_decoded_disk_allowance() -> anyhow::Result<()
     let manifest = directory.join("rnaa_corr_manifest.json");
     let tsv = format!("gene_a\tgene_b\tr\n{}", "G1\tG2\t0.5000\n".repeat(20_000));
     let mut file = FileBuilder::new();
-    file.create_dataset("rnaa_edges_schema").with_u32_data(&[1]);
+    file.create_dataset("rnaa_edges_schema")
+        .with_data::<u32>(&[1]);
     file.create_dataset("tsv_bytes")
-        .with_u8_data(tsv.as_bytes())
-        .with_maxshape(&[MaxExtent::Unlimited])
+        .with_data::<u8>(tsv.as_bytes())
+        .with_maxshape(&[MaxExtent::unlimited()])
         .with_chunks(&[64 * 1024])
         .with_deflate(DeflateLevel::One);
     file.finish_to(fs::File::create(&edges)?)?;
@@ -212,9 +213,13 @@ fn h5ad_export_projects_sample_matrices_as_anndata_and_refuses_tables() {
             [samples.len() as u64, genes.len() as u64]
         );
         let values: Vec<f64> = if what == "counts" {
-            x.read_u32().unwrap().into_iter().map(f64::from).collect()
+            x.read::<u32>()
+                .unwrap()
+                .into_iter()
+                .map(f64::from)
+                .collect()
         } else {
-            x.read_f64().unwrap()
+            x.read::<f64>().unwrap()
         };
         for (g, row) in table[1..].iter().enumerate() {
             for (s, field) in row.iter().skip(1).enumerate() {

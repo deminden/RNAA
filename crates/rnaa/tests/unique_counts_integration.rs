@@ -185,11 +185,14 @@ fn samples_from_the_classes_are_those_that_come_with_the_counts() -> Result<()> 
             );
             let file = hdf5_pure::File::open(run.join("bootstraps.h5"))?;
             let mut values = vec![
-                file.dataset("est_counts")?.read_f64()?,
-                file.dataset("aux/eff_lengths")?.read_f64()?,
+                file.dataset("est_counts")?.read::<f64>()?,
+                file.dataset("aux/eff_lengths")?.read::<f64>()?,
             ];
             for draw in 0..21 {
-                values.push(file.dataset(&format!("bootstrap/bs{draw}"))?.read_f64()?);
+                values.push(
+                    file.dataset(&format!("bootstrap/bs{draw}"))?
+                        .read::<f64>()?,
+                );
             }
             assert!(file.dataset("bootstrap/bs21").is_err());
             exported.push((values, fs::read(run.join("abundance.h5"))?));

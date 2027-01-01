@@ -88,17 +88,17 @@ impl BootstrapSummary {
         self.validate()?;
         let mut file = FileBuilder::new();
         file.create_dataset("rnaa_bootstrap_schema")
-            .with_u32_data(&[2]);
+            .with_data::<u32>(&[2]);
         file.create_dataset("samples")
-            .with_u32_data(&[self.samples]);
+            .with_data::<u32>(&[self.samples]);
         if let Some(seed) = self.seed {
-            file.create_dataset("seed").with_u64_data(&[seed]);
+            file.create_dataset("seed").with_data::<u64>(&[seed]);
         }
         for (name, values) in [("mean", &self.mean), ("sd", &self.sd)] {
             let values: Vec<_> = values.iter().map(|&value| value as f32).collect();
             let rows = (values.len() as u64).min(CHUNK);
             file.create_dataset(name)
-                .with_f32_data(&values)
+                .with_data::<f32>(&values)
                 .with_chunks(&[rows])
                 .with_shuffle()
                 .with_deflate(DeflateLevel::One);
@@ -118,10 +118,10 @@ impl BootstrapSummary {
         };
         let samples = dataset(&file, "samples", integer(4), Some(1), bytes)?
             .data
-            .read_u32_rows(0, 1)?[0];
+            .read_rows::<u32>(0..1)?[0];
         let seed = if !old && file.dataset("seed").is_ok() {
             let seed = dataset(&file, "seed", integer(8), Some(1), bytes)?.data;
-            Some(seed.read_u64_rows(0, 1)?[0])
+            Some(seed.read_rows::<u64>(0..1)?[0])
         } else {
             None
         };
@@ -137,7 +137,7 @@ impl BootstrapSummary {
             if old {
                 let column = dataset(&file, name, float(), None, bytes)?;
                 windows(column.len, &|start, rows| {
-                    source.decode(column.data.read_f64_rows(start, rows))
+                    source.decode(column.data.read_rows::<f64>(start..start + rows))
                 })?;
             } else {
                 let column = file.dataset(name)?;
@@ -150,7 +150,7 @@ impl BootstrapSummary {
                     bail!("invalid bootstrap summary");
                 }
                 windows(rows, &|start, rows| {
-                    let values = source.decode(column.read_f32_rows(start, rows))?;
+                    let values = source.decode(column.read_rows::<f32>(start..start + rows))?;
                     Ok(values.into_iter().map(f64::from).collect())
                 })?;
             }
@@ -196,10 +196,10 @@ mod tests {
         // A file of 0.13.0.
         let mut file = FileBuilder::new();
         file.create_dataset("rnaa_bootstrap_schema")
-            .with_u32_data(&[1]);
-        file.create_dataset("samples").with_u32_data(&[3]);
-        file.create_dataset("mean").with_f64_data(&summary.mean);
-        file.create_dataset("sd").with_f64_data(&summary.sd);
+            .with_data::<u32>(&[1]);
+        file.create_dataset("samples").with_data::<u32>(&[3]);
+        file.create_dataset("mean").with_data::<f64>(&summary.mean);
+        file.create_dataset("sd").with_data::<f64>(&summary.sd);
         file.finish_to(File::create(&path)?)?;
         summary.seed = None;
         assert_eq!(read(&path)?, summary);

@@ -59,9 +59,9 @@ pub(crate) fn add_strings<'a>(
         .and_then(|n| n.checked_add(bytes.len() as u64))
         .context("HDF5 string size overflow")?;
     file.create_dataset(&format!("{name}_offsets"))
-        .with_u64_data(&offsets);
+        .with_data::<u64>(&offsets);
     let data = file.create_dataset(&format!("{name}_bytes"));
-    data.with_u8_data(&bytes);
+    data.with_data::<u8>(&bytes);
     if packing == Packing::Deflate && !bytes.is_empty() {
         data.with_chunks(&[STRING_CHUNK.min(bytes.len() as u64)])
             .with_deflate(DeflateLevel::One);

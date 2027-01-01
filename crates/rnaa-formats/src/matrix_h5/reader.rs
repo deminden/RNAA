@@ -117,7 +117,7 @@ impl MatrixLayout {
         };
         let dimensions = dataset(file, "dimensions", integer(8), Some(2), bytes)?
             .data
-            .read_u64_rows(0, 2)?;
+            .read_rows::<u64>(0..2)?;
         let (r, c) = (dimensions[0], dimensions[1]);
         let cells = r
             .checked_mul(c)

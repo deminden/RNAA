@@ -129,7 +129,7 @@ impl TableReader {
                 if text.len > 64 {
                     bail!("invalid estimability in a native HDF5 table");
                 }
-                Ok(String::from_utf8(text.data.read_u8_rows(0, text.len)?)?)
+                Ok(String::from_utf8(text.data.read_rows::<u8>(0..text.len)?)?)
             })
             .transpose()?;
         source.finish_read(fence)?;
@@ -224,8 +224,10 @@ impl TableReader {
                 .map(|(data, valid)| {
                     fence.poll()?;
                     Ok((
-                        self.source.decode(data.read_f64_rows(start, count))?,
-                        self.source.decode(valid.read_u8_rows(start, count))?,
+                        self.source
+                            .decode(data.read_rows::<f64>(start..start + count))?,
+                        self.source
+                            .decode(valid.read_rows::<u8>(start..start + count))?,
                     ))
                 })
                 .collect::<Result<Vec<_>>>()?;

@@ -112,7 +112,7 @@ fn retained_de_masks_annotations_signed_zero_and_size_factors_remain_exportable(
     assert!(rows[1][5].parse::<f64>()?.is_nan());
     let raw = hdf5_pure::File::open(root().join("de-results.h5"))?;
     assert_eq!(
-        raw.dataset("lfcSE")?.read_f64_rows(1, 1)?[0].to_bits(),
+        raw.dataset("lfcSE")?.read_rows::<f64>(1..1 + 1)?[0].to_bits(),
         0x7ff8000000001234
     );
     let factors = TableReader::open(

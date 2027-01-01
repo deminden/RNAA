@@ -125,7 +125,10 @@ impl StringArray {
             let first = number * STRING_CHUNK;
             if part.0 != number {
                 let length = STRING_CHUNK.min(self.len - first);
-                *part = (number, source.decode(data.read_u8_rows(first, length))?);
+                *part = (
+                    number,
+                    source.decode(data.read_rows::<u8>(first..first + length))?,
+                );
             }
             let until = end.min(first + part.1.len() as u64);
             bytes.extend_from_slice(&part.1[(at - first) as usize..(until - first) as usize]);

@@ -23,6 +23,7 @@ use std::{
 pub(crate) struct Origin {
     /// Changes with the method or the form of the summary.
     pub method: u32,
+    /// The first release with these samples, and not the one that drew them.
     pub kallistors: String,
     pub run: String,
     /// The read classes, and the abundances with the effective lengths.
@@ -59,7 +60,7 @@ impl Origin {
         };
         Ok(Self {
             method: rnaa_stages::abundance::DRAWS_VERSION,
-            kallistors: rnaa_storage::engines::KALLISTORS.into(),
+            kallistors: rnaa_storage::engines::KALLISTORS_DRAWS.into(),
             run: run.into(),
             classes_sha256: digest(classes)?,
             abundance_sha256: digest(abundance)?,

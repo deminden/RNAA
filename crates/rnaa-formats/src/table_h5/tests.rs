@@ -84,15 +84,18 @@ fn exact_bits_nulls_annotations_and_both_text_projections() -> Result<()> {
         &Fence::never(),
     )?;
     assert_eq!(
-        file.dataset("log2FoldChange")?.read_f64_rows(0, 1)?[0].to_bits(),
+        file.dataset("log2FoldChange")?.read_rows::<f64>(0..1)?[0].to_bits(),
         (-0.0_f64).to_bits()
     );
     assert_eq!(
-        file.dataset("lfcSE")?.read_f64_rows(1, 1)?[0].to_bits(),
+        file.dataset("lfcSE")?.read_rows::<f64>(1..1 + 1)?[0].to_bits(),
         0x7ff8000000001234
     );
-    assert_eq!(file.dataset("pvalue_valid")?.read_u8_rows(0, 2)?, [0, 1]);
-    assert_eq!(file.dataset("pvalue")?.read_f64_rows(0, 1)?[0].to_bits(), 0);
+    assert_eq!(file.dataset("pvalue_valid")?.read_rows::<u8>(0..2)?, [0, 1]);
+    assert_eq!(
+        file.dataset("pvalue")?.read_rows::<f64>(0..1)?[0].to_bits(),
+        0
+    );
     let reader = open(&bytes)?;
     assert_eq!(
         reader.shape(),
@@ -297,7 +300,7 @@ fn malformed_shape_offsets_and_utf8_cannot_be_exported() -> Result<()> {
                 file.root().delete("padj")?;
                 file.commit()?;
                 file.root().create_dataset("padj", |data| {
-                    data.with_f64_data(&[1.0]);
+                    data.with_data::<f64>(&[1.0]);
                 })?;
             }
             "first offset" | "offsets" | "last offset" => {

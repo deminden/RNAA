@@ -27,7 +27,7 @@ fn deflate_chunks_read_across_boundaries_and_recheck_cached_source() -> Result<(
     writer.finish(&row_ids, &column_ids, None, &fence)?;
     let data = hdf5_pure::File::open(&path)?.dataset("values")?;
     assert_eq!(data.filters()?, [hdf5_pure::FilterId::Deflate]);
-    assert_eq!(data.read_u32()?, values);
+    assert_eq!(data.read::<u32>()?, values);
     assert!(std::fs::metadata(&path)?.len() < cells * 4);
     let reader = MatrixReader::open(File::open(&path)?, None, &fence)?;
     assert_eq!(reader.shape().rows, plan.rows);
@@ -278,7 +278,7 @@ fn dense_ieee_cells_preserve_undefined_values_and_require_identical_axes() -> Re
     drop(reader);
     let file = hdf5_pure::File::open(&path)?;
     let hdf5_pure::Layout::Contiguous {
-        address: Some(address),
+        storage: hdf5_pure::ContiguousStorage::Allocated(address),
         ..
     } = file.dataset("columns_bytes")?.layout()?
     else {
@@ -286,7 +286,7 @@ fn dense_ieee_cells_preserve_undefined_values_and_require_identical_axes() -> Re
     };
     drop(file);
     let mut file = std::fs::OpenOptions::new().write(true).open(&path)?;
-    file.seek(SeekFrom::Start(address))?;
+    file.seek(SeekFrom::Start(address.get()))?;
     file.write_all(b"z")?;
     drop(file);
     let error = MatrixReader::open(File::open(&path)?, None, &Fence::never())

@@ -125,15 +125,16 @@ pub fn write(output: impl Write, values: QuantValues<'_>, fence: &Fence<'_>) -> 
         Ok(id)
     });
     let mut file = FileBuilder::new();
-    file.create_dataset("rnaa_schema").with_u32_data(&[2]);
+    file.create_dataset("rnaa_schema").with_data::<u32>(&[2]);
     let packing = hdf_output::Packing::Deflate;
     let label_bytes = hdf_output::add_strings(&mut file, "ids", packing, ids, fence)?;
-    file.create_dataset("lengths").with_u32_data(values.lengths);
+    file.create_dataset("lengths")
+        .with_data::<u32>(values.lengths);
     file.create_dataset("eff_lengths")
-        .with_f64_data(values.effective_lengths);
+        .with_data::<f64>(values.effective_lengths);
     file.create_dataset("est_counts")
-        .with_f64_data(values.counts);
-    file.create_dataset("tpm").with_f64_data(values.tpm);
+        .with_data::<f64>(values.counts);
+    file.create_dataset("tpm").with_data::<f64>(values.tpm);
     let limit = (n as u64)
         .checked_mul(28)
         .and_then(|size| size.checked_add(label_bytes))
@@ -220,10 +221,18 @@ impl QuantReader {
         for start in (0..self.shape.transcripts).step_by(ROW_WINDOW as usize) {
             fence.poll()?;
             let n = ROW_WINDOW.min(self.shape.transcripts - start);
-            let lengths = self.source.decode(self.lengths.read_u32_rows(start, n))?;
-            let effective = self.source.decode(self.effective.read_f64_rows(start, n))?;
-            let counts = self.source.decode(self.counts.read_f64_rows(start, n))?;
-            let tpm = self.source.decode(self.tpm.read_f64_rows(start, n))?;
+            let lengths = self
+                .source
+                .decode(self.lengths.read_rows::<u32>(start..start + n))?;
+            let effective = self
+                .source
+                .decode(self.effective.read_rows::<f64>(start..start + n))?;
+            let counts = self
+                .source
+                .decode(self.counts.read_rows::<f64>(start..start + n))?;
+            let tpm = self
+                .source
+                .decode(self.tpm.read_rows::<f64>(start..start + n))?;
             self.ids.visit_batch(
                 &self.source,
                 start,

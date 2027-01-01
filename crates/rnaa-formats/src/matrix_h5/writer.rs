@@ -43,21 +43,21 @@ impl MatrixWriter {
         let mut initial = FileBuilder::new();
         initial
             .create_dataset("rnaa_matrix_schema")
-            .with_u32_data(&[1 + u32::from(plan.deflate)]);
+            .with_data::<u32>(&[1 + u32::from(plan.deflate)]);
         initial
             .create_dataset("kind")
-            .with_u32_data(&[plan.kind.tag()]);
+            .with_data::<u32>(&[plan.kind.tag()]);
         initial
             .create_dataset("dimensions")
-            .with_u64_data(&[plan.rows, plan.columns]);
+            .with_data::<u64>(&[plan.rows, plan.columns]);
         initial
             .create_dataset("annotations")
-            .with_u32_data(&[u32::from(plan.annotated)]);
+            .with_data::<u32>(&[u32::from(plan.annotated)]);
         let data = initial.create_dataset("values");
         if plan.kind == MatrixKind::Counts {
-            data.with_u32_data(&[]);
+            data.with_data::<u32>(&[]);
         } else {
-            data.with_f64_data(&[]);
+            data.with_data::<f64>(&[]);
         }
         extendible_chunks(data, CELL_WINDOW, plan.deflate);
         let output = ChunkOutput::create(
@@ -180,10 +180,10 @@ impl MatrixWriter {
         fence.poll()?;
         let root = self.output.file.root();
         root.create_dataset(&format!("{name}_offsets"), |data| {
-            data.with_u64_data(&offsets);
+            data.with_data::<u64>(&offsets);
         })?;
         root.create_dataset(&format!("{name}_bytes"), |data| {
-            data.with_u8_data(&bytes);
+            data.with_data::<u8>(&bytes);
         })?;
         fence.poll()
     }

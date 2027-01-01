@@ -3,7 +3,7 @@
 //! Sums of runs lose what isoform shares need: a transcript has another effective length
 //! in each run, so that its abundance in a sample is a sum of ratios.
 use anyhow::{Context, Result, ensure};
-use hdf5_pure::{DeflateLevel, FileBuilder};
+use hdf5_pure::{DeflateLevel, FileAccessProperties, FileBuilder, FileLocking};
 use std::path::Path;
 
 /// Rows that are compressed together.
@@ -92,17 +92,18 @@ impl RunDraws {
         ];
         for (name, values) in tables {
             file.create_dataset(name)
-                .with_f64_data(&values)
+                .with_data::<f64>(&values)
                 .with_shape(&[runs, transcripts as u64])
                 .with_chunks(&[1, transcripts as u64])
                 .with_shuffle()
                 .with_deflate(DeflateLevel::One);
         }
         let numbers: Vec<_> = rows.iter().map(|&row| row as i32).collect();
-        file.create_dataset("transcripts").with_i32_data(&numbers);
+        file.create_dataset("transcripts")
+            .with_data::<i32>(&numbers);
         if !rows.is_empty() {
             file.create_dataset("draws")
-                .with_f32_data(&draws)
+                .with_data::<f32>(&draws)
                 .with_shape(&[runs, rows.len() as u64, samples])
                 .with_chunks(&[1, ROWS.min(rows.len() as u64), samples])
                 .with_shuffle()
@@ -123,10 +124,12 @@ pub struct Sums<'a> {
 /// Whether the values of the runs in the file at `path` give the abundances and samples
 /// of the biological sample.
 pub fn check(path: &Path, sums: &Sums<'_>) -> Result<()> {
-    let file = hdf5_pure::File::open(path)?;
+    // Shared storage does not support locks reliably, and nobody else writes this file.
+    let unlocked = FileAccessProperties::new().with_locking(FileLocking::Disabled);
+    let file = hdf5_pure::File::open_with_options(path, unlocked)?;
     let transcripts = sums.counts.len();
-    let counts = file.dataset("est_counts")?.read_f64()?;
-    let lengths = file.dataset("eff_lengths")?.read_f64()?;
+    let counts = file.dataset("est_counts")?.read::<f64>()?;
+    let lengths = file.dataset("eff_lengths")?.read::<f64>()?;
     ensure!(
         counts.len() == lengths.len() && counts.len().is_multiple_of(transcripts.max(1)),
         "a table of the runs has another size"
@@ -157,10 +160,10 @@ pub fn check(path: &Path, sums: &Sums<'_>) -> Result<()> {
             "TPM of transcript {row}: {tpm} instead of {wanted}"
         );
     }
-    let rows = file.dataset("transcripts")?.read_i32()?;
+    let rows = file.dataset("transcripts")?.read::<i32>()?;
     let draws = match rows.is_empty() {
         true => Vec::new(),
-        false => file.dataset("draws")?.read_f32()?,
+        false => file.dataset("draws")?.read::<f32>()?,
     };
     let each = rows.len() * sums.samples.len();
     let mut rows = rows.into_iter().enumerate().peekable();
@@ -201,9 +204,9 @@ mod tests {
         runs.write(&path, "digest")?;
         let file = hdf5_pure::File::open(&path)?;
         assert_eq!(file.dataset("runs")?.read_string()?, ["RUN1", "RUN2"]);
-        assert_eq!(file.dataset("transcripts")?.read_i32()?, [0, 2]);
+        assert_eq!(file.dataset("transcripts")?.read::<i32>()?, [0, 2]);
         assert_eq!(file.dataset("draws")?.shape()?, [2, 2, 2]);
-        let values = file.dataset("draws")?.read_f32()?;
+        let values = file.dataset("draws")?.read::<f32>()?;
         assert_eq!(values, [9.5, 10.1, 0.0, 0.0, 31.3, 29.0, 4.0, 6.0]);
         let counts = [40.0, 0.0, 5.0];
         let effective_lengths = [80.0, 60.0, 50.0];

@@ -82,9 +82,9 @@ impl<'a> EdgeWriter<'a> {
         let mut initial = FileBuilder::new();
         initial
             .create_dataset("rnaa_edges_schema")
-            .with_u32_data(&[1]);
+            .with_data::<u32>(&[1]);
         let values = initial.create_dataset("tsv_bytes");
-        values.with_u8_data(&[]);
+        values.with_data::<u8>(&[]);
         extendible_chunks(values, CHUNK_BYTES, plan.deflate);
         let output = ChunkOutput::create(
             path,

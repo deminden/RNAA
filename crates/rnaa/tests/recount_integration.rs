@@ -123,15 +123,17 @@ fn draws_of_a_sample_are_one_compact_matrix() -> Result<()> {
 
     let matrix = |path: &Path| -> Result<_> {
         let file = hdf5_pure::File::open(path)?;
-        let rows = file.dataset("bootstrap_matrix/transcripts")?.read_i32()?;
-        let values = file.dataset("bootstrap_matrix/est_counts")?.read_f32()?;
-        Ok((rows, values, file.dataset("est_counts")?.read_f64()?))
+        let rows = file
+            .dataset("bootstrap_matrix/transcripts")?
+            .read::<i32>()?;
+        let values = file.dataset("bootstrap_matrix/est_counts")?.read::<f32>()?;
+        Ok((rows, values, file.dataset("est_counts")?.read::<f64>()?))
     };
     let (rows_, values, counts) = matrix(&Path::new(draws).join(rows[1][1]))?;
     let all = hdf5_pure::File::open(&counted.bootstraps)?;
-    assert_eq!(all.dataset("est_counts")?.read_f64()?, counts);
+    assert_eq!(all.dataset("est_counts")?.read::<f64>()?, counts);
     for draw in 0..21 {
-        let full = all.dataset(&format!("bootstrap/bs{draw}"))?.read_f64()?;
+        let full = all.dataset(&format!("bootstrap/bs{draw}"))?.read::<f64>()?;
         for (place, row) in rows_.iter().enumerate() {
             let (kept, value) = (f64::from(values[place * 21 + draw]), full[*row as usize]);
             assert!((kept - value).abs() <= 1e-5 * value, "{kept} {value}");

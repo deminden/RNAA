@@ -2,8 +2,8 @@
 use crate::{chunked_h5::MAX_FILTERED_CHUNKS, matrix_h5::CELL_WINDOW};
 use anyhow::{Context, Result, bail};
 use hdf5_pure::{
-    Dataset, Datatype, DatatypeByteOrder, FileAccessProperties, FixedPointType, FloatingPointType,
-    FormatError, Layout, MetadataCacheConfig, Source,
+    ContiguousStorage, Dataset, Datatype, DatatypeByteOrder, FileAccessProperties, FixedPointType,
+    FloatingPointType, FormatError, Layout, MetadataCacheConfig, Source,
 };
 use rnaa_runtime::{
     Fence,
@@ -62,13 +62,21 @@ pub(crate) fn float() -> Datatype {
 pub(crate) fn scalar(file: &hdf5_pure::File, name: &str, bytes: u64) -> Result<u32> {
     Ok(dataset(file, name, integer(4), Some(1), bytes)?
         .data
-        .read_u32_rows(0, 1)?[0])
+        .read_rows::<u32>(0..1)?[0])
 }
 
 pub(crate) struct ContiguousDataset {
     pub data: Dataset,
     pub address: u64,
     pub len: u64,
+}
+
+/// The size of one element of a number.
+pub(crate) fn element_bytes(datatype: &Datatype) -> Result<u64> {
+    let size = datatype
+        .fixed_size()
+        .context("HDF5 data without a fixed size")?;
+    Ok(size.get().into())
 }
 
 /// Check the type, element count and physical extent before reading an array.
@@ -91,21 +99,22 @@ pub(crate) fn dataset(
         bail!("invalid native HDF5 dataset type, shape or filters: {name}");
     }
     let expected = shape[0]
-        .checked_mul(u64::from(datatype.type_size()))
+        .checked_mul(element_bytes(&datatype)?)
         .context("native HDF5 dataset size overflow")?;
     let address = match data.layout()? {
         Layout::Contiguous {
-            address: Some(address),
+            storage: ContiguousStorage::Allocated(address),
             size,
         } if size == expected
             && address
+                .get()
                 .checked_add(size)
                 .is_some_and(|end| end <= file_bytes) =>
         {
-            address
+            address.get()
         }
         Layout::Contiguous {
-            address: None,
+            storage: ContiguousStorage::Unallocated,
             size: 0,
         } if expected == 0 => 0,
         _ => bail!("native HDF5 dataset must have contiguous storage within its file: {name}"),

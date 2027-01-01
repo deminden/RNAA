@@ -37,14 +37,15 @@ pub fn write(output: impl Write, values: TableValues<'_>, fence: &Fence<'_>) -> 
     )?;
     let n = values.ids.len() as u64;
     let mut file = FileBuilder::new();
-    file.create_dataset("rnaa_table_schema").with_u32_data(&[1]);
+    file.create_dataset("rnaa_table_schema")
+        .with_data::<u32>(&[1]);
     file.create_dataset("kind")
-        .with_u32_data(&[values.kind.tag()]);
+        .with_data::<u32>(&[values.kind.tag()]);
     file.create_dataset("annotations")
-        .with_u32_data(&[u32::from(values.annotations.is_some())]);
+        .with_data::<u32>(&[u32::from(values.annotations.is_some())]);
     if let Some(estimability) = values.estimability {
         file.create_dataset(super::ESTIMABILITY)
-            .with_u8_data(estimability.as_bytes());
+            .with_data::<u8>(estimability.as_bytes());
     }
     let mut payload = hdf_output::add_strings(
         &mut file,
@@ -85,9 +86,9 @@ pub fn write(output: impl Write, values: TableValues<'_>, fence: &Fence<'_>) -> 
             validity.push(u8::from(value.is_some()));
             numbers.push(value.unwrap_or(0.0));
         }
-        file.create_dataset(name).with_f64_data(&numbers);
+        file.create_dataset(name).with_data::<f64>(&numbers);
         file.create_dataset(&format!("{name}_valid"))
-            .with_u8_data(&validity);
+            .with_data::<u8>(&validity);
         payload = n
             .checked_mul(9)
             .and_then(|size| payload.checked_add(size))

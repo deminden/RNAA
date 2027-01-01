@@ -129,6 +129,10 @@ fn main() {
         }
     }
     println!("cargo:rustc-env=RNAA_KALLISTORS_RESULTS_VERSION={results}");
+    println!(
+        "cargo:rustc-env=RNAA_KALLISTORS_DRAWS_VERSION={}",
+        recorded("kallistors-draws")
+    );
     let between = recorded("kallistors-between");
     println!("cargo:rustc-env=RNAA_KALLISTORS_EQUAL_VERSIONS={results} {between} {kallistors}");
     for (engine, variable) in INGEST_ENGINES {
