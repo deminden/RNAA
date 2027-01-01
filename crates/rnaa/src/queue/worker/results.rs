@@ -80,7 +80,10 @@ impl Work<'_> {
             *worker.attempts.entry(outcome.as_str().into()).or_default() += 1;
             match outcome {
                 Outcome::Done => worker.done += 1,
-                Outcome::Returned | Outcome::WorkerFailed | Outcome::ExcludedByQuality => {}
+                Outcome::Returned
+                | Outcome::WorkerFailed
+                | Outcome::ExcludedByQuality
+                | Outcome::Stalled => {}
                 _ => worker.failed += 1,
             }
         });

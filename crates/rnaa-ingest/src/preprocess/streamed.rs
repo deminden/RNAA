@@ -17,7 +17,11 @@ use rnaa_storage::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{io, sync::Mutex, time::Duration};
+use std::{
+    io,
+    sync::{LazyLock, Mutex},
+    time::Duration,
+};
 
 /// Decoding one archive does not keep more threads busy.
 pub const MAX_THREADS: usize = 6;
@@ -29,6 +33,16 @@ const SEQUENCE_BYTES: u64 = 1536;
 const SAMPLE_BYTES: u64 = 128 * 1024 * 1024;
 const DIRECTORY: &str = "trimmed";
 const DOCUMENT: &str = "handoff.json";
+
+/// The environment variable with runs whose reads go to files between all steps. A worker
+/// of a queue sets it for runs that stopped on the shorter way.
+pub const THROUGH_FILES: &str = "RNAA_THROUGH_FILES";
+
+fn goes_through_files(run: &str) -> bool {
+    static RUNS: LazyLock<String> =
+        LazyLock::new(|| std::env::var(THROUGH_FILES).unwrap_or_default());
+    RUNS.split(' ').any(|named| named == run)
+}
 
 /// The reads of one mate as the decoder writes them.
 pub(crate) struct MateReader {
@@ -105,7 +119,10 @@ impl Trimmer {
             _ => return Ok(None),
         };
         // A limit on the decoded size is checked against files.
-        if !config.quant.preprocess || config.quant.preprocess_max_decoded_bytes()?.is_some() {
+        if goes_through_files(&run.run_accession)
+            || !config.quant.preprocess
+            || config.quant.preprocess_max_decoded_bytes()?.is_some()
+        {
             return Ok(None);
         }
         let threads = usize::try_from(cpu_threads)

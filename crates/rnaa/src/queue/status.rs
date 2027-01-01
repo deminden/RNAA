@@ -57,6 +57,9 @@ struct Report {
     /// Workers that receive their files much slower than the others.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     slow_workers: Vec<live::Slow>,
+    /// Workers that count without using processor time.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    stalled_workers: Vec<live::Stalled>,
     workers: Vec<Worker>,
     ended_workers: Vec<Worker>,
     failures: Vec<Record>,
@@ -129,6 +132,7 @@ fn read(queue: &Queue, most: u32) -> Result<Report> {
         groups: BTreeMap::new(),
         waiting_workers,
         slow_workers,
+        stalled_workers: live::Stalled::find(&workers),
         workers,
         ended_workers,
         failures: Vec::new(),
@@ -218,9 +222,11 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
     println!("waiting\t{}", report.waiting);
     println!("to_repeat\t{}", report.to_repeat);
     println!("failed\t{}", report.failed);
-    let excluded = Outcome::ExcludedByQuality.as_str();
-    if let Some(runs) = report.failed_by_class.get(excluded) {
-        println!("{excluded}\t{runs} of the failed ones");
+    for outcome in [Outcome::ExcludedByQuality, Outcome::Stalled] {
+        let outcome = outcome.as_str();
+        if let Some(runs) = report.failed_by_class.get(outcome) {
+            println!("{outcome}\t{runs} of the failed ones");
+        }
     }
     println!(
         "downloads\t{} of {} finished{}",
@@ -350,6 +356,9 @@ pub(super) fn run(directory: &Path, json: bool) -> Result<()> {
             "note: no worker is active; start some with `rnaa queue work {}`",
             directory.display()
         );
+    }
+    for stalled in &report.stalled_workers {
+        eprintln!("note: {stalled}");
     }
     for slow in &report.slow_workers {
         eprintln!("note: {slow}");

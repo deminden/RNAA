@@ -23,6 +23,8 @@ use std::{
 mod draws;
 #[path = "queue_integration/live.rs"]
 mod live;
+#[path = "queue_integration/stalled.rs"]
+mod stalled;
 
 const RUNS: [&str; 5] = [
     "SRR9000001",

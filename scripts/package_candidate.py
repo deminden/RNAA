@@ -236,6 +236,13 @@ def limit_instructions(env, host):
         env[name] = f'{env.get(name, env.get("CFLAGS", ""))} -mno-avx512vnni'.strip()
 
 
+def keep_function_names(binary):
+    """Remove only the debug information, so that a debugger can still say where a process waits."""
+    subprocess.run(["objcopy", "--strip-debug", str(binary)], check=True)
+    if "rnaa_ingest" not in subprocess.run(["nm", str(binary)], check=True, capture_output=True, text=True).stdout:
+        raise ValueError("The executable has no function names")
+
+
 def verify_instructions(target_dir, host):
     if not host.startswith("x86_64"):
         return
@@ -261,12 +268,16 @@ def build_from_snapshot(root, sources, host, target_dir, glibc=None):
     build, target = build_command(host, glibc)
     if glibc:
         limit_instructions(env, host)
+        # zig removes all symbols if cargo asks it to remove the debug information.
+        env["CARGO_PROFILE_RELEASE_STRIP"] = "none"
     subprocess.run([*build, "--release", "--all-features", "--locked", "-p", "rnaa",
                     "--target", target, "--target-dir", str(target_dir)], cwd=root, check=True, env=env)
+    binary = target_dir / host / "release" / ("rnaa.exe" if os.name == "nt" else "rnaa")
     if glibc:
         verify_instructions(target_dir, host)
+        keep_function_names(binary)
     verify_frozen_source(root, sources)
-    return target_dir / host / "release" / ("rnaa.exe" if os.name == "nt" else "rnaa")
+    return binary
 
 
 def main():

@@ -35,9 +35,20 @@ pub(super) struct Live {
     /// Why no file arrives, if none does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waits_for: Option<String>,
+    /// Seconds in which the runs that it counts did nothing and used no processor time.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub quiet_seconds: f64,
     /// The run whose bootstrap samples it draws.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drawing: Option<String>,
+}
+
+/// Whether a run is being extracted, trimmed or mapped.
+pub(super) fn counts_now(state: RunState) -> bool {
+    matches!(
+        state,
+        RunState::ExtractRunning | RunState::PreprocessRunning | RunState::QuantRunning
+    )
 }
 
 impl Live {
@@ -45,12 +56,14 @@ impl Live {
         *match state {
             None | Some(RunState::Resolved | RunState::DownloadFailed) => &mut self.not_begun,
             Some(RunState::Downloading) => &mut self.downloading,
-            Some(
-                RunState::ExtractRunning | RunState::PreprocessRunning | RunState::QuantRunning,
-            ) => &mut self.counting,
+            Some(state) if counts_now(state) => &mut self.counting,
             Some(_) => &mut self.ready,
         } += 1;
     }
+}
+
+fn is_zero(seconds: &f64) -> bool {
+    *seconds == 0.0
 }
 
 /// Processor time that the counting workers did not use in the last hour, and how many
@@ -82,6 +95,70 @@ pub(super) struct Slow {
     megabytes_per_second: f64,
     /// The median of the others.
     others: f64,
+}
+
+/// Minutes without anything done after which a worker is named.
+const QUIET_MINUTES: u64 = 15;
+
+/// A worker whose runs in work do nothing.
+#[derive(Debug, PartialEq, Serialize)]
+pub(super) struct Stalled {
+    worker: String,
+    node: String,
+    runs: Vec<String>,
+    /// Without processor time. Workers before 0.15.4 only tell the last hour.
+    minutes: u64,
+    /// Whether it ends such a run by itself.
+    ends_it: bool,
+}
+
+impl Stalled {
+    pub fn find(workers: &[Worker]) -> Vec<Self> {
+        let found = workers.iter().filter_map(|worker| {
+            let live = worker.live.as_ref().filter(|live| live.counting > 0)?;
+            let own = (live.quiet_seconds / 60.0) as u64;
+            // The worker itself needs a little.
+            let idle = live.unused_cpu_share.is_some_and(|share| share >= 0.98);
+            let minutes = if own == 0 && idle && live.drawing.is_none() {
+                (live.processor_seconds / 60.0) as u64
+            } else {
+                own
+            };
+            (minutes >= QUIET_MINUTES).then(|| Self {
+                worker: worker.id.clone(),
+                node: worker.node.clone(),
+                runs: worker.runs.clone(),
+                minutes,
+                ends_it: own > 0,
+            })
+        });
+        found.collect()
+    }
+}
+
+impl std::fmt::Display for Stalled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            worker,
+            node,
+            minutes,
+            ..
+        } = self;
+        write!(
+            f,
+            "{node} counts but used no processor time for {minutes} minutes; "
+        )?;
+        if self.ends_it {
+            f.write_str("it ends the run after 20 and tries it again")
+        } else {
+            let runs: Vec<_> = self.runs.iter().map(String::as_str).collect();
+            write!(
+                f,
+                "one of {} may be stuck. End the job of worker {worker}: its runs go back to the queue, and workers of RNAA 0.15.4 or later do not get stuck like this",
+                rnaa_storage::util::some_of(&runs)
+            )
+        }
+    }
 }
 
 /// What all workers together wait for now, and those with a slow network.
@@ -234,6 +311,40 @@ mod tests {
         ];
         assert_eq!(unused(&workers), Some((0.5, 2)));
         assert_eq!(unused(&workers[2..]), None);
+    }
+
+    #[test]
+    fn a_worker_that_counts_without_processor_time_is_named() {
+        let with = |counting, quiet_seconds, share| {
+            let mut worker = worker("a", 1.0, 0.0);
+            worker.runs = vec!["SRR1".into()];
+            let live = worker.live.as_mut().unwrap();
+            live.counting = counting;
+            live.quiet_seconds = quiet_seconds;
+            live.processor_seconds = 1800.0;
+            live.unused_cpu_share = Some(share);
+            worker
+        };
+        let workers = [
+            with(1, 1000.0, 0.5),
+            with(1, 0.0, 0.99),
+            // Busy, with nothing in work, and quiet for a short time only.
+            with(1, 0.0, 0.9),
+            with(0, 0.0, 1.0),
+            with(1, 600.0, 1.0),
+            Worker::default(),
+        ];
+        let found = Stalled::find(&workers);
+        assert_eq!(found.len(), 2);
+        let text = [found[0].to_string(), found[1].to_string()];
+        assert!(
+            text[0].contains("for 16 minutes; it ends the run"),
+            "{text:?}"
+        );
+        assert!(
+            text[1].contains("for 30 minutes; one of SRR1 may"),
+            "{text:?}"
+        );
     }
 
     #[test]

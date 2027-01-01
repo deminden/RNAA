@@ -231,7 +231,7 @@ impl Queue {
     pub fn snapshot(&self) -> Result<Snapshot> {
         let mut attempts = HashMap::<String, Attempts>::new();
         let mut outcomes = BTreeMap::new();
-        let mut marks = 0_u64;
+        let mut marks = BTreeMap::<&'static str, u64>::new();
         // Records first: a claim that is seen without its record is then old news
         // at worst, never a record without its claim.
         for name in names(&self.directory("records"))? {
@@ -244,9 +244,11 @@ impl Queue {
                     .into_iter()
                     .find(|known| known.as_str() == text)
             });
-            let excluded = rest == EXCLUDED;
-            if excluded {
-                marks += 1;
+            let mark = Outcome::MARKED
+                .into_iter()
+                .find(|marked| marked.as_str() == rest);
+            if let Some(mark) = mark {
+                *marks.entry(mark.as_str()).or_default() += 1;
             }
             if let Some(outcome) = outcome {
                 *outcomes.entry(outcome.as_str()).or_default() += 1;
@@ -258,7 +260,7 @@ impl Queue {
                     last: number,
                     outcome: None,
                     retry: false,
-                    excluded: false,
+                    mark: None,
                     returned: entry.returned,
                     excused: entry.excused,
                 };
@@ -266,20 +268,20 @@ impl Queue {
             if number == entry.last {
                 entry.outcome = outcome.or(entry.outcome);
                 entry.retry |= rest == "retry";
-                entry.excluded |= excluded;
+                entry.mark = mark.or(entry.mark);
             }
         }
         // The names of these records are those of another outcome.
         for entry in attempts.values_mut() {
-            if entry.excluded && entry.outcome == Some(Outcome::NeedsSetting) {
-                entry.outcome = Some(Outcome::ExcludedByQuality);
+            if entry.mark.is_some() && entry.outcome == Some(Outcome::NeedsSetting) {
+                entry.outcome = entry.mark;
             }
         }
-        if marks > 0 {
+        if !marks.is_empty() {
             let settings: &mut u64 = outcomes.entry(Outcome::NeedsSetting.as_str()).or_default();
-            *settings = settings.saturating_sub(marks);
+            *settings = settings.saturating_sub(marks.values().sum());
             outcomes.retain(|_, attempts| *attempts > 0);
-            outcomes.insert(EXCLUDED, marks);
+            outcomes.extend(marks);
         }
         for name in names(&self.directory("claims"))? {
             let Some((run, number)) = name.rsplit_once('.') else {
@@ -293,7 +295,7 @@ impl Queue {
                 entry.last = number;
                 entry.outcome = None;
                 entry.retry = false;
-                entry.excluded = false;
+                entry.mark = None;
             }
         }
         Ok(Snapshot {
@@ -433,9 +435,10 @@ impl Queue {
     }
 
     pub fn finish(&self, record: &Record) -> Result<()> {
-        if record.outcome == Outcome::ExcludedByQuality {
+        if Outcome::MARKED.contains(&record.outcome) {
             // Before the record, so that nobody takes it for another outcome.
-            let name = format!("{}.{}.{EXCLUDED}", record.run, record.attempt);
+            let mark = record.outcome.as_str();
+            let name = format!("{}.{}.{mark}", record.run, record.attempt);
             File::create(self.directory("records").join(name))?;
         }
         let path = self.record_path(&record.run, record.attempt, record.outcome);
@@ -500,12 +503,10 @@ impl Queue {
     }
 }
 
-/// The mark beside the record of a run that trimming excluded.
-const EXCLUDED: &str = Outcome::ExcludedByQuality.as_str();
-
 /// `RUN.N.rest`, where a run has no dot in its name or keeps it.
 fn split(name: &str) -> Option<(&str, u32, &str)> {
-    let mark = ["retry", EXCLUDED].into_iter().find_map(|mark| {
+    let marked = Outcome::MARKED.map(Outcome::as_str);
+    let mark = marked.into_iter().chain(["retry"]).find_map(|mark| {
         let front = name.strip_suffix(mark)?.strip_suffix('.')?;
         Some((front, mark))
     });

@@ -203,13 +203,15 @@ impl Project {
         Ok(inputs.into_iter().map(|input| input.input_id).collect())
     }
 
-    pub fn start(&mut self) -> Result<Counting> {
+    /// Count, but pass the reads of some runs from step to step through files.
+    pub fn start(&mut self, through_files: &str) -> Result<Counting> {
         self.started += 1;
         let metrics = self.root.join(format!("metrics-{}.json", self.started));
         let from = fs::metadata(&self.log).map_or(0, |log| log.len());
         let child = Self::command(&self.root, &self.log)?
             .arg("--metrics-json")
             .arg(&metrics)
+            .env(rnaa_ingest::preprocess::THROUGH_FILES, through_files)
             .args([
                 "run",
                 "--until",

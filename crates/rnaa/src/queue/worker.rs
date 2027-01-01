@@ -23,6 +23,7 @@ mod draws;
 mod feed;
 mod look;
 mod results;
+mod stall;
 mod turn;
 use ahead::{Load, Pace};
 use draws::Drawer;
@@ -36,6 +37,7 @@ use rnaa_storage::{
     signals::{drain_requested, termination_requested},
     util::now_rfc3339,
 };
+use stall::Watch;
 use std::{
     collections::{BTreeMap, HashMap},
     fs,
@@ -89,6 +91,7 @@ struct Work<'a> {
     id: String,
     project: Project,
     child: Option<Counting>,
+    watch: Watch,
     owned: HashMap<String, Owned>,
     /// Ends of the counting command since its last result.
     fruitless: u32,
@@ -116,7 +119,7 @@ impl Work<'_> {
     fn count(&mut self) -> Result<()> {
         if let Some(child) = &mut self.child {
             let Some(ended) = child.ended()? else {
-                return Ok(());
+                return self.end_if_stalled();
             };
             self.child = None;
             self.note_effort(&ended);
@@ -138,7 +141,7 @@ impl Work<'_> {
             .all(|owned| owned.failed_since.is_none())
         {
             self.project.exchange(self.queue)?;
-            self.child = Some(self.project.start()?);
+            self.child = Some(self.project.start(&self.watch.through_files())?);
         }
         Ok(())
     }
@@ -364,6 +367,7 @@ fn work_on(
         id,
         project,
         child: None,
+        watch: Watch::default(),
         owned: HashMap::new(),
         fruitless: 0,
         sick: 0,
@@ -390,8 +394,13 @@ fn work_on(
         "worker_done\t{}\nworker_failed\t{}",
         counts.done, counts.failed
     );
-    if let Some(runs) = counts.attempts.get(Outcome::ExcludedByQuality.as_str()) {
-        println!("worker_excluded\t{runs}");
+    for (name, outcome) in [
+        ("excluded", Outcome::ExcludedByQuality),
+        ("stalled", Outcome::Stalled),
+    ] {
+        if let Some(runs) = counts.attempts.get(outcome.as_str()) {
+            println!("worker_{name}\t{runs}");
+        }
     }
     result.context("this worker stopped; its runs were given back to the queue")
 }

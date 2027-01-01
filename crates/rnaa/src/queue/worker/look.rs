@@ -40,6 +40,7 @@ impl Work<'_> {
             threads_used: self.project.threads_used(),
             free_disk_mb: available_disk_bytes(&self.plan.local).unwrap_or(0) / (1024 * 1024),
             waits_for: self.shortage.0.reason().map(str::to_owned),
+            quiet_seconds: self.watch.quiet_seconds(),
             drawing: self
                 .drawer
                 .as_ref()

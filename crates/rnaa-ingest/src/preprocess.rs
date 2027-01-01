@@ -19,7 +19,7 @@ use rnaa_storage::model::{ArtifactKind, LibraryLayout, RunRecord};
 use rnaa_storage::util::{file_size, now_rfc3339};
 
 pub use native::run_preprocessing;
-pub use streamed::{Handoff, MAX_THREADS as MAX_STREAM_THREADS};
+pub use streamed::{Handoff, MAX_THREADS as MAX_STREAM_THREADS, THROUGH_FILES};
 
 #[derive(Debug)]
 pub struct PreprocessOutput {

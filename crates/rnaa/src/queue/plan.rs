@@ -22,6 +22,8 @@ pub(super) struct Plan {
     pub files: Option<usize>,
     /// When no more runs are started.
     pub until: Option<Instant>,
+    /// How long the runs in work may do nothing.
+    pub patience: Duration,
 }
 
 const MB: u64 = 1024 * 1024;
@@ -75,6 +77,7 @@ impl Plan {
             },
             connections: args.connections,
             files: args.files.map(usize::from),
+            patience: Duration::from_secs(args.stalled_after),
             until: hours.into_iter().chain(batch).min().map(|left| now + left),
         })
     }

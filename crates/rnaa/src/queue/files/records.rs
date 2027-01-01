@@ -15,10 +15,12 @@ pub(in crate::queue) enum Outcome {
     WorkerFailed,
     /// Too few of its reads passed trimming, which another attempt cannot change.
     ExcludedByQuality,
+    /// It did nothing for long and was ended, twice.
+    Stalled,
 }
 
 impl Outcome {
-    pub(super) const ALL: [Self; 8] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::Done,
         Self::PermanentData,
         Self::NeedsSetting,
@@ -27,7 +29,11 @@ impl Outcome {
         Self::Returned,
         Self::WorkerFailed,
         Self::ExcludedByQuality,
+        Self::Stalled,
     ];
+
+    /// Those with a mark beside the record, see [`Self::in_name`].
+    pub(super) const MARKED: [Self; 2] = [Self::ExcludedByQuality, Self::Stalled];
 
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -39,15 +45,17 @@ impl Outcome {
             Self::Returned => "returned",
             Self::WorkerFailed => "worker_failed",
             Self::ExcludedByQuality => "excluded_by_quality",
+            Self::Stalled => "stalled",
         }
     }
 
     /// How the record is named. Workers before 0.15.3 would take a run again whose record
-    /// has a name that they do not know, so an excluded run has theirs and a mark beside it.
+    /// has a name that they do not know, so a later outcome has theirs and a mark beside it.
     pub(super) fn in_name(self) -> &'static str {
-        match self {
-            Self::ExcludedByQuality => Self::NeedsSetting.as_str(),
-            outcome => outcome.as_str(),
+        if Self::MARKED.contains(&self) {
+            Self::NeedsSetting.as_str()
+        } else {
+            self.as_str()
         }
     }
 }
@@ -192,8 +200,8 @@ pub(in crate::queue) struct Attempts {
     pub last: u32,
     pub(super) outcome: Option<Outcome>,
     pub(super) retry: bool,
-    /// Whether the mark of an excluded run is there.
-    pub(super) excluded: bool,
+    /// The outcome whose mark is there.
+    pub(super) mark: Option<Outcome>,
     /// Attempts whose worker gave the run back.
     pub(super) returned: u32,
     /// Attempts whose worker could not count.

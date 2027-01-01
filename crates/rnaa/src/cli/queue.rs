@@ -149,6 +149,9 @@ pub(crate) struct QueueWorkArgs {
     /// of the queue lack them. Without it, counting comes first. For `create --draws`.
     #[arg(long, value_name = "N")]
     pub(crate) max_undrawn: Option<usize>,
+    /// Seconds without any work after which the counting command is ended.
+    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = 1200)]
+    pub(crate) stalled_after: u64,
     /// Take no new runs after so many hours. In a Slurm job RNAA knows the end itself.
     #[arg(long, value_name = "HOURS")]
     pub(crate) max_hours: Option<f64>,
