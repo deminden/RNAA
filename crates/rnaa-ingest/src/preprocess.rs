@@ -2,6 +2,7 @@
 mod engine_upgrade_tests;
 mod native;
 mod resources;
+mod short_reads;
 pub(crate) mod streamed;
 use std::collections::BTreeMap;
 use std::fs;
@@ -19,6 +20,7 @@ use rnaa_storage::model::{ArtifactKind, LibraryLayout, RunRecord};
 use rnaa_storage::util::{file_size, now_rfc3339};
 
 pub use native::run_preprocessing;
+pub use short_reads::{GATE, LEAST_LENGTH, REFUSE_EARLY, least_pass_rate, short_mate_advice};
 pub use streamed::{Handoff, MAX_THREADS as MAX_STREAM_THREADS, THROUGH_FILES};
 
 #[derive(Debug)]

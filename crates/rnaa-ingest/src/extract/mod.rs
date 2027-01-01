@@ -116,6 +116,8 @@ pub struct ExtractOptions {
     pub max_cpu_threads: u64,
     /// Map the reads as they are trimmed, instead of storing them.
     pub direct: Option<DirectMapping>,
+    /// Refuse a run of which fewer reads can pass trimming, instead of decoding it.
+    pub least_pass_rate: Option<f64>,
     /// Lets tests act between the survey of an archive and its decoding.
     #[doc(hidden)]
     pub before_decoding: Option<BeforeDecoding>,
@@ -146,6 +148,7 @@ impl ExtractOptions {
             disk_wait: Duration::ZERO,
             max_cpu_threads: FILE_THREADS,
             direct: None,
+            least_pass_rate: None,
             before_decoding: None,
         })
     }

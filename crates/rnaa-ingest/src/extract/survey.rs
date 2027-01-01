@@ -82,6 +82,12 @@ pub(super) struct Survey {
     pub text_bytes: u64,
     /// The longest mean length of a mate.
     pub longest_mean: f64,
+    /// Spots with the reads of the layout, and those that trimming drops for certain as
+    /// one of their reads is too short.
+    complete: u64,
+    hopeless: u64,
+    /// The mean length of the mates of a paired run.
+    mates: Option<[f64; 2]>,
 }
 
 /// How to treat what an archive can lack.
@@ -93,6 +99,33 @@ pub(super) struct Rules {
 }
 
 impl Survey {
+    /// Refuse a run that trimming would exclude whatever its bases are.
+    pub fn require_long_reads(&self, least_pass_rate: f64) -> Result<()> {
+        let best = 1.0 - self.hopeless as f64 / self.complete.max(1) as f64;
+        if best >= least_pass_rate {
+            return Ok(());
+        }
+        let advice = self
+            .mates
+            .and_then(crate::preprocess::short_mate_advice)
+            .map_or_else(String::new, |advice| format!(". {advice}"));
+        let reads = if self.mates.is_some() {
+            "pairs"
+        } else {
+            "reads"
+        };
+        Err(needs(
+            Condition::InvalidInput.with_message(format_args!(
+                "pass_rate at most {best:.4} < {least_pass_rate:.4}, known before decoding: {:.1}% of {} {reads} are too short, with fewer than {} bases{}{advice}",
+                100.0 * (1.0 - best),
+                self.complete,
+                crate::preprocess::LEAST_LENGTH,
+                if self.mates.is_some() { " in a mate" } else { "" },
+            )),
+            Need::Setting(crate::preprocess::GATE),
+        ))
+    }
+
     pub fn read(
         archive: &Archive,
         run: &RunRecord,
@@ -126,6 +159,8 @@ struct Surveyor<'a> {
     rules: Rules,
     total: u64,
     records: u64,
+    complete: u64,
+    hopeless: u64,
     text_bytes: u64,
     longest: u32,
     /// By the position among the biological reads of a spot.
@@ -155,6 +190,8 @@ impl<'a> Surveyor<'a> {
             rules,
             total,
             records: 0,
+            complete: 0,
+            hopeless: 0,
             text_bytes: 0,
             longest: 0,
             mates: Vec::new(),
@@ -215,6 +252,9 @@ impl<'a> Surveyor<'a> {
             let found = [found.next().unwrap_or(0), found.next().unwrap_or(0)];
             self.segments_change |= *self.segments.get_or_insert(found) != found;
         }
+        self.complete += 1;
+        self.hopeless +=
+            u64::from(present().any(|(_, read)| read.length < crate::preprocess::LEAST_LENGTH));
         for (_, read) in present() {
             self.records += 1;
             self.text_bytes += self.fastq.record_bytes(number, read.length);
@@ -266,6 +306,12 @@ impl<'a> Surveyor<'a> {
             joined,
             text_bytes: self.text_bytes,
             longest_mean: self.means().fold(0.0, f64::max),
+            complete: self.complete,
+            hopeless: self.hopeless,
+            mates: match *self.means().collect::<Vec<_>>() {
+                [first, second] => Some([first, second]),
+                _ => None,
+            },
         })
     }
 
@@ -392,6 +438,30 @@ mod tests {
             surveyor.add(spot, reads);
         }
         surveyor.finish()
+    }
+
+    #[test]
+    fn mates_too_short_for_trimming_are_known_before_decoding() {
+        // Reads of 14 bases are dropped, and those of 15 may pass.
+        let spots = |short: usize| -> Vec<[ReadShape; 2]> {
+            let spot = |at| [read(60), read(if at < short { 14 } else { 15 })];
+            (0..10).map(spot).collect()
+        };
+        for (short, refused) in [(0, false), (4, false), (5, true), (10, true)] {
+            let spots = spots(short);
+            let spots: Vec<&[ReadShape]> = spots.iter().map(<[_; 2]>::as_slice).collect();
+            let survey = survey(LibraryLayout::Paired, false, &spots).unwrap();
+            let found = survey.require_long_reads(0.6);
+            assert_eq!(found.is_err(), refused, "{short}");
+            if let Err(error) = found {
+                let text = error.to_string();
+                assert!(text.contains("mate 1 has 60 bases"), "{text}");
+                assert!(text.contains("usually a barcode"), "{text}");
+            }
+        }
+        let single: &[&[ReadShape]] = &[&[read(12)], &[read(12)]];
+        let single = survey(LibraryLayout::Single, false, single).unwrap();
+        assert!(single.require_long_reads(0.6).is_err());
     }
 
     #[test]

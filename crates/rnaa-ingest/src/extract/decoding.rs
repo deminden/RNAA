@@ -136,6 +136,9 @@ impl Extractor<'_> {
             max_line: self.options.max_line_bytes,
         };
         let survey = Survey::read(&source.archive, run, rules, fence).map_err(explain)?;
+        if let Some(least) = self.options.least_pass_rate {
+            survey.require_long_reads(least)?;
+        }
         if !survey.skipped.is_empty() {
             self.report_skipped(&run.run_accession, &survey)?;
         }

@@ -78,6 +78,7 @@ fn attempt(
         let mut options = ExtractOptions::from_config(&config.extract)?;
         let demand = if let Some(cpu) = decode_cpu {
             options.max_cpu_threads = cpu.max(1).try_into()?;
+            options.least_pass_rate = rnaa_ingest::preprocess::least_pass_rate(config);
             options.direct = direct.filter(|_| direct::suits_run(run)).cloned();
             ReadDemand::Physical
         } else {

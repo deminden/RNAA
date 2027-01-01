@@ -1,5 +1,6 @@
 //! What becomes of the runs of a worker: results to hand over, and records.
 use super::*;
+use rnaa_ingest::preprocess::GATE;
 
 #[derive(Clone, Default)]
 pub(super) struct Cause {
@@ -114,7 +115,7 @@ impl Work<'_> {
                     let cause = Cause {
                         stage: Some("preprocess".into()),
                         reason: Some(one_line(&reason)),
-                        needs: Some("quant.qc_gate".into()),
+                        needs: Some(GATE.into()),
                     };
                     self.finish(&accession, Outcome::ExcludedByQuality, cause)?;
                     self.fruitless = 0;
@@ -183,7 +184,12 @@ impl Work<'_> {
                         reason: Some(format!("{}{layout}", one_line(&found.cause))),
                         needs,
                     };
-                    let outcome = failure.class.into();
+                    let outcome = if cause.needs.as_deref() == Some(GATE) {
+                        // Refused before it was decoded.
+                        Outcome::ExcludedByQuality
+                    } else {
+                        failure.class.into()
+                    };
                     self.finish(&accession, outcome, cause)?;
                     // It is the run that failed, and not the command.
                     self.fruitless = 0;

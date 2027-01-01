@@ -428,6 +428,23 @@ mod tests {
     }
 
     #[test]
+    fn the_shortest_read_that_passes_is_the_one_that_is_told_elsewhere() -> Result<()> {
+        let least = crate::preprocess::LEAST_LENGTH as usize;
+        let mut state = 5;
+        for (length, passed) in [(least - 1, 0), (least, 4_000)] {
+            let first = fastq((0..2_000).map(|_| bases(60, &mut state)));
+            let second = fastq((0..2_000).map(|_| bases(length, &mut state)));
+            let report = run(
+                (&mut first.as_bytes(), Some(&mut second.as_bytes())),
+                (&mut Vec::new(), Some(&mut Vec::new())),
+                Settings::new(2, false),
+            )?;
+            assert_eq!(report["passed_reads"], passed);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn the_old_quality_encoding_is_converted() -> Result<()> {
         let mut state = 11;
         let input = fastq((0..2_000).map(|_| bases(60, &mut state)));

@@ -241,17 +241,10 @@ fn short_mate_hint(report: &Path) -> Option<String> {
     let second = number("/summary/before_filtering/read2_mean_length")?;
     let too_short = number("/filtering_result/too_short_reads")?;
     let reads = number("/summary/before_filtering/total_reads")?;
-    let (long, short, mate) = if first < second {
-        (second, first, 2)
-    } else {
-        (first, second, 1)
-    };
-    let tagged = short <= 32.0 && long >= 2.0 * short && too_short > reads / 2.0;
-    tagged.then(|| {
-        format!(
-            "mate 1 has {first:.0} bases on average and mate 2 has {second:.0}. A mate this short is usually a barcode or a UMI, as in single-cell and tag libraries, and not a part of the transcript. Leave the run out with `rnaa remove`, or, if the cells may be counted together, add the file of mate {mate} alone with `rnaa add --fastq FILE --run NAME`"
-        )
-    })
+    if too_short <= reads / 2.0 {
+        return None;
+    }
+    rnaa_ingest::preprocess::short_mate_advice([first, second])
 }
 
 /// What trimming did with the reads of a run.

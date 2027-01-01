@@ -212,6 +212,7 @@ impl Project {
             .arg("--metrics-json")
             .arg(&metrics)
             .env(rnaa_ingest::preprocess::THROUGH_FILES, through_files)
+            .env(rnaa_ingest::preprocess::REFUSE_EARLY, "1")
             .args([
                 "run",
                 "--until",

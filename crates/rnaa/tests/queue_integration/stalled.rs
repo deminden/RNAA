@@ -8,8 +8,12 @@ fn freeze(fixture: &Fixture, worker: &Worker, run: &str, before: &str) -> String
     let steps = [RunState::PreprocessRunning, RunState::QuantRunning];
     let local = fixture.root.path().join("local");
     let in_work = || {
-        let project = fs::read_dir(&local).ok()?.flatten().next()?;
-        let db = Database::open(&project.path().join("project")).ok()?;
+        // The workers of a node also keep an account of its disk there.
+        let places = fs::read_dir(&local).ok()?.flatten();
+        let project = places
+            .map(|place| place.path().join("project"))
+            .find(|project| project.is_dir())?;
+        let db = Database::open(&project).ok()?;
         let runs = db.list_active_runs_for_progress().ok()?;
         let found = runs.into_iter().find(|found| found.run_accession == run)?;
         steps.contains(&found.state).then_some(())
