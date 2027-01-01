@@ -8,7 +8,7 @@ use super::{
     native::{disk, engine},
     *,
 };
-use crate::fastq::{LiveWriter, Written};
+use crate::fastq::{LiveReader, LiveWriter, Written};
 use rnaa_runtime::sha256::{Digest, Sha256};
 use rnaa_storage::{
     ProjectPaths,
@@ -17,11 +17,7 @@ use rnaa_storage::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{
-    io,
-    sync::{Mutex, mpsc::Receiver},
-    time::Duration,
-};
+use std::{io, sync::Mutex, time::Duration};
 
 /// Decoding one archive does not keep more threads busy.
 pub const MAX_THREADS: usize = 6;
@@ -34,71 +30,53 @@ const SAMPLE_BYTES: u64 = 128 * 1024 * 1024;
 const DIRECTORY: &str = "trimmed";
 const DOCUMENT: &str = "handoff.json";
 
-/// One block of a mate's text, or its regular end.
-pub(crate) enum Block {
-    Text(Vec<u8>),
-    End,
-}
-
 /// The reads of one mate as the decoder writes them.
 pub(crate) struct MateReader {
-    queue: Receiver<Block>,
-    block: Vec<u8>,
-    position: usize,
-    ended: bool,
+    text: LiveReader,
+    /// Bytes at the front that were checked already.
+    checked: usize,
     line: u64,
 }
 
 impl MateReader {
-    pub fn new(queue: Receiver<Block>) -> Self {
+    pub fn new(text: LiveReader) -> Self {
         Self {
-            queue,
-            block: Vec::new(),
-            position: 0,
-            ended: false,
+            text,
+            checked: 0,
             line: 0,
         }
     }
+}
 
-    /// The engine's memory was reserved for reads up to a fixed length.
-    fn check_lines(&mut self) -> io::Result<()> {
-        let (mut start, mut longest) = (0, 0);
-        for end in memchr::memchr_iter(b'\n', &self.block) {
-            longest = longest.max(self.line + (end - start) as u64);
-            self.line = 0;
-            start = end + 1;
-        }
-        self.line += (self.block.len() - start) as u64;
-        if longest.max(self.line) > SEQUENCE_BYTES {
-            return Err(io::Error::other("a read is too long to trim in memory"));
-        }
-        Ok(())
+/// The engine's memory was reserved for reads up to a fixed length. `line` is the length
+/// of the line that the text goes on with.
+fn check_lines(text: &[u8], line: &mut u64) -> io::Result<()> {
+    let (mut start, mut longest) = (0, 0);
+    for end in memchr::memchr_iter(b'\n', text) {
+        longest = longest.max(*line + (end - start) as u64);
+        *line = 0;
+        start = end + 1;
     }
+    *line += (text.len() - start) as u64;
+    if longest.max(*line) > SEQUENCE_BYTES {
+        return Err(io::Error::other("a read is too long to trim in memory"));
+    }
+    Ok(())
 }
 
 impl BufRead for MateReader {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
-        while self.position == self.block.len() && !self.ended {
-            match self.queue.recv() {
-                Ok(Block::Text(block)) => {
-                    self.block = block;
-                    self.position = 0;
-                    self.check_lines()?;
-                }
-                Ok(Block::End) => self.ended = true,
-                Err(_) => {
-                    return Err(io::Error::new(
-                        io::ErrorKind::UnexpectedEof,
-                        "extraction ended before all reads were decoded",
-                    ));
-                }
-            }
+        let text = self.text.fill_buf()?;
+        if self.checked < text.len() {
+            check_lines(&text[self.checked..], &mut self.line)?;
+            self.checked = text.len();
         }
-        Ok(&self.block[self.position..])
+        Ok(text)
     }
 
     fn consume(&mut self, count: usize) {
-        self.position += count;
+        self.text.consume(count);
+        self.checked -= count;
     }
 }
 

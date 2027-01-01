@@ -1,6 +1,8 @@
 //! The processor time that a worker and its commands really use, measured by the system.
 //! What the steps of runs reserve is another number: a run with three of four threads can
 //! keep the fourth busy with its download.
+#[cfg(target_os = "linux")]
+use rnaa_storage::process_memory::processor_seconds;
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
@@ -12,30 +14,32 @@ const EVERY: Duration = Duration::from_secs(60);
 /// Processor seconds of this process, its ended commands and those that work now.
 #[cfg(target_os = "linux")]
 pub(super) fn used_seconds(commands: &[u32]) -> Option<f64> {
-    let own = |who| {
-        // SAFETY: the structure is plain numbers, and the call fills it.
-        let usage = unsafe {
-            let mut usage = std::mem::zeroed::<libc::rusage>();
-            (libc::getrusage(who, &raw mut usage) == 0).then_some(usage)
-        }?;
-        let seconds = |time: libc::timeval| time.tv_sec as f64 + time.tv_usec as f64 / 1e6;
-        Some(seconds(usage.ru_utime) + seconds(usage.ru_stime))
-    };
-    // SAFETY: the call only reads a constant of the system.
-    let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
-    let mut all = own(libc::RUSAGE_SELF)? + own(libc::RUSAGE_CHILDREN)?;
+    let mut all = processor_seconds(false)? + processor_seconds(true)?;
     for command in commands {
-        // It may end at any time. The next look has its time among the ended ones.
-        let stat = std::fs::read_to_string(format!("/proc/{command}/stat")).ok()?;
-        let fields: Vec<_> = stat.rsplit_once(')')?.1.split_whitespace().collect();
-        let [user, system] = [11, 12].map(|at| fields.get(at)?.parse::<f64>().ok());
-        all += (user? + system?) / ticks;
+        all += command_seconds(*command)?;
     }
     Some(all)
 }
 
+/// Processor seconds of a command that still works. It may end at any time, and then has
+/// its time among the ended ones.
+#[cfg(target_os = "linux")]
+pub(super) fn command_seconds(command: u32) -> Option<f64> {
+    // SAFETY: the call only reads a constant of the system.
+    let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
+    let stat = std::fs::read_to_string(format!("/proc/{command}/stat")).ok()?;
+    let fields: Vec<_> = stat.rsplit_once(')')?.1.split_whitespace().collect();
+    let [user, system] = [11, 12].map(|at| fields.get(at)?.parse::<f64>().ok());
+    Some((user? + system?) / ticks)
+}
+
 #[cfg(not(target_os = "linux"))]
 pub(super) fn used_seconds(_commands: &[u32]) -> Option<f64> {
+    None
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn command_seconds(_command: u32) -> Option<f64> {
     None
 }
 

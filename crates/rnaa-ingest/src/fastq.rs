@@ -10,7 +10,7 @@ mod reader;
 mod stream;
 mod verified_copy;
 use anyhow::{Context, Result, anyhow};
-pub(crate) use live::{LiveReader, LiveWriter, Written, pipe};
+pub(crate) use live::{Link, LiveReader, LiveWriter, Written, pipe};
 pub(crate) use member_writer::MemberWriter;
 pub(crate) use plan::FastqInputs;
 pub(crate) use plan::GroupReads;

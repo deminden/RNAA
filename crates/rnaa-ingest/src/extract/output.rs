@@ -1,7 +1,10 @@
 //! Extracted FASTQ, hashed in blocks away from the parser and written to files
 //! or handed to the trimming engine.
 use super::*;
-use crate::preprocess::streamed::{Block, MateReader};
+use crate::{
+    fastq::{LiveWriter, Written},
+    preprocess::streamed::MateReader,
+};
 use std::{
     sync::{
         Arc,
@@ -22,24 +25,16 @@ pub(super) const WINDOW: u64 = 64 * 1024 * 1024;
 
 enum Destination {
     File(File),
-    Reader(SyncSender<Block>),
-}
-
-impl Destination {
-    fn hand_over(sender: &SyncSender<Block>, block: Block) -> std::io::Result<()> {
-        // The reader reports why it stopped.
-        sender
-            .send(block)
-            .map_err(|_| std::io::ErrorKind::BrokenPipe.into())
-    }
+    /// The reader reports why it stopped.
+    Reader(LiveWriter),
 }
 
 impl Write for Destination {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         match self {
             Self::File(file) => file.write(bytes),
-            Self::Reader(sender) => {
-                Self::hand_over(sender, Block::Text(bytes.to_vec()))?;
+            Self::Reader(reader) => {
+                reader.send(bytes.to_vec())?;
                 Ok(bytes.len())
             }
         }
@@ -139,8 +134,8 @@ impl OutputFile {
         let (destination, digest) = self.close()?.finish();
         let file = match destination {
             Destination::File(file) => file,
-            Destination::Reader(sender) => {
-                Destination::hand_over(&sender, Block::End)?;
+            Destination::Reader(reader) => {
+                reader.finish();
                 return Ok(ManifestArtifact::from_digest(
                     self.kind.as_str(),
                     &self.path,
@@ -303,17 +298,17 @@ impl Output {
         run: &RunRecord,
         directory: &Path,
         claim: ResourceReservation,
-    ) -> Result<(Self, Vec<MateReader>)> {
+    ) -> Result<(Self, Vec<MateReader>, Written)> {
         fs::create_dir_all(directory)?;
         let written = Arc::new(AtomicU64::new(0));
-        let mut readers = Vec::new();
-        let files = roles(run.library_layout)
+        let roles = roles(run.library_layout);
+        let (writers, readers, passed) = pipe(Link::TO_TRIMMING, roles.len());
+        let files = roles
             .iter()
-            .map(|&(kind, suffix)| {
+            .zip(writers)
+            .map(|(&(kind, suffix), writer)| {
                 let path = directory.join(format!("{}{suffix}.fastq", run.run_accession));
-                let (sender, queue) = sync_channel(QUEUE);
-                readers.push(MateReader::new(queue));
-                let destination = Destination::Reader(sender);
+                let destination = Destination::Reader(writer);
                 OutputFile::start(path, kind, Arc::clone(&written), destination)
             })
             .collect::<Result<Vec<_>>>()?;
@@ -332,7 +327,8 @@ impl Output {
             accepted: 0,
             promised: u64::MAX,
         };
-        Ok((output, readers))
+        let readers = readers.into_iter().map(MateReader::new).collect();
+        Ok((output, readers, passed))
     }
 
     fn resize(&mut self, future: u64, fence: &Fence<'_>) -> Result<()> {
@@ -371,6 +367,32 @@ impl Output {
             bytes = &bytes[count..];
             if file.filling.len() == BLOCK {
                 self.send(role, fence)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Write the text that a batch of spots has for each file, a part of each in turn.
+    /// Trimming reads the mates in step, and the text of one can be many times as long.
+    pub fn write_batch(&mut self, texts: &[Vec<u8>], fence: &Fence<'_>) -> Result<()> {
+        let longest = texts.iter().map(Vec::len).max().unwrap_or(0);
+        let parts = if self.streamed {
+            longest.div_ceil(BLOCK).max(1)
+        } else {
+            1
+        };
+        for part in 0..parts {
+            for (role, text) in texts.iter().enumerate() {
+                let end = |part| text.len() * part / parts;
+                let text = &text[end(part)..end(part + 1)];
+                if !text.is_empty() {
+                    self.write(role, text, fence)?;
+                }
+            }
+            if self.streamed {
+                for role in 0..self.files.len() {
+                    self.send(role, fence)?;
+                }
             }
         }
         Ok(())
@@ -423,4 +445,81 @@ pub(super) struct FinishedOutput {
     pub artifacts: Vec<ManifestArtifact>,
     pub bytes: u64,
     pub claim: ResourceReservation,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{fastq::LiveReader, test_resources};
+    use std::io::Read as _;
+
+    /// A batch of an archive has up to 65,536 spots, and its text comes at once.
+    #[test]
+    fn a_batch_with_much_more_text_of_one_mate_passes_through_trimming() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let config = test_resources::config(root.path(), 3, 2048, 1);
+        let resources = ExecutionResources::open(
+            &config,
+            test_resources::owner(root.path(), "extract", "RUN1", None),
+        )?;
+        let fence = Fence::never();
+        let mut project = ProjectConfig::default();
+        project.quant.preprocess = true;
+        let run = RunRecord::new(
+            "p",
+            "STUDY",
+            "RUN1",
+            LibraryLayout::Paired,
+            rnaa_storage::RunState::Verified,
+        );
+        let claim = |name| resources.reserve(name, ResourceRequest::compute(0, 1), &fence);
+        for lengths in [[75, 8], [8, 75], [150, 1]] {
+            let trimmer = Trimmer::new(&run, &project, 2)?.context("no trimmer")?;
+            let record = |spot: usize, mate: usize, length: usize| {
+                let length = if spot % 50 == 0 { 100 } else { length };
+                let bases: String = "ACGTTGCA"
+                    .chars()
+                    .cycle()
+                    .skip(spot % 8)
+                    .take(length)
+                    .collect();
+                format!("@RUN1.{spot}/{mate}\n{bases}\n+\n{}\n", "I".repeat(length))
+            };
+            let batch: Vec<Vec<u8>> = lengths
+                .into_iter()
+                .zip(1..)
+                .map(|(length, mate)| {
+                    let records = (1..=65_536).map(|spot| record(spot, mate, length));
+                    records.collect::<String>().into_bytes()
+                })
+                .collect();
+            let (mut output, readers, _) = Output::stream(&run, root.path(), claim("output")?)?;
+            let (writers, trimmed, written) = pipe(Link::TO_MAPPING, 2);
+            let guard = claim("trimming")?;
+            std::thread::scope(|scope| -> Result<()> {
+                let trim = scope.spawn(|| trimmer.run_live(readers, writers, &written, &guard));
+                let read = |mut reader: LiveReader| {
+                    let mut text = String::new();
+                    reader.read_to_string(&mut text).map(|_| text)
+                };
+                let mates: Vec<_> = trimmed
+                    .into_iter()
+                    .map(|reader| scope.spawn(move || read(reader)))
+                    .collect();
+                for _ in 0..2 {
+                    output.write_batch(&batch, &fence)?;
+                }
+                let finished = output.finish([0, 1], &fence)?;
+                let bytes: usize = batch.iter().map(Vec::len).sum();
+                assert_eq!(finished.bytes, 2 * bytes as u64);
+                trim.join().expect("trimming")?;
+                for mate in mates {
+                    let text = mate.join().expect("reader")?;
+                    assert_eq!(text.lines().count(), 4 * 2 * (65_536 / 50), "{lengths:?}");
+                }
+                Ok(())
+            })?;
+        }
+        Ok(())
+    }
 }

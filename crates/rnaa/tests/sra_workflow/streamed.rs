@@ -272,3 +272,59 @@ fn a_run_whose_direct_counts_are_lost_or_impossible_is_still_counted() {
         assert_eq!(f.results(), whole.results());
     }
 }
+
+/// Pairs with mates of these lengths, and a few of 100 and 100 that pass trimming. In
+/// `alone`, spots have only the first one.
+fn unequal(lengths: [usize; 2], spots: usize, alone: std::ops::Range<usize>) -> Vec<u8> {
+    let sequence = native::sequence();
+    let quality = "I".repeat(1024);
+    let mut text = String::new();
+    for spot in 1..=spots {
+        let lengths = if spot % 50 == 0 { [100; 2] } else { lengths };
+        for (place, length) in [1, 3].into_iter().zip(lengths) {
+            if place == 3 && alone.contains(&spot) {
+                continue;
+            }
+            let start = (spot * 7 + place) % (sequence.len() - length);
+            let (bases, quality) = (&sequence[start..start + length], &quality[..length]);
+            text += &format!("@archive.{spot}.{place}\n{bases}\n+\n{quality}\n");
+        }
+    }
+    crate::support::sra::archive(&text, spots)
+}
+
+#[test]
+fn mates_of_very_different_lengths_do_not_stop_each_other() {
+    // Each long mate has more text than all queues together.
+    for (lengths, alone, threads) in [
+        ([150, 1], 0..0, &[1, 2, 4][..]),
+        ([8, 75], 0..0, &[2]),
+        ([75, 16], 10_000..50_000, &[2]),
+    ] {
+        let archive = unequal(lengths, 60_000, alone);
+        let fixture = |threads: usize, files: bool| {
+            let f = Fixture::archived(archive.clone(), |config| {
+                let gate = &mut config.quant.qc_gate;
+                (gate.min_pass_rate, gate.max_too_short_rate) = (None, None);
+                config.extract.incomplete_spots = rnaa_storage::config::IncompleteSpots::Skip;
+                config.extract.timeout_seconds = 300;
+                config.quant.worker_budget = threads;
+                config.quant.preprocess_threads = threads;
+                config.resources.cpu_threads = threads as u64;
+                if files {
+                    config.quant.preprocess_max_input_mb = 1_000_000;
+                }
+            });
+            f.quant();
+            f
+        };
+        let files = fixture(2, true);
+        for &threads in threads {
+            let streamed = fixture(threads, false);
+            for group in [OutputGroup::Extract, OutputGroup::Preprocess] {
+                assert!(!streamed.reads(group).is_empty());
+                assert_eq!(streamed.reads(group), files.reads(group), "{lengths:?}");
+            }
+        }
+    }
+}

@@ -76,12 +76,7 @@ pub(super) fn write_reads(
             |batch| Ok(fastq.write(batch)),
             |texts| {
                 fence.poll()?;
-                for (file, text) in texts.iter().enumerate() {
-                    if !text.is_empty() {
-                        output.write(file, text, fence)?;
-                    }
-                }
-                Ok(())
+                output.write_batch(&texts, fence)
             },
         )
         .map_err(explain)?;
@@ -166,9 +161,10 @@ impl Extractor<'_> {
         }
         let streamed = trimming.is_some();
         let (finished, processed) = if let Some(trimming) = trimming {
-            let (output, readers) = Output::stream(run, output_dir, claim)?;
+            let (output, readers, passed) = Output::stream(run, output_dir, claim)?;
             let decode = || write_reads(&source, &survey, fastq, decoding, output, fence);
-            let (finished, processed) = trimming.beside(run, &survey, readers, decode, fence)?;
+            let (finished, processed) =
+                trimming.beside(run, &survey, (readers, passed), decode, fence)?;
             (finished, Some(processed))
         } else {
             let limits = self.output_limits(run, &survey)?;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.4
+
+Projects and queues of 0.15.3 go on unchanged, also with workers of both versions at once. Counts, effective lengths, read classes and draws are the same.
+
+### Fixed
+
+- **A paired run with mates of very different lengths no longer stops its worker for ever.** An archive gives the text of many spots at once, all of the first mate before the second. With 75 and 8 bases the queue of the long mate filled up while trimming
+  waited for the short one. Both mates now go on in step, and the decoder waits only while trimming has reads of both.
+
 ## 0.15.3
 
 Projects and queues of 0.15.2 go on unchanged, also with workers of both versions at once. Counts, effective lengths, read classes and draws are the same.

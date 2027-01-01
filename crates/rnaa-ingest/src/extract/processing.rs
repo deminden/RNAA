@@ -7,7 +7,7 @@ impl Trimming<'_> {
         self,
         run: &RunRecord,
         survey: &Survey,
-        readers: Vec<MateReader>,
+        (readers, decoded): (Vec<MateReader>, Written),
         decode: impl FnOnce() -> Result<T>,
         fence: &Fence<'_>,
     ) -> Result<(T, Processed)> {
@@ -16,12 +16,13 @@ impl Trimming<'_> {
                 self.trimmer
                     .run(readers, &self.directory, self.guard, self.disk_wait, fence)
             };
-            let (decoded, trimmed) = join(trim, decode, fence)?;
+            let joined = || join(trim, decode, fence);
+            let (decoded, trimmed) = stall::watched(&[&decoded], fence, joined)?;
             let mapped = None;
             return Ok((decoded, Processed { trimmed, mapped }));
         };
         let mates = readers.len();
-        let (writers, readers_of_trimmed, written) = pipe(mates);
+        let (writers, readers_of_trimmed, written) = pipe(Link::TO_MAPPING, mates);
         let reads = Arriving {
             readers: readers_of_trimmed,
             fragments: survey.records / mates as u64,
@@ -33,34 +34,40 @@ impl Trimming<'_> {
             self.trimmer
                 .run_live(readers, writers, &written, &self.guard)
         };
-        std::thread::scope(|scope| {
-            let mapper = std::thread::Builder::new()
-                .name("rnaa-map".into())
-                .spawn_scoped(scope, || mapping.run(run, reads, fence))?;
-            let processed = join(trim, decode, fence);
-            let mapped = mapper
-                .join()
-                .map_err(|_| anyhow::anyhow!("mapping thread panicked"))?;
-            match (processed, mapped) {
-                (Ok((decoded, trimmed)), Ok(mapped)) => {
-                    let mapped = Some(mapped);
-                    Ok((decoded, Processed { trimmed, mapped }))
-                }
-                // The mapping only saw that its reads ended too early.
-                (Err(error), Err(cause)) if has_io_error(&cause, ErrorKind::UnexpectedEof) => {
-                    Err(error)
-                }
-                (_, Err(cause)) => {
-                    fence.check_now()?;
-                    // With files instead of memory it would need even longer.
-                    if rnaa_storage::memory_turn::stepped_aside(mapping.root, &run.run_accession) {
-                        return Err(cause);
+        let joined = || {
+            std::thread::scope(|scope| {
+                let mapper = std::thread::Builder::new()
+                    .name("rnaa-map".into())
+                    .spawn_scoped(scope, || mapping.run(run, reads, fence))?;
+                let processed = join(trim, decode, fence);
+                let mapped = mapper
+                    .join()
+                    .map_err(|_| anyhow::anyhow!("mapping thread panicked"))?;
+                match (processed, mapped) {
+                    (Ok((decoded, trimmed)), Ok(mapped)) => {
+                        let mapped = Some(mapped);
+                        Ok((decoded, Processed { trimmed, mapped }))
                     }
-                    Err(StreamingFailed::Mapping(format!("{cause:#}")).into())
+                    // The mapping only saw that its reads ended too early.
+                    (Err(error), Err(cause)) if has_io_error(&cause, ErrorKind::UnexpectedEof) => {
+                        Err(error)
+                    }
+                    (_, Err(cause)) => {
+                        fence.check_now()?;
+                        // With files instead of memory it would need even longer.
+                        if rnaa_storage::memory_turn::stepped_aside(
+                            mapping.root,
+                            &run.run_accession,
+                        ) {
+                            return Err(cause);
+                        }
+                        Err(StreamingFailed::Mapping(format!("{cause:#}")).into())
+                    }
+                    (Err(error), Ok(_)) => Err(error),
                 }
-                (Err(error), Ok(_)) => Err(error),
-            }
-        })
+            })
+        };
+        stall::watched(&[&decoded, &written], fence, joined)
     }
 }
 

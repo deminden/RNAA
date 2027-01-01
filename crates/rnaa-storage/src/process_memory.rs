@@ -96,6 +96,30 @@ pub fn current_process_data_rss() -> Option<u64> {
     }
 }
 
+/// Processor seconds that this process used, or its ended children.
+pub fn processor_seconds(children: bool) -> Option<f64> {
+    #[cfg(unix)]
+    {
+        let who = if children {
+            libc::RUSAGE_CHILDREN
+        } else {
+            libc::RUSAGE_SELF
+        };
+        // SAFETY: the structure is plain numbers, and the call fills it.
+        let usage = unsafe {
+            let mut usage = std::mem::zeroed::<libc::rusage>();
+            (libc::getrusage(who, &raw mut usage) == 0).then_some(usage)
+        }?;
+        let seconds = |time: libc::timeval| time.tv_sec as f64 + time.tv_usec as f64 / 1e6;
+        Some(seconds(usage.ru_utime) + seconds(usage.ru_stime))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = children;
+        None
+    }
+}
+
 /// Peak resident memory since process start on the supported calibration hosts.
 pub fn current_process_peak_rss() -> Option<u64> {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
