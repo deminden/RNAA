@@ -8,6 +8,19 @@ Projects and queues of 0.15.3 go on unchanged, also with workers of both version
 
 - **A paired run with mates of very different lengths no longer stops its worker for ever.** An archive gives the text of many spots at once, all of the first mate before the second. With 75 and 8 bases the queue of the long mate filled up while trimming
   waited for the short one. Both mates now go on in step, and the decoder waits only while trimming has reads of both.
+- **A run that hangs for any other reason no longer holds its worker.** If no read moves for 10 minutes, the run goes on through files. If a counting command does nothing for 20 minutes, the worker ends it and tries the run once more through files.
+  After a second time the run is recorded with the new outcome `stalled`, and the worker goes on. [Failed runs](docs/queue.md#failed-runs)
+
+### Changed
+
+- **`rnaa resolve` asks the archives only about runs that it does not know yet.** Adding 104 runs to a project with 26,000 took 12 minutes, as NCBI was asked about each of the 26,000 again. Now it takes seconds. The runs of a study are still looked up each
+  time. `rnaa resolve --force`, which had no effect before, asks about everything again. [Start and resume](docs/operations.md#start-and-resume)
+- **Runs with a barcode for a mate are excluded before they are decoded** by workers of a queue, if the lengths of the reads alone show that too few can pass trimming. The outcome, `excluded_by_quality`, and the advice are the same as after trimming.
+
+### Added
+
+- **`queue status` names workers that count without using processor time** for 15 minutes, also those of earlier versions.
+- The released Linux executables keep the names of functions, so that a debugger can say where a process waits.
 
 ## 0.15.3
 

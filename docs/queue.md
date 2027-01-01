@@ -207,7 +207,7 @@ draw the runs all the same, with the same samples as others.
 | --- | --- |
 | `runs/RUN/` | What `rnaa export --per-run` writes: abundances, gene counts, read classes, reports, manifests |
 | `draws/RUN.h5`, `draws/RUN.json` | Bootstrap samples, if the queue wants them |
-| `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, why, and the seconds of each step. The record of an excluded run is `RUN.N.needs_setting.json`, a name that workers before 0.15.3 know, with the empty file `RUN.N.excluded_by_quality` beside it; `outcome` in the record is `excluded_by_quality` |
+| `records/RUN.N.OUTCOME.json` | How attempt `N` of a run ended, where, with which limits, why, and the seconds of each step. The record of an excluded run is `RUN.N.needs_setting.json`, a name that workers before 0.15.3 know, with the empty file `RUN.N.excluded_by_quality` beside it; `outcome` in the record is `excluded_by_quality`. The same holds for `stalled` |
 | `workers/WORKER.json` | What a worker did: attempts by outcome, how well it used its threads and its network, and why it stopped |
 | `logs/WORKER.log` | Output of the commands of one worker |
 | `resolved.tsv`, `rnaa.toml`, `options.json`, `reference/` | What the workers start from |
@@ -222,8 +222,17 @@ A directory in `runs/` appears only when it is complete.
 | `needs_resources` | It did not fit alone in a fresh process, or found too little disk. Tried again by a worker with at least half as much memory or disk again. `needs_larger_worker` in `queue status` names the runs that no worker at work can take; start a larger one for them |
 | `needs_setting` | Waits for you. `needs` in the record names the setting |
 | `permanent_data` | Not tried again |
-| `excluded_by_quality` | Too few of its reads passed trimming, by the limits under `[quant.qc_gate]`. `reason` in the record has the limit and the rates. Not tried again, and counted among the failed ones |
+| `excluded_by_quality` | Too few of its reads passed trimming, by the limits under `[quant.qc_gate]`. `reason` in the record has the limit and the rates. Not tried again, and counted among the failed ones. A run from an SRA archive is excluded before it is decoded if the lengths of its reads alone decide it, as with a barcode of 8 bases for one mate |
+| `stalled` | It did nothing and used no processor time for 20 minutes, twice, the second time with its reads in files between all steps. Not tried again by itself. Please report it with the log of the worker |
 | `worker_failed` | Taken by another worker at once. The first six of a run do not count as attempts |
+
+**Runs that hang.** Two checks end what would otherwise wait for ever. If no read moves between extraction, trimming and mapping for 10 minutes and the process only waits, the run goes on through files at once.
+If a whole counting command does nothing for 20 minutes, the worker ends it, starts another, and passes the reads of that run through files. The other runs of the worker go on. `queue status` names workers
+that count without using processor time for 15 minutes, also those of earlier versions, which cannot end such a run themselves:
+
+```text
+note: sonic52 counts but used no processor time for 60 minutes; one of SRR35407208 may be stuck. End the job of worker sonic52-1498921-755205: its runs go back to the queue, ...
+```
 
 If a node dies, its runs are taken over after 15 minutes, and a worker without other work waits for them. Such an attempt counts, so a run that kills its worker cannot do so for ever.
 
